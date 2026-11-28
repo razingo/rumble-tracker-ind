@@ -3,6 +3,11 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.6.16
+
+- Fixed: starting a new version could stop with *Could not unpack the tracker's files* (EPERM) when a virus scanner
+  was still looking at the files just unpacked. The tracker now waits for it.
+
 ## 0.6.15
 
 - Groundwork inside the tracker: each PvP result in the history can be read as one complete record (season, honor,

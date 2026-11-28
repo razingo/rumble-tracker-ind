@@ -1065,6 +1065,22 @@ function askToShow() {
   });
 }
 
+/**
+ * Renames a folder that was just written. A virus scanner looks at new program files for a moment and Windows refuses
+ * the rename meanwhile, so one that is refused for that is tried again for up to 15 seconds.
+ */
+function renameWhenFree(from, to) {
+  const pause = new Int32Array(new SharedArrayBuffer(4));
+  for (let tries = 0; ; tries++) {
+    try {
+      return fs.renameSync(from, to);
+    } catch (e) {
+      if (tries >= 60 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e;
+      Atomics.wait(pause, 0, 0, 250);
+    }
+  }
+}
+
 /** Unpacks the embedded app (once per version) and returns its folder. */
 function unpack() {
   const blob = Buffer.from(sea.getAsset('app.bin'));
@@ -1088,8 +1104,8 @@ function unpack() {
     fs.writeFileSync(target, buf);
   }
   fs.writeFileSync(path.join(tmp, '.complete'), `${index.version} ${index.hash}\n`);
-  fs.rmSync(dir, { recursive: true, force: true });
-  fs.renameSync(tmp, dir);
+  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  renameWhenFree(tmp, dir);
   // Remove older versions. One may still be running, so this is best effort.
   for (const name of fs.readdirSync(base)) {
     if (name !== path.basename(dir)) {
