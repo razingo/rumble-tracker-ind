@@ -9,7 +9,7 @@
 //
 // Only what APP_FILES lists is bundled. No game data is: the exe reads it from the game install, with the builder in
 // tools/gamedata and its own Python (npm run fetch-python).
-import { readFile, writeFile, mkdir, rm, readdir, stat, copyFile } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rm, readdir, stat } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { deflateRawSync, deflateSync, crc32 } from 'node:zlib';
 import path from 'node:path';
@@ -18,6 +18,7 @@ import { sha256 } from '../server/update/appupdate.mjs';
 import { POWERSHELL } from '../server/platform/windows/system.mjs';
 import { APP_NAME, EXE_NAME, REPO } from '../web/scripts/lib/constants.js';
 import { megabytes } from '../web/scripts/lib/format.js';
+import { joinLauncher } from './join-launcher.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DESKTOP = path.join(ROOT, 'desktop');
@@ -225,7 +226,8 @@ public static class ExeResources {
     { env: { ...process.env, RT_EXE: exePath, RT_ICO: icoPath, RT_VER: versionPath }, stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
-await copyFile(path.join(DESKTOP, 'launcher.cjs'), path.join(BUILD, 'launcher.cjs'));
+// (the launcher and its parts in desktop/launcher, as the one file an exe starts from)
+await writeFile(path.join(BUILD, 'launcher.cjs'), joinLauncher(path.join(DESKTOP, 'launcher.cjs')));
 await writeFile(path.join(BUILD, 'sea-config.json'), JSON.stringify({
   main: 'launcher.cjs',
   output: path.join(OUT, EXE_NAME),

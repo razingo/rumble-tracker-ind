@@ -7,18 +7,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import launcher from '../desktop/launcher/folder.cjs';
 import { homeIn, noteMove } from '../server/storage.mjs';
 import { BACKUP_KEYS } from '../server/userdata.mjs';
 import { restoreBackup, writeDailyBackup, listDailyBackups } from '../server/backup.mjs';
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'desktop');
 const LAUNCHER = path.join(DESKTOP, 'launcher.cjs');
-// (the launcher is one program with no parts to import: its functions for the folder are read out of it)
-const source = /\/\/ The tracker's folder\n[\s\S]*?\n\/\/ Starting up\n/.exec(fs.readFileSync(LAUNCHER, 'utf8'))[0];
-const launcher = new Function('fs', 'path', 'FOLDER_NAME', `${source}
-  return { homeIn, readNote, writeNote, movePairs, moveList, copyAll, roomFor, clearOld, tidyOld, homeProblem, takeOver,
-    profileBackup, inUse, reachable, dropEmpty, stillToClear, madeFor, dropShells, dropCopies, soundNote,
-    PROFILE };`)(fs, path, 'RumbleTracker');
 
 function scratch() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rt-storage-'));
