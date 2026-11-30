@@ -3,6 +3,12 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.6.22
+
+- Groundwork inside the tracker: how the launcher keeps to one tracker at a time (finding a running tracker or a
+  free port, handing over to the one that runs, and holding a second start back while a first one is still under
+  way) is a part of its own, with tests. Nothing changes on screen.
+
 ## 0.6.21
 
 - Groundwork inside the tracker: what the launcher does with the program's own files (unpacking them at a version's
