@@ -1,5 +1,5 @@
 // The state the page shows for one account, built from the context.
-import { currencyInfo as gameCurrencyInfo } from './game/currencies.mjs';
+import { currencyInfo as gameCurrencyInfo } from '../web/scripts/lib/game-rules.js';
 import { compareVersions } from './game/model.mjs';
 import { accountLabel, unitSlug } from './userdata.mjs';
 

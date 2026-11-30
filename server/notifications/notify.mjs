@@ -1,7 +1,11 @@
 // Determines which notifications are due, from the scanned save and the event schedules. Each has a unique key so
-// it is sent once; the server tracks sent keys, applies quiet hours and delivers them (runner.mjs).
+// it is sent once; the server tracks sent keys, applies quiet hours and delivers them (runner.mjs). What is true of an
+// account's game (its tickets, a mini ready to upgrade, the free gift) is asked of the rules the page asks too
+// (web/scripts/lib/game-rules.js), so a notification says what the page shows.
 import { occurrences, rotationAt, rotationName } from '../../web/scripts/lib/schedule.js';
 import { APP_NAME, DAY, HOUR } from '../../web/scripts/lib/constants.js';
+import { ticketsFor, upgradeStep, balanceByRole, newMiniName, isFreeGift,
+  lastDailyReset } from '../../web/scripts/lib/game-rules.js';
 import { fmt, when, spanWords } from '../../web/scripts/lib/format.js';
 import { seasonAt, setAt, rankOf } from '../../web/scripts/lib/pvp-season.js';
 
@@ -79,7 +83,9 @@ export function inQuietHours(quiet, now = new Date()) {
   return a <= b ? n >= a && n < b : n >= a || n < b;
 }
 
-const balanceOf = (a, id) => a.currencies?.find((c) => c.id === id)?.balance ?? 0;
+/** An account's tickets for an event, by the rule the page has: only what the event that uses the slot now has. */
+const tickets = (c, a, ev) => ticketsFor(ev, a.currencies,
+  { events: c.events, activeEvents: a.activeEvents, now: c.now }) ?? 0;
 const isNew = (c, t) => c.now >= t && c.now - t < GRACE;
 
 // Each check below takes the context and an add(type, key, title, body, about) function; `about` names what the
@@ -95,7 +101,7 @@ function appUpdate(c, add) {
 function freeGift(c, add) {
   for (const a of c.accounts) {
     for (const o of a.shop?.offers || []) {
-      if (!o.expires || !/^FreeGift_/.test(c.store?.offers?.[o.offer]?.name || '')) continue;
+      if (!o.expires || !isFreeGift(c.store?.offers?.[o.offer]?.name)) continue;
       if (isNew(c, Date.parse(o.expires))) add('freeGift', `freeGift:${a.id}:${o.expires}`,
         `Free gift ready${c.who(a)}`, 'A new free gift is waiting in the shop.', a.label);
     }
@@ -110,11 +116,9 @@ function gridRefresh(c, add) {
   }
 }
 
-/** The shop's daily offers reset at 18:00 UTC. */
+/** The shop's daily offers have reset. */
 function dailyReset(c, add) {
-  const d = new Date(c.now);
-  let t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 18);
-  if (t > c.now) t -= DAY;
+  const t = lastDailyReset(c.now);
   if (c.now - t < GRACE) add('dailyReset', `daily:${new Date(t).toISOString().slice(0, 10)}`, 'Daily offers reset',
     'New daily offers are in the shop.');
 }
@@ -134,10 +138,9 @@ function events(c, add) {
     }
     if (c.on('eventEnding') && now < r.end && r.end - now <= lead && !told.has(`end:${name}`)) {
       told.add(`end:${name}`);
-      const currency = r.ev.currency && table.currencies?.[r.ev.currency];
-      const tickets = currency ? Math.max(0, ...c.accounts.map((a) => balanceOf(a, currency))) : 0;
+      const left = Math.max(0, ...c.accounts.map((a) => tickets(c, a, r.ev)));
       add('eventEnding', `evEnd:${r.ev.id}:${r.end}`, `${name} ends in ${spanWords(r.end - now)}`,
-        tickets > 0 ? `You still have ${fmt(tickets)} tickets to spend.` : `It ends ${when(r.end)}.`, name);
+        left > 0 ? `You still have ${fmt(left)} tickets to spend.` : `It ends ${when(r.end)}.`, name);
     }
   }
 }
@@ -176,13 +179,11 @@ function upgradeReady(c, add) {
   if (!rules) return;
   for (const a of c.accounts) {
     for (const u of a.units || []) {
-      const step = rules.rarityUpgrade?.[u.rarity];
-      if (!step || !u.slug) continue;
-      const ready = u.stars >= step.stars && balanceOf(a, rules.currencyIds.arcEnergy) >= step.arcEnergy
-        && (!step.core || balanceOf(a, rules.currencyIds[step.core]) >= 1);
-      if (ready) add('upgradeReady', `up:${a.id}:${u.id}:${u.rarity}`, `Ready to upgrade${c.who(a)}`,
-        `${u.name || u.slug} can be upgraded to ${rules.rarities[u.rarity + 1]?.name || 'the next rarity'}.`,
-        `${u.name || u.slug}${c.who(a)}`);
+      if (!upgradeStep(u, rules, balanceByRole(a.currencies, rules))?.ready) continue;
+      // (a mini the game data doesn't have yet is named as the page names it)
+      const name = u.name || u.slug || newMiniName(u.id);
+      add('upgradeReady', `up:${a.id}:${u.id}:${u.rarity}`, `Ready to upgrade${c.who(a)}`,
+        `${name} can be upgraded to ${rules.rarities?.[u.rarity + 1]?.name || 'the next rarity'}.`, `${name}${c.who(a)}`);
     }
   }
 }
@@ -193,7 +194,7 @@ function planAffordable(c, add) {
     for (const [evId, plan] of Object.entries(c.plans?.[a.id] || {})) {
       const ev = (c.events?.events || []).find((e) => e.id === evId);
       if (!ev?.currency || !plan.cost || !occurrences(ev, c.now, c.now + 1).length) continue;
-      const have = balanceOf(a, c.events.currencies[ev.currency]);
+      const have = tickets(c, a, ev);
       if (have >= plan.cost) add('planAffordable', `plan:${a.id}:${evId}:${plan.cost}`, `Enough tickets${c.who(a)}`,
         `You have ${fmt(have)} tickets, enough for ${plan.label} (${fmt(plan.cost)}).`, `${plan.label}${c.who(a)}`);
     }
@@ -205,8 +206,8 @@ const CHECKS = { appUpdate, freeGift, gridRefresh, dailyReset, events, rotation,
 
 /**
  * Notifications due now: [{ type, key, title, body, about? }]. The keys make each one go out once.
- * ctx = { now, accounts: [{ id, label, shop, currencies, units, pvp }], events, store, rules, pvp, plans, settings,
- *   multi, newVersion }.
+ * ctx = { now, accounts: [{ id, label, shop, currencies, units, pvp, activeEvents }], events, store, rules, pvp, plans,
+ *   settings, multi, newVersion }.
  */
 export function dueNotifications(ctx) {
   const { settings } = ctx;

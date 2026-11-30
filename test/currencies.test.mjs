@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { currencyInfo } from '../server/game/currencies.mjs';
+import { currencyInfo } from '../web/scripts/lib/game-rules.js';
 
 const DAY = 86400000;
 const now = Date.UTC(2026, 4, 10, 12);

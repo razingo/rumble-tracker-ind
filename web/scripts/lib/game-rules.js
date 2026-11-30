@@ -1,0 +1,95 @@
+// What is true of an account's game, worked out from its save, the game data and the time. The page asks these to
+// draw itself and the server asks them to decide on a notification, so the two give the same answer. Nothing here
+// reads the page or the clock: what it needs is handed in.
+import { DAY } from './constants.js';
+import { occurrences } from './schedule.js';
+
+// Event tickets. The three ticket slots (A, B, C in events.json) are shared by many events and reset between them, so
+// a slot's balance belongs to the event that uses the slot now, and to no other.
+
+/**
+ * The event that uses a ticket slot now, or null while none does. The schedule decides first, the latest start
+ * winning, because the save's list of running events is only as recent as the last game session and can still name
+ * an event that has ended. The save's list (`activeEvents`) covers events the game runs outside their schedule
+ * (every event in the game data has one).
+ */
+export function slotEvent(slot, { events, activeEvents = [], now }) {
+  const users = (events?.events || []).filter((ev) => ev.currency === slot);
+  const scheduled = users
+    .map((ev) => ({ ev, start: occurrences(ev, now, now + 1)[0]?.start }))
+    .filter((x) => x.start !== undefined)
+    .sort((a, b) => b.start - a.start);
+  return scheduled[0]?.ev || users.find((ev) => activeEvents.includes(ev.saveId)) || null;
+}
+
+/** An event's name as the tracker shows it. Runs of one event may be listed apart, under one name. */
+export const eventName = (ev) => ev.name || ev.id;
+
+/**
+ * What a currency is: { name, slot, event }. Its name comes from the game data: events.json's currencyNames, or
+ * rules.json's where the game files name none. Only ticket currencies have a slot and an event; they are named after
+ * the event using them now, and the event is null while no event does.
+ */
+export function currencyInfo(id, { events, rules, activeEvents = [], now = Date.now() }) {
+  const slot = Object.entries(events?.currencies || {}).find(([, v]) => v === id)?.[0];
+  if (!slot) {
+    const role = Object.entries(rules?.currencyIds || {}).find(([, v]) => v === id)?.[0];
+    return { name: events?.currencyNames?.[id] || rules?.currencyDefaultNames?.[role] || null };
+  }
+  const live = slotEvent(slot, { events, activeEvents, now });
+  const event = live ? eventName(live) : null;
+  return { name: event ? `${event} tickets` : 'Event tickets', slot, event };
+}
+
+/**
+ * The tickets an account has for an event: the balance of the event's slot (`currencies` as the save has them,
+ * [{ id, balance }]), or null when the slot is not this event's now (another event uses it, or none: what is in it
+ * is left from an earlier event and resets) or the event has no tickets.
+ */
+export function ticketsFor(ev, currencies, { events, activeEvents = [], now }) {
+  const id = ev?.currency && events?.currencies?.[ev.currency];
+  if (!id) return null;
+  const live = slotEvent(ev.currency, { events, activeEvents, now });
+  if (!live || eventName(live) !== eventName(ev)) return null;
+  return (currencies || []).find((c) => c.id === id)?.balance ?? 0;
+}
+
+// Rarity upgrades
+
+/**
+ * A mini's next rarity upgrade and what of it the account has: the step from rules.json with { starsOk, arcOk,
+ * coreOk, ready }, or null when there is none (it is at the highest rarity, or it is a mini every player owns, which
+ * has no levels in the save: `synthetic`). `balance(role)` gives the account's balance of a currency by its role in
+ * rules.json (arcEnergy, a core's).
+ */
+export function upgradeStep(u, rules, balance) {
+  const step = !u.synthetic && rules?.rarityUpgrade?.[u.rarity];
+  if (!step) return null;
+  const starsOk = u.stars >= step.stars;
+  const arcOk = balance('arcEnergy') >= step.arcEnergy;
+  const coreOk = !step.core || balance(step.core) >= 1;
+  return { ...step, starsOk, arcOk, coreOk, ready: starsOk && arcOk && coreOk };
+}
+
+/** `balance(role)` for upgradeStep, from an account's currencies as the save has them. */
+export const balanceByRole = (currencies, rules) => (role) =>
+  (currencies || []).find((c) => c.id === rules?.currencyIds?.[role])?.balance ?? 0;
+
+/** What the tracker calls a mini the game data doesn't have yet, usually one added by a patch. */
+export const newMiniName = (id) => `New mini ${String(id).slice(0, 8)}`;
+
+// The shop
+
+/** Whether a shop offer is the free gift, by its name in the game data (store.json). */
+export const isFreeGift = (offerName) => /^FreeGift_/.test(offerName || '');
+
+/** The hour of the day, UTC, at which the shop's daily offers reset. */
+export const DAILY_RESET_HOUR = 18;
+export const DAILY_RESET_WORDS = `${DAILY_RESET_HOUR}:00 UTC`;
+
+/** When the daily offers last reset, at or before `now` (ms). */
+export function lastDailyReset(now) {
+  const d = new Date(now);
+  const t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), DAILY_RESET_HOUR);
+  return t > now ? t - DAY : t;
+}

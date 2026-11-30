@@ -1,6 +1,7 @@
 // Mini and army rules for the selected account: rarity upgrades, XP, talents and leader army slots, from rules.json and
 // minis.json. Without the DOM, so the tests can run them.
 import { RULES, BY_SLUG, state } from './core.js';
+import { upgradeStep, newMiniName } from './lib/game-rules.js';
 
 export const rarityName = (r) => RULES.rarities[r]?.name ?? `Rarity ${r}`;
 export const rarityColor = (r) => `var(--rarity-${r})`;
@@ -21,21 +22,15 @@ export function gridRarityOf(name) {
 }
 export const miniOf = (u) => (u && u.slug ? BY_SLUG.get(u.slug) : null);
 // A mini the game data doesn't have yet, usually one added by a patch.
-export const unitName = (u) => miniOf(u)?.name ?? `New mini ${u.id.slice(0, 8)}`;
+export const unitName = (u) => miniOf(u)?.name ?? newMiniName(u.id);
 // Currencies are found by their ID, which is the same for every player; names are only shown.
 const currencyOf = (role) => state.currencies.find((c) => c.id === RULES.currencyIds[role]);
 export const balance = (role) => currencyOf(role)?.balance ?? 0;
 export const currencyName = (role) => currencyOf(role)?.name || state.currencyNames?.[RULES.currencyIds[role]] || role;
 export const coreName = (role) => currencyName(role).replace(/s$/, '');
 
-export function nextUpgrade(u) {
-  if (u.synthetic || u.rarity >= RULES.rarityUpgrade.length) return null;
-  const step = RULES.rarityUpgrade[u.rarity];
-  const starsOk = u.stars >= step.stars;
-  const arcOk = balance('arcEnergy') >= step.arcEnergy;
-  const coreOk = !step.core || balance(step.core) >= 1;
-  return { ...step, starsOk, arcOk, coreOk, ready: starsOk && arcOk && coreOk };
-}
+/** The selected account's next upgrade of a mini (lib/game-rules.js, which the notifications ask too), or null. */
+export const nextUpgrade = (u) => upgradeStep(u, RULES, balance);
 export const talentSlots = (u) => (u.synthetic ? 0 : RULES.talentSlotsByRarity[u.rarity] ?? 0);
 const talentTotal = (u) => miniOf(u)?.talents.length ?? 3;
 // A mini with every talent unlocked has all of them ticked.
