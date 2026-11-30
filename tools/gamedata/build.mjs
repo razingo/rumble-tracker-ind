@@ -37,63 +37,80 @@ const PACKAGES = ['UnityPy==1.25.4', 'Pillow==13.0.0']; // (the versions the exe
 const { priority } = osConstants;
 const AT_ONCE = Math.max(2, Math.min(4, availableParallelism() - 1)); // steps running side by side
 const PROGRAM_MINUTES = 10; // a program still running by then hangs: it is stopped and its step fails
-// What each step is made of: its script and the files it reads besides the game's (in this folder), and its settings
-// below. A step's version is the contents of these, so a step changes exactly when one of them does.
+// The steps, each described once, in the order they are started in. Everything the build knows of a step is here:
+//   name       what the player is shown while it runs
+//   needs      the steps it waits for (steps that do not wait for each other run side by side)
+//   script     what runs it: a .mjs here, or a .py with Python; an image step is run by IMAGE_SCRIPT
+//   reads      the other files in this folder it is made of
+//   seeds      the tracker's own tables (seed/) it starts from: they are put in place each time it runs, so it makes
+//              the same whatever was there before
+//   args       what its script is told (work: a file in the working folder)
+//   makes      what a table step makes, in the game data or (work:) the working folder: what a later step may read.
+//              An image step's files are listed as they are made.
+//   images     an image step's settings: [folder, list of sprites, size in pixels, the bundles to look in first]. The
+//              list is beside the scripts when kept by hand (it is then among its reads), in the working folder when a
+//              table step wrote it.
+//   settings   what else a step's result depends on
+//   follows    the steps that write into a file this one made: they run whenever it did, whatever came out of it
+//   startsFrom the steps it builds on the result of: when it runs they run first, so it never builds on its own last
+//              result
+//   does       a step with work of its own (in buildGameData, by this name)
+// A step's version is the contents of its script, its reads and its seeds, and its settings: a step changes exactly
+// when one of them does.
 // (READER: the bundle reader every table step uses; TABLES: with what the steps that read data objects share)
-const READER = ['unityfs.mjs'], TABLES = [...READER, 'game_objects.mjs'], IMAGES = ['extract_reward_icons.py'];
-// The tracker's own tables (seed/) a step starts from: they are put in place each time it runs.
-const SEEDS = { Rules: ['rules.json'], Minis: ['minis.json', 'unit_ids.json', 'army_code_minis.json'] };
-// What the table steps make, in the game data or (work:) the working folder: what a later step may read. The image
-// steps' files are listed as they are made.
-export const TABLE_FILES = {
-  'Index of the game files': ['work:guid_index.json'],
-  Rules: ['rules.json'],
-  Minis: ['minis.json', 'unit_ids.json', 'army_code_minis.json', 'work:mini_art_sprites.json', 'work:mini_icons_sprites.json',
-    'work:mini_talents_sprites.json'],
-  'Army boards': ['minis.json'],
-  Events: ['events.json', 'work:event_reward_sprites.json'],
-  Store: ['store.json', 'work:store_sprites.json'],
-  PvP: ['pvp.json', 'work:pvp_sprites.json', 'work:pvp_reward_sprites.json'],
-};
-// A step that writes into a file another step made runs whenever that one did, whatever came out of it.
-const FOLLOWS = { Minis: ['Army boards'] };
-// And it starts from what that one made: when it runs, that one runs first, so it never builds on its own last result.
-const STARTS_FROM = { 'Army boards': ['Minis'] };
-const SOURCES = {
-  'Index of the game files': ['build_guid_index.mjs', ...READER],
-  Rules: ['build_rules.mjs', ...TABLES, 'seed/rules.json'],
-  Minis: ['build_minis.mjs', 'factions.mjs', 'family_pair_sprites.json', ...TABLES,
-    ...SEEDS.Minis.map((f) => `seed/${f}`)],
-  'Army boards': ['army_boards.mjs', 'factions.mjs', ...TABLES],
-  Events: ['build_events.mjs', 'event_icon_sprites.json', ...TABLES],
-  Store: ['build_store.mjs', ...TABLES],
-  PvP: ['build_pvp.mjs', ...TABLES],
-  'Event icons': ['extract_event_icons.py', 'event_icon_sprites.json'],
-  'Event rewards': IMAGES, 'Store art': IMAGES, Portraits: IMAGES, 'Talent icons': IMAGES, 'Trait icons': IMAGES,
-  'PvP icons': IMAGES, 'PvP rewards': IMAGES,
-  'Leader and Wildcard icons': [...IMAGES, 'tag_sprites.json'],
-  'Family pair icons': [...IMAGES, 'family_pair_sprites.json'],
-  'Currency icons': [...IMAGES, 'currency_sprites.json'],
-  'Interface art': [...IMAGES, 'interface_sprites.json'],
-  'Card frames': [...IMAGES, 'frame_sprites.json', 'make_card_frames.py'],
-};
-// The image steps' settings: [folder, list of sprites, size in pixels, the bundles to look in first].
-const IMAGE_STEPS = {
-  'Event rewards': ['rewards', 'event_reward_sprites.json', '96'],
-  'Store art': ['store', 'store_sprites.json', '160'],
-  Portraits: ['art', 'mini_art_sprites.json', '256', '^unitui_'],
-  'Talent icons': ['talents', 'mini_talents_sprites.json', '96', '^talentui_'],
-  'Trait icons': ['icons', 'mini_icons_sprites.json', '64', '^iconsglobal'],
-  'Leader and Wildcard icons': ['icons', 'tag_sprites.json', '64', '^iconsglobal'],
-  'Family pair icons': ['icons/fam', 'family_pair_sprites.json', '64', '^iconsglobal'],
-  'Currency icons': ['currency', 'currency_sprites.json', '96', '^iconsglobal'],
-  'PvP icons': ['pvp', 'pvp_sprites.json', '128', 'pvp'],
-  'PvP rewards': ['rewards', 'pvp_reward_sprites.json', '96'],
-  'Interface art': ['ui', 'interface_sprites.json', '1800'],
-};
+const READER = ['unityfs.mjs'], TABLES = [...READER, 'game_objects.mjs'];
+const IMAGE_SCRIPT = 'extract_reward_icons.py';
 const FRAME_SIZE = '1024'; // the slot backgrounds the card frames are cut from
-const SETTINGS = { ...IMAGE_STEPS, 'Card frames': [FRAME_SIZE] };
-const PYTHON_STEPS = ['Event icons', ...Object.keys(IMAGE_STEPS), 'Card frames']; // the steps Python runs
+export const STEPS = [
+  { name: 'Python', needs: [], does: 'python' },
+  { name: 'Index of the game files', needs: [], script: 'build_guid_index.mjs', reads: READER, makes: ['work:guid_index.json'] },
+  { name: 'Rules', needs: [], script: 'build_rules.mjs', reads: TABLES, seeds: ['rules.json'], makes: ['rules.json'] },
+  { name: 'Minis', needs: [], script: 'build_minis.mjs', reads: ['factions.mjs', 'family_pair_sprites.json', ...TABLES],
+    seeds: ['minis.json', 'unit_ids.json', 'army_code_minis.json'],
+    makes: ['minis.json', 'unit_ids.json', 'army_code_minis.json', 'work:mini_art_sprites.json', 'work:mini_icons_sprites.json',
+      'work:mini_talents_sprites.json'],
+    follows: ['Army boards'] },
+  { name: 'Army boards', needs: ['Index of the game files', 'Minis'], script: 'army_boards.mjs',
+    args: ['work:guid_index.json', '--write'], reads: ['factions.mjs', ...TABLES], makes: ['minis.json'], startsFrom: ['Minis'] },
+  // (Events names reward minis by the keys Minis may add)
+  { name: 'Events', needs: ['Minis'], script: 'build_events.mjs', reads: ['event_icon_sprites.json', ...TABLES],
+    makes: ['events.json', 'work:event_reward_sprites.json'] },
+  { name: 'Store', needs: [], script: 'build_store.mjs', reads: TABLES, makes: ['store.json', 'work:store_sprites.json'] },
+  { name: 'PvP', needs: ['Index of the game files'], script: 'build_pvp.mjs', reads: TABLES,
+    makes: ['pvp.json', 'work:pvp_sprites.json', 'work:pvp_reward_sprites.json'] },
+  { name: 'Event icons', needs: ['Python'], script: 'extract_event_icons.py', reads: ['event_icon_sprites.json'], does: 'eventIcons' },
+  { name: 'Event rewards', needs: ['Python', 'Events'], images: ['rewards', 'event_reward_sprites.json', '96'] },
+  { name: 'Store art', needs: ['Python', 'Store'], images: ['store', 'store_sprites.json', '160'] },
+  { name: 'Portraits', needs: ['Python', 'Minis'], images: ['art', 'mini_art_sprites.json', '256', '^unitui_'] },
+  { name: 'Talent icons', needs: ['Python', 'Minis'], images: ['talents', 'mini_talents_sprites.json', '96', '^talentui_'] },
+  { name: 'Trait icons', needs: ['Python', 'Minis'], images: ['icons', 'mini_icons_sprites.json', '64', '^iconsglobal'] },
+  { name: 'Leader and Wildcard icons', needs: ['Python'], images: ['icons', 'tag_sprites.json', '64', '^iconsglobal'],
+    reads: ['tag_sprites.json'] },
+  { name: 'Family pair icons', needs: ['Python'], images: ['icons/fam', 'family_pair_sprites.json', '64', '^iconsglobal'],
+    reads: ['family_pair_sprites.json'] },
+  { name: 'Currency icons', needs: ['Python'], images: ['currency', 'currency_sprites.json', '96', '^iconsglobal'],
+    reads: ['currency_sprites.json'] },
+  { name: 'PvP icons', needs: ['Python', 'PvP'], images: ['pvp', 'pvp_sprites.json', '128', 'pvp'] },
+  { name: 'PvP rewards', needs: ['Python', 'PvP'], images: ['rewards', 'pvp_reward_sprites.json', '96'] },
+  // the page's own art: wood, key art and army boards as they are; the card frames are cut out of the game's slot
+  // backgrounds (make_card_frames.py)
+  { name: 'Interface art', needs: ['Python'], images: ['ui', 'interface_sprites.json', '1800'], reads: ['interface_sprites.json'] },
+  // (the Cenarion army board is made from the interface art's Alliance one)
+  { name: 'Card frames', needs: ['Python', 'Interface art'], script: IMAGE_SCRIPT, reads: ['frame_sprites.json', 'make_card_frames.py'],
+    settings: [FRAME_SIZE], does: 'cardFrames' },
+];
+// What the build goes by, read off the steps:
+const scriptOf = (step) => (step.images ? IMAGE_SCRIPT : step.script);
+/** The files a step is made of (in this folder), its script first. A step without any has no version. */
+export const sourcesOf = (step) => [...(scriptOf(step) ? [scriptOf(step)] : []), ...(step.reads || []),
+  ...(step.seeds || []).map((file) => `seed/${file}`)];
+const named = (pick) => Object.fromEntries(STEPS.filter((step) => pick(step)?.length).map((step) => [step.name, pick(step)]));
+const SOURCES = named(sourcesOf);
+const SETTINGS = named((step) => step.images ?? step.settings);
+const PYTHON_STEPS = STEPS.filter((step) => /\.py$/.test(scriptOf(step) || '')).map((step) => step.name); // the steps Python runs
+export const TABLE_FILES = named((step) => step.makes);
+const FOLLOWS = named((step) => step.follows);
+const STARTS_FROM = named((step) => step.startsFrom);
 /**
  * The private Python's version and its packages' (npm run fetch-python writes them down), or null without it: a
  * Python found on the PC is taken as it is. They count in the versions of the steps Python runs, as another UnityPy
@@ -406,10 +423,13 @@ export function checkTables(dir) {
  * that waits for one of them runs when what that one made came out different from last time.
  * onStep(done, total, label) is called whenever a step starts or finishes (label: the ones running) and once more
  * when all are done.
+ * `run` is what runs a step: { script(file, args, env), program(command, args, env, options), python(work, log) }, each
+ * resolving as runScript, runProgram and python here do. They are the ones used unless a test hands in its own.
  * Resolves with { gameBuild, steps: the names that ran, missing }; rejects with a BuildError for what the player can
  * fix (its needsFolder says the game's folder is what is wanted).
  */
-export async function buildGameData({ game = findGame(), out, work, due = 'all', onStep = () => {}, log = () => {} }) {
+export async function buildGameData({ game = findGame(), out, work, due = 'all', onStep = () => {}, log = () => {}, run = {} }) {
+  const { script: startScript = runScript, program: startProgram = runProgram, python: findPython = python } = run;
   if (!game) throw noGame('Warcraft Rumble was not found on this PC.');
   const bundles = bundlesOf(game);
   if (!existsSync(bundles)) throw noGame(`The game's files were not found in ${game}.`);
@@ -431,75 +451,54 @@ export async function buildGameData({ game = findGame(), out, work, due = 'all',
   const env = { ...process.env, RUMBLE_BUNDLES: bundles, RUMBLE_GAMEDATA: out, RUMBLE_WORK: work };
   // Python is set up once, by whichever step asks first
   let ready = null;
-  const py = () => (ready ??= python(work, log));
+  const py = () => (ready ??= findPython(work, log));
   const QUIET = { background: true };
-  // (a table step starts from the tracker's own tables each time, so it makes the same whatever was there before)
-  const table = (file, ...a) => () => runScript(join(HERE, file), a, env);
-  const seeded = (step, file) => () => {
-    for (const f of SEEDS[step]) copyFileSync(join(SEED, f), join(out, f));
-    return table(file)();
+  const inWork = (name) => (name.startsWith('work:') ? join(work, name.slice(5)) : name);
+  // A table step: its seeds are put in place, then its script runs.
+  const table = (step) => () => {
+    for (const file of step.seeds || []) copyFileSync(join(SEED, file), join(out, file));
+    return startScript(join(HERE, step.script), (step.args || []).map(inWork), env);
   };
-  const listed = (dir, own = /./) => readdirSync(join(out, dir)).filter((f) => own.test(f)).sort().map((f) => `${dir}/${f}`);
-  // An image step: the sprites a list names, into a folder. The list is beside the scripts when kept by hand, in the
-  // working folder when a table builder wrote it. What the step wrote last time goes first, so nothing unused stays
-  // and nothing old is taken for new.
+  const listed = (dir, own = /./) => readdirSync(join(out, dir)).filter((file) => own.test(file)).sort().map((file) => `${dir}/${file}`);
+  // An image step: the sprites its list names, into its folder. What the step wrote last time goes first, so nothing
+  // unused stays and nothing old is taken for new.
   const images = (step) => async () => {
-    const [dir, list, size, prefer] = IMAGE_STEPS[step];
+    const [dir, list, size, prefer] = step.images;
     const listFile = join(existsSync(join(HERE, list)) ? HERE : work, list);
     const names = JSON.parse(readFileSync(listFile, 'utf8'));
     const now = (Array.isArray(names) ? names : Object.keys(names))
       .map((n) => `${dir}/${n.endsWith('.png') ? n : `${n}.webp`}`);
-    for (const f of leftBy(made, step, now)) rmSync(join(out, f), { force: true });
-    made[step] = now;
-    return runProgram(await py(), ['-I', join(HERE, 'extract_reward_icons.py'), join(out, dir), listFile, size,
+    for (const file of leftBy(made, step.name, now)) rmSync(join(out, file), { force: true });
+    made[step.name] = now;
+    return startProgram(await py(), ['-I', join(HERE, IMAGE_SCRIPT), join(out, dir), listFile, size,
       ...(prefer ? [prefer] : [])], env, QUIET);
+  };
+  // The steps with work of their own (a step's `does`)
+  const own = {
+    python: () => async () => { await py(); return []; },
+    eventIcons: (step) => async () => {
+      rmSync(join(out, 'events'), { recursive: true, force: true });
+      const lines = await startProgram(await py(), ['-I', join(HERE, step.script), join(out, 'events')], env, QUIET);
+      made[step.name] = listed('events');
+      return lines;
+    },
+    cardFrames: (step) => async () => {
+      const slots = join(work, 'frames');
+      rmSync(slots, { recursive: true, force: true });
+      const mine = /^(frame-|fill-mask|board-cenarion)/; // what this step makes
+      for (const e of readdirSync(join(out, 'ui'), { withFileTypes: true }).filter((x) => mine.test(x.name))) {
+        rmSync(join(out, 'ui', e.name));
+      }
+      await startProgram(await py(), ['-I', join(HERE, IMAGE_SCRIPT), slots, join(HERE, 'frame_sprites.json'), FRAME_SIZE], env, QUIET);
+      const lines = await startProgram(await py(), ['-I', join(HERE, 'make_card_frames.py'), slots, join(out, 'ui')], env, QUIET);
+      rmSync(slots, { recursive: true, force: true }); // (only needed to cut the frames from)
+      made[step.name] = listed('ui', mine);
+      return lines;
+    },
   };
   // [name, the steps it waits for, what it does]. Steps that do not wait for each other run side by side: the tables
   // are built while Python is set up, and each kind of image is extracted as soon as its table has named them.
-  const steps = [
-    ['Python', [], async () => { await py(); return []; }],
-    ['Index of the game files', [], table('build_guid_index.mjs')],
-    ['Rules', [], seeded('Rules', 'build_rules.mjs')],
-    ['Minis', [], seeded('Minis', 'build_minis.mjs')],
-    ['Army boards', ['Index of the game files', 'Minis'], table('army_boards.mjs', join(work, 'guid_index.json'), '--write')],
-    ['Events', ['Minis'], table('build_events.mjs')], // (it names reward minis by the keys Minis may add)
-    ['Store', [], table('build_store.mjs')],
-    ['PvP', ['Index of the game files'], table('build_pvp.mjs')],
-    ['Event icons', ['Python'], async () => {
-      rmSync(join(out, 'events'), { recursive: true, force: true });
-      const lines = await runProgram(await py(), ['-I', join(HERE, 'extract_event_icons.py'), join(out, 'events')], env, QUIET);
-      made['Event icons'] = listed('events');
-      return lines;
-    }],
-    ['Event rewards', ['Python', 'Events'], images('Event rewards')],
-    ['Store art', ['Python', 'Store'], images('Store art')],
-    ['Portraits', ['Python', 'Minis'], images('Portraits')],
-    ['Talent icons', ['Python', 'Minis'], images('Talent icons')],
-    ['Trait icons', ['Python', 'Minis'], images('Trait icons')],
-    ['Leader and Wildcard icons', ['Python'], images('Leader and Wildcard icons')],
-    ['Family pair icons', ['Python'], images('Family pair icons')],
-    ['Currency icons', ['Python'], images('Currency icons')],
-    ['PvP icons', ['Python', 'PvP'], images('PvP icons')],
-    ['PvP rewards', ['Python', 'PvP'], images('PvP rewards')],
-    // the page's own art: wood, key art and army boards as they are; the card frames are cut out of the game's slot
-    // backgrounds (make_card_frames.py)
-    ['Interface art', ['Python'], images('Interface art')],
-    // (the Cenarion army board is made from the interface art's Alliance one)
-    ['Card frames', ['Python', 'Interface art'], async () => {
-      const slots = join(work, 'frames');
-      rmSync(slots, { recursive: true, force: true });
-      const own = /^(frame-|fill-mask|board-cenarion)/; // what this step makes
-      for (const f of readdirSync(join(out, 'ui'), { withFileTypes: true }).filter((e) => own.test(e.name))) {
-        rmSync(join(out, 'ui', f.name));
-      }
-      await runProgram(await py(), ['-I', join(HERE, 'extract_reward_icons.py'), slots, join(HERE, 'frame_sprites.json'), FRAME_SIZE],
-        env, QUIET);
-      const lines = await runProgram(await py(), ['-I', join(HERE, 'make_card_frames.py'), slots, join(out, 'ui')], env, QUIET);
-      rmSync(slots, { recursive: true, force: true }); // (only needed to cut the frames from)
-      made['Card frames'] = listed('ui', own);
-      return lines;
-    }],
-  ];
+  const steps = STEPS.map((step) => [step.name, step.needs, (step.does ? own[step.does] : step.images ? images : table)(step)]);
   const only = due === 'all' ? null : new Set(due);
   if (only) log(`Due: ${due.join(', ')}`);
   // (two image steps may share a folder that neither has made yet)
