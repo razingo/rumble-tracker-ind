@@ -14,7 +14,7 @@
 # libraries), RT_PROFILE (WebView2's data folder), RT_CACHE (where to keep the compiled helpers below), RT_SHOW ("1":
 # open the window right away), RT_CHECK (build everything without showing it, for the tests; RT_SHOT with it is a
 # file to save a picture of the tray icon's menu in), RT_FONT (the title
-# bar's font file; Segoe UI without it).
+# bar's font file; Segoe UI without it), RT_FONT_TEXT (the tray menu's font file, the page's for text).
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -164,6 +164,19 @@ public class RtMenuColors : ProfessionalColorTable {
   public override System.Drawing.Color MenuItemSelectedGradientEnd { get { return Over; } }
   public override System.Drawing.Color SeparatorDark { get { return Line; } }
   public override System.Drawing.Color SeparatorLight { get { return Line; } }
+}
+// Draws the menu's text itself, with GDI+: a font that comes from a file is not one Windows' own text drawing knows.
+public class RtMenuRenderer : ToolStripProfessionalRenderer {
+  public RtMenuRenderer() : base(new RtMenuColors()) { RoundedEdges = false; }
+  protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e) {
+    e.Graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+    using (var brush = new System.Drawing.SolidBrush(e.Item.ForeColor))
+    using (var format = new System.Drawing.StringFormat(System.Drawing.StringFormatFlags.NoWrap)) {
+      format.LineAlignment = System.Drawing.StringAlignment.Center;
+      var r = e.Item.ContentRectangle;
+      e.Graphics.DrawString(e.Text, e.TextFont, brush, new System.Drawing.RectangleF(e.TextRectangle.X, r.Y, r.Width, r.Height), format);
+    }
+  }
 }
 '@
 # Compiling the helpers takes a moment, so they are compiled once per version into RT_CACHE (in the unpacked app)
@@ -538,12 +551,21 @@ $tray.Icon = $icon
 $tray.Text = $env:RT_TITLE
 # Its menu looks like the page: dark, with the page's text color, and the first entry in gold
 $menu = New-Object System.Windows.Forms.ContextMenuStrip
-$menu.Renderer = New-Object System.Windows.Forms.ToolStripProfessionalRenderer((New-Object RtMenuColors))
-$menu.Renderer.RoundedEdges = $false
+$menu.Renderer = New-Object RtMenuRenderer
 $menu.ShowImageMargin = $false
 $menu.BackColor = [System.Drawing.ColorTranslator]::FromHtml('#1b2036')
 $menu.ForeColor = [System.Drawing.ColorTranslator]::FromHtml('#f3ead6')
-$menu.Font = New-Object System.Drawing.Font('Segoe UI', 9.75)
+# (the page's text font when its file is given, at the page's size)
+$menu.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 10.5)
+try {
+  if ($env:RT_FONT_TEXT -and (Test-Path -LiteralPath $env:RT_FONT_TEXT)) {
+    $script:menuFonts = New-Object System.Drawing.Text.PrivateFontCollection
+    $script:menuFonts.AddFontFile($env:RT_FONT_TEXT)
+    $menu.Font = New-Object System.Drawing.Font($script:menuFonts.Families[0], 10.5)
+  }
+} catch {
+  # Segoe UI
+}
 $open = $menu.Items.Add('Open tracker')
 $open.Font = New-Object System.Drawing.Font($menu.Font, [System.Drawing.FontStyle]::Bold)
 $folder = $menu.Items.Add('Open data folder')

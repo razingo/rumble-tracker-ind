@@ -228,6 +228,7 @@ function startWindowHost(onQuit, show = !NO_WINDOW) {
       RT_PAGE: PAGE, RT_DATA: DATA, RT_EXE: process.execPath,
       RT_PARENT: String(process.pid), RT_GAME: 'WarcraftRumble', RT_LIB: path.join(APP_DIR, 'desktop', 'webview2'),
       RT_PROFILE: path.join(HOME, 'webview2'), RT_FONT: path.join(APP_DIR, 'desktop', 'LilitaOne-Regular.ttf'),
+      RT_FONT_TEXT: path.join(APP_DIR, 'desktop', 'Nunito-SemiBold.ttf'),
       RT_CACHE: path.join(APP_DIR, 'desktop', 'window-helpers.dll'),
       RT_SHOW: show ? '1' : '' },
   });
@@ -325,7 +326,8 @@ const RESTORED = path.join(LAUNCHER_TEMP, 'restored.txt');
 let popupFiles = null;
 function popupSources() {
   if (popupFiles) return popupFiles;
-  popupFiles = { script: path.join(LAUNCHER_TEMP, 'popup.ps1'), font: path.join(LAUNCHER_TEMP, 'LilitaOne-Regular.ttf') };
+  popupFiles = { script: path.join(LAUNCHER_TEMP, 'popup.ps1'), font: path.join(LAUNCHER_TEMP, 'LilitaOne-Regular.ttf'),
+    textFont: path.join(LAUNCHER_TEMP, 'Nunito-SemiBold.ttf') };
   for (const f of Object.values(popupFiles)) {
     try {
       fs.mkdirSync(LAUNCHER_TEMP, { recursive: true });
@@ -339,8 +341,9 @@ function popupSources() {
 
 /** What starts a pop-up of a kind (ask, wait or message): PowerShell's arguments and environment. */
 function popupStart(kind, head, text, more = {}) {
-  const { script, font } = popupSources();
-  return [psArgs(PS_RUN_FILE), { windowsHide: true, env: { ...process.env, RT_SCRIPT: script, RT_FONT: font, RT_KIND: kind,
+  const { script, font, textFont } = popupSources();
+  return [psArgs(PS_RUN_FILE), { windowsHide: true, env: { ...process.env, RT_SCRIPT: script, RT_FONT: font,
+    RT_FONT_TEXT: textFont, RT_KIND: kind,
     RT_TITLE: TITLE, RT_HEAD: head, RT_TEXT: text, RT_EXE: process.execPath, ...more } }];
 }
 

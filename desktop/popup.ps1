@@ -2,8 +2,8 @@
 # tracker keeps its files, the wait while they are moved, and messages. They look like the page's pop-ups: a dark box
 # without Windows' frame, a gold title, the text in a lighter card, a gold button. The title drags the window.
 # Environment: RT_KIND (ask, wait or message), RT_TITLE (the taskbar's name), RT_HEAD (the title), RT_TEXT, RT_FONT
-# (the title's font file; Segoe UI without it), for ask RT_FOLDER (the folder filled in) and RT_PROBLEM (why the last
-# answer would not do), and for message RT_BUTTONS (the buttons' labels with | between them, the main one first; OK
+# and RT_FONT_TEXT (the files of the title's font and the text's; Segoe UI without them), for ask RT_FOLDER (the
+# folder filled in) and RT_PROBLEM (why the last answer would not do), and for message RT_BUTTONS (the buttons' labels with | between them, the main one first; OK
 # without it). RT_CHECK builds the pop-up without showing it and prints "built" (for the tests); with RT_SHOT, the
 # start of a file's path, it also saves what it looks like there as -<kind>.png, and for ask the folder picker's.
 # Prints what was pressed: "ok <folder>" for ask, "ok <the button's number, from 0>" for a message with RT_BUTTONS,
@@ -28,21 +28,53 @@ $gold = & $color '#f2b33d'; $goldTop = & $color '#ffe08a'; $goldLow = & $color '
 $goldLine = & $color '#665338'; $onGold = & $color '#3a2208'; $trim = & $color '#c99a44'
 $chipTop = & $color '#343b60'; $chipLow = & $color '#272c4a'; $chipEdge = & $color '#4a5280'; $chipOver = & $color '#2c3252'
 $listBack = & $color '#1a1e32'
-# The text is 14 pixels as on the page, and semibold as there. The title and the main button are in the page's
-# display font when its file is given (RT_FONT), which only GDI+ can draw: text in it is drawn, not left to a control.
+# The text is 14 pixels as on the page, and semibold as there; small text is 12. The title and the main button are in
+# the page's display font and the text in its text font when their files are given (RT_FONT, RT_FONT_TEXT). Only GDI+
+# can draw a font from a file: text in one is drawn, or left to a label that draws that way, and what is typed into
+# a field stays in Segoe UI.
 $text = New-Object System.Drawing.Font('Segoe UI Semibold', 10.5)
+$small = New-Object System.Drawing.Font('Segoe UI Semibold', 9)
 $bold = New-Object System.Drawing.Font('Segoe UI', 10.5, [System.Drawing.FontStyle]::Bold)
 $title = New-Object System.Drawing.Font('Segoe UI', 13.5, [System.Drawing.FontStyle]::Bold)
+$typed = $text
 $onMain = $bold
+$fonts = New-Object System.Drawing.Text.PrivateFontCollection
+$fromFile = { param($file)
+  if (-not ($file -and (Test-Path -LiteralPath $file))) { return $null }
+  $had = @($fonts.Families | ForEach-Object { $_.Name })
+  $fonts.AddFontFile($file)
+  $fonts.Families | Where-Object { $had -notcontains $_.Name } | Select-Object -First 1
+}
 try {
-  if ($env:RT_FONT -and (Test-Path -LiteralPath $env:RT_FONT)) {
-    $fonts = New-Object System.Drawing.Text.PrivateFontCollection
-    $fonts.AddFontFile($env:RT_FONT)
-    $title = New-Object System.Drawing.Font($fonts.Families[0], 13.5)
-    $onMain = New-Object System.Drawing.Font($fonts.Families[0], 11.25)
+  $display = & $fromFile $env:RT_FONT
+  if ($display) {
+    $title = New-Object System.Drawing.Font($display, 13.5)
+    $onMain = New-Object System.Drawing.Font($display, 11.25)
   }
 } catch {
   # Segoe UI
+}
+try {
+  $words = & $fromFile $env:RT_FONT_TEXT
+  if ($words) {
+    $text = New-Object System.Drawing.Font($words, 10.5)
+    $small = New-Object System.Drawing.Font($words, 9)
+    $bold = New-Object System.Drawing.Font($words, 10.5, [System.Drawing.FontStyle]::Bold)
+  }
+} catch {
+  # Segoe UI
+}
+# How much room a text takes, as GDI+ draws it (in `$within` pixels of width, when it may take more than one line)
+$measure = [System.Drawing.Graphics]::FromHwnd([IntPtr]::Zero)
+function Room($words, $font, $within = 10000) {
+  $size = $measure.MeasureString([string]$words, $font, [int]$within)
+  New-Object System.Drawing.Size([int][Math]::Ceiling($size.Width), [int][Math]::Ceiling($size.Height))
+}
+# A label in one of these fonts
+function Words($words, $font, $ink) {
+  $l = New-Object System.Windows.Forms.Label
+  $l.Text = $words; $l.Font = $font; $l.ForeColor = $ink; $l.UseCompatibleTextRendering = $true
+  $l
 }
 
 # Rounded corners, for the window and what is in it
@@ -94,14 +126,14 @@ $paintButton = { param($s, $e)
   }
   foreach ($used in @($fill, $pen, $words, $middle, $path)) { $used.Dispose() }
 }
-# A button as wide as its label needs, gold when it is the main one; `$small` for the row of the user's folders
-function Button($label, $main, $small) {
+# A button as wide as its label needs, gold when it is the main one; `$little` for the row of the user's folders
+function Button($label, $main, $little) {
   $b = New-Object System.Windows.Forms.Button
   $b.Text = $label; $b.FlatStyle = 'Flat'; $b.FlatAppearance.BorderSize = 0
-  $b.Font = if ($main) { $onMain } elseif ($small) { New-Object System.Drawing.Font('Segoe UI Semibold', 9) } else { $text }
-  $wide = [System.Windows.Forms.TextRenderer]::MeasureText($label, $bold).Width
-  $b.Size = if ($small) { New-Object System.Drawing.Size(($wide + 8), 26) }
-    else { New-Object System.Drawing.Size([Math]::Max(96, $wide + 30), 34) }
+  $b.Font = if ($main) { $onMain } elseif ($little) { $small } else { $text }
+  $wide = (Room $label $b.Font).Width
+  $b.Size = if ($little) { New-Object System.Drawing.Size(($wide + 20), 26) }
+    else { New-Object System.Drawing.Size([Math]::Max(96, $wide + 36), 34) }
   $b.Cursor = [System.Windows.Forms.Cursors]::Hand
   $b.BackColor = if ($main) { $gold } else { $chipLow }
   if ($main) { [void]$script:mainButtons.Add($b) }
@@ -115,7 +147,7 @@ $width = 540; $pad = 20; $inner = $width - 2 * $pad
 $script:pressed = -1 # the number of the button pressed, of a message with RT_BUTTONS
 $f = New-Object System.Windows.Forms.Form
 $f.Text = $env:RT_TITLE; $f.FormBorderStyle = 'None'; $f.StartPosition = 'CenterScreen'; $f.BackColor = $dark
-$f.ForeColor = $ink; $f.Font = $text; $f.TopMost = $true; $f.KeyPreview = $true
+$f.ForeColor = $ink; $f.Font = $typed; $f.TopMost = $true; $f.KeyPreview = $true
 try { $f.Icon = [System.Drawing.Icon]::ExtractAssociatedIcon($env:RT_EXE) } catch {}
 
 $head = New-Object System.Windows.Forms.Label
@@ -132,8 +164,7 @@ $head.Add_MouseDown($drag); $f.Add_MouseDown($drag)
 $LONG = 300
 $box = New-Object System.Windows.Forms.Panel
 $box.BackColor = $card
-$flags = [System.Windows.Forms.TextFormatFlags]::WordBreak
-$need = [System.Windows.Forms.TextRenderer]::MeasureText($env:RT_TEXT, $text, (New-Object System.Drawing.Size(($inner - 32), 0)), $flags)
+$need = Room $env:RT_TEXT $text ($inner - 32)
 if ($need.Height -gt $LONG) {
   $body = New-Object System.Windows.Forms.TextBox
   $body.Multiline = $true; $body.ReadOnly = $true; $body.ScrollBars = 'Vertical'; $body.BorderStyle = 'None'
@@ -141,9 +172,8 @@ if ($need.Height -gt $LONG) {
   $body.Text = $env:RT_TEXT -replace "(?<!`r)`n", "`r`n"
   $body.SetBounds(16, 14, $inner - 32, $LONG)
 } else {
-  $body = New-Object System.Windows.Forms.Label
-  $body.Text = $env:RT_TEXT
-  $body.SetBounds(16, 14, $inner - 32, $need.Height + 4)
+  $body = Words $env:RT_TEXT $text $ink
+  $body.SetBounds(16, 14, $inner - 32, $need.Height + 6)
 }
 $body.ForeColor = $ink
 $box.Controls.Add($body)
@@ -163,7 +193,7 @@ if ($kind -eq 'ask') {
   $script:at = '' # the folder that is open ('': the disks)
   $pick = New-Object System.Windows.Forms.Form
   $pick.Text = $env:RT_TITLE; $pick.FormBorderStyle = 'None'; $pick.StartPosition = 'CenterParent'; $pick.BackColor = $dark
-  $pick.ForeColor = $ink; $pick.Font = $text; $pick.TopMost = $true; $pick.ShowInTaskbar = $false
+  $pick.ForeColor = $ink; $pick.Font = $typed; $pick.TopMost = $true; $pick.ShowInTaskbar = $false
   $pHead = New-Object System.Windows.Forms.Label
   $pHead.Text = $env:RT_HEAD; $pHead.Font = $title; $pHead.ForeColor = $head.ForeColor; $pHead.UseCompatibleTextRendering = $true
   $pHead.SetBounds($pad, 12, $pin, 32); $pHead.TextAlign = 'MiddleLeft'
@@ -179,8 +209,8 @@ if ($kind -eq 'ask') {
   $pUp = Button "$([char]0x2191) Up" $false
   $pUp.Size = New-Object System.Drawing.Size(72, 30)
   $pUp.Location = New-Object System.Drawing.Point(16, 13)
-  $pWhere = New-Object System.Windows.Forms.Label
-  $pWhere.Font = $bold; $pWhere.ForeColor = $ink; $pWhere.AutoEllipsis = $true; $pWhere.TextAlign = 'MiddleLeft'
+  $pWhere = Words '' $bold $ink
+  $pWhere.AutoEllipsis = $true; $pWhere.TextAlign = 'MiddleLeft'
   $pWhere.SetBounds(98, 14, $pcard - 82, 28)
   $pBox.Controls.AddRange(@($pUp, $pWhere))
 
@@ -214,7 +244,9 @@ if ($kind -eq 'ask') {
   $pList.BorderStyle = 'None'; $pList.BackColor = $listBack; $pList.ForeColor = $ink; $pList.IntegralHeight = $false
   $pList.DrawMode = 'OwnerDrawFixed'; $pList.ItemHeight = 28; $pList.SetBounds(1, 1, $pcard - 2, 224)
   $over = New-Object System.Drawing.SolidBrush($chipOver); $plain = New-Object System.Drawing.SolidBrush($listBack)
-  $goldBrush = New-Object System.Drawing.SolidBrush($gold)
+  $goldBrush = New-Object System.Drawing.SolidBrush($gold); $inkBrush = New-Object System.Drawing.SolidBrush($ink)
+  $oneLine = New-Object System.Drawing.StringFormat([System.Drawing.StringFormatFlags]::NoWrap)
+  $oneLine.LineAlignment = 'Center'; $oneLine.Trimming = 'EllipsisCharacter'
   $pList.Add_DrawItem({ param($s, $e)
     if ($e.Index -lt 0) { return }
     $chosen = ($e.State -band [System.Windows.Forms.DrawItemState]::Selected) -ne 0
@@ -222,12 +254,12 @@ if ($kind -eq 'ask') {
     $x = $e.Bounds.X + 10; $y = $e.Bounds.Y
     $e.Graphics.FillRectangle($goldBrush, $x, $y + 8, 7, 3)
     $e.Graphics.FillRectangle($goldBrush, $x, $y + 10, 16, 10)
-    $area = New-Object System.Drawing.Rectangle(($x + 26), $y, ($e.Bounds.Width - 40), $e.Bounds.Height)
-    $how = [System.Windows.Forms.TextFormatFlags]'VerticalCenter, EndEllipsis, NoPrefix'
-    [System.Windows.Forms.TextRenderer]::DrawText($e.Graphics, [string]$pList.Items[$e.Index], $text, $area, $ink, $how)
+    $area = New-Object System.Drawing.RectangleF(($x + 26), ($y + 1), ($e.Bounds.Width - 40), $e.Bounds.Height)
+    $e.Graphics.TextRenderingHint = 'AntiAliasGridFit'
+    $e.Graphics.DrawString([string]$pList.Items[$e.Index], $text, $inkBrush, $area, $oneLine)
   })
-  $pEmpty = New-Object System.Windows.Forms.Label
-  $pEmpty.Text = 'There are no folders in this one.'; $pEmpty.ForeColor = $muted; $pEmpty.BackColor = $listBack
+  $pEmpty = Words 'There are no folders in this one.' $text $muted
+  $pEmpty.BackColor = $listBack
   $pEmpty.SetBounds(12, 10, $pcard - 30, 22); $pEmpty.Visible = $false
   $pList.Controls.Add($pEmpty)
   $pFrame.Controls.Add($pList)
@@ -242,15 +274,13 @@ if ($kind -eq 'ask') {
   $pNew.Add_HandleCreated({ [void][RtPopup.Win]::SendMessage($this.Handle, 0x1501, [IntPtr]1, 'Name of a new folder') })
   $pMake.Location = New-Object System.Drawing.Point((16 + $pcard - $pMake.Width), $py)
   $py += 40
-  $pNote = New-Object System.Windows.Forms.Label
-  $pNote.ForeColor = $warn; $pNote.SetBounds(16, $py, $pcard, 36)
+  $pNote = Words '' $small $warn
+  $pNote.SetBounds(16, $py, $pcard, 36)
   $py += 38
   $pBox.Controls.AddRange(@($pFrame, $pNew, $pMake, $pNote))
   $pBox.SetBounds($pad, 70, $pin, $py)
   Round $pBox 12
-  $pLine = New-Object System.Windows.Forms.Label
-  $pLine.Text = 'The tracker makes a folder of its own named RumbleTracker in the folder you pick.'; $pLine.ForeColor = $muted
-  $pLine.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 9) # (the page's small text, 12 pixels)
+  $pLine = Words 'The tracker makes a folder of its own named RumbleTracker in the folder you pick.' $small $muted
   $pLine.SetBounds($pad, $pBox.Bottom + 10, $pin, 34)
   $pBottom = $pLine.Bottom + 12
   $pUse = Button 'Use this folder' $true
@@ -296,7 +326,7 @@ if ($kind -eq 'ask') {
     # (a path too long for its line loses folders from its start, so the open one's name stays in view)
     $shown = if ($full) { $full } else { 'This PC' }
     $parts = $shown.Split('\')
-    while ($parts.Length -gt 2 -and [System.Windows.Forms.TextRenderer]::MeasureText($shown, $bold).Width -gt $pWhere.Width) {
+    while ($parts.Length -gt 2 -and (Room $shown $bold).Width -gt $pWhere.Width) {
       $parts = @($parts[0]) + @($parts[2..($parts.Length - 1)])
       $shown = $parts[0] + '\...\' + ($parts[1..($parts.Length - 1)] -join '\')
     }
@@ -358,9 +388,8 @@ if ($kind -eq 'ask') {
   $box.Controls.AddRange(@($t, $browse))
   $y += 44
   if ($env:RT_PROBLEM) {
-    $e = New-Object System.Windows.Forms.Label
-    $e.Text = $env:RT_PROBLEM; $e.ForeColor = $warn
-    $e.SetBounds(16, $y, $inner - 32, 38)
+    $e = Words $env:RT_PROBLEM $text $warn
+    $e.SetBounds(16, $y, $inner - 32, 40)
     $box.Controls.Add($e)
     $y += 42
   }
