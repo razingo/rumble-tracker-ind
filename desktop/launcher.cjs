@@ -13,8 +13,6 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const http = require('node:http');
-const net = require('node:net');
 const { execFile, execFileSync, spawn } = require('node:child_process');
 const { createRequire } = require('node:module');
 const { setTimeout: sleep } = require('node:timers/promises');
@@ -29,6 +27,8 @@ const {
 } = require('./launcher/folder.cjs');
 // The program's own files, unpacked from this exe and replaced by an update:
 const update = require('./launcher/update.cjs');
+// One tracker at a time: the ports, and the lock of a start that is under way:
+const start = require('./launcher/start.cjs');
 
 const TITLE = 'Rumble Collection Tracker';
 // First free port from 8765 to 8784; PORT forces one port, RUMBLE_FIRST_PORT moves the range (for testing).
@@ -276,44 +276,10 @@ function startWindowHost(onQuit, show = !NO_WINDOW) {
 // This tracker's repository, as its server names it.
 const OWN_REPO = process.env.RUMBLE_ISSUES_REPO || 'razingo/rumble-tracker-ind';
 
-/** Port state: 'tracker' (this tracker already runs), 'free' or 'other'. */
-function probe(port = PORT) {
-  return new Promise((resolve) => {
-    const req = http.get({ host: '127.0.0.1', port, path: '/api/report', headers: { host: `localhost:${port}` }, timeout: 3000 }, (res) => {
-      let body = '';
-      res.setEncoding('utf8');
-      res.on('data', (c) => { if (body.length < 65536) body += c; });
-      res.on('end', () => {
-        try {
-          const { repo } = JSON.parse(body);
-          resolve(repo === OWN_REPO ? 'tracker' : 'other');
-        } catch {
-          resolve('other');
-        }
-      });
-    });
-    req.on('timeout', () => req.destroy(new Error('timeout')));
-    req.on('error', (e) => resolve(e.code === 'ECONNREFUSED' ? 'free' : 'other'));
-  });
-}
-
-/** Whether the port can be bound (Windows may reserve ranges, e.g. for Hyper-V). */
-function canListen(port) {
-  return new Promise((resolve) => {
-    const s = net.createServer();
-    s.once('error', () => resolve(false));
-    s.listen(port, '127.0.0.1', () => s.close(() => resolve(true)));
-  });
-}
-
+/** What is at a port: 'tracker' (this tracker already runs there), 'free' or 'other'. */
+const probe = (port = PORT) => start.probe(port, OWN_REPO);
 /** A running tracker's port, else the first usable port: { running, port }. */
-async function findPort() {
-  const states = await Promise.all(PORTS.map((p) => probe(p)));
-  const running = PORTS.find((p, i) => states[i] === 'tracker');
-  if (running) return { running: true, port: running };
-  for (const [i, p] of PORTS.entries()) if (states[i] === 'free' && await canListen(p)) return { running: false, port: p };
-  return { running: false, port: null };
-}
+const findPort = () => start.findPort(PORTS, OWN_REPO);
 
 // Where the tracker keeps its files: asked on the first start, moved when the answer changes
 
@@ -389,76 +355,14 @@ function popup(kind, head, text, more = {}) {
   });
 }
 
-// One start at a time: a second one, begun while the first still asks where the files go or moves them, would ask and
-// move too. The first leaves its process id in a file until its server answers; a file left by a start that ended
-// otherwise names a process that is gone, or one that is not the tracker.
-const START_LOCK = path.join(LAUNCHER_TEMP, 'starting.lock');
-let startingPid = 0; // the start that is under way, when it is not this one
-// An empty file a second one leaves for the start that is under way, which has no server to ask yet: once it runs, it
-// shows its window, also when it was started in the background.
-const SHOW_REQUEST = path.join(LAUNCHER_TEMP, 'show');
-const SHOW_REQUEST_LATE = 3000; // ms after the start, when it is looked for once more
-function askStartToShow() {
-  try {
-    fs.writeFileSync(SHOW_REQUEST, '');
-  } catch {
-    // nowhere to leave it
-  }
-}
-/** Whether the window was asked for that way; the request is taken. */
-function showAsked() {
-  try {
-    fs.rmSync(SHOW_REQUEST);
-    return true;
-  } catch {
-    return false;
-  }
-}
-function trackerRuns(pid) {
-  try {
-    process.kill(pid, 0);
-  } catch {
-    return false;
-  }
-  try {
-    const out = execFileSync(path.join(SYSTEM32, 'tasklist.exe'),
-      ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], { windowsHide: true, encoding: 'utf8', timeout: 10000 });
-    return out.toLowerCase().includes(path.basename(process.execPath).toLowerCase());
-  } catch {
-    return true; // not told: taken as the tracker
-  }
-}
-function dropStartLock() {
-  try {
-    if (Number(fs.readFileSync(START_LOCK, 'utf8')) === process.pid) fs.rmSync(START_LOCK);
-  } catch {
-    // not there
-  }
-}
-/** Whether this start may go on: false when another one is under way. */
+// One start at a time (launcher/start.cjs): the lock is kept beside the pop-ups' files.
+const startLock = start.startLock({ dir: LAUNCHER_TEMP,
+  isTracker: (pid) => start.trackerRuns(pid, path.join(SYSTEM32, 'tasklist.exe')) });
+const SHOW_REQUEST_LATE = 3000; // ms after the start, when a request to show the window is looked for once more
+/** Whether this start may go on: false when another one is under way. The lock goes when this start ends. */
 function takeStartLock() {
-  for (let i = 0; i < 2; i++) {
-    try {
-      fs.mkdirSync(LAUNCHER_TEMP, { recursive: true });
-      fs.writeFileSync(START_LOCK, String(process.pid), { flag: 'wx' });
-      process.on('exit', dropStartLock);
-      showAsked(); // (one left for a start that ended is not for this one)
-      return true;
-    } catch (e) {
-      if (e.code !== 'EEXIST') return true; // nowhere to leave it: this start goes on without
-      let pid = 0;
-      try {
-        pid = Number(fs.readFileSync(START_LOCK, 'utf8'));
-      } catch {
-        // gone again
-      }
-      if (pid && pid !== process.pid && trackerRuns(pid)) {
-        startingPid = pid;
-        return false;
-      }
-      fs.rmSync(START_LOCK, { force: true });
-    }
-  }
+  if (!startLock.take()) return false;
+  process.on('exit', startLock.drop);
   return true;
 }
 /**
@@ -471,7 +375,7 @@ foreach ($p in $own) { if ($shell.AppActivate([int]$p.ProcessId)) { break } }`;
 function showStartQuestion() {
   try {
     execFileSync(POWERSHELL, psArgs(SHOW_START_QUESTION),
-      { windowsHide: true, timeout: 15000, stdio: 'ignore', env: { ...process.env, RT_STARTING: String(startingPid) } });
+      { windowsHide: true, timeout: 15000, stdio: 'ignore', env: { ...process.env, RT_STARTING: String(startLock.other) } });
   } catch {
     // it stays where it is
   }
@@ -679,23 +583,8 @@ async function handOver() {
   process.exit(0);
 }
 
-/** POST /api/show-window to the running tracker. */
-function askToShow() {
-  return new Promise((resolve) => {
-    const req = http.request({ host: '127.0.0.1', port: PORT, path: '/api/show-window', method: 'POST', timeout: 5000,
-      headers: { host: `localhost:${PORT}`, 'content-type': 'application/json' } }, (res) => {
-      res.resume();
-      if (res.statusCode !== 200) console.log(`The running tracker didn't show its window (HTTP ${res.statusCode})`);
-      res.on('end', resolve);
-    });
-    req.on('timeout', () => req.destroy(new Error('timeout')));
-    req.on('error', (e) => {
-      console.log(`The running tracker didn't answer: ${e.message}`);
-      resolve();
-    });
-    req.end('{}');
-  });
-}
+/** Asks the running tracker for its window (POST /api/show-window). */
+const askToShow = () => start.askRunningToShow(PORT);
 
 /** Unpacks the app this exe carries (once per version) and returns its folder. */
 const unpack = () => update.unpack(Buffer.from(sea.getAsset('app.bin')), path.join(HOME, 'app'));
@@ -831,7 +720,7 @@ async function main() {
     early = [];
     oldLog = null;
     LOG = null;
-    if (!NO_WINDOW) askStartToShow();
+    if (!NO_WINDOW) startLock.askToShow();
     showStartQuestion();
     return;
   }
@@ -847,11 +736,11 @@ async function main() {
   console.log(`${TITLE} ${app.index.version}, unpacked in ${app.dir}`);
   handOverOnPortRace();
   if (!await startServer(app)) return;
-  dropStartLock();
+  startLock.drop();
   // after the server, not alongside it: starting both at once slows each of them down
-  startWindowHost(quitFromTray, !NO_WINDOW || showAsked());
+  startWindowHost(quitFromTray, !NO_WINDOW || startLock.showAsked());
   // (a second start that saw the lock just before it went may leave its request a moment later)
-  setTimeout(() => { if (showAsked()) showWindow(); }, SHOW_REQUEST_LATE);
+  setTimeout(() => { if (startLock.showAsked()) showWindow(); }, SHOW_REQUEST_LATE);
   if (args.has('--restored')) showRestored();
   update.removeLeftovers(process.execPath); // (the previous exe, kept since an update, and a rolled-back one)
   // not needed right away, so it doesn't slow down the window opening
