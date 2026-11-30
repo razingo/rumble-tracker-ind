@@ -3,6 +3,15 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.6.29
+
+- Fixed: a folder with letters outside English in its name (ł, ä and the like), picked at the first start, is now
+  used as it is named. Before, the tracker could read the name back wrong.
+- The folder picker of the first start now works like the one in Settings: a number in a name counts as a number
+  ("games 2" comes before "games 10"), and it says why a folder can't be opened or made.
+- Groundwork inside the tracker: its colors, fonts and text sizes, and the rules of its folder pickers, are each
+  written in one place that the page, the pop-ups and the window all use. Nothing looks different.
+
 ## 0.6.28
 
 - Groundwork inside the tracker: finding its folder at a start (the first question of where the files go, a folder
