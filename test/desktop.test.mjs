@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, execFile } from 'node:child_process';
-import { readFileSync, existsSync, mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, existsSync, mkdtempSync, rmSync, mkdirSync, writeFileSync, realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -174,7 +174,8 @@ test('the log\'s lines carry no Windows user name', () => {
 
 test('the launcher\'s pop-ups build, the question of the folder with the tracker\'s own folder picker', {
   skip: !windows && 'Windows only', timeout: 60000 }, async () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'rt-popup-'));
+  // (by its full name: where the temporary folder is given in Windows' short form, the pop-up names the long one)
+  const dir = realpathSync.native(mkdtempSync(path.join(os.tmpdir(), 'rt-popup-')));
   try {
     for (const name of ['Games', 'Apps', '$RECYCLE.BIN']) mkdirSync(path.join(dir, name));
     writeFileSync(path.join(dir, 'notes.txt'), 'x');
