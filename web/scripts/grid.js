@@ -3,6 +3,7 @@
 // tracker has seen (grid_history.json).
 import { currencyChip } from './collection.js';
 import { $, imageUrl, getJson, RULES, MINIS, BY_SLUG, state, onTablesReload, ui } from './core.js';
+import { cooldownLimits as limitsOf, specialSlugs as specialsOf, gridCooldowns as cooldownsOf } from './lib/planning.js';
 import { SECOND, HOUR, DAY } from './lib/constants.js';
 import { esc, fmt, plural, dateTime, dayWithYear, weekdayTime, span } from './lib/format.js';
 import { redraw } from './redraw.js';
@@ -17,41 +18,10 @@ export async function loadStore() {
 
 const isLeaderSlug = (slug) => BY_SLUG.get(slug)?.category === 'Leader';
 
-/** How many other minis must be offered before one comes back, by kind. */
-function cooldownLimits() {
-  const rules = STORE.rules?.recentlySeen || {};
-  return { mini: rules.m_mini || 12, leader: rules.m_leader || 16, special: rules.m_superSpecialAwesomeMini || 20 };
-}
-
-/** The special leaders' slugs, as far as the grids seen so far name them. */
-function specialSlugs() {
-  const items = (state.gridHistory || []).flatMap((g) => g.items);
-  return new Set((STORE.rules?.specialMinis || []).map((id) => items.find((x) => x.mini === id)?.slug).filter(Boolean));
-}
-
-/** The minis on cooldown, by slug: { place, limit, lastSeen, leader }. */
-function gridCooldowns() {
-  const limits = cooldownLimits();
-  const special = specialSlugs();
-  // Newest grid first. Minis in one grid count as offered together; a mini's place is the number of other minis of its
-  // kind offered in newer grids.
-  const out = new Map();
-  const seen = new Set();
-  const counters = { mini: 0, leader: 0 };
-  for (const g of [...(state.gridHistory || [])].reverse()) {
-    const fresh = g.items.filter((x) => x.slug && !seen.has(x.slug));
-    for (const x of fresh) {
-      seen.add(x.slug);
-      const leader = isLeaderSlug(x.slug);
-      const kind = leader ? 'leader' : 'mini';
-      const limit = special.has(x.slug) ? limits.special : leader ? limits.leader : limits.mini;
-      const place = counters[kind];
-      if (place < limit) out.set(x.slug, { place, limit, lastSeen: g.seen, leader });
-    }
-    for (const x of fresh) counters[isLeaderSlug(x.slug) ? 'leader' : 'mini']++;
-  }
-  return out;
-}
+// Which minis are held back, and for how long, is worked out in lib/planning.js from the grids seen so far.
+const cooldownLimits = () => limitsOf(STORE);
+const specialSlugs = () => specialsOf(state.gridHistory, STORE);
+const gridCooldowns = () => cooldownsOf(state.gridHistory, STORE, isLeaderSlug);
 
 function gridSlot(s) {
   if (s.bought) return '<div class="grid-slot bought"><span>Bought</span></div>';

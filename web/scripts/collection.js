@@ -3,6 +3,7 @@
 import { $, store, RULES, MINIS, TAG_ICONS, FAMILIES, state } from './core.js';
 import { iconImage } from './drawer.js';
 import { esc, fmt, ago } from './lib/format.js';
+import { closestToLevel, closestToRarity } from './lib/planning.js';
 import { redraw } from './redraw.js';
 import { traitPicker, bindTraitPicker } from './trait-picker.js';
 import { rarityName, rarityColor, miniOf, unitName, balance, currencyName, coreName, nextUpgrade,
@@ -145,20 +146,11 @@ export function renderPlanner() {
   const pool = state.units.filter((u) => !u.synthetic && passes(miniOf(u), 'traits'));
   const narrowed = view.filters.types.length + shownFamilies().length > 0;
 
-  const byXp = pool
-    .filter((u) => u.xpLevel < RULES.maxXpLevel && u.xpNeeded > 0)
-    .map((u) => ({ u, pct: u.xp / u.xpNeeded, togo: u.xpNeeded - u.xp }))
-    .sort((a, b) => b.pct - a.pct || a.togo - b.togo)
-    .slice(0, PLAN_SIZE);
+  // (lib/planning.js)
+  const byXp = closestToLevel(pool, RULES.maxXpLevel, PLAN_SIZE);
   // One row per list until "Show more" opens up to PLAN_SIZE.
   const expanded = !!view.planExpanded;
-
-  const byStars = pool
-    .map((u) => ({ u, up: nextUpgrade(u) }))
-    .filter(({ up }) => up)
-    .map(({ u, up }) => ({ u, up, pct: Math.min(1, u.stars / up.stars), togo: Math.max(0, up.stars - u.stars) }))
-    .sort((a, b) => b.pct - a.pct || a.togo - b.togo || a.up.arcEnergy - b.up.arcEnergy)
-    .slice(0, PLAN_SIZE);
+  const byStars = closestToRarity(pool, nextUpgrade, PLAN_SIZE);
 
   const moreAvailable = byXp.length > 1 || byStars.length > 1;
   const shownXp = expanded ? byXp : byXp.slice(0, 1);
