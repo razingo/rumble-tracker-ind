@@ -3,6 +3,12 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.6.21
+
+- Groundwork inside the tracker: what the launcher does with the program's own files (unpacking them at a version's
+  first start, replacing the exe on an update, and putting the previous version back when a new one can't start) is
+  a part of its own, with tests. Nothing changes on screen.
+
 ## 0.6.20
 
 - New: the first start's question of where the tracker keeps its files has the tracker's own folder picker behind
