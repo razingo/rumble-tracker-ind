@@ -1,5 +1,6 @@
-// The page's entry module. It loads the game tables, polls the server's state, switches tabs and draws the header.
-// Each tab is its own module, and core.js holds what they share.
+// The page as a whole: it binds the tabs, switches between them and draws the header and what every tab shares.
+// Each tab is its own module, core.js holds what they share, and data.js asks the tracker for its state and saves
+// what the player changed. Loading this file starts nothing: start.js calls boot().
 import { renderArmory, bindArmory } from './armory.js';
 import { renderArmy, bindArmy } from './army.js';
 import { bindBackupMenu } from './backup.js';
@@ -7,11 +8,12 @@ import { renderCalendar, bindCalendar } from './calendar.js';
 import { bindClosing } from './closing.js';
 import { renderCurrencies, renderSummary, renderNeeds, renderPlanner, renderFilters, renderGrid, renderEvents,
   bindCollection } from './collection.js';
-import { $, store, getJson, post, RULES, ALWAYS_OWNED, state, setTables, setState, resetTableCaches, ui } from './core.js';
+import { $, store, post, state, ui } from './core.js';
+import { refresh, save, keepRefreshing, loadTables, onState } from './data.js';
 import { confirmDialog, alertDialog } from './dialogs.js';
 import { panel, renderDrawer, bindDrawer } from './drawer.js';
 import { renderGridTab, bindGridTab } from './grid.js';
-import { SECOND, MINUTE, SCAN_MS } from './lib/constants.js';
+import { SECOND } from './lib/constants.js';
 import { esc, ago } from './lib/format.js';
 import { LIMITS } from './lib/limits.js';
 import { renderProgress } from './progress.js';
@@ -34,27 +36,11 @@ async function quitTracker() {
   setTimeout(() => window.close(), 300);
 }
 
-async function loadTables() {
-  const [rules, minis] = await Promise.all([
-    getJson('/static/rules.json', 'the game rules'),
-    getJson('/static/minis.json', 'the list of minis'),
-  ]);
-  setTables(rules, minis);
-}
-
-/** After the game data was read again, loads the game tables again. The tabs reload theirs when next needed. */
-async function reloadTables() {
-  try {
-    await loadTables();
-    resetTableCaches();
-  } catch {
-    // Keep the old tables; tried again at the next change.
-  }
-}
-
-async function boot() {
+/** Starts the page: binds what is on it, shows the tab last open, and asks the tracker for its state from then on. */
+export async function boot() {
   bindClosing(); // first, so the window can close while the page loads
   bindRedraws(render);
+  onState(shown);
   await loadTables();
   $('#accountLabel').maxLength = LIMITS.accountName;
   bindHeader();
@@ -86,97 +72,34 @@ async function boot() {
     const tab = location.hash.slice(1);
     if (tab !== ui.tab && document.querySelector(`[data-tab="${CSS.escape(tab)}"]`)) setTab(tab);
   });
-  await poll();
-  schedulePoll();
+  await refresh();
+  keepRefreshing();
   // In view: the tracker looks for a newer version now (it may have sat in the tray since its last daily look).
-  const lookForUpdate = () => post('/api/update/check', {}).then(poll, () => {});
+  const lookForUpdate = () => post('/api/update/check', {}).then(() => refresh(), () => {});
   lookForUpdate();
-  // Back in view, so refresh at once instead of waiting for the slow poll.
+  // Back in view, so refresh at once instead of waiting for the slow pace.
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
-    poll();
-    schedulePoll();
+    refresh();
+    keepRefreshing();
     lookForUpdate();
   });
   setInterval(renderStatus, SECOND);
 }
 
-// The page asks for the state every 5 seconds, every 60 seconds while its window is minimized or hidden, and every
-// second while an update downloads, so the progress bar moves. While the server reads the save (every SCAN_MS, while
-// the game runs and shortly after), it asks just after each read, so "last read" counts up from "just now".
-const POLL_MS = 5 * SECOND, POLL_HIDDEN_MS = MINUTE, POLL_UPDATE_MS = SECOND;
-const AFTER_READ_MS = 300; // the read itself takes up to about 0.1 s
-let pollTimer = null;
-function nextPollMs() {
-  if (state?.update?.state === 'downloading') return POLL_UPDATE_MS;
-  if (document.hidden) return POLL_HIDDEN_MS;
-  const wait = Date.parse(state?.lastScan || '') + SCAN_MS + AFTER_READ_MS - Date.now();
-  // when the reads stop (the game closed) or are late, the usual pace
-  return wait > 0 && wait <= SCAN_MS + AFTER_READ_MS ? wait : POLL_MS;
-}
-export function schedulePoll() {
-  clearTimeout(pollTimer);
-  pollTimer = setTimeout(async () => {
-    await poll();
-    schedulePoll();
-  }, nextPollMs());
-}
-
-// State that changes without a new revision (the server's liveState).
-const LIVE_FIELDS = ['lastScan', 'lastError', 'problems', 'gameRunning', 'update'];
-
-// An answer that comes in after a later request was made is left out: it was asked before the account was switched
-// or a backup restored, and would put the page back to what it showed then.
-let asked = 0;
-export async function poll() {
-  const mine = ++asked;
-  try {
-    const q = new URLSearchParams();
-    if (ui.account) q.set('account', ui.account);
-    // Given the revision the page has, the server answers an unchanged state with the live fields only.
-    if (state && !state.connError) {
-      q.set('rev', String(state.rev));
-      q.set('for', String(state.account));
-    }
-    const s = await getJson(`/api/state?${q}`, 'the tracker\'s state');
-    if (mine !== asked) return;
-    if (s.unchanged && state) {
-      for (const k of LIVE_FIELDS) state[k] = s[k];
-      state.connError = null;
-      renderUpdate();
-      renderStatus();
-      renderReportBadge();
-      return;
-    }
-    // After an update the tracker is a new version, so load its page.
-    if (state?.appVersion && s.appVersion && s.appVersion !== state.appVersion) {
-      location.reload();
-      return;
-    }
-    // The game data was read again, so reload the tables before drawing.
-    const dataVersion = s.dataStatus?.dataVersion || null;
-    if (state && dataVersion !== state.dataStatus?.dataVersion) await reloadTables();
-    for (const m of ALWAYS_OWNED) {
-      if (s.account && !s.units.some((u) => u.slug === m.slug)) {
-        s.units.push({ id: `always-${m.slug}`, slug: m.slug, synthetic: true, level: 0, xp: 0, xpNeeded: 0,
-          xpLevel: RULES.maxXpLevel, bonus: 0, talents: 0, rarity: 0, stars: 0, talentPicks: [] });
-      }
-    }
-    const changed = !state || s.rev !== state.rev || s.account !== state.account;
-    setState(s);
-    ui.account = s.account;
-    state.connError = null;
-    $('#quitButton').hidden = !s.standalone;
-    if (s.appVersion) {
-      $('#appVersion').textContent = `v${s.appVersion}`;
+/** What a refresh of the state brought (data.js): the parts of the page that show it are drawn again. */
+function shown(what, { changed } = {}) {
+  // After an update the tracker is a new version, so load its page.
+  if (what === 'version') return location.reload();
+  if (what === 'new') {
+    $('#quitButton').hidden = !state.standalone;
+    if (state.appVersion) {
+      $('#appVersion').textContent = `v${state.appVersion}`;
       $('#appVersion').hidden = false;
     }
     if (changed) requestRedraw();
-    renderUpdate();
-  } catch (e) {
-    if (mine !== asked) return;
-    if (state) state.connError = e.message;
   }
+  if (what !== 'error') renderUpdate();
   renderStatus();
   renderReportBadge();
 }
@@ -238,19 +161,16 @@ function bindHeader() {
   $('#account').addEventListener('change', (e) => {
     ui.account = e.target.value;
     store.set('account', ui.account);
-    setState(null);
-    poll();
+    refresh({ fresh: true });
   });
   $('#accountLabel').addEventListener('change', async (e) => {
     if (!state?.account) return;
     try {
-      await post('/api/name', { kind: 'account', id: state.account, value: e.target.value });
+      await save('/api/name', { kind: 'account', id: state.account, value: e.target.value });
     } catch (err) {
       alertDialog(err.message, { title: 'Not saved' });
+      renderAccounts(); // (the field goes back to the name that is kept)
     }
-    poll();
   });
   $('#quitButton').addEventListener('click', quitTracker);
 }
-
-boot().catch((e) => { $('#status').textContent = `The page could not start. ${e.message}`; });

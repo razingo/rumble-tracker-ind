@@ -1,7 +1,7 @@
 // The side panel for one mini: its stats and talents, which mini a new unit is, and a leader's army slots.
-import { poll } from './app.js';
 import { unitNameForm, keepUnitChoices } from './collection.js';
-import { $, post, RULES, BY_SLUG, TAG_ICONS, state } from './core.js';
+import { $, RULES, BY_SLUG, TAG_ICONS, state } from './core.js';
+import { save } from './data.js';
 import { alertDialog } from './dialogs.js';
 import { esc, fmt, plural } from './lib/format.js';
 import { redraw } from './redraw.js';
@@ -71,9 +71,7 @@ function armyEditor(u, m) {
 
 async function saveArmy(u, slots) {
   try {
-    await post('/api/army', { account: state.account, unitId: u.id, slots });
-    u.army = slots;
-    await poll();
+    await save('/api/army', { account: state.account, unitId: u.id, slots });
     if (panel.open) renderDrawer(); // (it may have been closed meanwhile)
   } catch (err) {
     alertDialog(err.message, { title: 'Not saved' });
@@ -215,8 +213,7 @@ function closeDrawer() {
 async function saveUnitName(id, select) {
   if (!select.value) return;
   try {
-    await post('/api/name', { kind: 'unit', id, value: select.value });
-    await poll();
+    await save('/api/name', { kind: 'unit', id, value: select.value });
   } catch (e) { alertDialog(e.message, { title: 'Not saved' }); }
 }
 
@@ -265,9 +262,7 @@ export function bindDrawer() {
       const u = unit();
       const picks = [...body.querySelectorAll('[data-drawer-talent]:checked')].map((x) => Number(x.dataset.drawerTalent));
       try {
-        await post('/api/talents', { account: state.account, unitId: u.id, picks });
-        u.talentPicks = picks;
-        await poll();
+        await save('/api/talents', { account: state.account, unitId: u.id, picks });
         if (panel.open) renderDrawer();
       } catch (err) { alertDialog(err.message, { title: 'Not saved' }); }
     }

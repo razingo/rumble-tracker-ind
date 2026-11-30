@@ -1,9 +1,9 @@
 // Army tab: the army builder, a leader and six minis, with the level each mini plays at in its slot.
-import { poll } from './app.js';
 import { encodeArmyCode, decodeArmyCode } from './army-code.js';
 import { pools, savePools, matchingSlots, renderPool, renderPoolGrid, updatePool, poolClick, poolFiltered } from './army-pools.js';
 import { toggleIn } from './collection.js';
 import { $, post, copyText, RULES, BY_SLUG, TAG_ICONS, FAMILY_PAIRS, state } from './core.js';
+import { save } from './data.js';
 import { confirmDialog, alertDialog } from './dialogs.js';
 import { iconImage, openDrawer } from './drawer.js';
 import { SECOND } from './lib/constants.js';
@@ -355,8 +355,7 @@ function talentPopup(i, u) {
 // Saving
 /** Saves one army: a new one, or over the saved army with its ID. */
 export async function persistArmy(army) {
-  await post('/api/armies/save', { account: state.account, army });
-  await poll();
+  await save('/api/armies/save', { account: state.account, army });
 }
 
 /** Replaces the draft, saves it and redraws the board. */
@@ -636,8 +635,7 @@ export async function deleteSavedArmy(army) {
   const ok = await confirmDialog(`"${army.name}" is removed from your saved armies.`,
     { title: 'Delete this army?', ok: 'Delete', danger: true });
   if (!ok) return false;
-  await post('/api/armies/delete', { account: state.account, id: army.id });
-  await poll();
+  await save('/api/armies/delete', { account: state.account, id: army.id });
   if (builder.draft?.id === army.id) {
     builder.draft = { ...builder.draft, id: null };
     saveDraftLocal();
