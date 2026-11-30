@@ -114,7 +114,7 @@ test('a user file that holds something else than the tracker keeps in it is move
 });
 
 test('what a file holds for one account that is something else is dropped, and the other accounts stay', async (t) => {
-  const army = { id: 'x', name: 'Rush', tags: [] };
+  const army = { id: 'x', name: 'Rush', leader: null, minis: [null, null, null, null, null, null], talents: {}, tags: [] };
   const { ctx, cleanup } = await testContext({ files: { 'armies.json': { a: 7, b: [army] }, 'grid_history.json': { a: [1] },
     'progress.json': { a: 'text', b: { days: [] } }, 'talents.json': { a: [1], b: { u: [0] } } } });
   t.after(cleanup); // (also when the test fails)
@@ -131,12 +131,13 @@ test('what a file holds for one account that is something else is dropped, and t
   assert.match(ctx.errorLog.list().find((e) => e.message.startsWith('armies.json')).message, /kept as armies\.json\.corrupt-/);
   // the same after a restore: repair() says which were changed
   ctx.user.plans.a = 7;
-  assert.deepEqual(ctx.user.repair(), ['plans']);
+  assert.deepEqual(ctx.user.repair(), { dropped: ['plans'], corrected: [] });
   assert.deepEqual(ctx.user.plans, {});
 });
 
 test('of a list, only the entries that are something else are dropped', async (t) => {
-  const army = (i) => ({ id: `x${i}`, name: `Army ${i}`, tags: [] });
+  const army = (i) => ({ id: `x${i}`, name: `Army ${i}`, leader: null, minis: [null, null, null, null, null, null], talents: {},
+    tags: [] });
   const grid = { seen: 't', refresh: 'r', items: [] };
   const { ctx, cleanup } = await testContext({ files: {
     'armies.json': { a: [army(1), null, army(2), 'text'] },

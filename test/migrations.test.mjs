@@ -10,6 +10,8 @@ import { testContext } from './helpers.mjs';
 
 const ACC = 'a'.repeat(32);
 const json = async (...parts) => JSON.parse(await readFile(path.join(...parts), 'utf8'));
+/** A saved army as the tracker keeps one, empty. */
+const army = (id, name) => ({ id, name, leader: null, minis: [null, null, null, null, null, null], talents: {}, tags: [] });
 // a made-up step to the version after the current one: every saved army gets a mark, once
 const NEXT = SCHEMA + 1;
 const steps = [{ to: NEXT, run(files) {
@@ -37,7 +39,7 @@ test('a data folder gets a note of its version, and a backup names it', async (t
 });
 
 test('data of an older version is brought up to date once, and kept as it was in a backup', async (t) => {
-  const { ctx, cleanup } = await testContext({ files: { 'armies.json': { [ACC]: [{ id: 'a1', name: 'One' }] } } });
+  const { ctx, cleanup } = await testContext({ files: { 'armies.json': { [ACC]: [army('a1', 'One')] } } });
   t.after(cleanup);
   const u = await loadUserData(ctx, { schema: NEXT, steps });
   await flushWrites();
@@ -47,9 +49,9 @@ test('data of an older version is brought up to date once, and kept as it was in
   assert.deepEqual(await readdir(ctx.paths.BACKUPS), [`rumble-tracker-backup-before-data-v${NEXT}.json`]);
   const before = await json(ctx.paths.BACKUPS, `rumble-tracker-backup-before-data-v${NEXT}.json`);
   assert.equal(before.schema, SCHEMA);
-  assert.deepEqual(before.data.armies, { [ACC]: [{ id: 'a1', name: 'One' }] });
+  assert.deepEqual(before.data.armies, { [ACC]: [army('a1', 'One')] });
   // the next start finds the note and leaves the data alone
-  await writeFile(path.join(ctx.paths.DATA, 'armies.json'), JSON.stringify({ [ACC]: [{ id: 'a2', name: 'Two' }] }));
+  await writeFile(path.join(ctx.paths.DATA, 'armies.json'), JSON.stringify({ [ACC]: [army('a2', 'Two')] }));
   assert.equal((await loadUserData(ctx, { schema: NEXT, steps })).armies[ACC][0].marked, undefined);
 });
 
@@ -67,7 +69,7 @@ test('a backup of an older version is brought up to date when it is restored', a
   const { ctx, cleanup } = await testContext();
   t.after(cleanup);
   const u = await loadUserData(ctx, { schema: NEXT, steps });
-  const old = buildBackup({ armies: { [ACC]: [{ id: 'a1', name: 'One' }] } }, new Date(), SCHEMA);
+  const old = buildBackup({ armies: { [ACC]: [army('a1', 'One')] } }, new Date(), SCHEMA);
   assert.deepEqual((await u.restore(JSON.parse(JSON.stringify(old)))).restored, ['armies']);
   assert.equal(u.armies[ACC][0].marked, true);
   await flushWrites();
@@ -83,7 +85,7 @@ test('version 2: PvP readings and G.R.I.D.s without an ID get one, and those wit
   const { ctx, cleanup } = await testContext({ files: {
     'pvp_history.json': { [ACC]: [{ t: '1', season: 's' }, { id: 'kept', t: '2', season: 's' }] },
     'grid_history.json': { [ACC]: [{ seen: 't', refresh: 'r', items: [] }] },
-    'armies.json': { [ACC]: [{ id: 'a1', name: 'One' }] } } });
+    'armies.json': { [ACC]: [army('a1', 'One')] } } });
   t.after(cleanup);
   await flushWrites();
   const [first, second] = (await json(ctx.paths.DATA, 'pvp_history.json'))[ACC];

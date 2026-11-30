@@ -1,0 +1,153 @@
+// What the player's own entries may hold: a saved army, the army being edited, talents, army slots, a reward goal and
+// the names. One place for it, so that an entry is held to the same rules whichever way it comes in: saved from the
+// page (http/handlers.mjs), restored from a backup, or read from a file at start (userdata.mjs).
+//
+// Each rule takes what is there and returns it as the tracker keeps it: text cut to its length, a list made the size
+// it has to be, what is not allowed left out. Nothing here asks the game data, with one exception: a save from the
+// page names only minis the game data knows (cleanArmy with `slugs`). A restore and a load keep a mini they don't
+// know, as a backup can be newer than the game data on this PC and the mini would be lost for good.
+import { isRecord } from './store.mjs';
+import { LIMITS, cleanTags } from '../web/scripts/lib/limits.js';
+import { newId } from '../web/scripts/lib/ids.js';
+
+/** An account's or a unit's ID, as the save gives them. */
+export const isId = (s) => typeof s === 'string' && /^[0-9a-f]{32}$/.test(s);
+// every mini has three talents, numbered 0 to 2
+export const isTalent = (v) => Number.isInteger(v) && v >= 0 && v < 3;
+/** What can be the key of a mini (minis.json), known here or not: small letters, digits and hyphens. */
+export const isSlug = (s) => typeof s === 'string' && /^[a-z0-9][a-z0-9-]{0,59}$/.test(s);
+
+const ARMY_MINIS = 6; // beside the leader
+const SLOT_TYPE = 40; // characters in an army slot's type
+const MAX_SLOTS = 20, MAX_TIER = 20; // more than any game data has; what the game data says is asked at a save
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * A saved army: an ID, a name, a leader and six minis (each a mini or null), a talent for some of them, a
+ * description and tags, each within its limit. `slugs` is the set of minis the game data knows, and only those are
+ * kept; without it any mini's key is.
+ */
+export function cleanArmy(a, slugs = null, { keepEmptyId = false } = {}) {
+  const okSlug = slugs ? (s) => typeof s === 'string' && slugs.has(s) : isSlug;
+  const minis = Array.isArray(a?.minis) ? a.minis : []; // (a text is no list of minis, though it has places too)
+  return {
+    id: String(a?.id || '').slice(0, 40) || (keepEmptyId ? null : newId()),
+    name: String(a?.name || 'Army').trim().slice(0, LIMITS.armyName) || 'Army',
+    leader: okSlug(a?.leader) ? a.leader : null,
+    minis: Array.from({ length: ARMY_MINIS }, (_, i) => (okSlug(minis[i]) ? minis[i] : null)),
+    talents: Object.fromEntries(Object.entries(isRecord(a?.talents) ? a.talents : {}).filter(([k, v]) => okSlug(k) && isTalent(v))),
+    description: String(a?.description || '').slice(0, LIMITS.description),
+    tags: cleanTags(a?.tags),
+  };
+}
+
+/** The army being edited: a saved army that may have no ID yet, and when it was last changed. */
+export function cleanDraft(d, slugs = null) {
+  return { ...cleanArmy(d, slugs, { keepEmptyId: true }), ...(typeof d?.updated === 'string' ? { updated: d.updated } : {}) };
+}
+
+/** The talents picked for a unit: each once, in order. */
+export const cleanPicks = (picks) => [...new Set((Array.isArray(picks) ? picks : []).filter(isTalent))].sort();
+
+/** A leader's army slots as they can be kept: a type, a tier, and whether it is a Boost slot. */
+export function cleanSlots(slots) {
+  return (Array.isArray(slots) ? slots : []).slice(0, MAX_SLOTS).map((s) => ({
+    type: String(s?.type || '').slice(0, SLOT_TYPE),
+    tier: Math.max(0, Math.min(MAX_TIER, Number.isInteger(s?.tier) ? s.tier : 0)),
+    ...(s?.boost === true ? { boost: true } : {}),
+  }));
+}
+
+/** A reward goal: what it costs, what it is called and when it was set. Null when it is none. */
+export function cleanPlan(plan) {
+  if (!isRecord(plan) || !Number.isInteger(plan.cost) || plan.cost <= 0) return null;
+  return { cost: plan.cost, label: String(plan.label || 'your picks').slice(0, LIMITS.goalLabel),
+    ...(typeof plan.set === 'string' ? { set: plan.set } : {}) };
+}
+
+/** The name the player gave an account ('' when it is none). */
+export const cleanAccountName = (name) => (typeof name === 'string' ? name.trim().slice(0, LIMITS.accountName) : '');
+
+// An entry is right when each part of it that a rule knows is what the rule would keep. A part it may leave out (a
+// description, tags, a leader) is no fault. What it holds beyond what the rules know is none either, and stays when
+// the entry is put right: a newer tracker only adds to the files, and an older one leaves that as it is.
+const right = (entry, cleaned, needed) => isRecord(entry) && needed.every((k) => k in entry)
+  && Object.keys(cleaned).every((k) => !(k in entry) || same(entry[k], cleaned[k]));
+const rightArmy = (a, cleaned) => right(a, cleaned, ['id', 'name', 'minis', 'talents']);
+const putRight = (entry, cleaned) => ({ ...(isRecord(entry) ? entry : {}), ...cleaned });
+
+/**
+ * Puts right what the player's files hold that is not as the rules above keep it: an entry is replaced by what its
+ * rule keeps of it, and one nothing can be kept of is left out. `files` is { armies, drafts, talents, army, plans,
+ * names } (each may be missing), by account where they are kept so. What is right is left exactly as it is.
+ * Returns [[property, account (null for the names), the number of entries put right or left out]].
+ */
+export function correctFiles(files) {
+  const corrected = [];
+  const note = (prop, account, count) => { if (count) corrected.push([prop, account, count]); };
+  /** Goes through an account's entries with `fix(entry)`, which returns the entry to keep, or undefined for none. */
+  const each = (prop, fix) => {
+    for (const [account, part] of Object.entries(files[prop] || {})) {
+      if (!isRecord(part)) continue; // (a part that is something else is dropBadParts' in userdata.mjs)
+      let count = 0;
+      for (const [key, entry] of Object.entries(part)) {
+        const kept = fix(entry);
+        if (kept === entry) continue;
+        count++;
+        if (kept === undefined) delete part[key];
+        else part[key] = kept;
+      }
+      note(prop, account, count);
+    }
+  };
+
+  for (const [account, list] of Object.entries(files.armies || {})) {
+    if (!Array.isArray(list)) continue;
+    let count = 0;
+    list.forEach((a, i) => {
+      const cleaned = cleanArmy(a);
+      if (rightArmy(a, cleaned)) return;
+      list[i] = putRight(a, cleaned);
+      count++;
+    });
+    note('armies', account, count);
+  }
+  for (const [account, d] of Object.entries(files.drafts || {})) {
+    const cleaned = cleanDraft(d);
+    if (right(d, cleaned, ['minis', 'talents'])) continue;
+    files.drafts[account] = putRight(d, cleaned);
+    note('drafts', account, 1);
+  }
+  each('talents', (picks) => {
+    if (!Array.isArray(picks)) return undefined;
+    const cleaned = cleanPicks(picks);
+    return same(picks, cleaned) ? picks : cleaned;
+  });
+  each('army', (slots) => {
+    if (!Array.isArray(slots)) return undefined;
+    const cleaned = cleanSlots(slots);
+    return same(slots, cleaned) ? slots : cleaned;
+  });
+  each('plans', (plan) => {
+    const cleaned = cleanPlan(plan);
+    if (!cleaned) return undefined;
+    return right(plan, cleaned, ['cost', 'label']) ? plan : putRight(plan, cleaned);
+  });
+  if (files.names) {
+    let count = 0;
+    for (const [id, name] of Object.entries(files.names.accounts || {})) {
+      const cleaned = cleanAccountName(name);
+      if (cleaned === name) continue;
+      count++;
+      if (cleaned) files.names.accounts[id] = cleaned;
+      else delete files.names.accounts[id];
+    }
+    for (const [id, slug] of Object.entries(files.names.units || {})) {
+      if (isSlug(slug)) continue;
+      count++;
+      delete files.names.units[id];
+    }
+    note('names', null, count);
+  }
+  return corrected;
+}

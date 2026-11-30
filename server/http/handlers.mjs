@@ -1,30 +1,14 @@
 // API handlers that change the user's data. Each takes the parsed JSON body and returns [status, body]; error
-// messages are shown to the player as they are.
+// messages are shown to the player as they are. What an entry may hold is in rules.mjs, which a restore and a load
+// are held to as well; here it is asked with the game data, so a save names only minis the game data knows.
+import { cleanArmy, cleanPicks, isId } from '../rules.mjs';
 import { unitSlug } from '../userdata.mjs';
-import { LIMITS, cleanTags } from '../../web/scripts/lib/limits.js';
+import { LIMITS } from '../../web/scripts/lib/limits.js';
 import { APP_NAME } from '../../web/scripts/lib/constants.js';
 import { newId } from '../../web/scripts/lib/ids.js';
 
-const isId = (s) => typeof s === 'string' && /^[0-9a-f]{32}$/.test(s);
-// every mini has three talents, numbered 0 to 2
-const isTalent = (v) => Number.isInteger(v) && v >= 0 && v < 3;
-
 // The page only sends these for accounts and units it shows, so they mean the page is out of date.
 const STALE = [400, { error: 'The tracker could not save this. Reload the page and try again.' }];
-
-/** A saved army with only known minis, valid talents and bounded text. */
-export function cleanArmy(a, slugs, { keepEmptyId = false } = {}) {
-  const okSlug = (s) => typeof s === 'string' && slugs.has(s);
-  return {
-    id: String(a?.id || '').slice(0, 40) || (keepEmptyId ? null : newId()),
-    name: String(a?.name || 'Army').trim().slice(0, LIMITS.armyName) || 'Army',
-    leader: okSlug(a?.leader) ? a.leader : null,
-    minis: Array.from({ length: 6 }, (_, i) => (okSlug(a?.minis?.[i]) ? a.minis[i] : null)),
-    talents: Object.fromEntries(Object.entries(a?.talents || {}).filter(([k, v]) => okSlug(k) && isTalent(v))),
-    description: String(a?.description || '').slice(0, LIMITS.description),
-    tags: cleanTags(a?.tags),
-  };
-}
 
 // An exported armory: one account's saved armies, to keep or share, and to import into any account.
 const ARMORY_FORMAT = 'rumble-tracker-armory';
@@ -87,7 +71,7 @@ export function createHandlers(ctx) {
     /** Talents the user picked for a unit: { account, unitId, picks: [0..2] }. */
     async talents({ account, unitId, picks }) {
       if (!isId(account) || !isId(unitId) || !Array.isArray(picks)) return STALE;
-      const clean = [...new Set(picks.filter(isTalent))].sort();
+      const clean = cleanPicks(picks);
       return ok(u().setTalents(account, unitId, clean), { ok: true, picks: clean });
     },
 

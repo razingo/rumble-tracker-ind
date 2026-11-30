@@ -28,6 +28,8 @@ async function restoreBackup(what, restore) {
       r.leftOut?.length ? `Left out, as they did not hold what the tracker keeps: ${named(r.leftOut)}.` : '',
       r.incomplete?.length ? `Restored only in part, as some of what they held was not what the tracker keeps: ${
         named(r.incomplete)}. Report a problem lists what was left out.` : '',
+      r.corrected?.length ? `Put right where an entry was not as the tracker keeps it: ${named(r.corrected)}. Report a `
+        + 'problem says how many.' : '',
     ].filter(Boolean).map((n) => `\n\n${n}`).join('');
     if (!r.restored.length) alertDialog(`Nothing in this backup could be restored.${notes}`, { title: 'Not restored' });
     else alertDialog(`Restored ${named(r.restored)}.${notes}`, { title: 'Backup restored' });
