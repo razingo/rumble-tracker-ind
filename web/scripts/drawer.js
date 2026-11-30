@@ -4,7 +4,7 @@ import { unitNameForm, keepUnitChoices } from './collection.js';
 import { $, post, RULES, BY_SLUG, TAG_ICONS, state } from './core.js';
 import { alertDialog } from './dialogs.js';
 import { esc, fmt, plural } from './lib/format.js';
-import { focusKey, refocus } from './redraw.js';
+import { redraw } from './redraw.js';
 import { rarityName, rarityColor, miniOf, unitName, balance, currencyName, coreName, nextUpgrade, talentSlots,
   allTalentsOwned, effectivePicks, xpToMax, isLeader, fixedSlot, slotLocked, bottomSlotOptions, armyOf,
   leaderSlotBonus, totalLevel, armyTotals, familiesOf } from './units.js';
@@ -183,6 +183,7 @@ function drawerSections(u, m, level) {
   return parts.join('');
 }
 
+let closings = 0; // how often the panel was closed
 export function renderDrawer() {
   const drawer = $('#drawer');
   const body = $('.drawer-body', drawer);
@@ -190,13 +191,12 @@ export function renderDrawer() {
   if (panel.open.kind === 'unit' && !u) return closeDrawer();
   const m = u ? miniOf(u) : BY_SLUG.get(panel.open.slug);
   const level = panel.previewLevel ?? (u && !u.synthetic ? Math.max(1, Math.min(totalLevel(u), RULES.maxLevel)) : 1);
-  // Keep the scroll position and the focus when redrawing the same mini.
-  const key = JSON.stringify(panel.open), same = body.dataset.key === key;
-  const keepScroll = same ? body.scrollTop : 0, focused = same ? focusKey(body) : null;
-  keepUnitChoices(body, () => { body.innerHTML = drawerSections(u, m, level); });
-  body.dataset.key = key;
-  body.scrollTop = keepScroll;
-  refocus(body, focused);
+  // The same mini drawn again keeps the scroll position and the focus; another one starts from the top, and so does
+  // the same one after the panel was closed.
+  redraw(body, () => {
+    keepUnitChoices(body, () => { body.innerHTML = drawerSections(u, m, level); });
+    body.scrollTop = 0;
+  }, { name: `${closings} ${JSON.stringify(panel.open)}` });
   body.style.setProperty('--rarity-color', u ? rarityColor(u.rarity) : 'var(--line)');
   drawer.hidden = false;
 }
@@ -208,7 +208,7 @@ export function openDrawer(open) {
 }
 function closeDrawer() {
   panel.open = null;
-  delete $('.drawer-body').dataset.key;
+  closings++;
   $('#drawer').hidden = true;
 }
 
