@@ -3,9 +3,10 @@
 # without Windows' frame, a gold title, the text in a lighter card, a gold button. The title drags the window.
 # Environment: RT_KIND (ask, wait or message), RT_TITLE (the taskbar's name), RT_HEAD (the title), RT_TEXT, RT_FONT
 # and RT_FONT_TEXT (the files of the title's font and the text's; Segoe UI without them), for ask RT_FOLDER (the
-# folder filled in) and RT_PROBLEM (why the last answer would not do), and for message RT_BUTTONS (the buttons' labels with | between them, the main one first; OK
-# without it). RT_CHECK builds the pop-up without showing it and prints "built" (for the tests); with RT_SHOT, the
-# start of a file's path, it also saves what it looks like there as -<kind>.png, and for ask the folder picker's.
+# folder filled in) and RT_PROBLEM (why the last answer would not do), and for message RT_BUTTONS (the buttons'
+# labels with | between them, the main one first; OK without it). RT_CHECK builds the pop-up without showing it and
+# prints "built" (for the tests); with RT_SHOT, the start of a file's path, it also saves what it looks like there as
+# -<kind>.png, and for ask the folder picker's.
 # Prints what was pressed: "ok <folder>" for ask, "ok <the button's number, from 0>" for a message with RT_BUTTONS,
 # "ok" for a plain message, and "cancel" when it was closed another way. The launcher takes anything else as the
 # pop-up not having been shown.
