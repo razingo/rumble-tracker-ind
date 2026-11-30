@@ -70,6 +70,8 @@ const APP_FILES = [
   ['desktop/integration.ps1', []],
   ['desktop/uninstall.ps1', []],
   ['desktop/launcher/folder.cjs', []], // the launcher's part that the server uses too (server/storage.mjs)
+  ['desktop/look.cjs', []], // the look, which the server writes the page's style sheet from
+  ['desktop/picker.cjs', []], // the folder pickers' rules, which the server lists folders by
   ...WEBVIEW2_LIBS.map((lib) => [`desktop/webview2/${lib}`, []]),
 ];
 // The game-data builder (its working folder, tools/gamedata/work, and what Python leaves behind when the scripts are

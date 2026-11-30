@@ -6,17 +6,10 @@ import { execFile } from 'node:child_process';
 import { stat } from 'node:fs/promises';
 import { REG } from './system.mjs';
 import { SECOND } from '../../../web/scripts/lib/constants.js';
+// Which they are, and in what order (the pickers' rules)
+import picker from '../../../desktop/picker.cjs';
 
 const KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders';
-// The name Windows keeps each under, what it is called, and the folder it is in a user's folder unless moved.
-const PLACES = [
-  ['Desktop', 'Desktop', 'Desktop'],
-  ['Personal', 'Documents', 'Documents'],
-  ['{374DE290-123F-4565-9164-39C4925E467B}', 'Downloads', 'Downloads'],
-  ['My Pictures', 'Pictures', 'Pictures'],
-  ['My Music', 'Music', 'Music'],
-  ['My Video', 'Videos', 'Videos'],
-];
 
 /**
  * The places as [{ name, path }], from what `reg query` printed for the key (its values as lines of name, type and
@@ -30,7 +23,7 @@ export function parsePlaces(output, env, home) {
     if (type === 'REG_SZ' || type === 'REG_EXPAND_SZ') noted.set(name.toLowerCase(), value.join('    ').trim());
   }
   const names = new Map(Object.entries(env).map(([k, v]) => [k.toLowerCase(), v]));
-  return PLACES.map(([key, name, usual]) => {
+  return picker.PLACES.map(({ key, name, usual }) => {
     const filled = (noted.get(key.toLowerCase()) || '').replace(/%([^%]+)%/g, (all, n) => names.get(n.toLowerCase()) ?? all);
     const whole = filled && path.win32.isAbsolute(filled) && !filled.includes('%');
     return { name, path: path.win32.normalize(whole ? filled : path.win32.join(home, usual)) };

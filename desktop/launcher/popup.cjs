@@ -14,6 +14,7 @@ const PS_RUN_FILE = '. ([ScriptBlock]::Create([IO.File]::ReadAllText($env:RT_SCR
 // and for the question of where the files go, the same words in a message box and then Windows' folder picker. A
 // message with three buttons has them as Yes, No and Cancel, each named in the text.
 const PLAIN_POPUP = `Add-Type -AssemblyName System.Windows.Forms
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 $text = $env:RT_HEAD + [Environment]::NewLine + [Environment]::NewLine + $env:RT_TEXT
 $box = [System.Windows.Forms.MessageBox]
 if ($env:RT_KIND -eq 'ask') {

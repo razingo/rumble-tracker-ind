@@ -14,10 +14,16 @@
 # libraries), RT_PROFILE (WebView2's data folder), RT_CACHE (where to keep the compiled helpers below), RT_SHOW ("1":
 # open the window right away), RT_CHECK (build everything without showing it, for the tests; RT_SHOT with it is a
 # file to save a picture of the tray icon's menu in), RT_FONT (the title
-# bar's font file; Segoe UI without it), RT_FONT_TEXT (the tray menu's font file, the page's for text).
+# bar's font file; Segoe UI without it), RT_FONT_TEXT (the tray menu's font file, the page's for text), RT_LOOK (the
+# tracker's look, as desktop/look.cjs gives it to a script: the colors by name and the sizes of text in points).
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+# The colors here are the tracker's look (desktop/look.cjs), which the launcher hands over: none is written in this
+# file.
+if (-not $env:RT_LOOK) { throw 'The look is not given (RT_LOOK).' }
+$look = $env:RT_LOOK | ConvertFrom-Json
+function Get-Hue($name) { [System.Drawing.ColorTranslator]::FromHtml($look.colors.$name) }
 function Say($m) { [Console]::Out.WriteLine($m); [Console]::Out.Flush() }
 
 $helpers = @'
@@ -149,10 +155,10 @@ public class RtEndSession : NativeWindow {
     base.WndProc(ref m);
   }
 }
-// The colors of the tray icon's menu: the page's dark and its lines, in place of Windows' own.
+// The colors of the tray icon's menu: the page's dark and its lines, in place of Windows' own. They are set from the
+// look once this is loaded.
 public class RtMenuColors : ProfessionalColorTable {
-  static System.Drawing.Color Rgb(int rgb) { return System.Drawing.Color.FromArgb(255, System.Drawing.Color.FromArgb(rgb)); }
-  static readonly System.Drawing.Color Dark = Rgb(0x1b2036), Line = Rgb(0x3d4363), Over = Rgb(0x2c3252), Edge = Rgb(0x4a5280);
+  public static System.Drawing.Color Dark, Line, Over, Edge;
   public override System.Drawing.Color ToolStripDropDownBackground { get { return Dark; } }
   public override System.Drawing.Color ImageMarginGradientBegin { get { return Dark; } }
   public override System.Drawing.Color ImageMarginGradientMiddle { get { return Dark; } }
@@ -197,6 +203,8 @@ if ($cache -and -not (Test-Path -LiteralPath $cache)) {
 }
 if ($cache -and (Test-Path -LiteralPath $cache)) { Add-Type -LiteralPath $cache }
 else { Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition $helpers }
+[RtMenuColors]::Dark = Get-Hue 'panel-2'; [RtMenuColors]::Line = Get-Hue 'line'
+[RtMenuColors]::Over = Get-Hue 'chip'; [RtMenuColors]::Edge = Get-Hue 'chip-edge'
 
 $lib = $env:RT_LIB
 $script:webview = $null # why WebView2 can't run, once that's known; $null while it may
@@ -232,22 +240,22 @@ try {
   $bmp = New-Object System.Drawing.Bitmap 32, 32
   $g = [System.Drawing.Graphics]::FromImage($bmp)
   $g.SmoothingMode = 'AntiAlias'; $g.TextRenderingHint = 'AntiAliasGridFit'
-  $g.FillEllipse((New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 240, 180, 50))), 1, 1, 30, 30)
-  $g.DrawEllipse((New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(255, 110, 60, 10)), 2), 2, 2, 28, 28)
+  $g.FillEllipse((New-Object System.Drawing.SolidBrush (Get-Hue 'gold-2')), 1, 1, 30, 30)
+  $g.DrawEllipse((New-Object System.Drawing.Pen (Get-Hue 'gold-edge'), 2), 2, 2, 28, 28)
   $font = New-Object System.Drawing.Font('Segoe UI', 17, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
   $sf = New-Object System.Drawing.StringFormat; $sf.Alignment = 'Center'; $sf.LineAlignment = 'Center'
-  $ink = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 70, 35, 5))
+  $ink = New-Object System.Drawing.SolidBrush (Get-Hue 'on-gold')
   $g.DrawString('R', $font, $ink, (New-Object System.Drawing.RectangleF 0, 1, 32, 32), $sf)
   $g.Dispose()
   $icon = [System.Drawing.Icon]::FromHandle($bmp.GetHicon())
 }
-$background = [System.Drawing.ColorTranslator]::FromHtml('#161a2e')
+$background = Get-Hue 'back'
 
 # The window's own title bar, in the page's look: a dark strip with the icon, the title in gold, and buttons to
 # minimize, maximize and close. The strip also is the window's edge on the other three sides, where it is resized.
-$frameColor = [System.Drawing.ColorTranslator]::FromHtml('#1b2036')
-$titleColor = [System.Drawing.ColorTranslator]::FromHtml('#ffe08a')
-$titleLine = [System.Drawing.ColorTranslator]::FromHtml('#665338')
+$frameColor = Get-Hue 'panel-2'
+$titleColor = Get-Hue 'gold-1'
+$titleLine = Get-Hue 'gold-line'
 $titleFont = New-Object System.Drawing.Font('Segoe UI Semibold', 10.5)
 try {
   if ($env:RT_FONT -and (Test-Path -LiteralPath $env:RT_FONT)) {
@@ -299,16 +307,16 @@ function Add-Caption($f) {
     $b.Font = $captionFont
     $b.Dock = 'Right'; $b.Width = 46; $b.FlatStyle = 'Flat'; $b.TabStop = $false
     $b.FlatAppearance.BorderSize = 0
-    $b.FlatAppearance.MouseOverBackColor = [System.Drawing.ColorTranslator]::FromHtml($over)
-    $b.FlatAppearance.MouseDownBackColor = [System.Drawing.ColorTranslator]::FromHtml($over)
+    $b.FlatAppearance.MouseOverBackColor = Get-Hue $over
+    $b.FlatAppearance.MouseDownBackColor = Get-Hue $over
     $b.BackColor = $frameColor
-    $b.ForeColor = [System.Drawing.ColorTranslator]::FromHtml('#f3ead6')
+    $b.ForeColor = Get-Hue 'ink'
     $b.AccessibleName = $tip
     $b
   }
-  $min = & $button 0xE921 'Minimize' '#2c3256'
-  $max = & $button 0xE922 'Maximize' '#2c3256'
-  $close = & $button 0xE8BB 'Close' '#c42b1c'
+  $min = & $button 0xE921 'Minimize' 'chip'
+  $max = & $button 0xE922 'Maximize' 'chip'
+  $close = & $button 0xE8BB 'Close' 'close-over'
   $min.add_Click({ $this.FindForm().WindowState = 'Minimized' })
   $max.add_Click({ $w = $this.FindForm(); $w.WindowState = if ($w.WindowState -eq 'Maximized') { 'Normal' } else { 'Maximized' } })
   $close.add_Click({ $this.FindForm().Close() })
@@ -451,7 +459,7 @@ function Show-Front($f) {
 $WEBVIEW2_PAGE = 'https://developer.microsoft.com/microsoft-edge/webview2/'
 $script:help = $null
 function New-WebViewHelp {
-  $ink = [System.Drawing.ColorTranslator]::FromHtml('#f3ead6')
+  $ink = Get-Hue 'ink'
   $f = New-Object System.Windows.Forms.Form
   $f.Text = $env:RT_TITLE
   $f.Icon = $icon
@@ -481,7 +489,7 @@ function New-WebViewHelp {
     $l.Margin = New-Object System.Windows.Forms.Padding(0, 0, 0, 10)
     $panel.Controls.Add($l)
   }
-  & $text 'The window needs Microsoft Edge WebView2' ([System.Drawing.ColorTranslator]::FromHtml('#ffe08a')) 'Bold' 13
+  & $text 'The window needs Microsoft Edge WebView2' (Get-Hue 'gold-1') 'Bold' 13
   & $text ("The tracker shows its window with Microsoft Edge WebView2, which isn't installed on this PC or isn't " +
     "working, so the tracker can't open. Install WebView2, then start the tracker again.")
   & $text '1. Open this address in your browser:'
@@ -500,21 +508,21 @@ function New-WebViewHelp {
     $b.Text = $label
     $b.AutoSize = $true
     $b.FlatStyle = 'Flat'
-    $b.BackColor = [System.Drawing.ColorTranslator]::FromHtml($back)
-    $b.ForeColor = [System.Drawing.ColorTranslator]::FromHtml($fore)
-    $b.FlatAppearance.BorderColor = [System.Drawing.ColorTranslator]::FromHtml($border)
+    $b.BackColor = Get-Hue $back
+    $b.ForeColor = Get-Hue $fore
+    $b.FlatAppearance.BorderColor = Get-Hue $border
     $b.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 10)
     $b.Padding = New-Object System.Windows.Forms.Padding(10, 2, 10, 2)
     $b.Cursor = 'Hand'
     $b
   }
-  $copy = & $button 'Copy' '#2c3252' '#f3ead6' '#4a5280'
+  $copy = & $button 'Copy' 'chip' 'ink' 'chip-edge'
   $copy.add_Click({ [System.Windows.Forms.Clipboard]::SetText($WEBVIEW2_PAGE); $this.Text = 'Copied' })
   $row.Controls.AddRange(@($link, $copy))
   $panel.Controls.Add($row)
   & $text '2. Under Evergreen Bootstrapper, click Download, then run the downloaded file.'
   & $text '3. Start the tracker again.'
-  $ok = & $button 'OK' '#f2b33d' '#3a2208' '#b9721a'
+  $ok = & $button 'OK' 'gold-2' 'on-gold' 'gold-3'
   $ok.add_Click({ $this.FindForm().Close() })
   $panel.Controls.Add($ok)
   $f.AcceptButton = $ok
@@ -553,15 +561,15 @@ $tray.Text = $env:RT_TITLE
 $menu = New-Object System.Windows.Forms.ContextMenuStrip
 $menu.Renderer = New-Object RtMenuRenderer
 $menu.ShowImageMargin = $false
-$menu.BackColor = [System.Drawing.ColorTranslator]::FromHtml('#1b2036')
-$menu.ForeColor = [System.Drawing.ColorTranslator]::FromHtml('#f3ead6')
+$menu.BackColor = Get-Hue 'panel-2'
+$menu.ForeColor = Get-Hue 'ink'
 # (the page's text font when its file is given, at the page's size)
-$menu.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 10.5)
+$menu.Font = New-Object System.Drawing.Font('Segoe UI Semibold', [single]$look.points.text)
 try {
   if ($env:RT_FONT_TEXT -and (Test-Path -LiteralPath $env:RT_FONT_TEXT)) {
     $script:menuFonts = New-Object System.Drawing.Text.PrivateFontCollection
     $script:menuFonts.AddFontFile($env:RT_FONT_TEXT)
-    $menu.Font = New-Object System.Drawing.Font($script:menuFonts.Families[0], 10.5)
+    $menu.Font = New-Object System.Drawing.Font($script:menuFonts.Families[0], [single]$look.points.text)
   }
 } catch {
   # Segoe UI
@@ -575,7 +583,7 @@ foreach ($item in @($open, $folder, $quit)) {
   $item.ForeColor = $menu.ForeColor
   $item.Padding = New-Object System.Windows.Forms.Padding(6, 4, 6, 4)
 }
-$open.ForeColor = [System.Drawing.ColorTranslator]::FromHtml('#ffe08a')
+$open.ForeColor = Get-Hue 'gold-1'
 $open.add_Click({ Show-TrackerWindow })
 $folder.add_Click({ Start-Process explorer.exe -ArgumentList ('"' + $env:RT_DATA + '"') })
 $quit.add_Click({ $tray.Visible = $false; Say 'quit'; [System.Windows.Forms.Application]::Exit() })

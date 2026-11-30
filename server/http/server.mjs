@@ -5,6 +5,8 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { createGuard, requestPath } from '../guard.mjs';
 import { createRoutes } from './routes.mjs';
+// The look the page shares with the tracker's pop-ups
+import look from '../../desktop/look.cjs';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -77,6 +79,11 @@ export function createHttpServer(ctx, deps) {
         return send(res, status, body, headers);
       }
       if (req.method !== 'GET') return send(res, 405, { error: 'The tracker doesn\'t accept this kind of request here.' });
+      // the page's colors, fonts and sizes, written from the one place that has them (desktop/look.cjs)
+      if (p === '/styles/look.css') {
+        res.writeHead(200, { ...SECURITY_HEADERS, 'content-type': TYPES['.css'], 'cache-control': 'no-cache' });
+        return res.end(look.lookCss());
+      }
       if (p.startsWith('/static/')) {
         // What the tracker read from the game comes first, then what npm run build-gamedata left in gamedata/.
         const rel = p.slice('/static'.length);
