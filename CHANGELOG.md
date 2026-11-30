@@ -3,6 +3,12 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.6.26
+
+- Fixed: an army that holds a mini your game data does not know yet (from a backup made after a later game patch)
+  lost that mini when you saved it again. It now stays, and the Army tab and the Armory show its slot with a question
+  mark and say so.
+
 ## 0.6.25
 
 - Fixed: a backup, or a data file changed by hand, that held a saved army without its minis, or with something else
