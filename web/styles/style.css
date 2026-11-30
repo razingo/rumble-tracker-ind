@@ -36,6 +36,9 @@
 
 * { box-sizing: border-box; scrollbar-color: var(--trim) #151933; }
 [hidden] { display: none !important; }
+/* The backdrop (art.css) is laid out over the whole page. A page shorter than the window (the tracker has stopped, its
+   files are being moved) is still as tall as the window, or the backdrop's shading would repeat down the window. */
+html { min-height: 100%; }
 /* The page's minimum width. Narrower windows scroll sideways, and the exe's window keeps to it (desktop/window.ps1). */
 body {
   min-width: 1280px;
