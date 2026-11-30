@@ -3,6 +3,14 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.6.25
+
+- Fixed: a backup, or a data file changed by hand, that held a saved army without its minis, or with something else
+  where its tags or talents belong, was taken as it was, and the Armory and Army tabs stopped drawing. Such entries
+  are now put right when a backup is restored and when the tracker starts, the same way as when you save: what can
+  be kept of an army stays. A file that had to be put right is kept as it was beside it, and *Report a problem* says
+  so. A mini your game data does not know yet is kept.
+
 ## 0.6.24
 
 - Groundwork inside the tracker: the launcher's log (which file a start writes to, keeping the previous log, and
