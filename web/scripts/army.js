@@ -10,7 +10,7 @@ import { SECOND } from './lib/constants.js';
 import { esc } from './lib/format.js';
 import { newId } from './lib/ids.js';
 import { LIMITS, withTag, tagKey } from './lib/limits.js';
-import { focusKey, refocus } from './redraw.js';
+import { redraw } from './redraw.js';
 import { bindTraitPicker } from './trait-picker.js';
 import { rarityColor, ownedUnit, miniOf, effectivePicks, armyOf, familiesOf, levelInSlot, talentIndex } from './units.js';
 
@@ -246,30 +246,29 @@ export function renderArmy() {
   const stats = armyStats(d);
   const page = $('#tab-army');
   // the tab is drawn anew: the lists stay where they were scrolled to, and the focus on the button it was on
-  const scrolled = POOLS.map((kind) => $(`#pool-grid-${kind}`)?.scrollTop || 0);
-  const focused = focusKey(page);
-  page.innerHTML = `${armyToolbar(d)}
-    <div class="army-wrap panel board-${leader ? String(familiesOf(miniOf(leader))[0]).toLowerCase() : 'neutral'}">
-      <div class="army-head">
-        <div class="army-stat" title="Average level"><span class="hex">⬢</span>${stats.avgLevel}</div>
-        <h2 class="army-title">${leader ? `${esc(miniOf(leader).name)}'s Army` : 'New army'}</h2>
-        <div class="army-head-right">
-          <div class="army-stat" title="Average gold cost"><span class="gold">●</span>${stats.avgCost}</div>
-          <button class="chip danger" data-army-action="clear" title="Remove the leader and all minis">Clear army</button>
+  redraw(page, () => {
+    page.innerHTML = `${armyToolbar(d)}
+      <div class="army-wrap panel board-${leader ? String(familiesOf(miniOf(leader))[0]).toLowerCase() : 'neutral'}">
+        <div class="army-head">
+          <div class="army-stat" title="Average level"><span class="hex">⬢</span>${stats.avgLevel}</div>
+          <h2 class="army-title">${leader ? `${esc(miniOf(leader).name)}'s Army` : 'New army'}</h2>
+          <div class="army-head-right">
+            <div class="army-stat" title="Average gold cost"><span class="gold">●</span>${stats.avgCost}</div>
+            <button class="chip danger" data-army-action="clear" title="Remove the leader and all minis">Clear army</button>
+          </div>
         </div>
+        <div class="army-board">${stats.slots.map((s, i) => armySlot(i, s, leader)).join('')}</div>
+        ${armyNotes(stats, leader)}
+        <div class="small muted">Drag or click cards to add them, drag between slots to swap, or drag back down to remove.
+          A mini's level in a slot is its XP level + rarity + talents, plus the slot's tier bonus if it matches the slot
+          type (Wildcard matches all). A Boost slot counts as XP level ${RULES.maxXpLevel}.</div>
       </div>
-      <div class="army-board">${stats.slots.map((s, i) => armySlot(i, s, leader)).join('')}</div>
-      ${armyNotes(stats, leader)}
-      <div class="small muted">Drag or click cards to add them, drag between slots to swap, or drag back down to remove.
-        A mini's level in a slot is its XP level + rarity + talents, plus the slot's tier bonus if it matches the slot
-        type (Wildcard matches all). A Boost slot counts as XP level ${RULES.maxXpLevel}.</div>
-    </div>
-    <div class="army-pools" data-army-drop-remove>
-      <section class="panel pool" id="pool-leaders"></section>
-      <section class="panel pool" id="pool-units"></section>
-    </div>`;
-  POOLS.forEach((kind, i) => renderPool(kind, scrolled[i]));
-  refocus(page, focused);
+      <div class="army-pools" data-army-drop-remove>
+        <section class="panel pool" id="pool-leaders"></section>
+        <section class="panel pool" id="pool-units"></section>
+      </div>`;
+    POOLS.forEach((kind) => renderPool(kind));
+  });
 }
 
 const POOLS = ['leaders', 'units'];

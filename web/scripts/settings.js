@@ -5,7 +5,7 @@ import { $, getJson, post, showMessage, state } from './core.js';
 import { showDialog, confirmDialog, alertDialog, ENTER_STAYS } from './dialogs.js';
 import { CLOSE_CHOICES } from './lib/constants.js';
 import { esc, dateTime, ago } from './lib/format.js';
-import { focusKey, refocus } from './redraw.js';
+import { redraw } from './redraw.js';
 
 let notify = null; // { settings, types, log, pending, playing }
 // { startWithWindows, closeWindow (both null from source), checkUpdates, lastUpdateCheck, updateCheckError, gameFolder,
@@ -203,11 +203,12 @@ function renderSettings() {
     dlg.innerHTML = '<p>Loading…</p>';
     return;
   }
-  const focused = focusKey(dlg); // (a setting that was changed keeps the focus)
-  dlg.innerHTML = `<form method="dialog" class="dialog-form">${dialogHead}${section('General', generalSection())}
-    ${section('Notifications', notificationsSection())}${section('Recent', recentSection())}
-    ${section('Uninstall', uninstallSection(), 'danger')}</form>`;
-  refocus(dlg, focused);
+  // (a setting that was changed keeps the focus)
+  redraw(dlg, () => {
+    dlg.innerHTML = `<form method="dialog" class="dialog-form">${dialogHead}${section('General', generalSection())}
+      ${section('Notifications', notificationsSection())}${section('Recent', recentSection())}
+      ${section('Uninstall', uninstallSection(), 'danger')}</form>`;
+  });
 }
 
 const notifyMessage = (dlg) => dlg.querySelector('.dialog-message:not([data-setting-message])');

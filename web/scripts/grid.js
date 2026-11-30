@@ -5,7 +5,7 @@ import { currencyChip } from './collection.js';
 import { $, imageUrl, getJson, RULES, MINIS, BY_SLUG, state, onTablesReload, ui } from './core.js';
 import { SECOND, HOUR, DAY } from './lib/constants.js';
 import { esc, fmt, plural, dateTime, dayWithYear, weekdayTime, span } from './lib/format.js';
-import { focusKey, refocus } from './redraw.js';
+import { redraw } from './redraw.js';
 import { rarityColor, ownedUnit, gridRarityOf } from './units.js';
 
 export let STORE = null; // static/store.json
@@ -14,8 +14,6 @@ export async function loadStore() {
   if (!STORE) STORE = await getJson('/static/store.json', 'the shop data');
   return STORE;
 }
-
-let eligibleOpen = false; // whether the "Can be offered" list is open, kept across redraws
 
 const isLeaderSlug = (slug) => BY_SLUG.get(slug)?.category === 'Leader';
 
@@ -119,7 +117,7 @@ function cooldownPanel(cooldowns, history) {
       so the list may be incomplete at first.</p>
     <div class="cooldown-list">${cooling.length ? cooling.map(coolingChip).join('')
       : '<span class="muted">Nothing logged yet.</span>'}</div>
-    <details class="cooldown-eligible" ${eligibleOpen ? 'open' : ''}><summary>Can be offered: ${plural(eligible.length, 'mini')}</summary>
+    <details class="cooldown-eligible"><summary>Can be offered: ${plural(eligible.length, 'mini')}</summary>
       <div class="cooldown-list">${eligible.map((m) => miniChip(m, m.slug, { cls: ' small' })).join('')}</div>
     </details>
   </section>`;
@@ -162,19 +160,17 @@ export async function renderGridTab() {
   // The G.R.I.D. currencies the account has.
   const currencies = (RULES.gridCurrencyIds || []).map((id) => state.currencies.find((c) => c.id === id && c.name)).filter(Boolean);
   const history = state.gridHistory || [];
-  const focused = focusKey(page); // ("Can be offered", which the keyboard opens and closes)
-  page.innerHTML = `${gridHeader(shop, currencies)}
-    <div class="grid-layout">
-      <section class="panel"><div class="grid-board">${shop.grid.rows.map((row) => row.map(gridSlot).join('')).join('')}</div></section>
-      ${cooldownPanel(gridCooldowns(), history)}
-    </div>
-    ${historyPanel(history)}`;
-  refocus(page, focused);
+  // ("Can be offered" stays open or closed, and keeps the focus when the keyboard opened or closed it)
+  redraw(page, () => {
+    page.innerHTML = `${gridHeader(shop, currencies)}
+      <div class="grid-layout">
+        <section class="panel"><div class="grid-board">${shop.grid.rows.map((row) => row.map(gridSlot).join('')).join('')}</div></section>
+        ${cooldownPanel(gridCooldowns(), history)}
+      </div>
+      ${historyPanel(history)}`;
+  });
 }
 
 export function bindGridTab() {
-  $('#tab-grid').addEventListener('toggle', (e) => {
-    if (e.target.classList?.contains('cooldown-eligible')) eligibleOpen = e.target.open;
-  }, true);
   setInterval(() => { if (ui.tab === 'grid' && !document.hidden) renderGridTab(); }, 30 * SECOND);
 }

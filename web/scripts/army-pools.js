@@ -4,7 +4,7 @@ import { allTraits, toggleIn } from './collection.js';
 import { $, store, TAG_ICONS, FAMILIES, state } from './core.js';
 import { iconImage } from './drawer.js';
 import { esc } from './lib/format.js';
-import { focusKey, refocus } from './redraw.js';
+import { redraw } from './redraw.js';
 import { traitPicker } from './trait-picker.js';
 import { rarityColor, miniOf, armyOf, totalLevel, slotMatches, familiesOf } from './units.js';
 
@@ -80,8 +80,8 @@ export function poolFiltered(kind) {
   const p = pools()[kind];
   return !!(p.q || chosenFactions(kind).length || p.type?.length || p.traits.length);
 }
-/** Draws a pool; `scrollTop` is where its list was scrolled to before the tab was drawn anew. */
-export function renderPool(kind, scrollTop = 0) {
+/** Draws a pool. Its list starts from the top, unless the whole tab is being drawn again (renderArmy). */
+export function renderPool(kind) {
   const el = $(`#pool-${kind}`);
   if (!el) return;
   const p = pools()[kind];
@@ -99,30 +99,32 @@ export function renderPool(kind, scrollTop = 0) {
     scope: kind, traits, filter: p, open: builder.poolTraitOpen === kind, query: builder.poolTraitQ[kind] || '',
     label: `Traits${p.traits.length ? ` (${p.traits.length})` : ''}`, buttonClass: 'chip small-chip',
   });
-  const focused = focusKey(el); // (a filter that was clicked keeps the focus)
-  el.innerHTML = `<div class="pool-head">
-      <h2>${kind === 'leaders' ? 'Leaders' : 'Units & Spells'}</h2>
-      <input class="pool-search" type="search" data-pool-search="${kind}" placeholder="Search…" value="${esc(p.q)}">
-    </div>
-    ${(() => {
-      const sortSel = `<select data-pool-sort="${kind}" aria-label="Sort">${sorts.map(([k, l]) =>
-        `<option value="${k}" ${p.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
-      const active = poolFiltered(kind);
-      const clearBtn = `<button class="chip small-chip clear-filters" data-pool-clear="${kind}"
-        ${active ? '' : 'disabled'}>✕ Clear filters</button>`;
-      if (kind !== 'leaders') return `<div class="pool-filters">${typeChips}${famChips.join('')}${picker}${clearBtn}${sortSel}</div>`;
-      // The Leaders pool shows the factions in two rows of three.
-      return `<div class="pool-filters pool-filters-rows">
-        <div class="pool-filter-row">${famChips.slice(0, 3).join('')}${picker}</div>
-        <div class="pool-filter-row">${famChips.slice(3).join('')}${clearBtn}${sortSel}</div>
-      </div>`;
-    })()}
-    <div class="pool-well"><div class="pool-grid" id="pool-grid-${kind}"></div></div>`;
-  renderPoolGrid(kind, scrollTop);
-  refocus(el, focused);
+  // (a filter that was clicked keeps the focus)
+  redraw(el, () => {
+    el.innerHTML = `<div class="pool-head">
+        <h2>${kind === 'leaders' ? 'Leaders' : 'Units & Spells'}</h2>
+        <input class="pool-search" type="search" data-pool-search="${kind}" placeholder="Search…" value="${esc(p.q)}">
+      </div>
+      ${(() => {
+        const sortSel = `<select data-pool-sort="${kind}" aria-label="Sort">${sorts.map(([k, l]) =>
+          `<option value="${k}" ${p.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+        const active = poolFiltered(kind);
+        const clearBtn = `<button class="chip small-chip clear-filters" data-pool-clear="${kind}"
+          ${active ? '' : 'disabled'}>✕ Clear filters</button>`;
+        if (kind !== 'leaders') return `<div class="pool-filters">${typeChips}${famChips.join('')}${picker}${clearBtn}${sortSel}</div>`;
+        // The Leaders pool shows the factions in two rows of three.
+        return `<div class="pool-filters pool-filters-rows">
+          <div class="pool-filter-row">${famChips.slice(0, 3).join('')}${picker}</div>
+          <div class="pool-filter-row">${famChips.slice(3).join('')}${clearBtn}${sortSel}</div>
+        </div>`;
+      })()}
+      <div class="pool-well"><div class="pool-grid" id="pool-grid-${kind}"></div></div>`;
+    renderPoolGrid(kind);
+  });
+  $(`#pool-grid-${kind}`).scrollTop = 0;
 }
 
-export function renderPoolGrid(kind, scrollTop = 0) {
+export function renderPoolGrid(kind) {
   const grid = $(`#pool-grid-${kind}`);
   if (!grid) return;
   const items = poolItems(kind);
@@ -133,7 +135,6 @@ export function renderPoolGrid(kind, scrollTop = 0) {
     // Also on first display and on resize.
     if (window.ResizeObserver) new ResizeObserver(() => poolFade(grid)).observe(grid);
   }
-  if (scrollTop) grid.scrollTop = scrollTop;
   poolFade(grid);
 }
 

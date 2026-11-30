@@ -8,7 +8,7 @@ import { $, showMessage, copyText, post, BY_SLUG, state } from './core.js';
 import { alertDialog } from './dialogs.js';
 import { esc, plural } from './lib/format.js';
 import { LIMITS, tagKey } from './lib/limits.js';
-import { focusKey, refocus } from './redraw.js';
+import { redraw } from './redraw.js';
 import { rarityColor } from './units.js';
 
 // The Armory's search and tag filter.
@@ -66,29 +66,27 @@ export function renderArmory() {
   view.tags = view.tags.filter((t) => tags.some((x) => x.tag.toLowerCase() === t.toLowerCase()));
   const list = armoryFiltered();
   // The focus and the caret stay where they were (every card has the same fields: the card tells them apart).
-  const focused = focusKey(page, { within: '[data-armory-id]' });
-
-  page.innerHTML = `<div class="panel armory-toolbar">
-      <h2>Armory <span class="muted small">${plural(all.length, 'saved army', 'saved armies')}</span></h2>
-      <input id="armorySearch" type="search" placeholder="Search names, descriptions, tags, minis…" value="${esc(view.q)}">
-      <span class="armory-files">
-        ${all.length ? `<a class="chip" href="/api/armory?account=${encodeURIComponent(state.account || '')}" download
-          title="Saves every army here, with its name, description and tags, to one file">Export armory</a>` : ''}
-        <button class="chip" data-armory-import title="Adds the armies from an exported Armory file">Import armory…</button>
-        <input type="file" id="armoryFile" accept="application/json,.json" hidden>
-      </span>
-      ${tags.length ? `<div class="chips armory-tag-filters">${tags.map((t) => `<button class="chip small-chip"
-        aria-pressed="${view.tags.some((x) => x.toLowerCase() === t.tag.toLowerCase())}"
-        data-armory-tag-filter="${esc(t.tag)}">${esc(t.tag)}<small>${t.count}</small></button>`).join('')}</div>` : ''}
-    </div>
-    <datalist id="armoryTagList">${tags.map((t) => `<option value="${esc(t.tag)}">`).join('')}</datalist>
-    ${all.length === 0
-      ? '<div class="panel muted">No saved armies yet. Build one on the Army tab and click Save.</div>'
-      : list.length === 0
-        ? '<div class="panel muted">No armies match the search or tags.</div>'
-        : `<div class="armory-grid">${list.map(armoryCard).join('')}</div>`}`;
-
-  refocus(page, focused);
+  redraw(page, () => {
+    page.innerHTML = `<div class="panel armory-toolbar">
+        <h2>Armory <span class="muted small">${plural(all.length, 'saved army', 'saved armies')}</span></h2>
+        <input id="armorySearch" type="search" placeholder="Search names, descriptions, tags, minis…" value="${esc(view.q)}">
+        <span class="armory-files">
+          ${all.length ? `<a class="chip" href="/api/armory?account=${encodeURIComponent(state.account || '')}" download
+            title="Saves every army here, with its name, description and tags, to one file">Export armory</a>` : ''}
+          <button class="chip" data-armory-import title="Adds the armies from an exported Armory file">Import armory…</button>
+          <input type="file" id="armoryFile" accept="application/json,.json" hidden>
+        </span>
+        ${tags.length ? `<div class="chips armory-tag-filters">${tags.map((t) => `<button class="chip small-chip"
+          aria-pressed="${view.tags.some((x) => x.toLowerCase() === t.tag.toLowerCase())}"
+          data-armory-tag-filter="${esc(t.tag)}">${esc(t.tag)}<small>${t.count}</small></button>`).join('')}</div>` : ''}
+      </div>
+      <datalist id="armoryTagList">${tags.map((t) => `<option value="${esc(t.tag)}">`).join('')}</datalist>
+      ${all.length === 0
+        ? '<div class="panel muted">No saved armies yet. Build one on the Army tab and click Save.</div>'
+        : list.length === 0
+          ? '<div class="panel muted">No armies match the search or tags.</div>'
+          : `<div class="armory-grid">${list.map(armoryCard).join('')}</div>`}`;
+  }, { within: '[data-armory-id]' });
 }
 
 async function updateSavedArmy(id, change, card) {

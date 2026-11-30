@@ -7,7 +7,7 @@ import { alertDialog } from './dialogs.js';
 import { esc, fmt, plural, when, dayOnly, span, ago } from './lib/format.js';
 import { seasonAt, rankOf, nextRank, setAt, record, streak, matchesWithMods, modifierStats, withModifiers,
   winRateSeries } from './lib/pvp-season.js';
-import { focusKey, refocus } from './redraw.js';
+import { redraw, refocus } from './redraw.js';
 
 // The modifiers chosen to filter the win rate, kept between visits.
 let chosenMods = store.get('pvpMods', []);
@@ -288,15 +288,16 @@ export async function renderPvp() {
   const stale = !!(mine && season && mySeason && mySeason.id !== season.id);
   const v = { now, season, mine, mySeason, stale, log: state?.pvpLog || [] };
   const current = mine && season && !stale;
+  redraw(page, () => {
+    page.innerHTML = `
+      ${stale ? `<div class="panel small">This account's save still shows ${esc(mySeason.name)}. The game updates it
+        after the next PvP match.</div>` : ''}
+      <section class="pvp-cards">${rankCard(v)}${recordCard(v)}${roadCard(v)}${seasonCard(v)}</section>
+      ${modifiersPanel(v)}${current ? historyPanel(v) + winRatePanel(v) : ''}${endRewardsPanel(v)}${roadPanel(v)}`;
+  });
   // (a match just marked has other buttons in its row: the focus goes to the first of them)
-  const focused = marked || focusKey(page);
+  refocus(page, marked);
   marked = null;
-  page.innerHTML = `
-    ${stale ? `<div class="panel small">This account's save still shows ${esc(mySeason.name)}. The game updates it
-      after the next PvP match.</div>` : ''}
-    <section class="pvp-cards">${rankCard(v)}${recordCard(v)}${roadCard(v)}${seasonCard(v)}</section>
-    ${modifiersPanel(v)}${current ? historyPanel(v) + winRatePanel(v) : ''}${endRewardsPanel(v)}${roadPanel(v)}`;
-  refocus(page, focused);
 }
 
 /** The win rate over the season after each match, with 50% marked. */

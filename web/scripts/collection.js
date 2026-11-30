@@ -3,7 +3,7 @@
 import { $, store, RULES, MINIS, TAG_ICONS, FAMILIES, state } from './core.js';
 import { iconImage } from './drawer.js';
 import { esc, fmt, ago } from './lib/format.js';
-import { focusKey, refocus } from './redraw.js';
+import { redraw } from './redraw.js';
 import { traitPicker, bindTraitPicker } from './trait-picker.js';
 import { rarityName, rarityColor, miniOf, unitName, balance, currencyName, coreName, nextUpgrade,
   talentSlots, effectivePicks, isLeader, armyOf, hasBoost, totalLevel, armyTotals, remainingToLegendary, familiesOf } from './units.js';
@@ -117,12 +117,11 @@ export function renderNeeds() {
   if (unknownUnits.length > 12) rows.push(`<div class="row small">…and ${unknownUnits.length - 12} more. Level up or
     upgrade a mini in the game and it moves to the top, ready to name.</div>`);
   // Shown only when something needs naming.
-  const needs = $('#needs'), focused = focusKey(needs);
+  const needs = $('#needs');
   needs.hidden = rows.length === 0;
-  keepUnitChoices(needs, () => {
+  redraw(needs, () => keepUnitChoices(needs, () => {
     needs.innerHTML = rows.length ? `<h2>Needs your input (${unknownUnits.length})</h2>${rows.join('')}` : '';
-  });
-  refocus(needs, focused);
+  }));
 }
 
 const PLAN_SIZE = 8;
@@ -183,17 +182,18 @@ export function renderPlanner() {
   }).join('');
 
   const empty = (txt) => `<div class="small">${pool.length ? txt : 'No owned minis match the filters.'}</div>`;
-  const planner = $('#planner'), focused = focusKey(planner);
-  planner.innerHTML = `<div class="planner-head"><h2>Closest to next step</h2>
-      <span class="small">${narrowed ? `Filtered: ${pool.length} of ${state.units.length} minis`
-        : `All ${state.units.length} minis`}</span></div>
-    <div class="planner-cols">
-      <div><h3>Next level (XP)</h3>${xpHtml || empty(`Every mini here is at XP level ${RULES.maxXpLevel}.`)}</div>
-      <div><h3>Next rarity (stars)</h3>${starsHtml || empty('Every mini here is Legendary.')}</div>
-    </div>
-    ${moreAvailable ? `<div class="planner-more"><button class="chip" data-planner-toggle
-      aria-expanded="${expanded}">${expanded ? 'Show less ▴' : `Show more (top ${PLAN_SIZE}) ▾`}</button></div>` : ''}`;
-  refocus(planner, focused);
+  const planner = $('#planner');
+  redraw(planner, () => {
+    planner.innerHTML = `<div class="planner-head"><h2>Closest to next step</h2>
+        <span class="small">${narrowed ? `Filtered: ${pool.length} of ${state.units.length} minis`
+          : `All ${state.units.length} minis`}</span></div>
+      <div class="planner-cols">
+        <div><h3>Next level (XP)</h3>${xpHtml || empty(`Every mini here is at XP level ${RULES.maxXpLevel}.`)}</div>
+        <div><h3>Next rarity (stars)</h3>${starsHtml || empty('Every mini here is Legendary.')}</div>
+      </div>
+      ${moreAvailable ? `<div class="planner-more"><button class="chip" data-planner-toggle
+        aria-expanded="${expanded}">${expanded ? 'Show less ▴' : `Show more (top ${PLAN_SIZE}) ▾`}</button></div>` : ''}`;
+  });
 }
 
 const TYPES = [['Unit', 'Units'], ['Leader', 'Leaders'], ['Spell', 'Spells'], ['unknown', 'New / unknown']];
@@ -266,17 +266,18 @@ export function renderFilters() {
     label: f.traits.length ? `${f.traits.length} selected` : 'Choose traits',
   });
 
-  const filters = $('#filters'), focused = focusKey(filters);
-  filters.innerHTML = `
+  const filters = $('#filters');
+  redraw(filters, () => {
+    filters.innerHTML = `
     <div class="filter-row"><span class="filter-label">Type</span><div class="chips">${typeChips}</div></div>
-    <div class="filter-row"><span class="filter-label">Faction</span><div class="chips">${famChips}</div></div>
-    <div class="filter-row"><span class="filter-label">Traits</span>
-      <div class="chips">
-        ${picker}
-      </div>
-      <button class="chip clear-filters" data-filter-clear ${filtersActive() ? '' : 'disabled'}>✕ Clear filters</button>
-    </div>`;
-  refocus(filters, focused);
+      <div class="filter-row"><span class="filter-label">Faction</span><div class="chips">${famChips}</div></div>
+      <div class="filter-row"><span class="filter-label">Traits</span>
+        <div class="chips">
+          ${picker}
+        </div>
+        <button class="chip clear-filters" data-filter-clear ${filtersActive() ? '' : 'disabled'}>✕ Clear filters</button>
+      </div>`;
+  });
 }
 
 /** Card frame class for the mini's family (art.css). */
@@ -357,9 +358,8 @@ export function renderGrid() {
   const total = state.units.length + (view.show === 'all' ? MINIS.length - new Set(state.units.map((u) =>
     u.slug).filter(Boolean)).size : 0);
   $('#gridCount').textContent = filtersActive() ? `Showing ${units.length + missing.length} of ${total}` : `${total} minis`;
-  const grid = $('#grid'), focused = focusKey(grid);
-  grid.innerHTML = html || '<p class="muted">No minis match these filters.</p>';
-  refocus(grid, focused);
+  const grid = $('#grid');
+  redraw(grid, () => { grid.innerHTML = html || '<p class="muted">No minis match these filters.</p>'; });
 }
 
 function eventText(e) {
@@ -380,11 +380,13 @@ function eventText(e) {
 export function renderEvents() {
   const list = state.events.slice(-25).reverse(); // latest 25
   $('#eventsCount').textContent = list.length ? `· latest ${list.length}` : '';
-  const events = $('#events'), scrolled = events.scrollTop; // (the list stays where it was scrolled to)
-  events.innerHTML = list.length
-    ? list.map((e) => `<li><time>${ago(e.t)}</time>${esc(eventText(e))}</li>`).join('')
-    : '<li class="muted">No changes yet. Play a battle or upgrade a mini and it shows up here.</li>';
-  events.scrollTop = scrolled;
+  const events = $('#events');
+  // (the list stays where it was scrolled to)
+  redraw(events, () => {
+    events.innerHTML = list.length
+      ? list.map((e) => `<li><time>${ago(e.t)}</time>${esc(eventText(e))}</li>`).join('')
+      : '<li class="muted">No changes yet. Play a battle or upgrade a mini and it shows up here.</li>';
+  });
 }
 
 // What a click on the Collection tab can act on: the filters and the planner (the trait picker has its own handlers).

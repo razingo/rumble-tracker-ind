@@ -17,7 +17,7 @@ const dataSelector = (el) => [...el.attributes].filter((a) => a.name.startsWith(
  * `loose`: data attributes that name an element whatever their value (a button that changes it when clicked).
  * `within`: a selector for the part of `root` an element belongs to (a card), where every part has the same fields.
  */
-export function focusKey(root, { loose = [], within = '' } = {}) {
+function focusKey(root, { loose = [], within = '' } = {}) {
   const el = document.activeElement;
   if (!root || !el || el === root || !root.contains(el)) return null;
   const tag = el.tagName.toLowerCase(), free = loose.find((a) => el.hasAttribute(a));
