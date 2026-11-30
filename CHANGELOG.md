@@ -3,6 +3,12 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.6.17
+
+- Groundwork inside the tracker: one place now keeps your spot when a tab is drawn again (the keyboard focus,
+  how far a list is scrolled, which sections are open), instead of each tab doing it by itself. Nothing changes on
+  screen.
+
 ## 0.6.16
 
 - Fixed: starting a new version could stop with *Could not unpack the tracker's files* (EPERM) when a virus scanner
