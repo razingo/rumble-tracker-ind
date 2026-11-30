@@ -73,60 +73,6 @@ export function showMessage(el, text, kind = '') {
   if (kind) el.classList.add({ good: 'text-good', warn: 'text-warn', code: 'mono' }[kind]);
 }
 
-// The list or slider last picked in, until it is touched again: it no longer holds redraws back (requestRender in
-// app.js). A redraw that puts a new element in its place passes the mark on (focusKey, refocus).
-let picked = null;
-export const setPicked = (el) => { picked = el; };
-export const isPicked = (el) => el === picked;
-
-const dataSelector = (el) => [...el.attributes].filter((a) => a.name.startsWith('data-'))
-  .map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('');
-/**
- * What names the element inside `root` that has the focus, to give the focus back after `root` is drawn anew
- * (refocus): { selector, nth (which of the elements the selector finds), caret (of a text field), picked (it is the
- * list or slider last picked in) }. The selector is the element's id, or its tag and data attributes, which tell the
- * page's buttons apart; the summary of a details goes by that one's class, and a field without either by its classes.
- * Null when nothing in `root` has the focus, or what has it can't be told apart.
- * `loose`: data attributes that name an element whatever their value (a button that changes it when clicked).
- * `within`: a selector for the part of `root` an element belongs to (a card), where every part has the same fields.
- */
-export function focusKey(root, { loose = [], within = '' } = {}) {
-  const el = document.activeElement;
-  if (!root || !el || el === root || !root.contains(el)) return null;
-  const tag = el.tagName.toLowerCase(), free = loose.find((a) => el.hasAttribute(a));
-  let selector;
-  if (el.id) selector = `#${CSS.escape(el.id)}`;
-  else if (free) selector = `${tag}[${free}]`;
-  else if (tag === 'summary') selector = el.parentElement.classList.length ? `details.${el.parentElement.classList[0]} > summary` : '';
-  else if (dataSelector(el)) selector = tag + dataSelector(el);
-  else if (/^(input|textarea|select)$/.test(tag)) selector = tag + [...el.classList].map((c) => `.${CSS.escape(c)}`).join('');
-  if (!selector || selector === tag) return null;
-  const part = within && el.closest(within);
-  if (part && part !== el && root.contains(part) && dataSelector(part)) selector = `${dataSelector(part)} ${selector}`;
-  let caret = null;
-  try {
-    if (typeof el.selectionStart === 'number') caret = [el.selectionStart, el.selectionEnd];
-  } catch {
-    // a field without a caret
-  }
-  return { selector, nth: [...root.querySelectorAll(selector)].indexOf(el), caret, picked: isPicked(el) };
-}
-/** Gives the focus to what `key` (from focusKey, or { selector }) names in `root`, if it is still there. */
-export function refocus(root, key) {
-  if (!key) return;
-  const found = root.querySelectorAll(key.selector);
-  const el = found[key.nth] || found[0];
-  if (!el) return;
-  el.focus({ preventScroll: true });
-  if (key.picked) picked = el;
-  if (!key.caret) return;
-  try {
-    el.setSelectionRange(...key.caret);
-  } catch {
-    // a field without a caret
-  }
-}
-
 /** Copies text to the clipboard. Returns false when the browser blocks it. */
 export async function copyText(text) {
   try {
@@ -142,13 +88,12 @@ export function openExternal(url) {
   window.open(url, '_blank', 'noopener,noreferrer');
 }
 
-// Only this module assigns these (setTables, setState, setDirty); the other modules see the current values.
+// Only this module assigns these (setTables, setState); the other modules see the current values.
 export let RULES, MINIS, BY_SLUG, TAG_ICONS;
 export let FAMILIES = []; // the factions minis are filed under, in the order their filters are shown
 export let FAMILY_PAIRS = []; // faction pairs with a combined icon (icons/fam), such as 'AllianceHorde'
 export let ALWAYS_OWNED = []; // minis every player owns, which the save doesn't list
 export let state = null; // the server's state for the selected account (/api/state)
-export let dirty = false; // a redraw waits until the user leaves a field
 
 /** rules.json and minis.json. */
 export function setTables(rules, minisFile) {
@@ -162,7 +107,6 @@ export function setTables(rules, minisFile) {
   BY_SLUG = new Map(MINIS.map((m) => [m.slug, m]));
 }
 export const setState = (s) => { state = s; };
-export const setDirty = (d) => { dirty = d; };
 
 // Tabs keep the game tables they load. After the game data was read again, those are dropped and loaded when needed.
 const tableResets = [];

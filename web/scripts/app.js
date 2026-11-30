@@ -7,8 +7,7 @@ import { renderCalendar, bindCalendar } from './calendar.js';
 import { bindClosing } from './closing.js';
 import { renderCurrencies, renderSummary, renderNeeds, renderPlanner, renderFilters, renderGrid, renderEvents,
   bindCollection } from './collection.js';
-import { $, store, getJson, post, RULES, ALWAYS_OWNED, state, dirty, setTables, setState, setDirty,
-  resetTableCaches, ui, isPicked, setPicked } from './core.js';
+import { $, store, getJson, post, RULES, ALWAYS_OWNED, state, setTables, setState, resetTableCaches, ui } from './core.js';
 import { confirmDialog, alertDialog } from './dialogs.js';
 import { panel, renderDrawer, bindDrawer } from './drawer.js';
 import { renderGridTab, bindGridTab } from './grid.js';
@@ -17,6 +16,7 @@ import { esc, ago } from './lib/format.js';
 import { LIMITS } from './lib/limits.js';
 import { renderProgress } from './progress.js';
 import { renderPvp, bindPvp } from './pvp.js';
+import { bindRedraws, requestRedraw } from './redraw.js';
 import { renderReportBadge, bindReport } from './report.js';
 import { bindSettings } from './settings.js';
 import { renderDataBanner, renderUpdate, bindUpdate } from './update.js';
@@ -54,6 +54,7 @@ async function reloadTables() {
 
 async function boot() {
   bindClosing(); // first, so the window can close while the page loads
+  bindRedraws(render);
   await loadTables();
   $('#accountLabel').maxLength = LIMITS.accountName;
   bindHeader();
@@ -170,7 +171,7 @@ export async function poll() {
       $('#appVersion').textContent = `v${s.appVersion}`;
       $('#appVersion').hidden = false;
     }
-    if (changed) requestRender();
+    if (changed) requestRedraw();
     renderUpdate();
   } catch (e) {
     if (mine !== asked) return;
@@ -178,32 +179,6 @@ export async function poll() {
   }
   renderStatus();
   renderReportBadge();
-}
-
-// Defer redraws while the user is editing a field. (Not for the lists in the header and above the grid: a redraw
-// leaves them as they are, and picking an account has to show at once though its list keeps the keyboard.)
-const LIVE_LISTS = ['account', 'show', 'sort'];
-// Any other list or slider holds redraws only until something is picked in it: from then on it is the picked one
-// (core.js), until it is touched again.
-function requestRender() {
-  const a = document.activeElement;
-  if (a && a.matches('input, select, textarea') && !a.closest('.drawer-body') && !LIVE_LISTS.includes(a.id) && !isPicked(a)) {
-    setDirty(true);
-    return;
-  }
-  setDirty(false);
-  render();
-}
-const afterEdit = () => setTimeout(() => { if (dirty) requestRender(); }, 0);
-document.addEventListener('focusout', afterEdit);
-document.addEventListener('change', (e) => {
-  if (!e.target.matches('select, input[type="range"]')) return;
-  // (a list whose own handler has redrawn it by now is gone from the page: the new one has the focus)
-  setPicked(e.target.isConnected ? e.target : document.activeElement);
-  afterEdit();
-});
-for (const touch of ['pointerdown', 'keydown']) {
-  document.addEventListener(touch, (e) => { if (isPicked(e.target)) setPicked(null); }, true);
 }
 
 // Each tab's page, apart from Collection, which render() always redraws

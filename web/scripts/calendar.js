@@ -1,10 +1,11 @@
 // Calendar tab: the event schedules from gamedata/events.json and the events the save reports as running.
-import { $, imageUrl, getJson, post, RULES, BY_SLUG, TAG_ICONS, state, onTablesReload, ui, focusKey, refocus } from './core.js';
+import { $, imageUrl, getJson, post, RULES, BY_SLUG, TAG_ICONS, state, onTablesReload, ui } from './core.js';
 import { STORE, loadStore } from './grid.js';
 import { SECOND, MINUTE, DAY } from './lib/constants.js';
 import { esc, fmt, plural, when, dayOnly, dayWithYear, longDay, timeOnly, span, ago, titleCase } from './lib/format.js';
 import { rewardKey, rewardPlanner } from './lib/reward-tree.js';
 import { occurrences, rotationAt, rotationName } from './lib/schedule.js';
+import { focusKey, refocus } from './redraw.js';
 
 let EVENTS = null; // { currencies: { A|B|C: saveId }, rotations: [...], events: [...] }
 onTablesReload(() => { EVENTS = null; });

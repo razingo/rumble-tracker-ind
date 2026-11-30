@@ -1,8 +1,9 @@
 // Collection tab: currencies, summary, what's needed next, the upgrade planner, filters, the mini grid and recent
 // changes.
-import { $, store, RULES, MINIS, TAG_ICONS, FAMILIES, state, focusKey, refocus } from './core.js';
+import { $, store, RULES, MINIS, TAG_ICONS, FAMILIES, state } from './core.js';
 import { iconImage } from './drawer.js';
 import { esc, fmt, ago } from './lib/format.js';
+import { focusKey, refocus } from './redraw.js';
 import { traitPicker, bindTraitPicker } from './trait-picker.js';
 import { rarityName, rarityColor, miniOf, unitName, balance, currencyName, coreName, nextUpgrade,
   talentSlots, effectivePicks, isLeader, armyOf, hasBoost, totalLevel, armyTotals, remainingToLegendary, familiesOf } from './units.js';

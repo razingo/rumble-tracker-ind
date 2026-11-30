@@ -3,13 +3,14 @@ import { poll } from './app.js';
 import { encodeArmyCode, decodeArmyCode } from './army-code.js';
 import { pools, savePools, matchingSlots, renderPool, renderPoolGrid, updatePool, poolClick, poolFiltered } from './army-pools.js';
 import { toggleIn } from './collection.js';
-import { $, post, copyText, RULES, BY_SLUG, TAG_ICONS, FAMILY_PAIRS, state, focusKey, refocus } from './core.js';
+import { $, post, copyText, RULES, BY_SLUG, TAG_ICONS, FAMILY_PAIRS, state } from './core.js';
 import { confirmDialog, alertDialog } from './dialogs.js';
 import { iconImage, openDrawer } from './drawer.js';
 import { SECOND } from './lib/constants.js';
 import { esc } from './lib/format.js';
 import { newId } from './lib/ids.js';
 import { LIMITS, withTag, tagKey } from './lib/limits.js';
+import { focusKey, refocus } from './redraw.js';
 import { bindTraitPicker } from './trait-picker.js';
 import { rarityColor, ownedUnit, miniOf, effectivePicks, armyOf, familiesOf, levelInSlot, talentIndex } from './units.js';
 

@@ -4,10 +4,11 @@ import { setTab, poll } from './app.js';
 import { encodeArmyCode } from './army-code.js';
 import { nameField, descriptionField, tagEditor, armyStats, persistArmy, editArmy, syncDraft, deleteSavedArmy } from './army.js';
 import { toggleIn } from './collection.js';
-import { $, showMessage, copyText, post, BY_SLUG, state, focusKey, refocus } from './core.js';
+import { $, showMessage, copyText, post, BY_SLUG, state } from './core.js';
 import { alertDialog } from './dialogs.js';
 import { esc, plural } from './lib/format.js';
 import { LIMITS, tagKey } from './lib/limits.js';
+import { focusKey, refocus } from './redraw.js';
 import { rarityColor } from './units.js';
 
 // The Armory's search and tag filter.

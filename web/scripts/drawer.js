@@ -1,9 +1,10 @@
 // The side panel for one mini: its stats and talents, which mini a new unit is, and a leader's army slots.
 import { poll } from './app.js';
 import { unitNameForm, keepUnitChoices } from './collection.js';
-import { $, post, RULES, BY_SLUG, TAG_ICONS, state, focusKey, refocus } from './core.js';
+import { $, post, RULES, BY_SLUG, TAG_ICONS, state } from './core.js';
 import { alertDialog } from './dialogs.js';
 import { esc, fmt, plural } from './lib/format.js';
+import { focusKey, refocus } from './redraw.js';
 import { rarityName, rarityColor, miniOf, unitName, balance, currencyName, coreName, nextUpgrade, talentSlots,
   allTalentsOwned, effectivePicks, xpToMax, isLeader, fixedSlot, slotLocked, bottomSlotOptions, armyOf,
   leaderSlotBonus, totalLevel, armyTotals, familiesOf } from './units.js';

@@ -2,9 +2,10 @@
 // a number of other minis have been: 12, 16 for leaders, 20 for special leaders. The cooldowns come from the grids the
 // tracker has seen (grid_history.json).
 import { currencyChip } from './collection.js';
-import { $, imageUrl, getJson, RULES, MINIS, BY_SLUG, state, onTablesReload, ui, focusKey, refocus } from './core.js';
+import { $, imageUrl, getJson, RULES, MINIS, BY_SLUG, state, onTablesReload, ui } from './core.js';
 import { SECOND, HOUR, DAY } from './lib/constants.js';
 import { esc, fmt, plural, dateTime, dayWithYear, weekdayTime, span } from './lib/format.js';
+import { focusKey, refocus } from './redraw.js';
 import { rarityColor, ownedUnit, gridRarityOf } from './units.js';
 
 export let STORE = null; // static/store.json

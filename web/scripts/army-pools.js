@@ -1,9 +1,10 @@
 // The Army tab's two pools, Leaders and Units & Spells: their filters, sorting and cards.
 import { builder, draftLeader, addFromPool } from './army.js';
 import { allTraits, toggleIn } from './collection.js';
-import { $, store, TAG_ICONS, FAMILIES, state, focusKey, refocus } from './core.js';
+import { $, store, TAG_ICONS, FAMILIES, state } from './core.js';
 import { iconImage } from './drawer.js';
 import { esc } from './lib/format.js';
+import { focusKey, refocus } from './redraw.js';
 import { traitPicker } from './trait-picker.js';
 import { rarityColor, miniOf, armyOf, totalLevel, slotMatches, familiesOf } from './units.js';
 

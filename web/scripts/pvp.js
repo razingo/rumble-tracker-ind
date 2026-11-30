@@ -2,11 +2,12 @@
 // losses the server works out from honor and Victory Point changes. The calculations are in lib/pvp-season.js.
 import { poll } from './app.js';
 import { chartFrame, yLabel, linePath, timeScale } from './chart.js';
-import { $, store, imageUrl, getJson, post, state, onTablesReload, ui, focusKey, refocus } from './core.js';
+import { $, store, imageUrl, getJson, post, state, onTablesReload, ui } from './core.js';
 import { alertDialog } from './dialogs.js';
 import { esc, fmt, plural, when, dayOnly, span, ago } from './lib/format.js';
 import { seasonAt, rankOf, nextRank, setAt, record, streak, matchesWithMods, modifierStats, withModifiers,
   winRateSeries } from './lib/pvp-season.js';
+import { focusKey, refocus } from './redraw.js';
 
 // The modifiers chosen to filter the win rate, kept between visits.
 let chosenMods = store.get('pvpMods', []);

@@ -1,10 +1,11 @@
 // The Settings dialog, a card for each section: Start with Windows, what closing the window does, the game's folder
 // and the tracker's own, the notifications and uninstalling. The server keeps the settings and sends the notifications,
 // also while the page is closed.
-import { $, getJson, post, showMessage, state, focusKey, refocus } from './core.js';
+import { $, getJson, post, showMessage, state } from './core.js';
 import { showDialog, confirmDialog, alertDialog, ENTER_STAYS } from './dialogs.js';
 import { CLOSE_CHOICES } from './lib/constants.js';
 import { esc, dateTime, ago } from './lib/format.js';
+import { focusKey, refocus } from './redraw.js';
 
 let notify = null; // { settings, types, log, pending, playing }
 // { startWithWindows, closeWindow (both null from source), checkUpdates, lastUpdateCheck, updateCheckError, gameFolder,
