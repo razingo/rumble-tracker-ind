@@ -3,6 +3,12 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.6.28
+
+- Groundwork inside the tracker: finding its folder at a start (the first question of where the files go, a folder
+  that is not there, a move asked for in Settings and what it leaves behind) is now one part with tests, and so are
+  the tracker's own pop-ups. Nothing you see changes.
+
 ## 0.6.27
 
 - Groundwork inside the tracker: every tab now saves a change and brings the page up to date the same way, in one
