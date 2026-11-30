@@ -1,10 +1,11 @@
 // The tracker's server reads the game's save, keeps its history and serves the page on 127.0.0.1. From source, run
-// npm start and open http://localhost:8765. This file starts the parts and runs their timers.
+// npm start and open http://localhost:8765. This file puts the parts together and runs their timers; when the save is
+// read, when a backup is written and how the tracker stops are the rules in lifecycle.mjs.
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { createContext } from './context.mjs';
+import { createLifecycle, loadTables } from './lifecycle.mjs';
 import { host } from './host.mjs';
 import { createTables } from './tables.mjs';
 import { loadUserData } from './userdata.mjs';
@@ -21,7 +22,6 @@ import { createHttpServer } from './http/server.mjs';
 import { DEFAULT_PORT, SECOND, MINUTE, DAY, SCAN_MS } from '../web/scripts/lib/constants.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SCANS_AFTER_EXIT = 6; // the game may still write its save while closing
 const NOTIFY_MS = 30 * SECOND;
 const GAME_DATA_CHECK_MS = 30 * MINUTE; // whether the installed game is a newer version than the game data
 const UPDATE_CHECK_MS = DAY;
@@ -54,73 +54,24 @@ if (!(await ctx.tables.hasGameData())) {
   console.error(`No game data in ${ctx.paths.GAMEDATA}, and nothing here to read it from the game with.`);
   process.exit(1);
 }
-try {
-  await ctx.tables.load();
-} catch (e) {
-  // What was read is damaged: it is read anew.
-  console.log(`The game data could not be loaded (${e.message}); reading it again`);
-  ctx.errorLog.add('game data', e.message);
-  await gameData.discard();
-  await gameData.firstRead();
-  await ctx.tables.load();
-}
+await loadTables({ tables: ctx.tables, gameData, errors: ctx.errorLog });
 
 // The user's data
 ctx.user = await loadUserData(ctx);
 
-// Reading the save
-// The save only changes while Warcraft Rumble runs, so it is read every SCAN_MS then, a few more times after the
-// game closes, and not at all otherwise. While it isn't known whether the game runs, it is read all the time.
+// Reading the save, the automatic backups and stopping (lifecycle.mjs)
 const { scan } = createScanner(ctx, { readPrefs: platform.readSave });
-let scansLeft = 0;
-let stopping = false;
-const onGame = (running) => {
-  console.log(running ? 'Warcraft Rumble started: reading the save' : 'Warcraft Rumble closed: reading paused');
-  if (running) scan();
-  else {
-    scansLeft = SCANS_AFTER_EXIT;
-    gameData.check(); // the game may have been patched before this session
-  }
-  ctx.bump();
-};
+const life = createLifecycle({ ctx, scan, checkGameData: () => gameData.check(), flush: flushWrites,
+  writeBackup: () => writeDailyBackup(ctx.paths.BACKUPS, ctx.user.backupFiles()) });
+const { shutdown, autoBackup } = life;
 const onGameWatchFailed = (message) => {
   console.log(`Game check: ${message}; reading the save all the time`);
   ctx.errorLog.add('game check', message);
 };
 // In the exe the tray icon's process reports whether the game runs.
-ctx.game = STANDALONE ? platform.watchGameFromTray(onGame, onGameWatchFailed) : platform.watchGame(onGame, onGameWatchFailed);
+ctx.game = STANDALONE ? platform.watchGameFromTray(life.onGame, onGameWatchFailed)
+  : platform.watchGame(life.onGame, onGameWatchFailed);
 const gameRunning = async () => ctx.game.running() ?? platform.gameRunningOnce();
-
-// Automatic backups, at start, every 24 hours and when the tracker stops. They pause when a data file was damaged at
-// start, so the damage can't replace the last good backup of the day.
-const backupsPaused = ctx.errorLog.list().some((e) => e.source === 'data file');
-if (backupsPaused) console.log('Automatic backups paused: a data file was damaged at start');
-async function autoBackup() {
-  if (backupsPaused) return null;
-  try {
-    const file = await writeDailyBackup(ctx.paths.BACKUPS, ctx.user.backupFiles());
-    console.log(`Backup: ${path.basename(file)}`);
-    return file;
-  } catch (e) {
-    console.log(`Backup failed: ${e.message}`);
-    ctx.errorLog.add('backup', e.message);
-    return null;
-  }
-}
-
-// Stopping, for Quit on the page or in the tray, Windows shutting down, or an app update.
-/** Stops once a running scan and every queued write are done, after writing today's backup (at most 15 s). */
-async function shutdown(reason, code = 0) {
-  if (stopping) return;
-  stopping = true;
-  console.log(reason);
-  const deadline = Date.now() + 15 * SECOND;
-  const left = () => sleep(Math.max(0, deadline - Date.now()));
-  while (ctx.scan.scanning && Date.now() < deadline) await sleep(100);
-  await Promise.race([autoBackup(), left()]);
-  await Promise.race([flushWrites(), left()]);
-  process.exit(code);
-}
 host.onQuit((reason) => shutdown(reason));
 if (!STANDALONE) for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK']) process.on(sig, () => shutdown(`Stopped (${sig})`));
 
@@ -150,14 +101,7 @@ if (autostart) {
 await scan();
 autoBackup();
 setInterval(autoBackup, BACKUP_MS);
-setInterval(() => {
-  if (stopping) return;
-  if (ctx.game.running() === false) {
-    if (scansLeft <= 0) return;
-    scansLeft--;
-  }
-  scan();
-}, SCAN_MS);
+setInterval(life.scanTick, SCAN_MS);
 setInterval(notify, NOTIFY_MS);
 notify();
 checkForUpdate();

@@ -1,27 +1,32 @@
 // Sends due notifications every 30 seconds. notify.mjs decides what is due and the platform shows it. Each notification
-// is sent once. Quiet hours hold them until the quiet hours end; types the player doesn't want while playing are
-// skipped while the game runs.
+// is sent once. Quiet hours hold them until the quiet hours end, and the kinds the player doesn't want while playing
+// are held until the game has closed: both wait in the log's `pending` (the newest HELD_MAX of them).
 import { combined, dueNotifications, inQuietHours } from './notify.mjs';
 import { platform } from '../platform/index.mjs';
 import { accountLabel, unitSlug } from '../userdata.mjs';
 import { DAY } from '../../web/scripts/lib/constants.js';
 
-/** gameRunning(): Promise<boolean>. Returns { tick, test }. */
-export function createNotifier(ctx, { gameRunning, toast = platform.showNotification }) {
+export const HELD_MAX = 20; // the notifications that wait at most: older ones give way
+export const REMEMBERED_DAYS = 30; // how long a notification is remembered as sent
+export const LOG_MAX = 50; // the notifications the log shows
+
+/** gameRunning(): Promise<boolean>; now(): the time in ms. Returns { tick, test }. */
+export function createNotifier(ctx, { gameRunning, toast = platform.showNotification, now: clock = Date.now }) {
   const u = () => ctx.user;
 
   async function save() {
     const log = u().sentLog;
-    const cutoff = Date.now() - 30 * DAY; // keys expire after 30 days
+    const cutoff = clock() - REMEMBERED_DAYS * DAY; // (a key that old may be told of again)
     for (const [k, t] of Object.entries(log.sent)) if (Date.parse(t) < cutoff) delete log.sent[k];
-    log.log = log.log.slice(-50);
+    log.log = log.log.slice(-LOG_MAX);
     await u().save('sentLog');
   }
 
   async function tick() {
     const { notifySettings: settings, sentLog: log } = u();
     if (!settings.enabled) return;
-    const now = Date.now();
+    const now = clock();
+    const quiet = inQuietHours(settings.quiet, new Date(now));
     const nameOf = new Map(ctx.tables.minis.map((m) => [m.slug, m.name]));
     const list = [...ctx.accounts.entries()]
       .filter(([id, acc]) => acc.snapshot && (!settings.account || id === settings.account))
@@ -37,7 +42,7 @@ export function createNotifier(ctx, { gameRunning, toast = platform.showNotifica
     }).filter((n) => !log.sent[n.key]);
     // (an account of this PC, whichever ones the notifications are for; or a save that was read and has none)
     const read = [...ctx.accounts.values()].some((acc) => acc.snapshot) || (!!ctx.scan.lastScan && !ctx.accounts.size);
-    if (!(u().notifyBaseline && read) && !due.length && !(log.pending.length && !inQuietHours(settings.quiet))) return;
+    if (!(u().notifyBaseline && read) && !due.length && !(log.pending.length && !quiet)) return;
     const stamp = new Date(now).toISOString();
     for (const n of due) log.sent[n.key] = stamp;
     // On the first run with the save read, what is already due is recorded without a notification. That run is
@@ -47,15 +52,21 @@ export function createNotifier(ctx, { gameRunning, toast = platform.showNotifica
       await save();
       return;
     }
-    const playing = due.length ? await gameRunning() : false;
-    const deliver = due.filter((n) => !playing || settings.types[n.type]?.whenPlaying);
-    if (inQuietHours(settings.quiet)) {
-      log.pending = [...log.pending, ...deliver].slice(-20);
+    // What waits and what is new, the oldest first. In quiet hours all of it waits.
+    const queue = [...log.pending, ...due];
+    if (quiet) {
+      log.pending = queue.slice(-HELD_MAX);
       await save();
       return;
     }
-    const batch = [...log.pending, ...deliver];
-    log.pending = [];
+    // While the game runs, the kinds the player doesn't want then go on waiting.
+    const playing = await gameRunning();
+    const wanted = (n) => !playing || !!settings.types[n.type]?.whenPlaying;
+    const batch = queue.filter(wanted);
+    const waiting = queue.filter((n) => !wanted(n)).slice(-HELD_MAX);
+    // (nothing to send and nothing new to keep: the log is as it was)
+    if (!batch.length && !due.length) return;
+    log.pending = waiting;
     // More than two of one kind are combined into one notification.
     const byType = new Map();
     for (const n of batch) (byType.get(n.type) || byType.set(n.type, []).get(n.type)).push(n);
@@ -73,7 +84,7 @@ export function createNotifier(ctx, { gameRunning, toast = platform.showNotifica
   async function test() {
     const title = 'Test notification', body = 'Notifications from the tracker are working.';
     const ok = await toast(title, body);
-    u().sentLog.log.push({ t: new Date().toISOString(), type: 'test', title, body, delivered: ok });
+    u().sentLog.log.push({ t: new Date(clock()).toISOString(), type: 'test', title, body, delivered: ok });
     await save();
     return ok;
   }
