@@ -1,6 +1,6 @@
-// The tracker's folder: what the launcher copies and removes when it is first picked or changed, and what it does
-// with a folder that is in use (desktop/launcher.cjs); and what Settings checks before it notes a move
-// (server/storage.mjs).
+// The tracker's folder: finding it at a start, which is the launcher's talk with the user about where the files are
+// and the move (locate in desktop/launcher/folder.cjs), run here in a temporary folder with real files and with the
+// pop-ups answered by the test; and what Settings checks before it notes a move (server/storage.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,32 +13,78 @@ import { BACKUP_KEYS } from '../server/userdata.mjs';
 import { restoreBackup, writeDailyBackup, listDailyBackups } from '../server/backup.mjs';
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'desktop');
-const LAUNCHER = path.join(DESKTOP, 'launcher.cjs');
 
+/** A temporary folder that stands for the disk: `roaming` and `local` in it are the two places Windows gives. */
 function scratch() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rt-storage-'));
+  const at = (...rel) => path.join(dir, ...rel);
   const file = (rel, text = 'x') => {
-    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
-    fs.writeFileSync(path.join(dir, rel), text);
+    fs.mkdirSync(path.dirname(at(rel)), { recursive: true });
+    fs.writeFileSync(at(rel), text);
   };
   const files = (rel = '', out = []) => {
-    for (const e of fs.readdirSync(path.join(dir, rel), { withFileTypes: true })) {
+    for (const e of fs.readdirSync(at(rel), { withFileTypes: true })) {
       if (e.isDirectory()) files(`${rel}${e.name}/`, out);
       else out.push(rel + e.name);
     }
     return out.sort();
   };
-  return { dir, file, files, at: (...rel) => path.join(dir, ...rel), cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
+  const noteFile = at('roaming', 'RumbleTracker', 'location.json');
+  return { dir, at, file, files, noteFile,
+    note: () => JSON.parse(fs.readFileSync(noteFile, 'utf8')),
+    setNote: (note) => file('roaming/RumbleTracker/location.json', JSON.stringify(note)),
+    cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
 }
-/** A move as the launcher makes it: everything copied, then the old files removed. Returns what was to be removed. */
-function move(s, moving, noteDir) {
-  const list = launcher.moveList(launcher.movePairs(moving, noteDir));
-  const old = launcher.copyAll(list);
-  assert.deepEqual(old.filter((p) => !fs.existsSync(p)), [], 'what was copied is still where it was');
-  assert.deepEqual(launcher.clearOld(old), []);
-  launcher.tidyOld(moving.from, moving.to);
-  return old;
+/** Runs `body` with a scratch folder that goes again afterwards. */
+async function inScratch(body) {
+  const s = scratch();
+  try {
+    await body(s);
+  } finally {
+    s.cleanup();
+  }
 }
+
+/**
+ * A start: the launcher finds its folder, with the pop-ups answered in turn by `answers` (a function among them is
+ * called for its answer). Resolves to what locate said, with the pop-ups shown, the windows that asked to wait and
+ * the lines for the log.
+ */
+async function start(s, answers = [], more = {}) {
+  const [shown, waits, said] = [[], [], []];
+  const left = [...answers];
+  const result = await launcher.locate({
+    noteDir: s.at('roaming', 'RumbleTracker'), defaultHome: s.at('local', 'RumbleTracker'), suggest: s.at('local'),
+    ask: async (kind, head, text, env = {}) => {
+      shown.push({ kind, head, text, ...env });
+      if (!left.length) throw new Error(`A pop-up nobody answers: ${head}`);
+      const answer = left.shift();
+      return typeof answer === 'function' ? answer() : answer; // (one that does something first)
+    },
+    wait: (head) => {
+      const w = { head, closed: false };
+      waits.push(w);
+      return { close: () => { w.closed = true; } };
+    },
+    say: (line) => said.push(line),
+    useOldLog: (file) => said.push(`old log: ${file}`),
+    ...more,
+  });
+  assert.deepEqual(left, [], 'every answer was asked for');
+  assert.ok(waits.every((w) => w.closed), 'no window that asks to wait stays open');
+  assert.ok(!fs.existsSync(`${s.noteFile}.tmp`), 'the note is written whole');
+  return { ...result, shown, waits, said };
+}
+/** Has fs fail at `method` for the paths `when` picks, as a file in use or a disk in trouble would. */
+function failing(t, method, when, code = 'EIO') {
+  const real = fs[method];
+  return t.mock.method(fs, method, (p, ...more) => {
+    if (when(path.resolve(String(p)))) throw Object.assign(new Error(`${code}: made up for the test`), { code });
+    return real(p, ...more);
+  });
+}
+/** Has the disk say that only `bytes` are free. */
+const roomLeft = (t, bytes) => t.mock.method(fs, 'statfsSync', () => ({ bavail: bytes, bsize: 1 }));
 
 test('the tracker makes a folder of its own in the one picked', () => {
   assert.equal(homeIn('D:\\Games'), 'D:\\Games\\RumbleTracker');
@@ -50,103 +96,173 @@ test('the launcher\'s own pop-up uses up the hidden start, and says what was pre
   // (PowerShell is started hidden, and Windows hides the first window shown: a window nobody sees can't be answered)
   const popup = fs.readFileSync(path.join(DESKTOP, 'popup.ps1'), 'utf8');
   assert.match(popup, /ShowWindow\(\$f\.Handle, 0\)\r?\n[^\n]*\r?\n[^\n]*\$f\.ShowDialog\(\)/);
-  // the launcher takes anything but "ok" and "cancel" as the pop-up not having been shown, and shows Windows' own
+  // the launcher takes anything but "ok" and "cancel" as the pop-up not having been shown (launcher-popup.test.mjs)
   assert.match(popup, /\$said = 'cancel'/);
   assert.match(popup, /\[Console\]::Out\.Write\(\$said\)\s*$/);
-  assert.match(fs.readFileSync(LAUNCHER, 'utf8'), /if \(\/\^\(ok\|cancel\)\\b\/\.test\(out\)\) return out;/);
 });
 
-test('the first start since there is a choice copies the data and the window\'s data into the one folder', () => {
-  const s = scratch();
-  try {
-    for (const f of ['roaming/RumbleTracker/names.json', 'roaming/RumbleTracker/backups/b.json',
-      'roaming/RumbleTracker/gamedata/minis.json', 'local/RumbleTracker/app/v1/main.mjs', 'local/RumbleTracker/window/old.txt',
-      'local/RumbleTracker/webview2/cache']) s.file(f);
-    const noteDir = s.at('roaming', 'RumbleTracker');
-    const moving = { legacy: true, from: s.at('local', 'RumbleTracker'), to: s.at('picked', 'RumbleTracker') };
-    launcher.writeNote(path.join(noteDir, 'location.json'), { moving });
-    move(s, moving, noteDir);
-    assert.deepEqual(s.files(), ['picked/RumbleTracker/data/backups/b.json', 'picked/RumbleTracker/data/gamedata/minis.json',
-      'picked/RumbleTracker/data/names.json', 'picked/RumbleTracker/webview2/cache', 'roaming/RumbleTracker/location.json']);
-    assert.ok(!fs.existsSync(moving.from), 'the old folder is gone, with its unpacked program and what an earlier version left');
-  } finally {
-    s.cleanup();
-  }
-});
+test('a first start asks where the files go, and uses the folder picked', () => inScratch(async (s) => {
+  const first = await start(s, [`ok ${s.at('games')}`]);
+  assert.equal(first.folder, s.at('games', 'RumbleTracker'));
+  assert.deepEqual(first.shown.map((p) => [p.kind, p.RT_FOLDER, p.RT_PROBLEM]), [['ask', s.at('local'), '']]);
+  assert.doesNotMatch(first.shown[0].text, /moved there/, 'a new tracker has no files to move');
+  assert.deepEqual(s.note(), { folder: first.folder });
+  assert.deepEqual(first.waits, [], 'nothing is moved');
+  // from then on the note is followed, and nothing is asked
+  fs.mkdirSync(s.at('games', 'RumbleTracker', 'data'));
+  assert.equal((await start(s)).folder, first.folder);
+}));
 
-test('into the usual place, the data is copied and what is already there stays', () => {
-  const s = scratch();
-  try {
-    for (const f of ['roaming/RumbleTracker/names.json', 'local/RumbleTracker/app/v1/main.mjs',
-      'local/RumbleTracker/webview2/cache']) s.file(f);
-    const home = s.at('local', 'RumbleTracker');
-    move(s, { legacy: true, from: home, to: home }, s.at('roaming', 'RumbleTracker'));
-    assert.deepEqual(s.files(), ['local/RumbleTracker/app/v1/main.mjs', 'local/RumbleTracker/data/names.json',
-      'local/RumbleTracker/webview2/cache']);
-  } finally {
-    s.cleanup();
-  }
-});
+test('Cancel at the first start: the tracker does not start, and nothing is noted or made', () => inScratch(async (s) => {
+  assert.deepEqual(await start(s, ['cancel']).then((r) => [r.folder, r.stop]), [null, undefined]);
+  assert.deepEqual(fs.readdirSync(s.dir), []);
+}));
 
-test('a move that can\'t be finished leaves the files where they were, whole, and nothing half copied', () => {
-  const s = scratch();
-  try {
-    for (const f of ['old/RumbleTracker/data/names.json', 'old/RumbleTracker/data/state/a.json',
-      'old/RumbleTracker/app/v1/main.mjs', 'old/RumbleTracker/webview2/cache', 'old/mine.txt']) s.file(f);
-    const moving = { from: s.at('old', 'RumbleTracker'), to: s.at('new', 'RumbleTracker') };
-    const before = s.files();
-    const list = launcher.moveList(launcher.movePairs(moving, s.at('roaming', 'RumbleTracker')));
-    assert.deepEqual(list.map((e) => [path.basename(e.from), e.spare]), [['names.json', false], ['state', false], ['webview2', true]]);
-    assert.equal(launcher.roomFor(list).needed, 3, 'the room is needed on the same disk too');
-    // one that is not there to copy: the copies made before it go again
-    assert.throws(() => launcher.copyAll([list[0], { from: s.at('old', 'nothing'), to: s.at('new', 'RumbleTracker', 'data', 'nothing') }]));
+test('a folder the tracker can\'t use is asked about again, with the reason', () => inScratch(async (s) => {
+  s.file('blocker.txt');
+  const noteDir = s.at('roaming', 'RumbleTracker');
+  const r = await start(s, ['ok Games', `ok ${noteDir}`, `ok ${s.at('blocker.txt', 'a')}`, 'ok', `ok ${s.at('fine', 'deep')}`]);
+  assert.deepEqual(r.shown.map((p) => p.RT_FOLDER), [s.at('local'), 'Games', noteDir, s.at('blocker.txt', 'a'), ''],
+    'the question starts where the last answer was');
+  const problems = r.shown.map((p) => p.RT_PROBLEM);
+  assert.equal(problems[0], '');
+  assert.match(problems[1], /whole path/);
+  assert.match(problems[2], /holds the note/);
+  assert.match(problems[3], /can't write/);
+  assert.equal(problems[4], 'Pick a folder.');
+  assert.equal(r.folder, s.at('fine', 'deep', 'RumbleTracker'));
+  // a folder refused leaves nothing behind; the one taken is made, as the tracker could write to it
+  assert.deepEqual(s.files(), ['blocker.txt', 'roaming/RumbleTracker/location.json']);
+  assert.ok(fs.existsSync(r.folder));
+}));
+
+test('the first start since there is a choice copies the data and the window\'s data into the one folder', () => inScratch(async (s) => {
+  for (const f of ['roaming/RumbleTracker/names.json', 'roaming/RumbleTracker/backups/b.json',
+    'roaming/RumbleTracker/gamedata/minis.json', 'local/RumbleTracker/app/v1/main.mjs', 'local/RumbleTracker/window/old.txt',
+    'local/RumbleTracker/webview2/cache']) s.file(f);
+  const r = await start(s, [`ok ${s.at('picked')}`]);
+  assert.equal(r.folder, s.at('picked', 'RumbleTracker'));
+  assert.match(r.shown[0].text, /The files it has now are moved there\./);
+  assert.deepEqual(r.waits.map((w) => w.head), ['Moving the tracker\'s files']);
+  assert.deepEqual(r.said, [`old log: ${s.at('roaming', 'RumbleTracker', 'tracker.log')}`]);
+  assert.deepEqual(s.files(), ['picked/RumbleTracker/data/backups/b.json', 'picked/RumbleTracker/data/gamedata/minis.json',
+    'picked/RumbleTracker/data/names.json', 'picked/RumbleTracker/webview2/cache', 'roaming/RumbleTracker/location.json']);
+  assert.ok(!fs.existsSync(s.at('local', 'RumbleTracker')),
+    'the old folder is gone, with its unpacked program and what an earlier version left');
+  assert.deepEqual(s.note(), { folder: r.folder });
+}));
+
+test('into the usual place, the data is copied and what is already there stays', () => inScratch(async (s) => {
+  for (const f of ['roaming/RumbleTracker/names.json', 'local/RumbleTracker/app/v1/main.mjs',
+    'local/RumbleTracker/webview2/cache']) s.file(f);
+  const r = await start(s, [`ok ${s.at('local')}`]);
+  assert.equal(r.folder, s.at('local', 'RumbleTracker'));
+  assert.deepEqual(s.files(), ['local/RumbleTracker/app/v1/main.mjs', 'local/RumbleTracker/data/names.json',
+    'local/RumbleTracker/webview2/cache', 'roaming/RumbleTracker/location.json']);
+}));
+
+test('a first move that can\'t be done stops the start, and the question is asked again at the next one', (t) => inScratch(async (s) => {
+  for (const f of ['roaming/RumbleTracker/names.json', 'local/RumbleTracker/webview2/cache']) s.file(f);
+  const before = s.files();
+  const broken = failing(t, 'cpSync', (p) => p.endsWith('names.json'));
+  const r = await start(s, [`ok ${s.at('picked', 'deep')}`]);
+  broken.mock.restore();
+  assert.equal(r.folder, null);
+  assert.match(r.stop, /could not be moved to .*picked.*: EIO.*\n\nThey are where they were\. Start the tracker again/s);
+  assert.deepEqual(s.files(), before, 'the files are where they were, and there is no note');
+  assert.ok(!fs.existsSync(s.at('picked')), 'the folders made for the pick are gone');
+  // the next start asks again, and a first move that was cut off while copying goes on without the question
+  s.setNote({ moving: { legacy: true, from: s.at('local', 'RumbleTracker'), to: s.at('picked', 'RumbleTracker'), prepared: true } });
+  s.file('picked/RumbleTracker/data/names.json', 'half');
+  const again = await start(s);
+  assert.equal(again.folder, s.at('picked', 'RumbleTracker'));
+  assert.equal(fs.readFileSync(s.at('picked', 'RumbleTracker', 'data', 'names.json'), 'utf8'), 'x');
+  assert.deepEqual(s.files(), ['picked/RumbleTracker/data/names.json', 'picked/RumbleTracker/webview2/cache',
+    'roaming/RumbleTracker/location.json']);
+}));
+
+test('a move that can\'t be finished leaves the files where they were, whole, and nothing half copied', (t) => inScratch(async (s) => {
+  for (const f of ['old/RumbleTracker/data/names.json', 'old/RumbleTracker/data/state/a.json',
+    'old/RumbleTracker/app/v1/main.mjs', 'old/RumbleTracker/webview2/cache', 'old/mine.txt']) s.file(f);
+  const [old, to] = [s.at('old', 'RumbleTracker'), s.at('new', 'RumbleTracker')];
+  // as Settings notes a move: with the folders it made for it
+  const asked = () => {
+    fs.mkdirSync(to, { recursive: true });
+    s.setNote({ folder: old, moveTo: to, made: [to, s.at('new')] });
+  };
+  const before = [...s.files(), 'roaming/RumbleTracker/location.json'];
+  const stayed = (r, why) => {
+    assert.equal(r.folder, old, 'the tracker goes on in the folder it has');
+    assert.deepEqual(r.shown.map((p) => [p.kind, p.head]), [['message', 'The files were not moved']]);
+    assert.match(r.shown[0].text, why);
+    assert.ok(r.shown[0].text.endsWith(`\n\nThey are where they were, in ${old}.`));
     assert.deepEqual(s.files(), before);
-    // the window's data may be left behind (its files can be in use): the rest is copied all the same
-    const old = launcher.copyAll([...list.slice(0, 2), { from: s.at('old', 'nothing'), to: s.at('new', 'w'), spare: true }]);
-    assert.equal(old.length, 3);
-    assert.deepEqual(s.files().filter((f) => f.startsWith('new/')), ['new/RumbleTracker/data/names.json',
-      'new/RumbleTracker/data/state/a.json']);
-    // a leftover of a move that was cut off while copying is written over; then the old files go
-    s.file('new/RumbleTracker/data/names.json', 'half');
-    move(s, moving, s.at('roaming', 'RumbleTracker'));
-    assert.equal(fs.readFileSync(s.at('new', 'RumbleTracker', 'data', 'names.json'), 'utf8'), 'x');
-    assert.deepEqual(s.files(), ['new/RumbleTracker/data/names.json', 'new/RumbleTracker/data/state/a.json',
-      'new/RumbleTracker/webview2/cache', 'old/mine.txt'], 'the folder it was in keeps what else it holds');
-    // what could not be removed yet is told, for a later start
-    assert.deepEqual(launcher.clearOld([s.at('gone')]), []);
-  } finally {
-    s.cleanup();
-  }
+    assert.ok(!fs.existsSync(s.at('new')), 'the folders made for the move are gone');
+    assert.deepEqual(s.note(), { folder: old });
+  };
+  // no room where the files go (the room is needed on the same disk too): nothing is copied
+  asked();
+  const full = roomLeft(t, 2);
+  const noRoom = await start(s, ['ok']);
+  full.mock.restore();
+  stayed(noRoom, /^It needs 0\.0 GB there, and 0\.0 GB is free\./);
+  assert.deepEqual(noRoom.waits, []);
+  // one that can't be copied: the copies made before it go again
+  asked();
+  const broken = failing(t, 'cpSync', (p) => p.endsWith('state'));
+  const cut = await start(s, ['ok']);
+  broken.mock.restore();
+  stayed(cut, /^EIO/);
+  assert.match(cut.said.join('\n'), /Copying the files to .* failed: EIO/);
+  // a leftover of a move that was cut off while copying is written over; then the old files go
+  s.setNote({ folder: old, moving: { from: old, to } });
+  s.file('new/RumbleTracker/data/names.json', 'half');
+  const done = await start(s);
+  assert.equal(done.folder, to);
+  assert.equal(fs.readFileSync(path.join(to, 'data', 'names.json'), 'utf8'), 'x');
+  assert.deepEqual(s.files(), ['new/RumbleTracker/data/names.json', 'new/RumbleTracker/data/state/a.json',
+    'new/RumbleTracker/webview2/cache', 'old/mine.txt', 'roaming/RumbleTracker/location.json'],
+  'the folder it was in keeps what else it holds');
+  assert.deepEqual(s.note(), { folder: to });
+}));
+
+test('the window\'s data may be left behind when it can\'t be copied: the rest is moved all the same', (t) => inScratch(async (s) => {
+  for (const f of ['old/RumbleTracker/data/names.json', 'old/RumbleTracker/webview2/cache']) s.file(f);
+  s.setNote({ folder: s.at('old', 'RumbleTracker'), moveTo: s.at('new', 'RumbleTracker') });
+  failing(t, 'cpSync', (p) => p.endsWith('webview2'), 'EBUSY');
+  const r = await start(s);
+  assert.equal(r.folder, s.at('new', 'RumbleTracker'));
+  assert.deepEqual(s.files(), ['new/RumbleTracker/data/names.json', 'roaming/RumbleTracker/location.json']);
+}));
+
+test('a file of the window that goes away while the files are counted does not stop a move', async (t) => {
+  // (the window's browser writes its Preferences anew as it closes: listed, then gone, then there again)
+  const files = ['old/RumbleTracker/data/names.json', 'old/RumbleTracker/webview2/Default/Preferences',
+    'old/RumbleTracker/webview2/Default/History'];
+  await inScratch(async (s) => {
+    for (const f of files) s.file(f);
+    s.setNote({ folder: s.at('old', 'RumbleTracker'), moveTo: s.at('new', 'RumbleTracker') });
+    const gone = failing(t, 'statSync', (p) => p === s.at('old', 'RumbleTracker', 'webview2', 'Default', 'Preferences'), 'ENOENT');
+    const r = await start(s);
+    gone.mock.restore();
+    assert.equal(r.folder, s.at('new', 'RumbleTracker'));
+    assert.ok(fs.existsSync(s.at('new', 'RumbleTracker', 'data', 'names.json')));
+  });
+  // any other trouble with a file is still an error: the move is not begun
+  await inScratch(async (s) => {
+    for (const f of files) s.file(f);
+    s.setNote({ folder: s.at('old', 'RumbleTracker'), moveTo: s.at('new', 'RumbleTracker') });
+    const denied = failing(t, 'statSync', (p) => p === s.at('old', 'RumbleTracker', 'webview2', 'Default', 'Preferences'), 'EPERM');
+    const r = await start(s, ['ok']);
+    denied.mock.restore();
+    assert.equal(r.folder, s.at('old', 'RumbleTracker'));
+    assert.match(r.said.join('\n'), /The move to .* could not begin: EPERM/);
+    assert.deepEqual(r.waits, []);
+    assert.ok(!fs.existsSync(s.at('new')));
+  });
 });
 
-test('a file of the window that goes away while the files are counted does not stop a move', (t) => {
-  const s = scratch();
-  try {
-    // (the window's browser writes its Preferences anew as it closes: listed, then gone, then there again)
-    for (const f of ['old/RumbleTracker/data/names.json', 'old/RumbleTracker/webview2/Default/Preferences',
-      'old/RumbleTracker/webview2/Default/History']) s.file(f);
-    const moving = { from: s.at('old', 'RumbleTracker'), to: s.at('new', 'RumbleTracker') };
-    const list = launcher.moveList(launcher.movePairs(moving, s.at('roaming', 'RumbleTracker')));
-    const gone = s.at('old', 'RumbleTracker', 'webview2', 'Default', 'Preferences');
-    const statSync = fs.statSync;
-    t.mock.method(fs, 'statSync', (p, ...more) => {
-      if (path.resolve(String(p)) === gone) throw Object.assign(new Error(`ENOENT, stat '${p}'`), { code: 'ENOENT' });
-      return statSync(p, ...more);
-    });
-    assert.equal(launcher.roomFor(list).needed, 2, 'what is still there is counted');
-    // any other trouble with a file is still an error
-    t.mock.method(fs, 'statSync', (p, ...more) => {
-      if (path.resolve(String(p)) === gone) throw Object.assign(new Error('EPERM'), { code: 'EPERM' });
-      return statSync(p, ...more);
-    });
-    assert.throws(() => launcher.roomFor(list), /EPERM/);
-  } finally {
-    s.cleanup();
-  }
-});
-
-test('a folder in use: a new tracker takes over the data found, one with data of its own sets it aside', async () => {
-  const s = scratch();
+test('a folder in use: a new tracker takes over the data found, one with data of its own sets it aside', () => inScratch(async (s) => {
   const found = () => {
     for (const f of ['there/RumbleTracker/app/v0/main.mjs', 'there/RumbleTracker/webview2/cache',
       'there/RumbleTracker/data/gamedata/minis.json', 'there/RumbleTracker/data/state/a.json',
@@ -154,178 +270,217 @@ test('a folder in use: a new tracker takes over the data found, one with data of
     s.file('there/RumbleTracker/data/names.json', '{"accounts":{"1":"Found"}}');
     s.file('there/RumbleTracker/data/settings.json', '{"closeWindow":"tray"}');
   };
-  try {
-    assert.deepEqual(launcher.PROFILE.slice().sort(), Object.keys(BACKUP_KEYS).sort(),
-      'what the launcher sets aside is what a backup holds');
-    const home = s.at('there', 'RumbleTracker');
-    assert.equal(launcher.inUse(home), false);
-    // a new tracker: what the tracker makes again by itself goes, the data and the backups stay
-    found();
-    assert.equal(launcher.inUse(home), true);
-    assert.equal(launcher.takeOver(home, false), null);
-    assert.deepEqual(s.files(), ['there/RumbleTracker/data/backups/rumble-tracker-backup-2026-01-01.json',
-      'there/RumbleTracker/data/names.json', 'there/RumbleTracker/data/settings.json']);
-    // a tracker with data of its own: the data found becomes one more backup, which Import backup reads
-    found();
-    s.file('there/RumbleTracker/data/backups/rumble-tracker-backup-2026-11-23.json', 'found');
-    const kept = launcher.takeOver(home, true, { now: new Date(Date.UTC(2026, 10, 24, 12)) });
-    assert.equal(path.relative(home, kept), path.join('data', 'backups', 'pre_existing', 'found-2026-11-24T12-00-00-000Z.json'));
-    const files = { names: {}, settings: {}, plans: { kept: 1 } };
-    assert.deepEqual(restoreBackup(files, JSON.parse(fs.readFileSync(kept, 'utf8'))), ['names', 'settings']);
-    assert.deepEqual(files, { names: { accounts: { 1: 'Found' } }, settings: { closeWindow: 'tray' }, plans: { kept: 1 } });
-    // only the backups found stay, in a folder of their own
-    assert.deepEqual(s.files(), ['there/RumbleTracker/data/backups/pre_existing/found-2026-11-24T12-00-00-000Z.json',
-      'there/RumbleTracker/data/backups/pre_existing/rumble-tracker-backup-2026-01-01.json',
-      'there/RumbleTracker/data/backups/pre_existing/rumble-tracker-backup-2026-11-23.json']);
-    // its own files come in; a backup of its own of a day that one found there has too stays its own
-    s.file('own/RumbleTracker/data/names.json', '{"accounts":{"1":"Own"}}');
-    s.file('own/RumbleTracker/data/backups/rumble-tracker-backup-2026-11-23.json', 'own');
-    move(s, { from: s.at('own', 'RumbleTracker'), to: home }, s.at('roaming', 'RumbleTracker'));
-    assert.deepEqual(s.files().filter((f) => f.includes('/backups/')), [
-      'there/RumbleTracker/data/backups/pre_existing/found-2026-11-24T12-00-00-000Z.json',
-      'there/RumbleTracker/data/backups/pre_existing/rumble-tracker-backup-2026-01-01.json',
-      'there/RumbleTracker/data/backups/pre_existing/rumble-tracker-backup-2026-11-23.json',
-      'there/RumbleTracker/data/backups/rumble-tracker-backup-2026-11-23.json']);
-    const backups = path.join(home, 'data', 'backups');
-    assert.equal(fs.readFileSync(path.join(backups, 'rumble-tracker-backup-2026-11-23.json'), 'utf8'), 'own');
-    assert.equal(fs.readFileSync(path.join(backups, 'pre_existing', 'rumble-tracker-backup-2026-11-23.json'), 'utf8'), 'found');
-    assert.match(fs.readFileSync(path.join(home, 'data', 'names.json'), 'utf8'), /Own/);
-    // a second take-over keeps what the first set aside, under the same name too
-    s.file('there/RumbleTracker/data/backups/rumble-tracker-backup-2026-11-23.json', 'own');
-    launcher.takeOver(home, true, { now: new Date(Date.UTC(2026, 10, 26, 12)) });
-    assert.equal(fs.readFileSync(path.join(backups, 'pre_existing', 'rumble-tracker-backup-2026-11-23.json'), 'utf8'), 'found');
-    assert.equal(fs.readFileSync(path.join(backups, 'pre_existing',
-      '2026-11-26T12-00-00-000Z-rumble-tracker-backup-2026-11-23.json'), 'utf8'), 'own');
-    // the daily backups' clean-up leaves the ones set aside, and they are not listed as daily ones
-    s.file('there/RumbleTracker/data/backups/rumble-tracker-backup-2026-11-23.json', 'own');
-    await writeDailyBackup(backups, { names: {} }, { now: new Date(2026, 10, 25, 12) });
-    assert.ok(fs.existsSync(kept) && fs.existsSync(path.join(backups, 'pre_existing', 'rumble-tracker-backup-2026-01-01.json')));
-    assert.deepEqual((await listDailyBackups(backups)).map((b) => b.day), ['2026-11-25', '2026-11-23']);
-    // a folder with nothing of a tracker's in it (the exe's own, say) is left as it is
-    s.file('plain/RumbleTracker/RumbleTracker.exe');
-    launcher.takeOver(s.at('plain', 'RumbleTracker'), false);
-    assert.ok(fs.existsSync(s.at('plain', 'RumbleTracker', 'RumbleTracker.exe')));
-  } finally {
-    s.cleanup();
-  }
-});
+  /** The first start of a tracker that has data from before there was a choice, picking the folder in use. */
+  const withOwnData = (day) => {
+    fs.rmSync(s.noteFile, { force: true });
+    s.file('roaming/RumbleTracker/names.json', '{"accounts":{"1":"Own"}}');
+    return start(s, [`ok ${s.at('there')}`], { now: () => new Date(Date.UTC(2026, 10, day, 12)) });
+  };
+  assert.deepEqual(launcher.PROFILE.slice().sort(), Object.keys(BACKUP_KEYS).sort(),
+    'what the launcher sets aside is what a backup holds');
+  const home = s.at('there', 'RumbleTracker');
+  // a new tracker: what the tracker makes again by itself goes, the data and the backups stay
+  found();
+  assert.equal((await start(s, [`ok ${s.at('there')}`])).folder, home);
+  assert.deepEqual(s.files('there/'), ['there/RumbleTracker/data/backups/rumble-tracker-backup-2026-01-01.json',
+    'there/RumbleTracker/data/names.json', 'there/RumbleTracker/data/settings.json']);
+  // a tracker with data of its own: the data found becomes one more backup, which Import backup reads
+  found();
+  s.file('there/RumbleTracker/data/backups/rumble-tracker-backup-2026-11-23.json', 'found');
+  s.file('roaming/RumbleTracker/backups/rumble-tracker-backup-2026-11-23.json', 'own');
+  const own = await withOwnData(24);
+  assert.equal(own.folder, home);
+  const kept = path.join(home, 'data', 'backups', 'pre_existing', 'found-2026-11-24T12-00-00-000Z.json');
+  assert.ok(own.said.includes(`The data found in ${home} was set aside as ${kept}`));
+  const files = { names: {}, settings: {}, plans: { kept: 1 } };
+  assert.deepEqual(restoreBackup(files, JSON.parse(fs.readFileSync(kept, 'utf8'))), ['names', 'settings']);
+  assert.deepEqual(files, { names: { accounts: { 1: 'Found' } }, settings: { closeWindow: 'tray' }, plans: { kept: 1 } });
+  // of what was found only the backups stay, in a folder of their own; its own files come in, and a backup of its
+  // own of a day that one found there has too stays its own
+  assert.deepEqual(s.files('there/'), [
+    'there/RumbleTracker/data/backups/pre_existing/found-2026-11-24T12-00-00-000Z.json',
+    'there/RumbleTracker/data/backups/pre_existing/rumble-tracker-backup-2026-01-01.json',
+    'there/RumbleTracker/data/backups/pre_existing/rumble-tracker-backup-2026-11-23.json',
+    'there/RumbleTracker/data/backups/rumble-tracker-backup-2026-11-23.json',
+    'there/RumbleTracker/data/names.json']);
+  const backups = path.join(home, 'data', 'backups');
+  assert.equal(fs.readFileSync(path.join(backups, 'rumble-tracker-backup-2026-11-23.json'), 'utf8'), 'own');
+  assert.equal(fs.readFileSync(path.join(backups, 'pre_existing', 'rumble-tracker-backup-2026-11-23.json'), 'utf8'), 'found');
+  assert.match(fs.readFileSync(path.join(home, 'data', 'names.json'), 'utf8'), /Own/);
+  // a second take-over keeps what the first set aside, under the same name too
+  await withOwnData(26);
+  assert.equal(fs.readFileSync(path.join(backups, 'pre_existing', 'rumble-tracker-backup-2026-11-23.json'), 'utf8'), 'found');
+  assert.equal(fs.readFileSync(path.join(backups, 'pre_existing',
+    '2026-11-26T12-00-00-000Z-rumble-tracker-backup-2026-11-23.json'), 'utf8'), 'own');
+  // the daily backups' clean-up leaves the ones set aside, and they are not listed as daily ones
+  s.file('there/RumbleTracker/data/backups/rumble-tracker-backup-2026-11-23.json', 'own');
+  await writeDailyBackup(backups, { names: {} }, { now: new Date(2026, 10, 25, 12) });
+  assert.ok(fs.existsSync(kept) && fs.existsSync(path.join(backups, 'pre_existing', 'rumble-tracker-backup-2026-01-01.json')));
+  assert.deepEqual((await listDailyBackups(backups)).map((b) => b.day), ['2026-11-25', '2026-11-23']);
+  // a folder with nothing of a tracker's in it (the exe's own, say) is left as it is
+  fs.rmSync(s.at('roaming'), { recursive: true });
+  s.file('plain/RumbleTracker/RumbleTracker.exe');
+  assert.equal((await start(s, [`ok ${s.at('plain')}`])).folder, s.at('plain', 'RumbleTracker'));
+  assert.deepEqual(s.files('plain/'), ['plain/RumbleTracker/RumbleTracker.exe']);
+}));
 
-test('a folder the tracker can\'t use is refused, by the launcher and by Settings', async () => {
-  const s = scratch();
-  try {
-    const noteDir = s.at('roaming', 'RumbleTracker');
-    const storage = { folder: s.at('now', 'RumbleTracker'), note: path.join(noteDir, 'location.json') };
-    s.file('now/RumbleTracker/data/names.json');
-    s.file('roaming/RumbleTracker/location.json', '{}');
-    s.file('taken/RumbleTracker/other.txt');
-    assert.match(launcher.homeProblem('Games', noteDir), /whole path/);
-    assert.match(launcher.homeProblem(noteDir, noteDir), /holds the note/);
-    assert.equal(launcher.homeProblem(s.at('fine', 'RumbleTracker'), noteDir), null);
-    // a folder refused leaves nothing behind: not the tracker's own folder, and no new folder above it
-    assert.match(launcher.homeProblem(s.at('roaming', 'RumbleTracker', 'location.json', 'a', 'RumbleTracker'), s.at('no')), /can't write/);
-    s.file('made/mine.txt');
-    fs.mkdirSync(s.at('made', 'a', 'RumbleTracker'), { recursive: true });
-    launcher.dropEmpty([s.at('made', 'a', 'RumbleTracker'), s.at('made', 'a'), s.at('made')]);
-    assert.deepEqual(fs.readdirSync(s.at('made')), ['mine.txt'], 'a folder with something in it stays');
-    // the tracker's folder is where the note says only while its data folder is: one that is gone is not made again
-    assert.equal(launcher.reachable(storage.folder), true);
-    assert.equal(launcher.reachable(s.at('gone', 'RumbleTracker')), false);
-    assert.ok(!fs.existsSync(s.at('gone')), 'asking does not make it');
-    await assert.rejects(noteMove(storage, 'Games'), /whole path/);
-    await assert.rejects(noteMove(storage, s.at('now')), /already there/);
-    await assert.rejects(noteMove(storage, s.at('now', 'RumbleTracker', 'data')), /outside the one/);
-    await assert.rejects(noteMove(storage, s.at('roaming')), /holds the note/);
-    await assert.rejects(noteMove(storage, s.at('taken')), /already has files/);
-    // a folder that can't be written to: the note's own file stands where the tracker's folder would go
-    await assert.rejects(noteMove(storage, s.at('roaming', 'RumbleTracker', 'location.json', 'x')), /holds the note|can't write/);
-    assert.deepEqual(JSON.parse(fs.readFileSync(storage.note, 'utf8')), {}, 'nothing is noted for a folder refused');
-    // no room there (the note can't be written, here): the folders made for the try go again, the new one above too
-    await assert.rejects(noteMove({ ...storage, note: s.at('no', 'such', 'location.json') }, s.at('deep', 'er')));
-    assert.ok(!fs.existsSync(s.at('deep')));
-    // a folder that will do: the move is noted for the next start, with what an earlier move left to remove
-    const clear = [s.at('before', 'RumbleTracker', 'data', 'in-use.json')];
-    fs.writeFileSync(storage.note, JSON.stringify({ folder: storage.folder, clear }));
-    assert.equal(await noteMove(storage, s.at('games')), s.at('games', 'RumbleTracker'));
-    const made = [s.at('games', 'RumbleTracker'), s.at('games')];
-    assert.deepEqual(JSON.parse(fs.readFileSync(storage.note, 'utf8')),
-      { folder: storage.folder, moveTo: s.at('games', 'RumbleTracker'), made, clear });
-    // a move that then can't be done takes the folders made for it away again, and no folder of the user's
-    const moving = { from: storage.folder, to: s.at('games', 'RumbleTracker'), made: [...made, s.at('now'), 'C:\\'] };
-    assert.deepEqual(launcher.madeFor(moving), [s.at('games', 'RumbleTracker', 'data'), ...made]);
-    launcher.dropEmpty(launcher.madeFor(moving));
-    assert.ok(!fs.existsSync(s.at('games')) && fs.existsSync(storage.folder));
-  } finally {
-    s.cleanup();
-  }
-});
+test('the tracker\'s folder is not there: it is asked about, and not made again', () => inScratch(async (s) => {
+  const home = s.at('gone', 'RumbleTracker');
+  s.setNote({ folder: home });
+  // Try again while it is still gone, then Quit
+  const quit = await start(s, ['ok 0', 'ok 2']);
+  assert.equal(quit.folder, null);
+  assert.deepEqual(quit.shown.map((p) => [p.kind, p.head, p.RT_BUTTONS]),
+    Array(2).fill(['message', 'The tracker\'s folder can\'t be reached', 'Try again|Pick a folder|Quit']));
+  assert.ok(quit.shown[0].text.includes(`keeps its files in ${home}`));
+  assert.ok(!fs.existsSync(s.at('gone')), 'asking does not make it');
+  assert.deepEqual(s.note(), { folder: home }, 'the note stays as it is');
+  // Try again once it is back (its disk was connected)
+  const connect = () => {
+    fs.mkdirSync(path.join(home, 'data'), { recursive: true });
+    return 'ok 0';
+  };
+  assert.equal((await start(s, [connect])).folder, home);
+  assert.equal((await start(s)).folder, home, 'and a folder that is there is not asked about');
+  // Pick a folder: Cancel there goes back to the question; a tracker's folder found in the one picked is used
+  fs.rmSync(s.at('gone'), { recursive: true });
+  for (const f of ['else/RumbleTracker/data/names.json', 'else/RumbleTracker/data/state/a.json', 'else/RumbleTracker/app/v0/x']) s.file(f);
+  const picked = await start(s, ['ok 1', 'cancel', 'ok 1', `ok ${s.at('else')}`]);
+  assert.equal(picked.folder, s.at('else', 'RumbleTracker'));
+  assert.deepEqual(picked.shown.map((p) => p.kind), ['message', 'ask', 'message', 'ask']);
+  assert.doesNotMatch(picked.shown[1].text, /moved there/, 'files in another place stay as they are');
+  assert.deepEqual(s.files('else/'), ['else/RumbleTracker/data/names.json']);
+  assert.deepEqual(s.note(), { folder: picked.folder });
+  // the same folder picked again: the tracker starts empty in it
+  fs.rmSync(s.at('else'), { recursive: true });
+  assert.equal((await start(s, ['ok 1', `ok ${s.at('else')}`])).folder, picked.folder);
+}));
 
-test('what a move left behind: nothing of the new copy is removed, and the folders it was in go once empty', () => {
-  const s = scratch();
-  try {
-    // old files still to remove where the tracker now moves back to: they are the new copy from then on
-    const clear = [s.at('a', 'RumbleTracker', 'data', 'names.json'), s.at('a', 'RumbleTracker'), s.at('b', 'RumbleTracker', 'webview2')];
-    assert.deepEqual(launcher.stillToClear(clear, s.at('a', 'RumbleTracker')), [clear[2]]);
-    assert.deepEqual(launcher.stillToClear(undefined, s.at('a')), []);
-    // files that were in use go at a later start: so do their data folder and the tracker's old folder, once empty
-    for (const f of ['old/RumbleTracker/data/tracker.log', 'old/mine.txt', 'kept/RumbleTracker/data/names.json',
-      'other/RumbleTracker/data/in-use.json', 'other/RumbleTracker/data/gone.json']) s.file(f);
-    const gone = [s.at('old', 'RumbleTracker', 'data', 'tracker.log'), s.at('other', 'RumbleTracker', 'data', 'gone.json'),
-      s.at('kept', 'RumbleTracker', 'window')];
-    assert.deepEqual(launcher.clearOld(gone), []);
-    launcher.dropShells(gone, s.at('kept', 'RumbleTracker'));
-    assert.deepEqual(s.files(), ['kept/RumbleTracker/data/names.json', 'old/mine.txt', 'other/RumbleTracker/data/in-use.json']);
-    assert.ok(!fs.existsSync(s.at('old', 'RumbleTracker')) && fs.existsSync(s.at('old')), 'the folder it was made in stays');
-    // backups added to a folder that was there go again when the move can't be finished; what was there stays
-    s.file('own/RumbleTracker/data/backups/rumble-tracker-backup-2026-11-23.json');
-    s.file('there/RumbleTracker/data/backups/pre_existing/rumble-tracker-backup-2026-11-23.json', 'found');
-    const [own, there] = [s.at('own', 'RumbleTracker'), s.at('there', 'RumbleTracker')];
-    const list = launcher.moveList(launcher.movePairs({ from: own, to: there }, s.at('r')));
-    assert.throws(() => launcher.copyAll([...list, { from: path.join(own, 'nothing'), to: path.join(there, 'data', 'nothing') }]));
-    assert.deepEqual(s.files().filter((f) => f.startsWith('there/')),
-      ['there/RumbleTracker/data/backups/pre_existing/rumble-tracker-backup-2026-11-23.json']);
-  } finally {
-    s.cleanup();
-  }
-});
+test('a folder the tracker can\'t use is refused by Settings, and a noted move that fails is undone', (t) => inScratch(async (s) => {
+  const noteDir = s.at('roaming', 'RumbleTracker');
+  const storage = { folder: s.at('now', 'RumbleTracker'), note: s.noteFile };
+  s.file('now/RumbleTracker/data/names.json');
+  s.setNote({});
+  s.file('taken/RumbleTracker/other.txt');
+  // the folders made for a try go again when they are empty; a folder with something in it stays
+  s.file('made/mine.txt');
+  fs.mkdirSync(s.at('made', 'a', 'RumbleTracker'), { recursive: true });
+  launcher.dropEmpty([s.at('made', 'a', 'RumbleTracker'), s.at('made', 'a'), s.at('made')]);
+  assert.deepEqual(fs.readdirSync(s.at('made')), ['mine.txt']);
+  await assert.rejects(noteMove(storage, 'Games'), /whole path/);
+  await assert.rejects(noteMove(storage, s.at('now')), /already there/);
+  await assert.rejects(noteMove(storage, s.at('now', 'RumbleTracker', 'data')), /outside the one/);
+  await assert.rejects(noteMove(storage, s.at('roaming')), /holds the note/);
+  await assert.rejects(noteMove(storage, s.at('taken')), /already has files/);
+  // a folder that can't be written to: the note's own file stands where the tracker's folder would go
+  await assert.rejects(noteMove(storage, path.join(noteDir, 'location.json', 'x')), /holds the note|can't write/);
+  assert.deepEqual(s.note(), {}, 'nothing is noted for a folder refused');
+  // no room there (the note can't be written, here): the folders made for the try go again, the new one above too
+  await assert.rejects(noteMove({ ...storage, note: s.at('no', 'such', 'location.json') }, s.at('deep', 'er')));
+  assert.ok(!fs.existsSync(s.at('deep')));
+  // a folder that will do: the move is noted for the next start, with what an earlier move left to remove
+  const clear = [s.at('before', 'RumbleTracker', 'data', 'in-use.json')];
+  s.setNote({ folder: storage.folder, clear });
+  assert.equal(await noteMove(storage, s.at('games')), s.at('games', 'RumbleTracker'));
+  const made = [s.at('games', 'RumbleTracker'), s.at('games')];
+  assert.deepEqual(s.note(), { folder: storage.folder, moveTo: s.at('games', 'RumbleTracker'), made, clear });
+  // a move that then can't be done takes the folders made for it away again, and no folder of the user's (a note
+  // changed by hand may name some)
+  fs.mkdirSync(s.at('mine'));
+  s.setNote({ ...s.note(), made: [...made, s.at('now'), s.at('mine'), 'C:\\', 'x', 7] });
+  failing(t, 'cpSync', () => true);
+  const r = await start(s, ['ok']);
+  assert.equal(r.folder, storage.folder);
+  assert.ok(!fs.existsSync(s.at('games')) && fs.existsSync(path.join(storage.folder, 'data', 'names.json')));
+  assert.ok(fs.existsSync(s.at('mine')), 'a folder the tracker\'s folder is not in stays, empty or not');
+}));
 
-test('a note changed by hand names no folder that is not a whole path, and lists nothing outside the tracker\'s folders', () => {
-  const home = path.join('D:', path.sep, 'Games', 'RumbleTracker');
-  const own = [path.join(home, 'data', 'tracker.log'), path.join(home, 'webview2')];
-  const whole = { folder: home, clear: own, moveTo: path.join('E:', path.sep, 'RumbleTracker'), made: ['E:\\'] };
-  assert.deepEqual(launcher.soundNote(whole), whole, 'a note the tracker wrote stays as it is');
-  const moving = { moving: { legacy: true, from: home, to: home, prepared: true } };
-  assert.deepEqual(launcher.soundNote(moving), moving);
-  // what is listed to remove: a list, and of it only whole paths inside a RumbleTracker folder
-  assert.deepEqual(launcher.soundNote({ folder: home, clear: `${home}\\data\\x.json` }), { folder: home });
-  assert.deepEqual(launcher.soundNote({ folder: home, clear: [...own, 'C:\\', 'C:\\Users\\me\\Documents', home, 'data', 7, null] }),
-    { folder: home, clear: own });
-  // a folder that is no whole path is no folder: the tracker asks, as at a first start
-  for (const folder of [7, true, ['D:\\x'], { a: 1 }, 'Games', '']) assert.deepEqual(launcher.soundNote({ folder, moveTo: folder }), {});
-  assert.deepEqual(launcher.soundNote({ folder: home, moving: { from: 7, to: home } }), { folder: home });
-  for (const note of [null, 7, 'text', [1]]) assert.deepEqual(launcher.soundNote(note), {});
-  // a move starts from the folder the note names: without one there is no move (but the first, from before the choice)
+test('what a move left behind: nothing of the new copy is removed, and the folders it was in go once empty', (t) => inScratch(async (s) => {
+  // old files still to remove where the tracker now moves back to: they are the new copy from then on
+  for (const f of ['a/RumbleTracker/webview2/cache', 'c/RumbleTracker/data/in-use.json']) s.file(f);
+  s.file('a/RumbleTracker/data/names.json', 'left behind');
+  s.file('b/RumbleTracker/data/names.json', 'mine now');
+  const [a, b] = [s.at('a', 'RumbleTracker'), s.at('b', 'RumbleTracker')];
+  s.setNote({ folder: b, moveTo: a,
+    clear: [path.join(a, 'data', 'names.json'), path.join(a, 'webview2'), s.at('c', 'RumbleTracker', 'data', 'in-use.json')] });
+  assert.equal((await start(s)).folder, a);
+  assert.deepEqual(s.files(), ['a/RumbleTracker/data/names.json', 'a/RumbleTracker/webview2/cache', 'roaming/RumbleTracker/location.json']);
+  assert.equal(fs.readFileSync(path.join(a, 'data', 'names.json'), 'utf8'), 'mine now');
+  assert.ok(!fs.existsSync(b) && !fs.existsSync(s.at('c', 'RumbleTracker')));
+  assert.deepEqual(s.note(), { folder: a });
+}).then(() => inScratch(async (s) => {
+  // files that were in use go at a later start: so do their data folder and the tracker's old folder, once empty
+  for (const f of ['old/RumbleTracker/data/tracker.log', 'old/mine.txt', 'kept/RumbleTracker/data/names.json',
+    'other/RumbleTracker/data/in-use.json', 'other/RumbleTracker/data/gone.json']) s.file(f);
+  const kept = s.at('kept', 'RumbleTracker');
+  const gone = [s.at('old', 'RumbleTracker', 'data', 'tracker.log'), s.at('other', 'RumbleTracker', 'data', 'gone.json'),
+    path.join(kept, 'window')];
+  s.setNote({ folder: kept, clear: gone });
+  // (one of them is still in use at this start: it stays on the list)
+  const busy = failing(t, 'rmSync', (p) => p === gone[1], 'EBUSY');
+  const first = await start(s);
+  busy.mock.restore();
+  assert.equal(first.folder, kept);
+  assert.deepEqual(first.said, [`Still to remove, as they are in use: ${gone[1]}`]);
+  assert.deepEqual(s.note(), { folder: kept, clear: [gone[1]] });
+  assert.ok(!fs.existsSync(s.at('old', 'RumbleTracker')) && fs.existsSync(s.at('old')), 'the folder it was made in stays');
+  assert.deepEqual((await start(s)).said, []);
+  assert.deepEqual(s.files(), ['kept/RumbleTracker/data/names.json', 'old/mine.txt', 'other/RumbleTracker/data/in-use.json',
+    'roaming/RumbleTracker/location.json']);
+  assert.deepEqual(s.note(), { folder: kept });
+})).then(() => inScratch(async (s) => {
+  // backups added to a folder that was there go again when the move can't be finished; what was there stays
+  for (const f of ['own/RumbleTracker/data/backups/rumble-tracker-backup-2026-11-23.json', 'own/RumbleTracker/data/names.json']) s.file(f);
+  s.file('there/RumbleTracker/data/backups/pre_existing/rumble-tracker-backup-2026-11-23.json', 'found');
+  s.setNote({ folder: s.at('own', 'RumbleTracker'), moving: { from: s.at('own', 'RumbleTracker'), to: s.at('there', 'RumbleTracker') } });
+  failing(t, 'cpSync', (p) => p.endsWith('names.json'));
+  assert.equal((await start(s, ['ok'])).folder, s.at('own', 'RumbleTracker'));
+  assert.deepEqual(s.files('there/'), ['there/RumbleTracker/data/backups/pre_existing/rumble-tracker-backup-2026-11-23.json']);
+  assert.equal(s.files('own/').length, 2);
+})));
+
+test('a move that is not done leaves no copies: those of a cut-off try go, the backups found there stay', (t) => inScratch(async (s) => {
+  for (const f of ['old/RumbleTracker/data/names.json', 'old/RumbleTracker/data/backups/mine.json',
+    'old/RumbleTracker/webview2/cache', 'new/RumbleTracker/data/names.json', 'new/RumbleTracker/data/backups/mine.json',
+    'new/RumbleTracker/data/backups/pre_existing/theirs.json']) s.file(f);
+  s.setNote({ folder: s.at('old', 'RumbleTracker'), moving: { from: s.at('old', 'RumbleTracker'), to: s.at('new', 'RumbleTracker') } });
+  roomLeft(t, 0);
+  assert.equal((await start(s, ['ok'])).folder, s.at('old', 'RumbleTracker'));
+  assert.deepEqual(s.files('new/'), ['new/RumbleTracker/data/backups/pre_existing/theirs.json']);
+  assert.equal(s.files('old/').length, 3, 'where the files come from, all stay');
+}));
+
+test('a note changed by hand names no folder that is not a whole path, and lists nothing outside the tracker\'s folders', async (t) => {
+  // a folder that is no whole path is no folder, and a note that is no note names none: the tracker asks, as at a
+  // first start. So it does for a move without a folder to move from (but the first, from before the choice).
   const to = path.join('E:', path.sep, 'RumbleTracker');
-  assert.deepEqual(launcher.soundNote({ moveTo: to }), {});
-  assert.deepEqual(launcher.soundNote({ moving: { from: home, to } }), {});
-  // the folders made for a move: a list of whole paths, or none
-  assert.deepEqual(launcher.soundNote({ folder: home, moveTo: to, made: 'E:\\' }), { folder: home, moveTo: to });
-  assert.deepEqual(launcher.soundNote({ folder: home, moving: { from: home, to, made: ['E:\\', 'x', 7] } }),
-    { folder: home, moving: { from: home, to, made: ['E:\\'] } });
-  assert.deepEqual(launcher.madeFor(launcher.soundNote({ folder: home, moving: { from: home, to, made: 'text' } }).moving),
-    [path.join(to, 'data'), to]);
-});
-
-test('a move that is not done leaves no copies: those of a cut-off try go, the backups found there stay', () => {
-  const s = scratch();
-  try {
-    for (const f of ['old/RumbleTracker/data/names.json', 'old/RumbleTracker/data/backups/mine.json',
-      'old/RumbleTracker/webview2/cache', 'new/RumbleTracker/data/names.json', 'new/RumbleTracker/data/backups/mine.json',
-      'new/RumbleTracker/data/backups/pre_existing/theirs.json']) s.file(f);
-    const moving = { from: s.at('old', 'RumbleTracker'), to: s.at('new', 'RumbleTracker') };
-    launcher.dropCopies(launcher.moveList(launcher.movePairs(moving, s.at('roaming'))));
-    assert.deepEqual(s.files('new/'), ['new/RumbleTracker/data/backups/pre_existing/theirs.json']);
-    assert.equal(s.files('old/').length, 3, 'where the files come from, all stay');
-  } finally {
-    s.cleanup();
+  const noFolder = [...[7, true, ['D:\\x'], { a: 1 }, 'Games', ''].map((folder) => ({ folder, moveTo: folder })),
+    null, 7, 'text', [1], { moveTo: to }, { moving: { from: 'D:\\Games\\RumbleTracker', to } }];
+  for (const note of noFolder) {
+    await inScratch(async (s) => {
+      s.setNote(note);
+      const r = await start(s, ['cancel']);
+      assert.deepEqual([r.folder, r.shown.map((p) => p.kind)], [null, ['ask']], JSON.stringify(note));
+    });
   }
+  await inScratch(async (s) => {
+    for (const f of ['home/RumbleTracker/data/names.json', 'home/RumbleTracker/data/old.log', 'docs/mine.txt']) s.file(f);
+    const home = s.at('home', 'RumbleTracker');
+    // what is listed to remove: a list, and of it only whole paths inside a RumbleTracker folder
+    s.setNote({ folder: home, clear: path.join(home, 'data', 'names.json') });
+    assert.equal((await start(s)).folder, home);
+    assert.deepEqual(s.note(), { folder: home });
+    s.setNote({ folder: home, clear: [path.join(home, 'data', 'old.log'), s.dir, s.at('docs'), s.at('docs', 'mine.txt'), home,
+      'data', 7, null] });
+    assert.equal((await start(s)).folder, home);
+    assert.deepEqual(s.files(), ['docs/mine.txt', 'home/RumbleTracker/data/names.json', 'roaming/RumbleTracker/location.json']);
+    // a move that names no whole paths is no move; the folders made for one are a list of whole paths, or none
+    s.setNote({ folder: home, moving: { from: 7, to: home }, made: 'E:\\' });
+    const r = await start(s);
+    assert.deepEqual([r.folder, r.waits, s.note()], [home, [], { folder: home }]);
+    s.setNote({ folder: home, moving: { from: home, to: s.at('to', 'RumbleTracker'), made: 'text' } });
+    failing(t, 'cpSync', () => true);
+    assert.equal((await start(s, ['ok'])).folder, home);
+    assert.ok(!fs.existsSync(s.at('to', 'RumbleTracker')));
+  });
 });

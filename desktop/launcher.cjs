@@ -20,11 +20,9 @@ const { pathToFileURL } = require('node:url');
 const sea = require('node:sea');
 // The launcher's parts (desktop/launcher). An exe starts from one file: tools/join-launcher.mjs puts them into it.
 // The tracker's folder:
-const {
-  FOLDER_NAME, homeIn, samePath, readNote, writeNote, remove, inUse, reachable, notThere, dropEmpty, takeOver,
-  movePairs, moveList, copyAll, dropCopies, roomFor, clearOld, tidyOld, stillToClear, soundNote, madeFor, dropShells,
-  homeProblem,
-} = require('./launcher/folder.cjs');
+const { FOLDER_NAME, locate: findFolder } = require('./launcher/folder.cjs');
+// Its own pop-ups, and how PowerShell is given a script:
+const { createPopups, psArgs, PS_RUN_FILE } = require('./launcher/popup.cjs');
 // The program's own files, unpacked from this exe and replaced by an update:
 const update = require('./launcher/update.cjs');
 // One tracker at a time: the ports, and the lock of a start that is under way:
@@ -97,12 +95,6 @@ if (!FIXED_DATA) {
 // PowerShell helpers
 const SYSTEM32 = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32');
 const POWERSHELL = path.join(SYSTEM32, 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-const psArgs = (script) => ['-NoProfile', '-NonInteractive', '-Sta', '-ExecutionPolicy', 'Bypass', '-EncodedCommand',
-  Buffer.from(script, 'utf16le').toString('base64')];
-// A longer script than a command line holds (32767 characters): a short command reads the file in RT_SCRIPT and runs
-// it, which an execution policy set by an administrator doesn't block (as it would -File).
-const PS_RUN_FILE = '. ([ScriptBlock]::Create([IO.File]::ReadAllText($env:RT_SCRIPT)))';
-
 /** Starts a program that goes on by itself when this one ends. */
 const startApart = (file, args) => spawn(file, args, { detached: true, stdio: 'ignore' });
 
@@ -130,7 +122,7 @@ function fatal(message, { rollback = false } = {}) {
       fs.rmSync(RESTORED, { force: true });
     }
   }
-  popup('message', 'The tracker stopped', message).then(() => process.exit(1));
+  popups.show('message', 'The tracker stopped', message).then(() => process.exit(1));
 }
 
 /** In the previous version, started again after a new one could not start: says so, with the new one's reason. */
@@ -142,7 +134,7 @@ function showRestored() {
   } catch {
     // no reason was left
   }
-  popup('message', 'The tracker was not updated',
+  popups.show('message', 'The tracker was not updated',
     `The new version could not start, so the previous version was restored and started again.${why ? `\n\n${why}` : ''}`);
 }
 
@@ -213,55 +205,16 @@ function popupSources() {
   return popupFiles;
 }
 
-/** What starts a pop-up of a kind (ask, wait or message): PowerShell's arguments and environment. */
-function popupStart(kind, head, text, more = {}) {
-  const { script, font, textFont } = popupSources();
-  return [psArgs(PS_RUN_FILE), { windowsHide: true, env: { ...process.env, RT_SCRIPT: script, RT_FONT: font,
-    RT_FONT_TEXT: textFont, RT_KIND: kind,
-    RT_TITLE: TITLE, RT_HEAD: head, RT_TEXT: text, RT_EXE: process.execPath, ...more } }];
-}
-
-// When the tracker's own pop-up can't be shown (its script can't be written or run), Windows' own are: a message box,
-// and for the question of where the files go, the same words in a message box and then Windows' folder picker. A
-// message with three buttons has them as Yes, No and Cancel, each named in the text.
-const PLAIN_POPUP = `Add-Type -AssemblyName System.Windows.Forms
-$text = $env:RT_HEAD + [Environment]::NewLine + [Environment]::NewLine + $env:RT_TEXT
-$box = [System.Windows.Forms.MessageBox]
-if ($env:RT_KIND -eq 'ask') {
-  if ($env:RT_PROBLEM) { $text = $env:RT_PROBLEM + [Environment]::NewLine + [Environment]::NewLine + $text }
-  if ($box::Show($text, $env:RT_TITLE, 'OKCancel', 'Question') -ne 'OK') { [Console]::Out.Write('cancel'); exit }
-  $d = New-Object System.Windows.Forms.FolderBrowserDialog
-  $d.Description = 'The tracker makes a folder named RumbleTracker in the folder you pick.'
-  $d.SelectedPath = $env:RT_FOLDER
-  [Console]::Out.Write($(if ($d.ShowDialog() -eq 'OK') { 'ok ' + $d.SelectedPath } else { 'cancel' }))
-} elseif ($env:RT_BUTTONS) {
-  $names = $env:RT_BUTTONS.Split('|')
-  $text += [Environment]::NewLine
-  $text += [Environment]::NewLine + 'Yes: ' + $names[0] + [Environment]::NewLine + 'No: ' + $names[1]
-  $text += [Environment]::NewLine + 'Cancel: ' + $names[2]
-  $answer = $box::Show($text, $env:RT_TITLE, 'YesNoCancel', 'Warning')
-  [Console]::Out.Write($(if ($answer -eq 'Yes') { 'ok 0' } elseif ($answer -eq 'No') { 'ok 1' } else { 'ok 2' }))
-} else {
-  [void]$box::Show($text, $env:RT_TITLE, 'OK', 'Warning')
-  [Console]::Out.Write('ok')
-}`;
-
-/**
- * Shows a pop-up and resolves to what was pressed once it is closed: "ok" (with the folder for ask, with the
- * button's number for a message with RT_BUTTONS) or "cancel". If the tracker's own pop-up says neither, it was not
- * shown, and Windows' own is.
- */
-function popup(kind, head, text, more = {}) {
-  const [args, options] = popupStart(kind, head, text, more);
-  const said = (run) => new Promise((resolve) => {
-    execFile(POWERSHELL, run, options, (err, out) => resolve(String(out || '').trim()));
-  });
-  return said(args).then((out) => {
-    if (/^(ok|cancel)\b/.test(out)) return out;
-    console.log('The tracker\'s own pop-up could not be shown; Windows\' own is');
-    return said(psArgs(PLAIN_POPUP));
-  });
-}
+/** The pop-ups (launcher/popup.cjs), run with PowerShell. */
+const popups = createPopups({
+  run: (args, options) => new Promise((resolve) => {
+    execFile(POWERSHELL, args, options, (err, out) => resolve(out));
+  }),
+  start: (args, options) => spawn(POWERSHELL, args, options),
+  files: popupSources,
+  env: () => ({ ...process.env, RT_TITLE: TITLE, RT_EXE: process.execPath }),
+  say: (line) => console.log(line),
+});
 
 // One start at a time (launcher/start.cjs): the lock is kept beside the pop-ups' files.
 const startLock = start.startLock({ dir: LAUNCHER_TEMP,
@@ -290,187 +243,19 @@ function showStartQuestion() {
 }
 
 /**
- * Asks where the tracker should keep its files, until the answer is a folder it can use. Resolves to the tracker's
- * own folder there, or null when the user pressed Cancel. `made` is given the folders that were made for it: the
- * tracker's own, and those above it that were not there.
- */
-async function askFolder(existing, made = []) {
-  let folder = LOCAL;
-  let problem = '';
-  for (;;) {
-    const text = `The tracker makes a folder of its own named ${FOLDER_NAME} `
-      + 'in the folder you pick, and keeps everything in it: your data, what it reads from the game and its own program '
-      + `files.${existing ? ' The files it has now are moved there.' : ''} You can change this later in Settings.`;
-    const out = await popup('ask', 'Where should the tracker keep its files?', text,
-      { RT_FOLDER: folder, RT_PROBLEM: problem });
-    if (!out.startsWith('ok')) return null;
-    folder = out.slice(2).trim();
-    const home = folder && path.isAbsolute(folder) ? homeIn(folder) : folder;
-    const missing = folder && path.isAbsolute(folder) ? notThere(home) : [];
-    problem = folder ? homeProblem(home, NOTE_DIR) : 'Pick a folder.';
-    if (!problem) {
-      made.push(...missing);
-      return home;
-    }
-  }
-}
-
-/**
- * Moves the tracker's files as the note says, behind a window that asks to wait: everything is copied first, then the
- * note names the new folder, and only then do the files go from where they were. So a move that fails or is cut off
- * leaves them whole in one place: where they were while copying, and in the new folder from then on (what is left of
- * the old ones is in the note's `clear`, and goes at a later start). Returns the note that holds now, and why the
- * move failed, if it did.
- */
-function relocate(note) {
-  const { moving } = note;
-  const gb = (bytes) => (bytes / 2 ** 30).toFixed(1);
-  const before = stillToClear(note.clear, moving.to);
-  const back = moving.legacy ? {} : { folder: note.folder, ...(before.length && { clear: before }) };
-  let list = [];
-  // What a move that is not done leaves no trace of: the copies (also those of an earlier try that was cut off) and
-  // the folders made for it. A folder in use there that is not made ready yet holds another tracker's files, not
-  // copies, so nothing in it goes.
-  const undo = () => {
-    if (!moving.legacy || moving.prepared) dropCopies(list);
-    dropEmpty(madeFor(moving));
-  };
-  try {
-    list = moveList(movePairs(moving, NOTE_DIR));
-    const { needed, free } = roomFor(list);
-    // (the room is looked at before a folder in use there is touched)
-    if (free != null && needed > free) {
-      undo();
-      return { note: back, failed: `It needs ${gb(needed)} GB there, and ${gb(free)} GB is free.` };
-    }
-    // a folder that is in use where the files go is made ready once, before anything of ours is in it
-    if (moving.legacy && !moving.prepared) {
-      if (inUse(moving.to)) {
-        const kept = takeOver(moving.to, true, { keepHome: samePath(moving.to, moving.from) });
-        if (kept) console.log(`The data found in ${moving.to} was set aside as ${kept}`);
-      }
-      moving.prepared = true;
-    }
-    writeNote(NOTE, note); // (a move cut off while copying is done again at the next start)
-  } catch (e) {
-    // (a file that can't be read, or a folder there that can't be made ready: the move is not begun)
-    console.log(`The move to ${moving.to} could not begin: ${e.message}`);
-    undo();
-    return { note: back, failed: e.message };
-  }
-  const [args, options] = popupStart('wait', 'Moving the tracker\'s files', 'This can take a few minutes.');
-  const wait = spawn(POWERSHELL, args, { ...options, stdio: 'ignore' });
-  try {
-    let old;
-    try {
-      old = copyAll(list);
-    } catch (e) {
-      console.log(`Copying the files to ${moving.to} failed: ${e.message}`);
-      undo();
-      return { note: back, failed: e.message };
-    }
-    // (an earlier version kept its window's helpers in the usual place: they go, wherever the files went)
-    const moved = { folder: moving.to, clear: [...before, ...old, ...(moving.legacy ? [path.join(DEFAULT_HOME, 'window')] : [])] };
-    writeNote(NOTE, moved);
-    return { note: cleared(moved, moving.from) };
-  } finally {
-    wait.kill();
-  }
-}
-
-/**
- * Removes what a move left behind (the note's `clear`), and the folders it was in once they are empty. Returns the
- * note without what is gone.
- */
-function cleared(note, from) {
-  const all = note.clear || [];
-  const left = clearOld(all);
-  if (from) tidyOld(from, note.folder);
-  dropShells(all.filter((p) => !left.includes(p)), note.folder);
-  const { clear, ...rest } = note;
-  const next = left.length ? { ...rest, clear: left } : rest;
-  if (left.length) console.log(`Still to remove, as they are in use: ${left.join(', ')}`);
-  return next;
-}
-
-/**
- * The tracker's folder is not there (its disk is not connected, or it was moved, renamed or deleted): tries again, has
- * a folder picked (the same one again starts empty in it), or gives up (null).
- */
-async function unreachable(folder) {
-  for (;;) {
-    const said = await popup('message', 'The tracker\'s folder can\'t be reached',
-      `The tracker keeps its files in ${folder}, and that folder is not there now. If its disk is not connected, `
-      + 'connect it and try again. If the folder was moved or renamed, put it back and try again.\n\n'
-      + 'In a folder you pick, the tracker starts empty, or with the tracker\'s files it finds there. Files in another '
-      + 'place stay as they are.',
-      { RT_BUTTONS: 'Try again|Pick a folder|Quit' });
-    if (said === 'ok 0') {
-      if (reachable(folder)) return folder;
-    } else if (said === 'ok 1') {
-      const to = await askFolder(false);
-      if (to) return to;
-    } else return null;
-  }
-}
-
-/**
- * Finds the tracker's folder: as noted, or asked for on the first start (and on the first start since there is a
- * choice, when the files it has are moved). A move asked for in Settings is done here, before anything uses the
- * files. Returns false when the tracker should not start.
+ * Finds the tracker's folder (launcher/folder.cjs): as noted, or asked for on the first start; a move asked for in
+ * Settings is done there, before anything uses the files. Returns false when the tracker should not start.
  */
 async function locate() {
   if (FIXED_DATA) {
     useHome(DEFAULT_HOME, FIXED_DATA);
     return true;
   }
-  let note = soundNote(readNote(NOTE));
-  // (a first move that was cut off goes on without the question, and has the same log)
-  if (note.moving?.legacy) log.useOld(path.join(NOTE_DIR, 'tracker.log'));
-  if (!note.folder && !note.moving) {
-    // files from before there was a choice: the data folder was the note's own folder
-    const legacy = fs.existsSync(NOTE_DIR) && fs.readdirSync(NOTE_DIR).some((n) => !n.startsWith('location.json'));
-    if (legacy) log.useOld(path.join(NOTE_DIR, 'tracker.log'));
-    const made = [];
-    const to = await askFolder(legacy, made);
-    if (!to) return false;
-    // (`made`: the folders made for the pick, which go again if the move can't be done)
-    if (legacy) note = { moving: { legacy: true, from: DEFAULT_HOME, to, ...(made.length && { made }) } };
-    else {
-      // a tracker's folder found there is used, with what the tracker makes again by itself made fresh
-      if (inUse(to)) takeOver(to, false);
-      note = { folder: to };
-    }
-  } else if (note.folder && !reachable(note.folder)) {
-    const to = await unreachable(note.folder);
-    if (!to) return false;
-    if (!samePath(to, note.folder)) {
-      if (inUse(to)) takeOver(to, false);
-      note = { folder: to };
-    }
-  }
-  if (note.moveTo) {
-    const { moveTo, made, ...rest } = note;
-    note = samePath(moveTo, note.folder) ? rest : { ...rest, moving: { from: note.folder, to: moveTo, ...(made && { made }) } };
-  }
-  let failed = null;
-  if (note.moving) {
-    const { moving } = note;
-    ({ note, failed } = relocate(note));
-    if (failed && moving.legacy) {
-      // as before the question: it is asked again at the next start
-      fs.rmSync(NOTE, { force: true });
-      fatal(`The tracker's files could not be moved to ${moving.to}: ${failed}\n\nThey are where they were. Start the `
-        + 'tracker again to pick a folder.');
-      return false;
-    }
-  } else if (note.clear) note = cleared(note);
-  writeNote(NOTE, note);
-  useHome(note.folder);
-  if (failed) {
-    console.log(`The files stay in ${note.folder}`);
-    await popup('message', 'The files were not moved', `${failed}\n\nThey are where they were, in ${note.folder}.`);
-  }
+  const { folder, stop } = await findFolder({ noteDir: NOTE_DIR, defaultHome: DEFAULT_HOME, suggest: LOCAL,
+    ask: popups.show, wait: popups.wait, say: (line) => console.log(line), useOldLog: log.useOld });
+  if (stop) fatal(stop);
+  if (!folder) return false;
+  useHome(folder);
   return true;
 }
 

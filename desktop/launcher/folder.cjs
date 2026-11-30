@@ -1,6 +1,7 @@
 // The tracker's folder: where it is, the note of that, and what the launcher copies and removes when the folder is
-// first picked or changed. A part of the launcher (desktop/launcher.cjs) that the tests load by itself, and the server
-// too (server/storage.mjs), so it uses only fs and path.
+// first picked or changed, with its talk with the user about that (locate). A part of the launcher
+// (desktop/launcher.cjs) that the tests load by itself, and the server too (server/storage.mjs), so it uses only fs
+// and path: what shows a pop-up is handed in.
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
@@ -394,9 +395,203 @@ function cantWrite(home) {
 /** Why the tracker's folder can't be `home`, or null: it must be a folder the tracker can write to. */
 const homeProblem = (home, noteDir) => notWhole(home) || holdsNote(home, noteDir) || cantWrite(home);
 
+// Finding the folder at a start (locate): the launcher's talk with the user about where the files are, and the move.
+// What it shows and writes is handed in, as `the`:
+//   noteDir      the folder of the note (location.json), which held the data before there was a choice
+//   defaultHome  the tracker's folder in the usual place, where the window's data was before there was a choice
+//   suggest      the folder the question of where the files go starts in
+//   ask(kind, head, text, more)  shows a pop-up and resolves to what was pressed (launcher/popup.cjs, show)
+//   wait(head, text)             shows the pop-up that asks to wait, and returns { close }
+//   say(line)                    a line for the log
+//   useOldLog(file)              the log from before there was a choice goes on being used
+//   now()                        the time (for the names of what is set aside)
+
+/**
+ * Asks where the tracker should keep its files, until the answer is a folder it can use. Resolves to the tracker's
+ * own folder there, or null when the user pressed Cancel. `made` is given the folders that were made for it: the
+ * tracker's own, and those above it that were not there.
+ */
+async function askFolder(the, existing, made = []) {
+  let folder = the.suggest;
+  let problem = '';
+  for (;;) {
+    const text = `The tracker makes a folder of its own named ${FOLDER_NAME} `
+      + 'in the folder you pick, and keeps everything in it: your data, what it reads from the game and its own program '
+      + `files.${existing ? ' The files it has now are moved there.' : ''} You can change this later in Settings.`;
+    const out = await the.ask('ask', 'Where should the tracker keep its files?', text,
+      { RT_FOLDER: folder, RT_PROBLEM: problem });
+    if (!out.startsWith('ok')) return null;
+    folder = out.slice(2).trim();
+    const home = folder && path.isAbsolute(folder) ? homeIn(folder) : folder;
+    const missing = folder && path.isAbsolute(folder) ? notThere(home) : [];
+    problem = folder ? homeProblem(home, the.noteDir) : 'Pick a folder.';
+    if (!problem) {
+      made.push(...missing);
+      return home;
+    }
+  }
+}
+
+/**
+ * Moves the tracker's files as the note says, behind a window that asks to wait: everything is copied first, then the
+ * note names the new folder, and only then do the files go from where they were. So a move that fails or is cut off
+ * leaves them whole in one place: where they were while copying, and in the new folder from then on (what is left of
+ * the old ones is in the note's `clear`, and goes at a later start). Returns the note that holds now, and why the
+ * move failed, if it did.
+ */
+function relocate(the, note) {
+  const { moving } = note;
+  const file = path.join(the.noteDir, 'location.json');
+  const gb = (bytes) => (bytes / 2 ** 30).toFixed(1);
+  const before = stillToClear(note.clear, moving.to);
+  const back = moving.legacy ? {} : { folder: note.folder, ...(before.length && { clear: before }) };
+  let list = [];
+  // What a move that is not done leaves no trace of: the copies (also those of an earlier try that was cut off) and
+  // the folders made for it. A folder in use there that is not made ready yet holds another tracker's files, not
+  // copies, so nothing in it goes.
+  const undo = () => {
+    if (!moving.legacy || moving.prepared) dropCopies(list);
+    dropEmpty(madeFor(moving));
+  };
+  try {
+    list = moveList(movePairs(moving, the.noteDir));
+    const { needed, free } = roomFor(list);
+    // (the room is looked at before a folder in use there is touched)
+    if (free != null && needed > free) {
+      undo();
+      return { note: back, failed: `It needs ${gb(needed)} GB there, and ${gb(free)} GB is free.` };
+    }
+    // a folder that is in use where the files go is made ready once, before anything of ours is in it
+    if (moving.legacy && !moving.prepared) {
+      if (inUse(moving.to)) {
+        const kept = takeOver(moving.to, true, { keepHome: samePath(moving.to, moving.from), now: the.now() });
+        if (kept) the.say(`The data found in ${moving.to} was set aside as ${kept}`);
+      }
+      moving.prepared = true;
+    }
+    writeNote(file, note); // (a move cut off while copying is done again at the next start)
+  } catch (e) {
+    // (a file that can't be read, or a folder there that can't be made ready: the move is not begun)
+    the.say(`The move to ${moving.to} could not begin: ${e.message}`);
+    undo();
+    return { note: back, failed: e.message };
+  }
+  const waiting = the.wait('Moving the tracker\'s files', 'This can take a few minutes.');
+  try {
+    let old;
+    try {
+      old = copyAll(list);
+    } catch (e) {
+      the.say(`Copying the files to ${moving.to} failed: ${e.message}`);
+      undo();
+      return { note: back, failed: e.message };
+    }
+    // (an earlier version kept its window's helpers in the usual place: they go, wherever the files went)
+    const moved = { folder: moving.to,
+      clear: [...before, ...old, ...(moving.legacy ? [path.join(the.defaultHome, 'window')] : [])] };
+    writeNote(file, moved);
+    return { note: cleared(the, moved, moving.from) };
+  } finally {
+    waiting.close();
+  }
+}
+
+/**
+ * Removes what a move left behind (the note's `clear`), and the folders it was in once they are empty. Returns the
+ * note without what is gone.
+ */
+function cleared(the, note, from) {
+  const all = note.clear || [];
+  const left = clearOld(all);
+  if (from) tidyOld(from, note.folder);
+  dropShells(all.filter((p) => !left.includes(p)), note.folder);
+  const { clear, ...rest } = note;
+  const next = left.length ? { ...rest, clear: left } : rest;
+  if (left.length) the.say(`Still to remove, as they are in use: ${left.join(', ')}`);
+  return next;
+}
+
+/**
+ * The tracker's folder is not there (its disk is not connected, or it was moved, renamed or deleted): tries again, has
+ * a folder picked (the same one again starts empty in it), or gives up (null).
+ */
+async function unreachable(the, folder) {
+  for (;;) {
+    const said = await the.ask('message', 'The tracker\'s folder can\'t be reached',
+      `The tracker keeps its files in ${folder}, and that folder is not there now. If its disk is not connected, `
+      + 'connect it and try again. If the folder was moved or renamed, put it back and try again.\n\n'
+      + 'In a folder you pick, the tracker starts empty, or with the tracker\'s files it finds there. Files in another '
+      + 'place stay as they are.',
+      { RT_BUTTONS: 'Try again|Pick a folder|Quit' });
+    if (said === 'ok 0') {
+      if (reachable(folder)) return folder;
+    } else if (said === 'ok 1') {
+      const to = await askFolder(the, false);
+      if (to) return to;
+    } else return null;
+  }
+}
+
+/**
+ * Finds the tracker's folder: as noted, or asked for on the first start (and on the first start since there is a
+ * choice, when the files it has are moved). A move asked for in Settings is done here, before anything uses the
+ * files. Resolves to { folder }: the tracker's folder, or null when the tracker should not start, then with `stop`
+ * when there is something to tell the user first.
+ */
+async function locate({ now = () => new Date(), ...given }) {
+  const the = { now, ...given };
+  const file = path.join(the.noteDir, 'location.json');
+  let note = soundNote(readNote(file));
+  // (a first move that was cut off goes on without the question, and has the same log)
+  if (note.moving?.legacy) the.useOldLog(path.join(the.noteDir, 'tracker.log'));
+  if (!note.folder && !note.moving) {
+    // files from before there was a choice: the data folder was the note's own folder
+    const legacy = fs.existsSync(the.noteDir) && fs.readdirSync(the.noteDir).some((n) => !n.startsWith('location.json'));
+    if (legacy) the.useOldLog(path.join(the.noteDir, 'tracker.log'));
+    const made = [];
+    const to = await askFolder(the, legacy, made);
+    if (!to) return { folder: null };
+    // (`made`: the folders made for the pick, which go again if the move can't be done)
+    if (legacy) note = { moving: { legacy: true, from: the.defaultHome, to, ...(made.length && { made }) } };
+    else {
+      // a tracker's folder found there is used, with what the tracker makes again by itself made fresh
+      if (inUse(to)) takeOver(to, false);
+      note = { folder: to };
+    }
+  } else if (note.folder && !reachable(note.folder)) {
+    const to = await unreachable(the, note.folder);
+    if (!to) return { folder: null };
+    if (!samePath(to, note.folder)) {
+      if (inUse(to)) takeOver(to, false);
+      note = { folder: to };
+    }
+  }
+  if (note.moveTo) {
+    const { moveTo, made, ...rest } = note;
+    note = samePath(moveTo, note.folder) ? rest : { ...rest, moving: { from: note.folder, to: moveTo, ...(made && { made }) } };
+  }
+  let failed = null;
+  if (note.moving) {
+    const { moving } = note;
+    ({ note, failed } = relocate(the, note));
+    if (failed && moving.legacy) {
+      // as before the question: it is asked again at the next start
+      fs.rmSync(file, { force: true });
+      return { folder: null, stop: `The tracker's files could not be moved to ${moving.to}: ${failed}\n\nThey are where `
+        + 'they were. Start the tracker again to pick a folder.' };
+    }
+  } else if (note.clear) note = cleared(the, note);
+  writeNote(file, note);
+  if (failed) {
+    the.say(`The files stay in ${note.folder}`);
+    await the.ask('message', 'The files were not moved', `${failed}\n\nThey are where they were, in ${note.folder}.`);
+  }
+  return { folder: note.folder };
+}
+
+// What the launcher uses (FOLDER_NAME, locate), and what the server uses too (server/storage.mjs, backup.mjs,
+// userdata.mjs). The rest is reached through locate.
 module.exports = {
-  FOLDER_NAME, homeIn, samePath, inside, readNote, writeNote, measure, remove, inUse, reachable, notThere, dropEmpty,
-  PROFILE, REMADE_HOME, REMADE_DATA, profileBackup, PRE_EXISTING, takeOver, movePairs, moveList, copyEntry, copyAll,
-  dropCopies, roomFor, clearOld, tidyOld, stillToClear, soundNote, madeFor, dropShells, notWhole, holdsNote, cantWrite,
-  homeProblem, BACKUP_FORMAT,
+  FOLDER_NAME, locate, homeIn, samePath, inside, notThere, dropEmpty, notWhole, holdsNote, cantWrite, PROFILE,
+  BACKUP_FORMAT,
 };
