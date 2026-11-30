@@ -67,6 +67,7 @@ const APP_FILES = [
   ['desktop/LilitaOne-Regular.ttf', []], // the title bar's font
   ['desktop/integration.ps1', []],
   ['desktop/uninstall.ps1', []],
+  ['desktop/launcher/folder.cjs', []], // the launcher's part that the server uses too (server/storage.mjs)
   ...WEBVIEW2_LIBS.map((lib) => [`desktop/webview2/${lib}`, []]),
 ];
 // The game-data builder (its working folder, tools/gamedata/work, and what Python leaves behind when the scripts are

@@ -10,6 +10,7 @@ import { SCHEMA, migrate, schemaOf, giveIds } from './migrations.mjs';
 import { cleanSettings } from './notifications/notify.mjs';
 import { manualResult } from './game/pvp.mjs';
 import { recordProgress, logGrid, recordPvp } from './scan/history.mjs';
+import folder from '../desktop/launcher/folder.cjs';
 import { CLOSE_CHOICES } from '../web/scripts/lib/constants.js';
 import { newId } from '../web/scripts/lib/ids.js';
 
@@ -36,11 +37,9 @@ export const PLAYER_FILES = ['names', 'talents', 'army', 'armies', 'plans', 'pvp
 
 // Backup key to property. Backups hold everything the player entered and the history the save can't give back; the
 // scan snapshots in state/ are left out, as the next scan rebuilds them.
-export const BACKUP_KEYS = {
-  names: 'names', talents: 'talents', army: 'army', armies: 'armies', drafts: 'drafts',
-  grid_history: 'gridHistory', pvp_history: 'pvpHistory', notifications: 'notifySettings', plans: 'plans', progress: 'progress',
-  settings: 'appSettings',
-};
+// The keys are the launcher's list of what a backup holds (PROFILE); most are the property's name too.
+const OTHER_NAME = { grid_history: 'gridHistory', pvp_history: 'pvpHistory', notifications: 'notifySettings', settings: 'appSettings' };
+export const BACKUP_KEYS = Object.fromEntries(folder.PROFILE.map((key) => [key, OTHER_NAME[key] || key]));
 
 // (a part that is not there is filled in when read; one that is something else makes the file a damaged one)
 const parts = (kinds) => (v) => isRecord(v) && Object.entries(kinds).every(([k, ok]) => v[k] === undefined || ok(v[k]));

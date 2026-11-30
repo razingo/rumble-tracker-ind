@@ -1,10 +1,12 @@
 import { mkdir, writeFile, rename, readdir, rm, stat, readFile } from 'node:fs/promises';
 import path from 'node:path';
+import folder from '../desktop/launcher/folder.cjs';
 import { localDay } from '../web/scripts/lib/format.js';
 import { SCHEMA } from './migrations.mjs';
 
-// A backup is one JSON file with everything the player entered and the history the save can't give back.
-export const BACKUP_FORMAT = 'rumble-tracker-backup';
+// A backup is one JSON file with everything the player entered and the history the save can't give back. The launcher
+// makes one too, of a folder it takes over, so the format's name is kept with its part.
+export const BACKUP_FORMAT = folder.BACKUP_FORMAT;
 
 /**
  * `files` maps each data file's name (without .json) to its contents. `schema` is the version of what the files hold

@@ -77,7 +77,10 @@ function dropEmpty(folders) {
   }
 }
 
-// What a backup holds (BACKUP_KEYS in server/userdata.mjs), each in a file of that name in the data folder.
+// A backup is one JSON file of this format (server/backup.mjs), with what the player entered and the history the save
+// can't give back. PROFILE is what it holds, each in a file of that name in the data folder; the server keeps them
+// under these names too (BACKUP_KEYS in server/userdata.mjs).
+const BACKUP_FORMAT = 'rumble-tracker-backup';
 const PROFILE = ['names', 'talents', 'army', 'armies', 'drafts', 'grid_history', 'pvp_history', 'notifications', 'plans',
   'progress', 'settings'];
 // What the tracker makes again by itself: in its folder, and in the data folder.
@@ -104,7 +107,7 @@ function profileBackup(data, now = new Date()) {
   } catch {
     // no note
   }
-  return { format: 'rumble-tracker-backup', version: 1, schema, created: now.toISOString(), data: files };
+  return { format: BACKUP_FORMAT, version: 1, schema, created: now.toISOString(), data: files };
 }
 
 const PRE_EXISTING = 'pre_existing';
@@ -362,12 +365,15 @@ function dropShells(gone, kept) {
   }
 }
 
-/** Why the tracker's folder can't be `home`, or null: it must be a folder the tracker can write to. */
-function homeProblem(home, noteDir) {
-  if (!path.isAbsolute(home)) return 'Give the whole path of a folder, such as D:\\Games.';
-  if (samePath(home, noteDir) || inside(home, noteDir)) {
-    return 'That folder holds the note of where the tracker\'s files are. Pick another.';
-  }
+// Why a folder can't be the tracker's, each as a sentence for the user, or null. The launcher asks them all of the
+// folder picked at the first start (homeProblem); Settings asks them among its own (server/storage.mjs).
+/** It must be given as a whole path. */
+const notWhole = (home) => (path.isAbsolute(home) ? null : 'Give the whole path of a folder, such as D:\\Games.');
+/** It can't be, or be in, the folder of the note that says where the tracker's folder is. */
+const holdsNote = (home, noteDir) => (samePath(home, noteDir) || inside(home, noteDir)
+  ? 'That folder holds the note of where the tracker\'s files are. Pick another.' : null);
+/** The tracker must be able to write to it. The folder is made for the try, and stays when it could be written to. */
+function cantWrite(home) {
   const made = notThere(home);
   try {
     fs.mkdirSync(home, { recursive: true });
@@ -380,9 +386,12 @@ function homeProblem(home, noteDir) {
   }
   return null;
 }
+/** Why the tracker's folder can't be `home`, or null: it must be a folder the tracker can write to. */
+const homeProblem = (home, noteDir) => notWhole(home) || holdsNote(home, noteDir) || cantWrite(home);
 
 module.exports = {
   FOLDER_NAME, homeIn, samePath, inside, readNote, writeNote, measure, remove, inUse, reachable, notThere, dropEmpty,
   PROFILE, REMADE_HOME, REMADE_DATA, profileBackup, PRE_EXISTING, takeOver, movePairs, moveList, copyEntry, copyAll,
-  dropCopies, roomFor, clearOld, tidyOld, stillToClear, soundNote, madeFor, dropShells, homeProblem,
+  dropCopies, roomFor, clearOld, tidyOld, stillToClear, soundNote, madeFor, dropShells, notWhole, holdsNote, cantWrite,
+  homeProblem, BACKUP_FORMAT,
 };

@@ -3,17 +3,14 @@
 // move asked for in Settings is checked and noted here; the launcher moves the files at the next start, before
 // anything uses them, so the tracker restarts for it.
 import path from 'node:path';
-import { mkdir, readdir, readFile, rmdir, stat, statfs, writeFile, rename, rm } from 'node:fs/promises';
+import { readdir, readFile, stat, statfs, writeFile, rename } from 'node:fs/promises';
+// What the launcher knows of the tracker's folder, which it has to know before the server's files are unpacked.
+import folder from '../desktop/launcher/folder.cjs';
 
-const FOLDER_NAME = 'RumbleTracker';
-const same = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
-const inside = (inner, outer) => (path.resolve(inner).toLowerCase() + path.sep).startsWith(path.resolve(outer).toLowerCase() + path.sep);
+const { samePath: same, inside, notWhole, holdsNote, cantWrite, notThere, dropEmpty } = folder;
 
 /** The folder the tracker makes for itself in the one picked; a folder already named so is used as it is. */
-export function homeIn(picked) {
-  const p = path.resolve(picked);
-  return path.basename(p).toLowerCase() === FOLDER_NAME.toLowerCase() ? p : path.join(p, FOLDER_NAME);
-}
+export const homeIn = folder.homeIn;
 
 /** The bytes of the files under a folder; the unpacked program at its top is left out (it is unpacked anew). */
 async function bytesIn(dir, top = true) {
@@ -32,34 +29,22 @@ async function bytesIn(dir, top = true) {
  */
 export async function noteMove(storage, picked) {
   const given = String(picked || '').trim();
-  if (!given || !path.isAbsolute(given)) throw new Error('Give the whole path of a folder, such as D:\\Games.');
+  if (notWhole(given)) throw new Error(notWhole(given));
   const home = homeIn(given);
   const noteDir = path.dirname(storage.note);
   if (same(home, storage.folder)) throw new Error('The tracker\'s files are already there.');
   if (inside(home, storage.folder) || inside(storage.folder, home)) {
     throw new Error('Pick a folder outside the one the files are in now.');
   }
-  if (same(home, noteDir) || inside(home, noteDir)) {
-    throw new Error('That folder holds the note of where the tracker\'s files are. Pick another.');
-  }
+  if (holdsNote(home, noteDir)) throw new Error(holdsNote(home, noteDir));
   if ((await readdir(home).catch(() => [])).length) {
     throw new Error(`${home} already has files in it. Pick another folder, or empty that one.`);
   }
   // the folders that are made for the try: the tracker's own, and those above it that are not there
-  const made = [];
-  for (let d = home; !await stat(d).then(() => true, () => false); d = path.dirname(d)) {
-    made.push(d);
-    if (path.dirname(d) === d) break;
-  }
+  const made = notThere(home);
   try {
-    try {
-      await mkdir(home, { recursive: true });
-      const probe = path.join(home, '.write');
-      await writeFile(probe, '');
-      await rm(probe);
-    } catch (e) {
-      throw new Error(`The tracker can't write to that folder (${e.code || e.message}).`);
-    }
+    const problem = cantWrite(home);
+    if (problem) throw new Error(problem);
     // the files are copied before the old ones go, so they need their room there, on the same disk too
     const gb = (bytes) => (bytes / 2 ** 30).toFixed(1);
     const needed = await bytesIn(storage.folder);
@@ -74,7 +59,7 @@ export async function noteMove(storage, picked) {
     await writeFile(`${storage.note}.tmp`, JSON.stringify(note, null, 2));
     await rename(`${storage.note}.tmp`, storage.note);
   } catch (e) {
-    for (const d of made) await rmdir(d).catch(() => {}); // they do not stay
+    dropEmpty(made); // they do not stay
     throw e;
   }
   return home;
