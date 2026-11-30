@@ -3,6 +3,17 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.6.30
+
+- Fixed: when two events share a ticket balance and both run, the notifications "Enough tickets for a reward goal"
+  and "An event ends soon" count the tickets only for the event that has them, as the Calendar does. Before, the
+  earlier event could be told of with the later one's tickets.
+- A mini the tracker doesn't know yet (one a patch added) is now told of when it is ready to upgrade, named as the
+  page names it.
+- Groundwork inside the tracker: the rules the page and the notifications share are in one place, what the Calendar,
+  the G.R.I.D., Progress and the planner show is worked out apart from drawing it, and each step of reading the game
+  data is described once. All of it has tests now. Nothing looks different.
+
 ## 0.6.29
 
 - Fixed: a folder with letters outside English in its name (ł, ä and the like), picked at the first start, is now
