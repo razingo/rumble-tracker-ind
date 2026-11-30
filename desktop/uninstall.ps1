@@ -37,7 +37,7 @@ if ($env:RT_NOTE) {
 # (whole paths only, as the launcher takes them: desktop/launcher/folder.cjs, soundNote)
 $left = @($left | Where-Object { $_ -is [string] -and [IO.Path]::IsPathRooted($_) -and $_ -match '^([A-Za-z]:)?[\\/]' -and
   ((Split-Path -Parent $_) -split '[\\/]') -contains 'RumbleTracker' })
-# (RumbleTracker-launcher: the launcher's pop-up script and font, written to the temporary folder to be run)
+# (RumbleTracker-launcher: the launcher's pop-up script and fonts, written to the temporary folder to be run)
 $targets = @($own) + $left + @($exe, "$exe.old", "$exe.failed", (Join-Path $env:TEMP 'RumbleTracker-launcher')) +
   @('README.md', 'LICENSE.txt', 'NOTICE.md' | ForEach-Object { Join-Path $folder $_ }) +
   @('Node.js-LICENSE.txt', 'WebView2-LICENSE.txt', 'WebView2-NOTICE.txt', 'Font-LilitaOne-OFL.txt', 'Font-Nunito-OFL.txt',
