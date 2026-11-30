@@ -3,6 +3,13 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.6.19
+
+- New: a folder picker in the tracker's own look. **Browse…** beside *Warcraft Rumble's folder* and *The tracker's
+  folder* in Settings lists the folders of your PC to click through, with Desktop, Documents, Downloads and your other
+  own folders one click away, and can make a new folder. A path no longer has to be typed or pasted. The page that
+  asks for the game's folder when the game is not found has it too.
+
 ## 0.6.18
 
 - Fixed: moving the tracker's folder in Settings could stop with *The files were not moved* (ENOENT) when the
