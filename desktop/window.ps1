@@ -12,7 +12,8 @@
 # Environment: RT_TITLE, RT_AUMID (app ID for the taskbar), RT_PAGE (the page's address), RT_DATA (data folder), RT_EXE
 # (icon), RT_PARENT (tracker process id), RT_GAME (the game's process name), RT_LIB (folder with the WebView2
 # libraries), RT_PROFILE (WebView2's data folder), RT_CACHE (where to keep the compiled helpers below), RT_SHOW ("1":
-# open the window right away), RT_CHECK (build everything without showing it, for the tests), RT_FONT (the title
+# open the window right away), RT_CHECK (build everything without showing it, for the tests; RT_SHOT with it is a
+# file to save a picture of the tray icon's menu in), RT_FONT (the title
 # bar's font file; Segoe UI without it).
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -147,6 +148,22 @@ public class RtEndSession : NativeWindow {
     }
     base.WndProc(ref m);
   }
+}
+// The colors of the tray icon's menu: the page's dark and its lines, in place of Windows' own.
+public class RtMenuColors : ProfessionalColorTable {
+  static System.Drawing.Color Rgb(int rgb) { return System.Drawing.Color.FromArgb(255, System.Drawing.Color.FromArgb(rgb)); }
+  static readonly System.Drawing.Color Dark = Rgb(0x1b2036), Line = Rgb(0x3d4363), Over = Rgb(0x2c3256), Edge = Rgb(0x5a6190);
+  public override System.Drawing.Color ToolStripDropDownBackground { get { return Dark; } }
+  public override System.Drawing.Color ImageMarginGradientBegin { get { return Dark; } }
+  public override System.Drawing.Color ImageMarginGradientMiddle { get { return Dark; } }
+  public override System.Drawing.Color ImageMarginGradientEnd { get { return Dark; } }
+  public override System.Drawing.Color MenuBorder { get { return Line; } }
+  public override System.Drawing.Color MenuItemBorder { get { return Edge; } }
+  public override System.Drawing.Color MenuItemSelected { get { return Over; } }
+  public override System.Drawing.Color MenuItemSelectedGradientBegin { get { return Over; } }
+  public override System.Drawing.Color MenuItemSelectedGradientEnd { get { return Over; } }
+  public override System.Drawing.Color SeparatorDark { get { return Line; } }
+  public override System.Drawing.Color SeparatorLight { get { return Line; } }
 }
 '@
 # Compiling the helpers takes a moment, so they are compiled once per version into RT_CACHE (in the unpacked app)
@@ -519,12 +536,24 @@ function Show-TrackerWindow {
 $tray = New-Object System.Windows.Forms.NotifyIcon
 $tray.Icon = $icon
 $tray.Text = $env:RT_TITLE
+# Its menu looks like the page: dark, with the page's text color, and the first entry in gold
 $menu = New-Object System.Windows.Forms.ContextMenuStrip
+$menu.Renderer = New-Object System.Windows.Forms.ToolStripProfessionalRenderer((New-Object RtMenuColors))
+$menu.Renderer.RoundedEdges = $false
+$menu.ShowImageMargin = $false
+$menu.BackColor = [System.Drawing.ColorTranslator]::FromHtml('#1b2036')
+$menu.ForeColor = [System.Drawing.ColorTranslator]::FromHtml('#f3efe6')
+$menu.Font = New-Object System.Drawing.Font('Segoe UI', 9.75)
 $open = $menu.Items.Add('Open tracker')
-$open.Font = New-Object System.Drawing.Font($open.Font, [System.Drawing.FontStyle]::Bold)
+$open.Font = New-Object System.Drawing.Font($menu.Font, [System.Drawing.FontStyle]::Bold)
 $folder = $menu.Items.Add('Open data folder')
 [void]$menu.Items.Add('-')
 $quit = $menu.Items.Add('Quit the tracker')
+foreach ($item in @($open, $folder, $quit)) {
+  $item.ForeColor = $menu.ForeColor
+  $item.Padding = New-Object System.Windows.Forms.Padding(6, 4, 6, 4)
+}
+$open.ForeColor = [System.Drawing.ColorTranslator]::FromHtml('#ffd76a')
 $open.add_Click({ Show-TrackerWindow })
 $folder.add_Click({ Start-Process explorer.exe -ArgumentList ('"' + $env:RT_DATA + '"') })
 $quit.add_Click({ $tray.Visible = $false; Say 'quit'; [System.Windows.Forms.Application]::Exit() })
@@ -535,6 +564,16 @@ $parent = [int]$env:RT_PARENT
 $endSession = New-Object RtEndSession $parent
 
 if ($env:RT_CHECK) {
+  # (with RT_SHOT, a file's path: what the tray icon's menu looks like is saved there, drawn off the screen)
+  if ($env:RT_SHOT) {
+    $menu.Show(-4000, -4000)
+    [System.Windows.Forms.Application]::DoEvents()
+    $picture = New-Object System.Drawing.Bitmap($menu.Width, $menu.Height)
+    $menu.DrawToBitmap($picture, (New-Object System.Drawing.Rectangle(0, 0, $menu.Width, $menu.Height)))
+    $picture.Save($env:RT_SHOT, [System.Drawing.Imaging.ImageFormat]::Png)
+    $picture.Dispose()
+    $menu.Close()
+  }
   if (-not (Test-WebView)) {
     "webview: $script:webview"
     (New-WebViewHelp).Dispose()

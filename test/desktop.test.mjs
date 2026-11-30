@@ -171,3 +171,27 @@ test('the log\'s lines carry no Windows user name', () => {
   const data = new Function('HOME_FOLDER', 'USER_NAME', `${source}; return withoutUserName;`)('C:\\Users\\Data', 'Data');
   assert.equal(data('Data folder: C:\\Users\\Data\\AppData, game data read'), 'Data folder: ~\\AppData, game data read');
 });
+
+test('the launcher\'s pop-ups build, the question of the folder with the tracker\'s own folder picker', {
+  skip: !windows && 'Windows only', timeout: 60000 }, async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'rt-popup-'));
+  try {
+    for (const name of ['Games', 'Apps', '$RECYCLE.BIN']) mkdirSync(path.join(dir, name));
+    writeFileSync(path.join(dir, 'notes.txt'), 'x');
+    const env = { RT_TITLE: 'Test', RT_HEAD: 'Where should the tracker keep its files?', RT_TEXT: 'One folder.', RT_CHECK: '1' };
+    // the picker opens at the folder filled in, and lists its folders without files and Windows' own
+    assert.equal(await run({ ...env, RT_KIND: 'ask', RT_FOLDER: dir }, 'popup.ps1'), `built 2 folders in ${dir}`);
+    // a folder that is not there: the disks
+    const nowhere = await run({ ...env, RT_KIND: 'ask', RT_FOLDER: path.join(dir, 'no', 'such') }, 'popup.ps1');
+    assert.match(nowhere, /^built [1-9]\d* folders in $/);
+    // one that is not there yet, in a folder that is: that folder
+    assert.equal(await run({ ...env, RT_KIND: 'ask', RT_FOLDER: path.join(dir, 'RumbleTracker') }, 'popup.ps1'),
+      `built 2 folders in ${dir}`);
+    assert.equal(await run({ ...env, RT_KIND: 'message', RT_BUTTONS: 'Yes|No' }, 'popup.ps1'), 'built');
+    assert.equal(await run({ ...env, RT_KIND: 'wait' }, 'popup.ps1'), 'built');
+    // (Windows' own folder picker is left to the plain pop-up the launcher falls back on)
+    assert.doesNotMatch(readFileSync(path.join(DESKTOP, 'popup.ps1'), 'utf8'), /FolderBrowserDialog/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
