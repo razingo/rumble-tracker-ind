@@ -3,6 +3,16 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.6.20
+
+- New: the first start's question of where the tracker keeps its files has the tracker's own folder picker behind
+  **Browse…**, in place of Windows': the folders as a list to click through, with Desktop, Documents, Downloads and
+  your other own folders one click away, and a way to make a new folder.
+- Every pop-up now has the same look as the page: the ones shown before the window opens, the page shown while the
+  game data is read or the game is not found, and the tray icon's menu use its colors, buttons and fonts.
+- Fixed: the page shown after quitting the tracker, and while its files are moved or it is removed, had its backdrop
+  in pieces, repeated down the window.
+
 ## 0.6.19
 
 - New: a folder picker in the tracker's own look. **Browse…** beside *Warcraft Rumble's folder* and *The tracker's
