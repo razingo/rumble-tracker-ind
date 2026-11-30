@@ -3,6 +3,7 @@ import { $, imageUrl, getJson, RULES, BY_SLUG, TAG_ICONS, state, onTablesReload,
 import { save } from './data.js';
 import { STORE, loadStore } from './grid.js';
 import { SECOND, MINUTE, DAY } from './lib/constants.js';
+import { ticketsFor, isFreeGift, DAILY_RESET_WORDS } from './lib/game-rules.js';
 import { esc, fmt, plural, when, dayOnly, dayWithYear, longDay, timeOnly, span, ago, titleCase } from './lib/format.js';
 import { rewardKey, rewardPlanner } from './lib/reward-tree.js';
 import { occurrences, rotationAt, rotationName } from './lib/schedule.js';
@@ -47,12 +48,10 @@ function ruleText(s) {
 
 // Events and their tickets
 const isLive = (ev) => (state?.activeEvents || []).includes(ev.saveId);
-// Tickets reset between events, so a balance belongs to the event that uses its slot now.
-function ticketBalance(ev) {
-  const id = ev.currency && ticketSlots()[ev.currency];
-  const c = id && state?.currencies?.find((x) => x.id === id);
-  return c && c.event === (ev.name || ev.id) ? c.balance : null;
-}
+// Tickets reset between events, so a balance belongs to the event that uses its slot now (lib/game-rules.js, which
+// the notifications ask too).
+const ticketBalance = (ev) => ticketsFor(ev, state?.currencies, { events: EVENTS, activeEvents: state?.activeEvents,
+  now: Date.now() });
 
 // Dungeon and raid rotations
 const rotationColor = (rot, item) =>
@@ -122,7 +121,7 @@ function renderShopOffers(now) {
   if (!timed.length) return '';
   const card = (o) => {
     const info = STORE.offers[o.offer] || {};
-    const isFree = /^FreeGift/.test(info.name || '');
+    const isFree = isFreeGift(info.name);
     const price = isFree ? 'Free' : info.cost ? `${fmt(info.cost.amount)}
       ${info.cost.coins ? '<span class="gold">●</span>' : esc(info.cost.currency || '')}` : info.realMoney ? 'Real money' : '';
     const minis = (o.slugs || []).map((s) => s && BY_SLUG.get(s)).filter(Boolean);
@@ -146,12 +145,13 @@ function renderShopOffers(now) {
   const nameOf = (o) => STORE.offers[o.offer]?.name || '';
   const groups = [
     ['Daily offers', timed.filter((o) => /^(FreeGift|Daily)_/.test(nameOf(o))).sort((a, b) =>
-      /^FreeGift/.test(nameOf(b)) - /^FreeGift/.test(nameOf(a)))],
+      isFreeGift(nameOf(b)) - isFreeGift(nameOf(a)))],
     ['Special offers', timed.filter((o) => /^Special_/.test(nameOf(o)))],
     ['Other offers', timed.filter((o) => !/^(FreeGift|Daily|Special)_/.test(nameOf(o)))],
   ].filter(([, list]) => list.length);
   return `<section class="panel">
-    <div class="section-head"><h2>Shop offers</h2><span class="muted small">From your save · daily offers reset at 18:00 UTC</span></div>
+    <div class="section-head"><h2>Shop offers</h2><span class="muted small">From your save · daily offers reset at ${
+      DAILY_RESET_WORDS}</span></div>
     ${groups.map(([title, list]) => `<h3 class="shop-group">${title}</h3><div
       class="cal-cards">${list.map(card).join('')}</div>`).join('')}
   </section>`;

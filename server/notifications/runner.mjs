@@ -27,6 +27,7 @@ export function createNotifier(ctx, { gameRunning, toast = platform.showNotifica
       .filter(([id, acc]) => acc.snapshot && (!settings.account || id === settings.account))
       .map(([id, acc]) => ({
         id, label: accountLabel(ctx, id), shop: acc.shop, currencies: acc.snapshot.currencies, pvp: acc.pvp || null,
+        activeEvents: acc.activeEvents || [],
         units: acc.snapshot.units.map((x) => ({ ...x, slug: unitSlug(ctx, x.id), name: nameOf.get(unitSlug(ctx, x.id)) })),
       }));
     const due = dueNotifications({

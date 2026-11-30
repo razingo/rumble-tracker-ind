@@ -1,0 +1,142 @@
+// What is true of an account's game (web/scripts/lib/game-rules.js): whose tickets a balance is, a mini ready to
+// upgrade, the free gift and the daily reset. And that the notifications say what these say, as the page does.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { slotEvent, ticketsFor, currencyInfo, upgradeStep, balanceByRole, newMiniName, isFreeGift, lastDailyReset,
+  DAILY_RESET_HOUR, DAILY_RESET_WORDS } from '../web/scripts/lib/game-rules.js';
+import { dueNotifications, defaultSettings } from '../server/notifications/notify.mjs';
+import { nextUpgrade } from '../web/scripts/units.js';
+
+const DAY = 86400000, HOUR = 3600000;
+const now = Date.UTC(2026, 4, 10, 12);
+const once = (from, to) => ({ kind: 'once', start: new Date(now + from).toISOString(), end: new Date(now + to).toISOString() });
+const A = 'a'.repeat(32), C = 'c'.repeat(32), ARC = '1'.repeat(32), CORE = '2'.repeat(32);
+// Slot A: Arthas runs now, Onyxia ran last month. Slot C: nothing runs, the Faire ended.
+const events = {
+  currencies: { A, C },
+  events: [
+    { id: 'Arthas', saveId: 'e1', name: 'Arthas Reforged', currency: 'A', schedule: once(-DAY, 2 * HOUR) },
+    { id: 'Onyxia', saveId: 'e0', name: 'Onyxia\'s Lair', currency: 'A', schedule: once(-30 * DAY, -20 * DAY) },
+    { id: 'DMF05', saveId: 'e3', name: 'Darkmoon Faire', currency: 'C', schedule: once(-30 * DAY, -20 * DAY) },
+    { id: 'Free', saveId: 'e9', name: 'No tickets', schedule: once(-DAY, DAY) },
+  ],
+};
+const byId = (id) => events.events.find((ev) => ev.id === id);
+const rules = { currencyIds: { arcEnergy: ARC, rareCore: CORE }, rarities: [{ name: 'Common' }, { name: 'Uncommon' }, { name: 'Rare' }],
+  rarityUpgrade: [{ stars: 3, arcEnergy: 100 }, { stars: 10, arcEnergy: 500, core: 'rareCore' }] };
+
+test('a ticket balance belongs to the event that uses its slot now, and to no other', () => {
+  const at = { events, now };
+  const have = [{ id: A, balance: 40 }, { id: C, balance: 7 }];
+  assert.equal(slotEvent('A', at).id, 'Arthas');
+  assert.equal(slotEvent('C', at), null);
+  assert.equal(ticketsFor(byId('Arthas'), have, at), 40);
+  assert.equal(ticketsFor(byId('Onyxia'), have, at), null, 'another event has the slot now');
+  assert.equal(ticketsFor(byId('DMF05'), have, at), null, 'what is left in a slot nobody uses is no event\'s');
+  assert.equal(ticketsFor(byId('Free'), have, at), null, 'an event without tickets');
+  assert.equal(ticketsFor(byId('Arthas'), [], at), 0, 'its slot, and nothing in it yet');
+  assert.equal(ticketsFor(byId('Arthas'), undefined, at), 0);
+  // an event the game runs outside its schedule has the slot when the save lists it
+  assert.equal(ticketsFor(byId('DMF05'), have, { ...at, activeEvents: ['e3'] }), 7);
+  // ... but the schedule decides first: the save may still list one that has ended
+  assert.equal(ticketsFor(byId('Onyxia'), have, { ...at, activeEvents: ['e0'] }), null);
+  // runs of one event listed apart share its name, and so its tickets
+  const again = { ...byId('Arthas'), id: 'Arthas2', saveId: 'e1b', schedule: once(5 * DAY, 9 * DAY) };
+  assert.equal(ticketsFor(again, have, { events: { ...events, events: [...events.events, again] }, now }), 40);
+  // a currency's name says the same
+  assert.deepEqual(currencyInfo(A, { events, rules, now }), { name: 'Arthas Reforged tickets', slot: 'A', event: 'Arthas Reforged' });
+  assert.deepEqual(currencyInfo(C, { events, rules, now }), { name: 'Event tickets', slot: 'C', event: null });
+});
+
+test('a mini is ready to upgrade with enough stars, Arc Energy and, where one is needed, a core', () => {
+  const rich = balanceByRole([{ id: ARC, balance: 500 }, { id: CORE, balance: 1 }], rules);
+  const poor = balanceByRole([{ id: ARC, balance: 99 }], rules);
+  assert.deepEqual(upgradeStep({ rarity: 0, stars: 3 }, rules, rich), { stars: 3, arcEnergy: 100, starsOk: true, arcOk: true,
+    coreOk: true, ready: true });
+  assert.deepEqual(upgradeStep({ rarity: 0, stars: 2 }, rules, rich).ready, false);
+  assert.deepEqual(upgradeStep({ rarity: 0, stars: 3 }, rules, poor), { stars: 3, arcEnergy: 100, starsOk: true, arcOk: false,
+    coreOk: true, ready: false });
+  const noCore = balanceByRole([{ id: ARC, balance: 500 }], rules);
+  assert.equal(upgradeStep({ rarity: 1, stars: 10 }, rules, noCore).coreOk, false);
+  assert.equal(upgradeStep({ rarity: 1, stars: 10 }, rules, rich).ready, true);
+  // none for a mini at the highest rarity, or one every player owns (it has no levels in the save)
+  assert.equal(upgradeStep({ rarity: 2, stars: 99 }, rules, rich), null);
+  assert.equal(upgradeStep({ rarity: 0, stars: 3, synthetic: true }, rules, rich), null);
+  assert.equal(upgradeStep({ rarity: 0, stars: 3 }, null, rich), null, 'without the game\'s rules');
+  assert.equal(balanceByRole(undefined, rules)('arcEnergy'), 0);
+  assert.equal(newMiniName('0123456789abcdef'), 'New mini 01234567');
+});
+
+test('the free gift is told by its offer\'s name, and the daily offers reset at one hour', () => {
+  for (const name of ['FreeGift_TomeStoreOffer', 'FreeGift_GridResetStoreOffer']) assert.equal(isFreeGift(name), true);
+  for (const name of ['Daily_Coins', 'FreeGiftish', 'Special_FreeGift_X', '', undefined, null]) assert.equal(isFreeGift(name), false);
+  assert.equal(DAILY_RESET_WORDS, `${DAILY_RESET_HOUR}:00 UTC`);
+  const at = (h, m = 0) => Date.UTC(2026, 4, 10, h, m);
+  assert.equal(lastDailyReset(at(DAILY_RESET_HOUR)), at(DAILY_RESET_HOUR), 'at the hour itself');
+  assert.equal(lastDailyReset(at(DAILY_RESET_HOUR, 1)), at(DAILY_RESET_HOUR));
+  assert.equal(lastDailyReset(at(DAILY_RESET_HOUR) - 1), at(DAILY_RESET_HOUR) - DAY, 'the day before\'s, until the hour comes');
+});
+
+// The notifications, for one account with a reward goal in each of two events of slot A
+function due(account, { types = ['planAffordable', 'eventEnding', 'upgradeReady', 'freeGift', 'dailyReset'], at = now, more = {} } = {}) {
+  const settings = defaultSettings();
+  for (const id of Object.keys(settings.types)) settings.types[id].on = types.includes(id);
+  return dueNotifications({ now: at, accounts: [{ id: 'acc', label: 'Main', units: [], currencies: [], ...account }], events, rules,
+    store: { offers: { 1: { name: 'FreeGift_TomeStoreOffer' }, 2: { name: 'Daily_Coins' } } }, pvp: null, settings, multi: false,
+    plans: { acc: { Arthas: { cost: 30, label: 'the avatar' }, Onyxia: { cost: 30, label: 'the emote' },
+      DMF05: { cost: 5, label: 'a tome' } } },
+    ...more });
+}
+
+test('the ticket notifications count only the tickets of the event that runs, as the Calendar does', () => {
+  const currencies = [{ id: A, balance: 40 }, { id: C, balance: 7 }];
+  const told = due({ currencies });
+  assert.deepEqual(told.filter((n) => n.type === 'planAffordable').map((n) => n.body),
+    ['You have 40 tickets, enough for the avatar (30).'], 'a goal in an event that does not run is not told of');
+  assert.match(told.find((n) => n.type === 'eventEnding').body, /^You still have 40 tickets to spend\.$/);
+  // every goal the notification tells of is one the page's rule gives the tickets for, and the other way round
+  for (const ev of events.events) {
+    const page = ticketsFor(ev, currencies, { events, now });
+    const notified = told.some((n) => n.key.startsWith(`plan:acc:${ev.id}:`));
+    assert.equal(notified, page !== null && page >= 30, ev.id);
+  }
+  // two events that share a slot and both run: the tickets are the later one's, and the earlier one has none, though
+  // it still runs and has a goal
+  const earlier = { id: 'Onyxia', saveId: 'e0', name: 'Onyxia\'s Lair', currency: 'A', schedule: once(-5 * DAY, HOUR) };
+  const both = { ...events, events: [...events.events.filter((ev) => ev.id !== 'Onyxia'), earlier] };
+  const during = due({ currencies }, { more: { events: both } });
+  assert.deepEqual(during.filter((n) => n.type === 'planAffordable').map((n) => n.key), ['plan:acc:Arthas:30']);
+  assert.deepEqual(during.filter((n) => n.type === 'eventEnding').map((n) => [n.about, /still have 40 tickets/.test(n.body)]),
+    [['Onyxia\'s Lair', false], ['Arthas Reforged', true]], 'the one that ends without tickets is told of without any');
+});
+
+test('the upgrade notification is for the minis the page counts as ready', async () => {
+  const currencies = [{ id: ARC, balance: 500 }, { id: CORE, balance: 1 }];
+  const units = [
+    { id: 'u1'.padEnd(32, '0'), slug: 'footman', name: 'Footman', rarity: 0, stars: 3 },
+    { id: 'u2'.padEnd(32, '0'), slug: 'gryphon', name: 'Gryphon Rider', rarity: 0, stars: 1 },
+    { id: 'abcdef0123'.padEnd(32, '0'), slug: null, rarity: 1, stars: 10 }, // (the game data doesn't have it yet)
+    { id: 'u4'.padEnd(32, '0'), slug: 'max', name: 'Maxed', rarity: 2, stars: 50 },
+  ];
+  const told = due({ currencies, units }).filter((n) => n.type === 'upgradeReady');
+  assert.deepEqual(told.map((n) => n.body), ['Footman can be upgraded to Uncommon.', 'New mini abcdef01 can be upgraded to Rare.']);
+  // the page's own answer for the same account
+  const core = await import('../web/scripts/core.js');
+  core.setTables(rules, { minis: [] });
+  core.setState({ units, currencies });
+  try {
+    assert.deepEqual(units.filter((u) => nextUpgrade(u)?.ready).map((u) => u.id), told.map((n) => n.key.split(':')[2]));
+  } finally {
+    core.setState(null);
+  }
+});
+
+test('the free gift and the daily reset are told of by the shared rules', () => {
+  const expires = new Date(now - HOUR).toISOString();
+  const shop = { offers: [{ offer: 1, expires }, { offer: 2, expires }] };
+  assert.deepEqual(due({ shop }).filter((n) => n.type === 'freeGift').map((n) => n.title), ['Free gift ready']);
+  const reset = lastDailyReset(now);
+  assert.deepEqual(due({}, { at: reset + HOUR }).filter((n) => n.type === 'dailyReset').map((n) => n.key),
+    [`daily:${new Date(reset).toISOString().slice(0, 10)}`]);
+  assert.deepEqual(due({}, { at: reset + 4 * HOUR }).filter((n) => n.type === 'dailyReset'), [], 'too long ago to announce');
+});
