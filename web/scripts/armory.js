@@ -2,7 +2,8 @@
 // Armory exported to a file or imported from one.
 import { setTab, poll } from './app.js';
 import { encodeArmyCode } from './army-code.js';
-import { nameField, descriptionField, tagEditor, armyStats, persistArmy, editArmy, syncDraft, deleteSavedArmy } from './army.js';
+import { nameField, descriptionField, tagEditor, armyStats, persistArmy, editArmy, syncDraft, deleteSavedArmy,
+  unknownNote } from './army.js';
 import { toggleIn } from './collection.js';
 import { $, showMessage, copyText, post, BY_SLUG, state } from './core.js';
 import { alertDialog } from './dialogs.js';
@@ -26,7 +27,9 @@ function armoryCard(a) {
         ${x.level != null ? `<b>${x.level}</b>` : ''}
         ${x.talent ? `<img class="armory-talent" src="/static/${x.talent.icon}" alt="">` : ''}
       </span>`
-    : `<span class="armory-mini empty${i === 0 ? ' armory-leader' : ''}" title="Empty slot">+</span>`;
+    : x.slug ? `<span class="armory-mini empty${i === 0 ? ' armory-leader' : ''}"
+      title="A mini this tracker's game data doesn't list yet. It stays in the army.">?</span>`
+      : `<span class="armory-mini empty${i === 0 ? ' armory-leader' : ''}" title="Empty slot">+</span>`;
   return `<article class="panel armory-card" data-armory-id="${esc(a.id)}">
     <div class="armory-head">
       ${nameField({ cls: 'armory-name', 'data-armory-field': 'name' }, a.name)}
@@ -35,6 +38,7 @@ function armoryCard(a) {
     </div>
     <div class="armory-minis">${s.slots.map(portrait).join('')}</div>
     ${s.missing.length ? `<div class="small text-warn">Not owned on this account: ${s.missing.map(esc).join(', ')}</div>` : ''}
+    ${s.unknown ? `<div class="small muted">${unknownNote(s.unknown)}</div>` : ''}
     ${descriptionField({ cls: 'armory-desc', 'data-armory-field': 'description' }, a.description)}
     ${tagEditor(a.tags || [], { attrs: { cls: 'armory-tag-input' }, removeAttr: 'data-armory-tag-remove', listId: 'armoryTagList' })}
     <div class="armory-actions">

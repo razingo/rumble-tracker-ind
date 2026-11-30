@@ -1,7 +1,7 @@
 // API handlers that change the user's data. Each takes the parsed JSON body and returns [status, body]; error
 // messages are shown to the player as they are. What an entry may hold is in rules.mjs, which a restore and a load
 // are held to as well; here it is asked with the game data, so a save names only minis the game data knows.
-import { cleanArmy, cleanPicks, isId } from '../rules.mjs';
+import { cleanArmy, cleanPicks, isId, isSlug } from '../rules.mjs';
 import { unitSlug } from '../userdata.mjs';
 import { LIMITS } from '../../web/scripts/lib/limits.js';
 import { APP_NAME } from '../../web/scripts/lib/constants.js';
@@ -50,6 +50,20 @@ export function createHandlers(ctx) {
     if (bump) ctx.bump();
     return [200, body];
   };
+
+  /**
+   * The minis a save may name: those the game data knows, and those the army has already (`had`: what is kept of it
+   * now, as a saved army and as the army being edited). An army restored from a backup can hold a mini from a game
+   * patch this PC's game data has not caught up with; the page can't add such a mini, but saving the army again, with
+   * another name or one more tag, is not to take it out.
+   */
+  const minisFor = (...had) => {
+    const carried = new Set(had.filter(Boolean).flatMap((a) => [a.leader, ...(Array.isArray(a.minis) ? a.minis : []),
+      ...Object.keys(a.talents || {})]).filter(isSlug));
+    return carried.size ? { has: (slug) => ctx.tables.slugs.has(slug) || carried.has(slug) } : ctx.tables.slugs;
+  };
+  /** An account's saved army of an ID, if there is one. */
+  const savedArmy = (account, id) => (typeof id === 'string' && id ? (u().armies[account] || []).find((a) => a.id === id) : null);
 
   return {
     /** Names an account or assigns a mini to a unit ID: { kind: 'account'|'unit', id, value }. */
@@ -101,7 +115,8 @@ export function createHandlers(ctx) {
     /** The army being edited: { account, draft }. No new revision, as the sending page already shows it. */
     async draft({ account, draft }) {
       if (!isId(account) || !draft || typeof draft !== 'object') return STALE;
-      const clean = { ...cleanArmy(draft, ctx.tables.slugs, { keepEmptyId: true }), updated: new Date().toISOString() };
+      const minis = minisFor(u().drafts[account], savedArmy(account, draft.id));
+      const clean = { ...cleanArmy(draft, minis, { keepEmptyId: true }), updated: new Date().toISOString() };
       return ok(u().setDraft(account, clean), { ok: true }, false);
     },
 
@@ -110,14 +125,14 @@ export function createHandlers(ctx) {
       if (!isId(account) || !Array.isArray(armies)) return STALE;
       if (armies.length > LIMITS.savedArmies) return [400, {
         error: `You can keep at most ${LIMITS.savedArmies} saved armies. Delete one first.` }];
-      const clean = armies.map((a) => cleanArmy(a, ctx.tables.slugs));
+      const clean = armies.map((a) => cleanArmy(a, minisFor(savedArmy(account, a?.id))));
       return ok(u().setArmies(account, clean), { ok: true, armies: clean });
     },
 
     /** Adds a saved army, or replaces the one with its ID: { account, army }. */
     async saveArmy({ account, army }) {
       if (!isId(account) || !army || typeof army !== 'object') return STALE;
-      const clean = cleanArmy(army, ctx.tables.slugs);
+      const clean = cleanArmy(army, minisFor(savedArmy(account, army.id), u().drafts[account]));
       const list = u().armies[account] || [];
       if (!list.some((a) => a.id === clean.id) && list.length >= LIMITS.savedArmies) return [400, {
         error: `You can keep at most ${LIMITS.savedArmies} saved armies. Delete one first.` }];

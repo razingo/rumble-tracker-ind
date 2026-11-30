@@ -380,3 +380,40 @@ test('the folders for the page\'s folder picker, and a new one', async () => {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('a save keeps a mini the game data does not know when the army had it, and takes no new one', async () => {
+  const account = hexId(7, 7);
+  const later = 'a-mini-from-a-later-patch';
+  // an army from a backup made after a game patch this tracker has not read
+  ctx.user.armies[account] = [{ id: 'r1', name: 'Restored', leader: 'kobold-miner', minis: ['footmen', later, null, null, null, null],
+    talents: { [later]: 1 }, description: '', tags: [] }];
+  const saved = () => ctx.user.armies[account].find((a) => a.id === 'r1');
+  try {
+    // opened in the builder: the army being edited holds it too
+    const draft = { ...saved(), tags: ['pvp'] };
+    assert.equal((await api('POST', '/api/draft', { account, draft })).status, 200);
+    assert.deepEqual(ctx.user.drafts[account].minis, ['footmen', later, null, null, null, null]);
+    // saved again with another name: the mini and its talent stay
+    const again = await api('POST', '/api/armies/save', { account, army: { ...draft, name: 'Renamed' } });
+    assert.deepEqual([again.status, saved().name, saved().minis[1], saved().talents], [200, 'Renamed', later, { [later]: 1 }]);
+    // saved as a copy, under an ID of its own: the army being edited carries it
+    const copy = await api('POST', '/api/armies/save', { account, army: { ...draft, id: 'copy-1' } });
+    assert.equal(copy.body.army.minis[1], later);
+    // all of them at once, as an older page sends them
+    const all = await api('POST', '/api/armies', { account, armies: ctx.user.armies[account] });
+    assert.deepEqual(all.body.armies.map((a) => a.minis[1]), [later, later]);
+    // a mini nothing here had is not taken, as before
+    const made = await api('POST', '/api/armies/save', { account, army: { id: 'new-1', name: 'New', leader: 'kobold-miner',
+      minis: ['another-unknown-mini', 'footmen'], talents: { 'another-unknown-mini': 0 } } });
+    assert.deepEqual([made.body.army.minis.slice(0, 2), made.body.army.talents], [[null, 'footmen'], {}]);
+    // once it is taken out of the army, with its talent, a save can't put it back
+    const without = { ...draft, minis: ['footmen', null], talents: {} };
+    await api('POST', '/api/draft', { account, draft: without });
+    await api('POST', '/api/armies/save', { account, army: without });
+    const back = await api('POST', '/api/armies/save', { account, army: draft });
+    assert.deepEqual([back.body.army.minis[1], back.body.army.talents], [null, {}]);
+  } finally {
+    delete ctx.user.armies[account];
+    delete ctx.user.drafts[account];
+  }
+});

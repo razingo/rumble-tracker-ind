@@ -4,8 +4,9 @@
 //
 // Each rule takes what is there and returns it as the tracker keeps it: text cut to its length, a list made the size
 // it has to be, what is not allowed left out. Nothing here asks the game data, with one exception: a save from the
-// page names only minis the game data knows (cleanArmy with `slugs`). A restore and a load keep a mini they don't
-// know, as a backup can be newer than the game data on this PC and the mini would be lost for good.
+// page names only minis the game data knows, or that the army had already (cleanArmy with `slugs`). A restore and a
+// load keep a mini they don't know, as a backup can be newer than the game data on this PC and the mini would be
+// lost for good.
 import { isRecord } from './store.mjs';
 import { LIMITS, cleanTags } from '../web/scripts/lib/limits.js';
 import { newId } from '../web/scripts/lib/ids.js';
@@ -24,8 +25,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * A saved army: an ID, a name, a leader and six minis (each a mini or null), a talent for some of them, a
- * description and tags, each within its limit. `slugs` is the set of minis the game data knows, and only those are
- * kept; without it any mini's key is.
+ * description and tags, each within its limit. `slugs` says which minis may be named (anything with has(key): the set
+ * of minis the game data knows, at a save), and only those are kept; without it any mini's key is.
  */
 export function cleanArmy(a, slugs = null, { keepEmptyId = false } = {}) {
   const okSlug = slugs ? (s) => typeof s === 'string' && slugs.has(s) : isSlug;

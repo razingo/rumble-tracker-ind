@@ -145,6 +145,8 @@ export function armyStats(army) {
     avgLevel: levels.length ? (levels.reduce((x, y) => x + y, 0) / levels.length).toFixed(1) : '–',
     avgCost: filled.length ? (filled.reduce((x, s) => x + s.m.cost, 0) / filled.length).toFixed(1) : '–',
     missing: filled.filter((s) => !s.u).map((s) => s.m.name),
+    // (minis the army holds that the game data here doesn't list yet: from a backup made after a later game patch)
+    unknown: slots.filter((s) => s.slug && !s.m).length,
   };
 }
 
@@ -185,7 +187,10 @@ function armySlot(i, s, leader) {
   const typeIcon = TAG_ICONS[typeLabel];
   const noSynergy = u && i > 0 && leader && !lv.match;
   const cls = `army-slot tier-${slot.tier}${i === 0 ? ' army-slot-leader' : ''}${u ? '' : ' empty'}${noSynergy ? ' no-synergy' : ''}`;
-  const empty = i === 0 ? 'Drop or pick a leader' : leader ? 'Drop or pick a mini' : 'Pick a leader first';
+  // (a mini the game data doesn't list yet is in its slot all the same, and stays when the army is saved)
+  const unknown = !!s.slug && !m;
+  const empty = unknown ? 'A mini not in the game data yet' : i === 0 ? 'Drop or pick a leader' : leader ? 'Drop or pick a mini'
+    : 'Pick a leader first';
   const level = u && lv.level != null
     ? `<b>${lv.level}</b>${lv.xpMax ? '<span class="max">MAX</span>' : ''}${lv.boosted ? '<span class="max boost">BOOST</span>' : ''}`
     : u ? '<span class="muted">–</span>' : '';
@@ -201,10 +206,11 @@ function armySlot(i, s, leader) {
         class="army-slot-label">${esc(typeLabel)}</span>${slot.boost ? '<span class="boost-mark">⚡</span>' : ''}
     </div>
     <button class="army-slot-body" data-army-slot="${i}" ${m && i > 0 ? 'draggable="true"' : ''}
-      aria-label="${m ? `Remove ${esc(m.name)}` : 'Empty slot'}" title="${m
-      ? `Click to remove it${u ? ', right-click for details' : ''}` : ''}">
+      aria-label="${m ? `Remove ${esc(m.name)}` : unknown ? 'Remove the mini that is not in the game data yet' : 'Empty slot'}"
+      title="${m ? `Click to remove it${u ? ', right-click for details' : ''}` : unknown
+      ? 'This tracker\'s game data doesn\'t list this mini yet. It stays in the army; click to remove it.' : ''}">
       ${m ? familyFlag(m) : ''}
-      ${m ? `<img class="portrait" src="/static/${m.art}" alt="" draggable="false">` : '<span class="add">+</span>'}
+      ${m ? `<img class="portrait" src="/static/${m.art}" alt="" draggable="false">` : `<span class="add">${unknown ? '?' : '+'}</span>`}
       ${m ? `<span class="cost">${m.cost}</span>` : ''}
       ${lv.match && lv.bonus ? `<span class="slot-bonus" title="Slot bonus +${lv.bonus}">▲${lv.bonus}</span>` : ''}
       ${m ? `<span class="army-slot-name">${esc(m.name)}</span>` : `<span class="army-slot-name muted">${empty}</span>`}
@@ -213,6 +219,10 @@ function armySlot(i, s, leader) {
     ${builder.talentPop === i && u && talent ? talentPopup(i, u) : ''}
   </div>`;
 }
+
+/** What is said of an army's minis that the game data doesn't list yet. */
+export const unknownNote = (count) => `${count === 1 ? 'One mini of this army is' : `${count} minis of this army are`} not in this `
+  + `tracker's game data yet, as after a game patch it has not read. ${count === 1 ? 'It stays' : 'They stay'} in the army.`;
 
 /** Hints under the board about missing slot setup, minis that miss a slot's bonus and minis the account doesn't own. */
 function armyNotes(stats, leader) {
@@ -231,6 +241,7 @@ function armyNotes(stats, leader) {
     });
   }
   if (stats.missing.length) notes.push(`Not owned on this account: ${stats.missing.map(esc).join(', ')}.`);
+  if (stats.unknown) notes.push(unknownNote(stats.unknown));
   return notes.length ? `<ul class="army-notes">${notes.map((n) => `<li>${n}</li>`).join('')}</ul>` : '';
 }
 
