@@ -51,7 +51,7 @@ replaces the old only once it is complete.
 The tracker finds the game through the entry Windows keeps for installed programs. A game folder that was copied or
 moved by hand has no such entry, or a wrong one. Then:
 
-1. The loading window says the game was not found and shows a field. Type or paste the game's folder there, the one
+1. The loading window says the game was not found and shows a field. Type or paste the game's folder there, or find it with **Browse…**: the one
    that holds `WarcraftRumble.exe` (for example `D:\Games\Warcraft Rumble`), and press **Use this folder**. The
    tracker checks that the game's files are in it and starts reading right away.
 2. Later, the folder can be changed in **⚙ Settings** under *Warcraft Rumble's folder*. Emptying the field makes the

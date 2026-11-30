@@ -67,7 +67,7 @@ Releases are built by GitHub Actions from this repository's source; with the Git
 
 All of it is in one folder named `RumbleTracker`. The first start asks where to put it, with `%LOCALAPPDATA%` filled
 in; the tracker makes the `RumbleTracker` folder there. **⚙ Settings → The tracker's folder** shows where it is, opens
-it, and moves it: type another folder and the tracker moves its files there and restarts. A small note of where the
+it, and moves it: pick or type another folder and the tracker moves its files there and restarts. A small note of where the
 folder is stays in `%APPDATA%\RumbleTracker`.
 
 *Backup → Export backup* in the tracker saves everything to one JSON file, which *Import backup…* restores, also on

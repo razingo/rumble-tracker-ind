@@ -189,7 +189,7 @@ for example after moving the game by hand: then give the folder that holds `Warc
 it right away.
 
 **The tracker's folder** shows where the tracker keeps everything: your data, what it reads from the game and its
-own program files. The first start asks where to put it. To move it, type another folder, such as `D:\Games`: the
+own program files. The first start asks where to put it. To move it, pick another folder with **Browse…** or type one, such as `D:\Games`: the
 tracker makes a folder named `RumbleTracker` in it, closes, moves its files there and starts again. If the move can't
 be done, the files stay where they were and the tracker says why. It is only in `RumbleTracker.exe`.
 
@@ -252,7 +252,7 @@ The tracker also backs up by itself when it starts, every 24 hours and when it s
 |---|---|
 | *The game was updated to …* | Right after a patch, the tracker reads its game data again from your game install, in the background; the banner goes when that is done, and the minis the patch added have their names. |
 | *The tracker was updated* | A new version of the tracker reads its game data again from your game install, in the background; the banner goes when that is done. |
-| *Warcraft Rumble was not found on this PC* (at the start) | The game is installed but Windows has no entry for it, as with a copied folder. Type its folder, the one that holds `WarcraftRumble.exe`, into the field and press *Use this folder*. It can be changed later in **⚙ Settings**. |
+| *Warcraft Rumble was not found on this PC* (at the start) | The game is installed but Windows has no entry for it, as with a copied folder. Type its folder, the one that holds `WarcraftRumble.exe`, into the field and press *Use this folder*, or find it with *Browse…*. It can be changed later in **⚙ Settings**. |
 | A pop-up about a new version | *Download now* downloads it with a progress bar, checks it and restarts the tracker with it, keeping your data. If the new version can't start, the previous one is put back and started, and says why. *Later* hides the pop-up until the tracker restarts. |
 | *The tracker isn't responding* | The tracker was stopped. Start `RumbleTracker.exe` again. |
 | A damaged data file, under *Report a problem* | The tracker moved it aside (`<name>.corrupt-<date>` in the data folder) and started without it. Restore the last good backup from **Backup → Automatic backups**. |
