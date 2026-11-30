@@ -24,6 +24,12 @@ At start the tracker compares the number with the one it knows (`SCHEMA` in `ser
 
 A restored backup goes through the same steps, from the version it names.
 
+What an entry may hold (a saved army's six minis, the length of a name, a talent from 0 to 2) is said in one place,
+`server/rules.mjs`, and asked whichever way the entry comes in: saved from the page, restored from a backup, or read
+from a file at start. An entry that is not as the rules keep it is put right, not dropped. Two things are left as
+they are on a restore and at start: a part of an entry the rules don't know (a newer tracker added it), and a mini
+this PC's game data doesn't list (the backup may be newer than the game data).
+
 To change what a file holds: raise `SCHEMA`, add a step, and describe the change here. A step has to leave alone data
 that already has the change.
 

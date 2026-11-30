@@ -50,6 +50,11 @@ without it. A file that is whole but holds something else in places (one changed
 and a copy of it as it was stays beside it under the same kind of name. Automatic backups pause until the next start,
 so the damage doesn't replace a good backup: restore the last good one.
 
+An entry of yours that is whole but not as the tracker keeps it (a saved army with more than six minis, or with text
+where its tags belong) is put right the way it is when you save it: what can be kept of it stays. The file as it was
+is kept beside it too, and *Report a problem* says how many entries were put right. A backup you restore is treated
+the same, and the message after it names the parts that were put right.
+
 When a new version of the tracker changes how it keeps your data, it first writes the data as it was to
 `data\backups\rumble-tracker-backup-before-data-v<number>.json`. That file is not deleted after 7 days; *Import
 backup…* reads it like any other backup.
