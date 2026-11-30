@@ -5,13 +5,13 @@ import { SECOND, MINUTE, DAY } from './lib/constants.js';
 import { esc, fmt, plural, when, dayOnly, dayWithYear, longDay, timeOnly, span, ago, titleCase } from './lib/format.js';
 import { rewardKey, rewardPlanner } from './lib/reward-tree.js';
 import { occurrences, rotationAt, rotationName } from './lib/schedule.js';
-import { focusKey, refocus } from './redraw.js';
+import { redraw } from './redraw.js';
 
 let EVENTS = null; // { currencies: { A|B|C: saveId }, rotations: [...], events: [...] }
 onTablesReload(() => { EVENTS = null; });
 // How far the timeline is shifted (in days), the event whose reward tree is open, the rewards picked in it, and
 // whether its challenge list is open.
-const view = { offset: 0, tree: null, picks: [], challengesOpen: false };
+const view = { offset: 0, tree: null, picks: [] };
 // The event ticket slots A, B and C, with their currency IDs (events.json).
 const ticketSlots = () => EVENTS?.currencies || {};
 // The event's ticket icon in events/, named by events.json
@@ -210,7 +210,7 @@ function renderChallenges(ev) {
     if (g.kind === 'weekly') return g.challenges.length > 1 ? 'Weekly challenges' : 'Weekly challenge';
     return `Event challenges · ${g.challenges.length}`;
   };
-  return `<details class="tree-challenges" ${view.challengesOpen ? 'open' : ''}>
+  return `<details class="tree-challenges">
     <summary>Challenges <span class="muted small">${count} · ${fmt(ev.challengeTickets || 0)} tickets in total</span></summary>
     ${groups.map((g) => `<h4>${head(g)}</h4><ul class="challenge-list${g.kind === 'daily'
       ? ' pool' : ''}">${g.challenges.map(item).join('')}</ul>`).join('')}
@@ -565,10 +565,9 @@ export async function renderCalendar() {
   const upcoming = soon.filter((r) => r.start > now).sort((a, b) => a.start - b.start).slice(0, 8);
 
   const treeEv = view.tree && EVENTS.events.find((e) => e.id === view.tree);
-  const scrollY = window.scrollY; // keep the scroll position on periodic re-renders
-  // (the one goal button keeps the focus, whether it sets the goal or removes it)
-  const focused = focusKey(page, { loose: ['data-tree-goal'] });
-  page.innerHTML = `
+  // (the one goal button keeps the focus, whether it sets the goal or removes it; the challenge list stays open)
+  redraw(page, () => {
+    page.innerHTML = `
     ${renderTickets(now)}
     <section class="panel">
       <div class="section-head"><h2>Running now</h2>
@@ -587,8 +586,7 @@ export async function renderCalendar() {
     </section>
     ${renderCalendarTimeline(now)}
     ${renderCalendarRules()}`;
-  refocus(page, focused);
-  window.scrollTo(0, scrollY);
+  }, { loose: ['data-tree-goal'] });
 }
 
 /** A click picks one reward and a second click clears it; Ctrl+click adds or removes it from the picks. */
@@ -660,10 +658,6 @@ export function bindCalendar() {
     pickReward(el, e.ctrlKey || e.metaKey); // (the redraw gives the focus back to the reward)
   });
   page.addEventListener('input', slideTimeline);
-  // remember whether the challenge list is open across redraws
-  page.addEventListener('toggle', (e) => {
-    if (e.target.classList?.contains('tree-challenges')) view.challengesOpen = e.target.open;
-  }, true);
   // refresh the countdowns, except while the slider is being dragged (a redraw would take it out of the hand)
   let sliding = false;
   page.addEventListener('pointerdown', (e) => { sliding = !!e.target.closest?.('[data-calendar-slider]'); });
