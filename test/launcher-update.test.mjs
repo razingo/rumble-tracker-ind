@@ -1,0 +1,203 @@
+// The launcher's part for the program's own files (desktop/launcher/update.cjs): unpacking the app an exe carries, as
+// the build packs it (tools/pack-app.mjs), and replacing the exe with a newer one, with the way back. In temporary
+// folders, with small files for the app and the exes, and a stand-in for what starts a program.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import update from '../desktop/launcher/update.cjs';
+import { packApp } from '../tools/pack-app.mjs';
+
+function scratch() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rt-update-'));
+  const file = (rel, text) => {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    fs.writeFileSync(path.join(dir, rel), text);
+    return path.join(dir, rel);
+  };
+  const read = (...rel) => fs.readFileSync(path.join(dir, ...rel), 'utf8');
+  return { dir, file, read, at: (...rel) => path.join(dir, ...rel), has: (...rel) => fs.existsSync(path.join(dir, ...rel)),
+    cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
+}
+const APP = [['package.json', Buffer.from('{"version":"1.2.3"}')], ['server/main.mjs', Buffer.from('export const a = 1;\n')],
+  ['web/fonts/a.woff2', Buffer.from([0, 1, 2, 250, 251, 252])]];
+/** A blob with its index changed by `change(index)`: one the build would not make. */
+function altered(blob, change) {
+  const length = blob.readUInt32LE(0);
+  const index = JSON.parse(blob.subarray(4, 4 + length).toString('utf8'));
+  const rest = change(index, blob.subarray(4 + length)) || blob.subarray(4 + length);
+  const indexBuf = Buffer.from(JSON.stringify(index));
+  const head = Buffer.alloc(4);
+  head.writeUInt32LE(indexBuf.length);
+  return Buffer.concat([head, indexBuf, rest]);
+}
+/** What starts a program, standing in: it notes what it was asked to start, and the program starts or fails to. */
+function starter(fails = null) {
+  const started = [];
+  const start = (file, args) => {
+    const child = new EventEmitter();
+    child.unref = () => { child.unrefed = true; };
+    started.push({ file, args, child });
+    setImmediate(() => (fails ? child.emit('error', new Error(fails)) : child.emit('spawn')));
+    return child;
+  };
+  return { start, started };
+}
+const quiet = () => {};
+
+test('the app the build packs is unpacked whole, into a folder of its version', () => {
+  const s = scratch();
+  try {
+    const { blob, index, bytes } = packApp(APP, '1.2.3');
+    assert.equal(bytes, APP.reduce((sum, [, buf]) => sum + buf.length, 0));
+    const app = update.unpack(blob, s.at('app'));
+    assert.equal(app.dir, s.at('app', `1.2.3-${index.hash.slice(0, 12)}`));
+    assert.deepEqual(app.index, index);
+    for (const [rel, buf] of APP) assert.deepEqual(fs.readFileSync(path.join(app.dir, ...rel.split('/'))), buf, rel);
+    assert.equal(fs.readFileSync(path.join(app.dir, '.complete'), 'utf8'), `1.2.3 ${index.hash}\n`);
+    assert.deepEqual(fs.readdirSync(s.at('app')), [path.basename(app.dir)], 'nothing else is left beside it');
+  } finally {
+    s.cleanup();
+  }
+});
+
+test('a version is unpacked once, and a newer one takes the older one\'s place', () => {
+  const s = scratch();
+  try {
+    const first = update.unpack(packApp(APP, '1.2.3').blob, s.at('app'));
+    // (a file removed by hand shows it: the folder that is complete is used as it is)
+    fs.rmSync(path.join(first.dir, 'package.json'));
+    assert.equal(update.unpack(packApp(APP, '1.2.3').blob, s.at('app')).dir, first.dir);
+    assert.equal(fs.existsSync(path.join(first.dir, 'package.json')), false);
+    // the same version with another file in it is another build: a folder of its own
+    const other = update.unpack(packApp([...APP, ['extra.txt', Buffer.from('x')]], '1.2.3').blob, s.at('app'));
+    assert.notEqual(other.dir, first.dir);
+    const next = update.unpack(packApp(APP, '1.2.4').blob, s.at('app'));
+    assert.deepEqual(fs.readdirSync(s.at('app')), [path.basename(next.dir)], 'the older folders are removed');
+    // a folder a start left half written (it was cut off) is written anew
+    fs.rmSync(path.join(next.dir, '.complete'));
+    fs.writeFileSync(path.join(next.dir, 'package.json'), 'half');
+    assert.equal(update.unpack(packApp(APP, '1.2.4').blob, s.at('app')).dir, next.dir);
+    assert.equal(fs.readFileSync(path.join(next.dir, 'package.json'), 'utf8'), '{"version":"1.2.3"}');
+  } finally {
+    s.cleanup();
+  }
+});
+
+test('an app with a damaged file is not unpacked, and one stored without deflating is', () => {
+  const s = scratch();
+  try {
+    const { blob, index } = packApp(APP, '1.2.3');
+    const damaged = altered(blob, (i) => { i.files[1][3] = '0'.repeat(64); });
+    assert.throws(() => update.unpack(damaged, s.at('app')), /The program file is damaged \(server\/main\.mjs\)/);
+    assert.equal(s.has('app', `1.2.3-${index.hash.slice(0, 12)}`), false, 'no folder that looks complete');
+    const plain = altered(blob, (i) => {
+      i.deflated = false;
+      return Buffer.concat(APP.map(([, buf]) => buf));
+    });
+    const app = update.unpack(plain, s.at('plain'));
+    assert.deepEqual(fs.readFileSync(path.join(app.dir, 'server', 'main.mjs')), APP[1][1]);
+  } finally {
+    s.cleanup();
+  }
+});
+
+test('a rename Windows refuses for a moment is tried again, and any other failure is one at once', (t) => {
+  const s = scratch();
+  try {
+    s.file('from/a.txt', 'x');
+    const rename = fs.renameSync;
+    let refused = 2;
+    t.mock.method(fs, 'renameSync', (from, to) => {
+      if (refused-- > 0) throw Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' });
+      return rename(from, to);
+    });
+    update.renameWhenFree(s.at('from'), s.at('to'));
+    assert.equal(s.read('to', 'a.txt'), 'x');
+    assert.equal(refused, -1, 'two refusals, then it went through');
+    let tries = 0;
+    t.mock.method(fs, 'renameSync', () => {
+      tries++;
+      throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+    });
+    assert.throws(() => update.renameWhenFree(s.at('nothing'), s.at('to2')), /ENOENT/);
+    assert.equal(tries, 1);
+  } finally {
+    s.cleanup();
+  }
+});
+
+test('an update puts the new exe in the old one\'s place, keeps the old one beside it, and starts the new one', async () => {
+  const s = scratch();
+  try {
+    const target = s.file('RumbleTracker.exe', 'version 1');
+    const exe = s.file('download/RumbleTracker.exe', 'version 2');
+    s.file('RumbleTracker.exe.old', 'a version from before');
+    const { start, started } = starter();
+    assert.equal(update.hasPrevious(target), true);
+    await update.updateTo({ target, exe, version: '2.0.0', args: ['--after-update=1:8765'], start, say: quiet });
+    assert.equal(s.read('RumbleTracker.exe'), 'version 2');
+    assert.equal(s.read('RumbleTracker.exe.old'), 'version 1');
+    assert.equal(s.read('download', 'RumbleTracker.exe'), 'version 2', 'the download stays');
+    assert.deepEqual(started.map((p) => [p.file, p.args]), [[target, ['--after-update=1:8765']]]);
+    assert.equal(started[0].child.unrefed, true, 'the tracker does not wait for the new one');
+    // the new one, once it runs, removes what the update left
+    update.removeLeftovers(target);
+    assert.equal(s.has('RumbleTracker.exe.old'), false);
+    assert.equal(update.hasPrevious(target), false);
+  } finally {
+    s.cleanup();
+  }
+});
+
+test('an update that can\'t be made leaves the exe as it was, and says why', async () => {
+  const s = scratch();
+  try {
+    const target = s.file('RumbleTracker.exe', 'version 1');
+    const said = [];
+    // the new exe is not there to copy
+    const none = starter();
+    await assert.rejects(update.updateTo({ target, exe: s.at('download', 'missing.exe'), version: '2.0.0', args: [],
+      start: none.start, say: (line) => said.push(line) }), /could not be replaced \(ENOENT\)\. Download version 2\.0\.0/);
+    assert.equal(s.read('RumbleTracker.exe'), 'version 1');
+    assert.equal(s.has('RumbleTracker.exe.old'), false);
+    assert.equal(none.started.length, 0, 'nothing is started');
+    // the new exe can't be started
+    const exe = s.file('download/RumbleTracker.exe', 'version 2');
+    const broken = starter('spawn UNKNOWN');
+    await assert.rejects(update.updateTo({ target, exe, version: '2.0.0', args: [], start: broken.start,
+      say: (line) => said.push(line) }), /could not be started \(spawn UNKNOWN\)/);
+    assert.equal(s.read('RumbleTracker.exe'), 'version 1');
+    assert.equal(s.has('RumbleTracker.exe.old'), false);
+    assert.equal(said.length, 2, 'each failure is in the log');
+  } finally {
+    s.cleanup();
+  }
+});
+
+test('a new version that can\'t start puts the previous one back and starts it', () => {
+  const s = scratch();
+  try {
+    const target = s.file('RumbleTracker.exe', 'version 2');
+    s.file('RumbleTracker.exe.old', 'version 1');
+    s.file('RumbleTracker.exe.failed', 'a failed one from before');
+    const { start, started } = starter();
+    const child = update.restorePrevious({ target, args: ['--after-update=2:8765', '--restored'], start });
+    assert.equal(child, started[0].child);
+    assert.equal(s.read('RumbleTracker.exe'), 'version 1');
+    assert.equal(s.read('RumbleTracker.exe.failed'), 'version 2');
+    assert.equal(s.has('RumbleTracker.exe.old'), false);
+    assert.deepEqual([started[0].file, started[0].args], [target, ['--after-update=2:8765', '--restored']]);
+    // the previous one, running again, removes the failed one
+    update.removeLeftovers(target);
+    assert.equal(s.has('RumbleTracker.exe.failed'), false);
+    // with no previous exe there is no way back: it throws, and nothing is started
+    const alone = starter();
+    assert.throws(() => update.restorePrevious({ target, args: [], start: alone.start }));
+    assert.equal(alone.started.length, 0);
+  } finally {
+    s.cleanup();
+  }
+});

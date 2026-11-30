@@ -15,8 +15,6 @@ const os = require('node:os');
 const path = require('node:path');
 const http = require('node:http');
 const net = require('node:net');
-const crypto = require('node:crypto');
-const zlib = require('node:zlib');
 const { execFile, execFileSync, spawn } = require('node:child_process');
 const { createRequire } = require('node:module');
 const { setTimeout: sleep } = require('node:timers/promises');
@@ -29,6 +27,8 @@ const {
   movePairs, moveList, copyAll, dropCopies, roomFor, clearOld, tidyOld, stillToClear, soundNote, madeFor, dropShells,
   homeProblem,
 } = require('./launcher/folder.cjs');
+// The program's own files, unpacked from this exe and replaced by an update:
+const update = require('./launcher/update.cjs');
 
 const TITLE = 'Rumble Collection Tracker';
 // First free port from 8765 to 8784; PORT forces one port, RUMBLE_FIRST_PORT moves the range (for testing).
@@ -160,6 +160,9 @@ const psArgs = (script) => ['-NoProfile', '-NonInteractive', '-Sta', '-Execution
 // it, which an execution policy set by an administrator doesn't block (as it would -File).
 const PS_RUN_FILE = '. ([ScriptBlock]::Create([IO.File]::ReadAllText($env:RT_SCRIPT)))';
 
+/** Starts a program that goes on by itself when this one ends. */
+const startApart = (file, args) => spawn(file, args, { detached: true, stdio: 'ignore' });
+
 /**
  * Shows a start-up error in a pop-up, then exits. With `rollback`, the new version failed to start right after an
  * app update, so the previous exe is put back and started instead. This one then ends at once, without a pop-up: the
@@ -167,7 +170,7 @@ const PS_RUN_FILE = '. ([ScriptBlock]::Create([IO.File]::ReadAllText($env:RT_SCR
  */
 function fatal(message, { rollback = false } = {}) {
   console.log(`Stopped: ${message}`);
-  if (rollback && afterUpdate && fs.existsSync(OLD_EXE)) {
+  if (rollback && afterUpdate && update.hasPrevious(process.execPath)) {
     try {
       fs.mkdirSync(LAUNCHER_TEMP, { recursive: true });
       fs.writeFileSync(RESTORED, message);
@@ -175,11 +178,8 @@ function fatal(message, { rollback = false } = {}) {
       // the previous version then says it without the reason
     }
     try {
-      fs.rmSync(FAILED_EXE, { force: true });
-      fs.renameSync(process.execPath, FAILED_EXE); // a running exe can be renamed
-      fs.renameSync(OLD_EXE, process.execPath);
-      spawn(process.execPath, [`--after-update=${process.pid}:${afterUpdate.port}`, '--restored'],
-        { detached: true, stdio: 'ignore' }).unref();
+      update.restorePrevious({ target: process.execPath,
+        args: [`--after-update=${process.pid}:${afterUpdate.port}`, '--restored'], start: startApart }).unref();
       console.log('App update: the new version failed to start; the previous version was restored');
       return process.exit(1);
     } catch (e) {
@@ -697,59 +697,8 @@ function askToShow() {
   });
 }
 
-/**
- * Renames a folder that was just written. A virus scanner looks at new program files for a moment and Windows refuses
- * the rename meanwhile, so one that is refused for that is tried again for up to 15 seconds.
- */
-function renameWhenFree(from, to) {
-  const pause = new Int32Array(new SharedArrayBuffer(4));
-  for (let tries = 0; ; tries++) {
-    try {
-      return fs.renameSync(from, to);
-    } catch (e) {
-      if (tries >= 60 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e;
-      Atomics.wait(pause, 0, 0, 250);
-    }
-  }
-}
-
-/** Unpacks the embedded app (once per version) and returns its folder. */
-function unpack() {
-  const blob = Buffer.from(sea.getAsset('app.bin'));
-  const indexLen = blob.readUInt32LE(0);
-  const index = JSON.parse(blob.subarray(4, 4 + indexLen).toString('utf8'));
-  const base = path.join(HOME, 'app');
-  const dir = path.join(base, `${index.version}-${index.hash.slice(0, 12)}`);
-  if (fs.existsSync(path.join(dir, '.complete'))) return { dir, index };
-  // (the files are stored deflated together)
-  const data = index.deflated ? zlib.inflateSync(blob.subarray(4 + indexLen)) : blob.subarray(4 + indexLen);
-
-  const tmp = `${dir}.tmp-${process.pid}`;
-  fs.rmSync(tmp, { recursive: true, force: true });
-  for (const [rel, offset, size, sha] of index.files) {
-    const buf = data.subarray(offset, offset + size);
-    if (crypto.createHash('sha256').update(buf).digest('hex') !== sha) {
-      throw new Error(`The program file is damaged (${rel}). Please download it again.`);
-    }
-    const target = path.join(tmp, ...rel.split('/'));
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(target, buf);
-  }
-  fs.writeFileSync(path.join(tmp, '.complete'), `${index.version} ${index.hash}\n`);
-  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
-  renameWhenFree(tmp, dir);
-  // Remove older versions. One may still be running, so this is best effort.
-  for (const name of fs.readdirSync(base)) {
-    if (name !== path.basename(dir)) {
-      try {
-        fs.rmSync(path.join(base, name), { recursive: true, force: true });
-      } catch {
-        // in use
-      }
-    }
-  }
-  return { dir, index };
-}
+/** Unpacks the app this exe carries (once per version) and returns its folder. */
+const unpack = () => update.unpack(Buffer.from(sea.getAsset('app.bin')), path.join(HOME, 'app'));
 
 /** Waits up to 30 s for a process to stop. */
 async function waitForExit(pid) {
@@ -764,46 +713,10 @@ async function waitForExit(pid) {
 }
 
 // App updates
-// The server downloads and verifies the new exe (server/update/appupdate.mjs), and it is swapped in here. A running exe
-// can be renamed but not overwritten, so this one becomes RumbleTracker.exe.old, which the next start removes. The new
-// one is copied to its place and started, and it waits for this instance to stop.
-const OLD_EXE = `${process.execPath}.old`;
-const FAILED_EXE = `${process.execPath}.failed`; // a new version that failed to start, rolled back (see fatal)
-function applyUpdate({ exe, version }) {
-  const target = process.execPath;
-  try {
-    fs.rmSync(OLD_EXE, { force: true });
-    fs.renameSync(target, OLD_EXE);
-    try {
-      fs.copyFileSync(exe, target);
-    } catch (e) {
-      fs.renameSync(OLD_EXE, target);
-      throw e;
-    }
-  } catch (e) {
-    console.log(`App update: could not replace ${target}: ${e.message}`);
-    return Promise.reject(new Error(`The program file could not be replaced (${e.code
-      || e.message}). Download version ${version} from GitHub Releases instead.`));
-  }
-  return new Promise((resolve, reject) => {
-    const child = spawn(target, [`--after-update=${process.pid}:${PORT}`], { detached: true, stdio: 'ignore' });
-    child.once('spawn', () => {
-      child.unref();
-      console.log(`App update: started ${version}`);
-      resolve();
-    });
-    child.once('error', (e) => {
-      console.log(`App update: could not start the new version: ${e.message}`);
-      try {
-        fs.rmSync(target, { force: true });
-        fs.renameSync(OLD_EXE, target);
-      } catch {
-        // keep what is there
-      }
-      reject(new Error(`The new version could not be started (${e.message}). Download it from GitHub Releases instead.`));
-    });
-  });
-}
+// The server downloads and verifies the new exe (server/update/appupdate.mjs), and it is swapped in for this one
+// (launcher/update.cjs) and started: it waits for this instance to stop.
+const applyUpdate = ({ exe, version }) => update.updateTo({ target: process.execPath, exe, version,
+  args: [`--after-update=${process.pid}:${PORT}`], start: startApart });
 
 /** Quit from the tray, or Windows shutting down. As with Quit on the page, the scan and writes finish first. */
 let quitting = false;
@@ -909,17 +822,6 @@ async function startServer(app) {
   return answered;
 }
 
-/** Once this version runs: removes the previous exe (kept since an update) and a rolled-back one. */
-function removeLeftovers() {
-  for (const f of [OLD_EXE, FAILED_EXE]) {
-    try {
-      fs.rmSync(f, { force: true });
-    } catch {
-      // still in use, so it is removed next time
-    }
-  }
-}
-
 async function main() {
   if (process.platform !== 'win32') return fatal(`${TITLE} runs on Windows only.`);
   if (afterUpdate || restartOf) await waitForExit(afterUpdate?.pid || restartOf);
@@ -951,7 +853,7 @@ async function main() {
   // (a second start that saw the lock just before it went may leave its request a moment later)
   setTimeout(() => { if (showAsked()) showWindow(); }, SHOW_REQUEST_LATE);
   if (args.has('--restored')) showRestored();
-  removeLeftovers();
+  update.removeLeftovers(process.execPath); // (the previous exe, kept since an update, and a rolled-back one)
   // not needed right away, so it doesn't slow down the window opening
   setTimeout(integrate, INTEGRATE_DELAY);
 }

@@ -1,0 +1,139 @@
+// The program's own files: unpacking the app an exe carries, at a version's first start, and replacing the exe with a
+// newer one, with the way back when that one can't start. A part of the launcher (desktop/launcher.cjs) that the tests
+// load by itself: the app's bytes, the exe's path and what starts a program are handed to it.
+//
+// A running exe can be renamed but not overwritten. So an update renames it to <exe>.old, copies the new one to its
+// place and starts it; the new one removes <exe>.old once it runs. A new one that can't start puts <exe>.old back,
+// leaves itself as <exe>.failed and starts the previous version again, which removes that.
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const zlib = require('node:zlib');
+
+/**
+ * Renames a folder that was just written. A virus scanner looks at new program files for a moment and Windows refuses
+ * the rename meanwhile, so one that is refused for that is tried again for up to 15 seconds.
+ */
+function renameWhenFree(from, to) {
+  const pause = new Int32Array(new SharedArrayBuffer(4));
+  for (let tries = 0; ; tries++) {
+    try {
+      return fs.renameSync(from, to);
+    } catch (e) {
+      if (tries >= 60 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e;
+      Atomics.wait(pause, 0, 0, 250);
+    }
+  }
+}
+
+/**
+ * Unpacks the app (`blob`, as tools/pack-app.mjs packs it) into a folder of its version in `base`, once per version,
+ * and returns { dir, index }. Every file is checked against its checksum; the folder appears only when all of them
+ * are written, and the folders of other versions are removed then.
+ */
+function unpack(blob, base) {
+  const indexLen = blob.readUInt32LE(0);
+  const index = JSON.parse(blob.subarray(4, 4 + indexLen).toString('utf8'));
+  const dir = path.join(base, `${index.version}-${index.hash.slice(0, 12)}`);
+  if (fs.existsSync(path.join(dir, '.complete'))) return { dir, index };
+  // (the files are stored deflated together)
+  const data = index.deflated ? zlib.inflateSync(blob.subarray(4 + indexLen)) : blob.subarray(4 + indexLen);
+
+  const tmp = `${dir}.tmp-${process.pid}`;
+  fs.rmSync(tmp, { recursive: true, force: true });
+  for (const [rel, offset, size, sha] of index.files) {
+    const buf = data.subarray(offset, offset + size);
+    if (crypto.createHash('sha256').update(buf).digest('hex') !== sha) {
+      throw new Error(`The program file is damaged (${rel}). Please download it again.`);
+    }
+    const target = path.join(tmp, ...rel.split('/'));
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, buf);
+  }
+  fs.writeFileSync(path.join(tmp, '.complete'), `${index.version} ${index.hash}\n`);
+  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  renameWhenFree(tmp, dir);
+  // Remove older versions. One may still be running, so this is best effort.
+  for (const name of fs.readdirSync(base)) {
+    if (name !== path.basename(dir)) {
+      try {
+        fs.rmSync(path.join(base, name), { recursive: true, force: true });
+      } catch {
+        // in use
+      }
+    }
+  }
+  return { dir, index };
+}
+
+const oldExe = (exe) => `${exe}.old`; // the previous version, kept since an update until the new one runs
+const failedExe = (exe) => `${exe}.failed`; // a new version that could not start, set aside
+
+/** Whether the exe at `target` has its previous version beside it (it is the new one of an update). */
+const hasPrevious = (target) => fs.existsSync(oldExe(target));
+
+/**
+ * Replaces the running exe (`target`) with a newer one (`exe`, of `version`) and starts that with `args`. `start` is
+ * (file, args) => the started program, as child_process.spawn gives it. Resolves once the new one has started.
+ * Rejects with a sentence for the user when the file can't be replaced or the new one can't be started; the exe that
+ * was there is back in its place then. `say` gets the lines for the log.
+ */
+function updateTo({ target, exe, version, args, start, say = console.log }) {
+  try {
+    fs.rmSync(oldExe(target), { force: true });
+    fs.renameSync(target, oldExe(target));
+    try {
+      fs.copyFileSync(exe, target);
+    } catch (e) {
+      fs.renameSync(oldExe(target), target);
+      throw e;
+    }
+  } catch (e) {
+    say(`App update: could not replace ${target}: ${e.message}`);
+    return Promise.reject(new Error(`The program file could not be replaced (${e.code
+      || e.message}). Download version ${version} from GitHub Releases instead.`));
+  }
+  return new Promise((resolve, reject) => {
+    const child = start(target, args);
+    child.once('spawn', () => {
+      child.unref();
+      say(`App update: started ${version}`);
+      resolve();
+    });
+    child.once('error', (e) => {
+      say(`App update: could not start the new version: ${e.message}`);
+      try {
+        fs.rmSync(target, { force: true });
+        fs.renameSync(oldExe(target), target);
+      } catch {
+        // keep what is there
+      }
+      reject(new Error(`The new version could not be started (${e.message}). Download it from GitHub Releases instead.`));
+    });
+  });
+}
+
+/**
+ * In a new version that can't start: puts the previous exe back in its place, sets this one aside, and starts the
+ * previous one with `args`. Returns the started program. Throws when the files can't be moved.
+ */
+function restorePrevious({ target, args, start }) {
+  fs.rmSync(failedExe(target), { force: true });
+  fs.renameSync(target, failedExe(target)); // a running exe can be renamed
+  fs.renameSync(oldExe(target), target);
+  return start(target, args);
+}
+
+/** Once a version runs: removes the previous exe (kept since an update) and a rolled-back one. */
+function removeLeftovers(target) {
+  for (const f of [oldExe(target), failedExe(target)]) {
+    try {
+      fs.rmSync(f, { force: true });
+    } catch {
+      // still in use, so it is removed next time
+    }
+  }
+}
+
+module.exports = { renameWhenFree, unpack, hasPrevious, updateTo, restorePrevious, removeLeftovers };

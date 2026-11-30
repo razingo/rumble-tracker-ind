@@ -11,7 +11,7 @@
 // tools/gamedata and its own Python (npm run fetch-python).
 import { readFile, writeFile, mkdir, rm, readdir, stat } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
-import { deflateRawSync, deflateSync, crc32 } from 'node:zlib';
+import { deflateRawSync, crc32 } from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sha256 } from '../server/update/appupdate.mjs';
@@ -19,6 +19,7 @@ import { POWERSHELL } from '../server/platform/windows/system.mjs';
 import { APP_NAME, EXE_NAME, REPO } from '../web/scripts/lib/constants.js';
 import { megabytes } from '../web/scripts/lib/format.js';
 import { joinLauncher } from './join-launcher.mjs';
+import { packApp } from './pack-app.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DESKTOP = path.join(ROOT, 'desktop');
@@ -109,18 +110,8 @@ files.push(['package.json', Buffer.from(JSON.stringify({ name: pkg.name, version
 files.push(['import.cjs', Buffer.from("// Loaded by the exe's launcher: a single executable can only import ES "
   + "modules through a file on disk.\nmodule.exports = (url) => import(url);\n")]);
 
-// One blob: [u32 index length][index JSON][file bytes, deflated together]
-let offset = 0;
-const index = { version, hash: '', deflated: true, files: [] };
-for (const [rel, buf] of files) {
-  index.files.push([rel, offset, buf.length, sha256(buf)]);
-  offset += buf.length;
-}
-const data = Buffer.concat(files.map((f) => f[1]));
-index.hash = sha256(Buffer.concat([Buffer.from(JSON.stringify(index.files)), data]));
-const indexBuf = Buffer.from(JSON.stringify(index));
-const head = Buffer.alloc(4);
-head.writeUInt32LE(indexBuf.length);
+// One blob, which the launcher unpacks at a version's first start
+const app = packApp(files, version);
 
 try {
   await rm(OUT, { recursive: true, force: true });
@@ -129,8 +120,8 @@ try {
     + 'Quit the tracker) and build again.' : e.message);
 }
 await mkdir(BUILD, { recursive: true });
-await writeFile(path.join(BUILD, 'app.bin'), Buffer.concat([head, indexBuf, deflateSync(data)]));
-console.log(`App files: ${files.length} (${megabytes(data.length)} MB), version ${version}`);
+await writeFile(path.join(BUILD, 'app.bin'), app.blob);
+console.log(`App files: ${files.length} (${megabytes(app.bytes)} MB), version ${version}`);
 
 // The exe
 /**
