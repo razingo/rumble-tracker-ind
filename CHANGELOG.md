@@ -3,6 +3,11 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.6.24
+
+- Groundwork inside the tracker: the launcher's log (which file a start writes to, keeping the previous log, and
+  leaving your Windows user name out of its lines) is a part of its own, with tests. Nothing changes on screen.
+
 ## 0.6.23
 
 - Groundwork inside the tracker: how the launcher keeps the window and tray icon's program running, and hears what
