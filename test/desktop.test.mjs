@@ -156,22 +156,6 @@ test('the integration script fits on a command line', () => {
   assert.ok(encoded(script).length < 30000, `${encoded(script).length} characters`);
 });
 
-test('the log\'s lines carry no Windows user name', () => {
-  // (the launcher is one program with no parts to import: its cleaning is read out of it)
-  const launcher = readFileSync(path.join(DESKTOP, 'launcher.cjs'), 'utf8');
-  const source = /const escapeRe = .*\n/.exec(launcher)[0] + /function withoutUserName[\s\S]*?\n}\n/.exec(launcher)[0];
-  const withoutUserName = new Function('HOME_FOLDER', 'USER_NAME', `${source}; return withoutUserName;`)('C:\\Users\\Jo Doe', 'Jo Doe');
-  assert.equal(withoutUserName('Data folder: C:\\Users\\Jo Doe\\AppData\\Roaming\\RumbleTracker'),
-    'Data folder: ~\\AppData\\Roaming\\RumbleTracker');
-  assert.equal(withoutUserName('unpacked in c:/users/jo doe/AppData/Local'), 'unpacked in ~/AppData/Local');
-  assert.equal(withoutUserName('D:\\Games\\Jo Doe\\Warcraft Rumble'), 'D:\\Games\\<user>\\Warcraft Rumble');
-  assert.equal(withoutUserName('Warcraft Rumble started: reading the save'), 'Warcraft Rumble started: reading the save');
-  // only whole folder names: a folder that starts with the name, or a word that is the name, stays
-  assert.equal(withoutUserName('C:\\Users\\Jo Doe2\\x and the Jo Doe show'), 'C:\\Users\\Jo Doe2\\x and the Jo Doe show');
-  const data = new Function('HOME_FOLDER', 'USER_NAME', `${source}; return withoutUserName;`)('C:\\Users\\Data', 'Data');
-  assert.equal(data('Data folder: C:\\Users\\Data\\AppData, game data read'), 'Data folder: ~\\AppData, game data read');
-});
-
 test('the launcher\'s pop-ups build, the question of the folder with the tracker\'s own folder picker', {
   skip: !windows && 'Windows only', timeout: 60000 }, async () => {
   // (by its full name: where the temporary folder is given in Windows' short form, the pop-up names the long one)

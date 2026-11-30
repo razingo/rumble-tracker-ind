@@ -31,6 +31,8 @@ const update = require('./launcher/update.cjs');
 const start = require('./launcher/start.cjs');
 // The window program, kept running:
 const { keepWindow } = require('./launcher/window.cjs');
+// The log:
+const { createLog } = require('./launcher/log.cjs');
 
 const TITLE = 'Rumble Collection Tracker';
 // First free port from 8765 to 8784; PORT forces one port, RUMBLE_FIRST_PORT moves the range (for testing).
@@ -68,19 +70,18 @@ let host = null; // server/host.mjs, loaded by main before the server starts
 
 process.title = TITLE;
 
-// Logging
-// A start's lines wait in `early` until this start has its own log (rotateLog), so they are in the log of the start
-// they belong to, and nothing is written into the data folder while it may be moved. A start that ends before that
-// (it hands over to a running tracker, or can't go on) adds them to the log that is there: the one of the folder it
-// knows, or the one of the data folder from before there was a choice (`oldLog`, set when files are found there).
-let early = [];
-let logOpen = false;
-let oldLog = null;
+// Logging (launcher/log.cjs): console.log and its like write to tracker.log in the data folder. A start's lines wait
+// until this start has its own log (log.open, in main), so nothing is written into the data folder while it may be
+// moved; a start that ends before that adds them to the log that is there.
+const log = createLog();
+for (const level of ['log', 'info', 'warn', 'error']) console[level] = log.write;
+process.on('exit', log.flush);
 function useHome(home, data = path.join(home, 'data')) {
   HOME = home;
   DATA = data;
   fs.mkdirSync(DATA, { recursive: true });
   LOG = path.join(DATA, 'tracker.log');
+  log.use(LOG);
 }
 // A tracker that has its folder knows its log from the start; one that still asks for it, once it has it.
 if (!FIXED_DATA) {
@@ -91,66 +92,6 @@ if (!FIXED_DATA) {
   } catch {
     // no note yet, or its folder is not there
   }
-}
-process.on('exit', () => {
-  try {
-    if ((LOG || oldLog) && early.length) fs.appendFileSync(LOG || oldLog, early.join(''));
-  } catch {
-    // nowhere to write
-  }
-});
-// Called only by the instance that runs (not when handing over to a running one).
-const rotateLog = () => {
-  try {
-    fs.renameSync(LOG, path.join(DATA, 'tracker.previous.log'));
-  } catch {
-    // first start
-  }
-  logBytes = 0;
-  logOpen = true;
-};
-// The tracker can run for weeks in the tray, so the log is rotated once it passes MAX_LOG. At most two files of about
-// MAX_LOG each are kept.
-const MAX_LOG = 2 * 1024 * 1024;
-const MAX_LINE = 4000;
-// The log may be attached to a bug report, so its lines carry no Windows user name: the home folder is written as ~,
-// and the name as <user> where it is a folder of another path. Only whole folder names count, so a word that happens
-// to be the name, or a folder that only starts with it, stays as it is.
-const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const HOME_FOLDER = os.homedir();
-const USER_NAME = (() => { try { return os.userInfo().username; } catch { return ''; } })();
-function withoutUserName(line, home = HOME_FOLDER, user = USER_NAME) {
-  let s = line;
-  const end = '(?=[\\\\/]|$|["\'\\s:;,)])'; // where a folder's name ends
-  for (const h of home ? [home, home.replace(/\\/g, '/')] : []) s = s.replace(new RegExp(escapeRe(h) + end, 'gi'), '~');
-  if (user) s = s.replace(new RegExp(`(?<=[\\\\/])${escapeRe(user)}${end}`, 'gi'), '<user>');
-  return s;
-}
-let logBytes = null; // bytes in the current log; read from disk on the first write
-for (const level of ['log', 'info', 'warn', 'error']) {
-  console[level] = (...a) => {
-    let line = withoutUserName(a.map((x) => (typeof x === 'string' ? x : x instanceof Error ? x.stack : JSON.stringify(x))).join(' '));
-    if (line.length > MAX_LINE) line = `${line.slice(0, MAX_LINE)}… (${line.length - MAX_LINE} more characters)`;
-    let text = `${new Date().toISOString()} ${line}\n`;
-    if (!LOG || !logOpen) return void early.push(text);
-    text = early.join('') + text;
-    early = [];
-    try {
-      if (logBytes === null) {
-        try {
-          logBytes = fs.statSync(LOG).size;
-        } catch {
-          logBytes = 0;
-        }
-      }
-      const size = Buffer.byteLength(text);
-      if (logBytes + size > MAX_LOG) rotateLog();
-      fs.appendFileSync(LOG, text);
-      logBytes += size;
-    } catch {
-      // nowhere to write
-    }
-  };
 }
 
 // PowerShell helpers
@@ -485,11 +426,11 @@ async function locate() {
   }
   let note = soundNote(readNote(NOTE));
   // (a first move that was cut off goes on without the question, and has the same log)
-  if (note.moving?.legacy) oldLog = path.join(NOTE_DIR, 'tracker.log');
+  if (note.moving?.legacy) log.useOld(path.join(NOTE_DIR, 'tracker.log'));
   if (!note.folder && !note.moving) {
     // files from before there was a choice: the data folder was the note's own folder
     const legacy = fs.existsSync(NOTE_DIR) && fs.readdirSync(NOTE_DIR).some((n) => !n.startsWith('location.json'));
-    if (legacy) oldLog = path.join(NOTE_DIR, 'tracker.log');
+    if (legacy) log.useOld(path.join(NOTE_DIR, 'tracker.log'));
     const made = [];
     const to = await askFolder(legacy, made);
     if (!to) return false;
@@ -684,15 +625,14 @@ async function main() {
   if (!await claimPort()) return;
   if (!takeStartLock()) {
     // (nothing is written to the log: the other start may be moving the folder it is in)
-    early = [];
-    oldLog = null;
+    log.drop();
     LOG = null;
     if (!NO_WINDOW) startLock.askToShow();
     showStartQuestion();
     return;
   }
   if (!await locate()) return;
-  rotateLog();
+  log.open(); // (this start's own log begins: it is the instance that runs)
   let app;
   try {
     app = unpack();
