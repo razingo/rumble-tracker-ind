@@ -3,6 +3,12 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.6.27
+
+- Groundwork inside the tracker: every tab now saves a change and brings the page up to date the same way, in one
+  place, with tests. Two small things follow from it: after a PvP result that could not be saved the page no longer
+  reads everything again, and setting a reward goal on the Calendar reads the tracker's state like any other change.
+
 ## 0.6.26
 
 - Fixed: an army that holds a mini your game data does not know yet (from a backup made after a later game patch)
