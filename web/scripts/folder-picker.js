@@ -21,7 +21,7 @@ function pickerHtml({ title, note }, at) {
     <div class="dialog-head"><h2>${esc(title)}</h2><button class="chip" value="cancel" aria-label="Close">✕</button></div>
     <div class="dialog-card">
       <div class="picker-at"><button type="button" class="chip" data-picker-open="${esc(at.parent ?? '')}"
-        title="Up one folder" aria-label="Up one folder" ${at.parent === null ? 'disabled' : ''}>↑</button>
+        title="Up one folder" ${at.parent === null ? 'disabled' : ''}>↑ Up</button>
         <output id="pickerPath">${esc(at.path || DISKS)}</output></div>
       ${at.places.length ? `<div class="picker-places">${at.places.map((p) => `<button type="button" class="chip small-chip"
         data-picker-open="${esc(p.path)}" title="${esc(p.path)}">${esc(p.name)}</button>`).join('')}</div>` : ''}

@@ -152,7 +152,7 @@ public class RtEndSession : NativeWindow {
 // The colors of the tray icon's menu: the page's dark and its lines, in place of Windows' own.
 public class RtMenuColors : ProfessionalColorTable {
   static System.Drawing.Color Rgb(int rgb) { return System.Drawing.Color.FromArgb(255, System.Drawing.Color.FromArgb(rgb)); }
-  static readonly System.Drawing.Color Dark = Rgb(0x1b2036), Line = Rgb(0x3d4363), Over = Rgb(0x2c3256), Edge = Rgb(0x5a6190);
+  static readonly System.Drawing.Color Dark = Rgb(0x1b2036), Line = Rgb(0x3d4363), Over = Rgb(0x2c3252), Edge = Rgb(0x4a5280);
   public override System.Drawing.Color ToolStripDropDownBackground { get { return Dark; } }
   public override System.Drawing.Color ImageMarginGradientBegin { get { return Dark; } }
   public override System.Drawing.Color ImageMarginGradientMiddle { get { return Dark; } }
@@ -233,8 +233,8 @@ $background = [System.Drawing.ColorTranslator]::FromHtml('#161a2e')
 # The window's own title bar, in the page's look: a dark strip with the icon, the title in gold, and buttons to
 # minimize, maximize and close. The strip also is the window's edge on the other three sides, where it is resized.
 $frameColor = [System.Drawing.ColorTranslator]::FromHtml('#1b2036')
-$titleColor = [System.Drawing.ColorTranslator]::FromHtml('#ffd76a')
-$titleLine = [System.Drawing.ColorTranslator]::FromHtml('#6b5632')
+$titleColor = [System.Drawing.ColorTranslator]::FromHtml('#ffe08a')
+$titleLine = [System.Drawing.ColorTranslator]::FromHtml('#665338')
 $titleFont = New-Object System.Drawing.Font('Segoe UI Semibold', 10.5)
 try {
   if ($env:RT_FONT -and (Test-Path -LiteralPath $env:RT_FONT)) {
@@ -289,7 +289,7 @@ function Add-Caption($f) {
     $b.FlatAppearance.MouseOverBackColor = [System.Drawing.ColorTranslator]::FromHtml($over)
     $b.FlatAppearance.MouseDownBackColor = [System.Drawing.ColorTranslator]::FromHtml($over)
     $b.BackColor = $frameColor
-    $b.ForeColor = [System.Drawing.ColorTranslator]::FromHtml('#f3efe6')
+    $b.ForeColor = [System.Drawing.ColorTranslator]::FromHtml('#f3ead6')
     $b.AccessibleName = $tip
     $b
   }
@@ -542,7 +542,7 @@ $menu.Renderer = New-Object System.Windows.Forms.ToolStripProfessionalRenderer((
 $menu.Renderer.RoundedEdges = $false
 $menu.ShowImageMargin = $false
 $menu.BackColor = [System.Drawing.ColorTranslator]::FromHtml('#1b2036')
-$menu.ForeColor = [System.Drawing.ColorTranslator]::FromHtml('#f3efe6')
+$menu.ForeColor = [System.Drawing.ColorTranslator]::FromHtml('#f3ead6')
 $menu.Font = New-Object System.Drawing.Font('Segoe UI', 9.75)
 $open = $menu.Items.Add('Open tracker')
 $open.Font = New-Object System.Drawing.Font($menu.Font, [System.Drawing.FontStyle]::Bold)
@@ -553,7 +553,7 @@ foreach ($item in @($open, $folder, $quit)) {
   $item.ForeColor = $menu.ForeColor
   $item.Padding = New-Object System.Windows.Forms.Padding(6, 4, 6, 4)
 }
-$open.ForeColor = [System.Drawing.ColorTranslator]::FromHtml('#ffd76a')
+$open.ForeColor = [System.Drawing.ColorTranslator]::FromHtml('#ffe08a')
 $open.add_Click({ Show-TrackerWindow })
 $folder.add_Click({ Start-Process explorer.exe -ArgumentList ('"' + $env:RT_DATA + '"') })
 $quit.add_Click({ $tray.Visible = $false; Say 'quit'; [System.Windows.Forms.Application]::Exit() })

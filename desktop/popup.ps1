@@ -15,19 +15,31 @@ Add-Type -Namespace RtPopup -Name Win -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hwnd, int command);
 [DllImport("user32.dll")] public static extern bool ReleaseCapture();
 [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hwnd, int message, IntPtr w, IntPtr l);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)]
+public static extern IntPtr SendMessage(IntPtr hwnd, int message, IntPtr w, string l);
 '@
 
+# The page's colors and sizes (web/styles/style.css), so a pop-up of the launcher's looks like one of the page's: the
+# pop-up and its card, the text, the gold of titles and of the main button, the other buttons, and a field.
 $color = { param($hex) [System.Drawing.ColorTranslator]::FromHtml($hex) }
-$dark = & $color '#1b2036'; $card = & $color '#232842'; $line = & $color '#3d4363'; $ink = & $color '#f3efe6'
-$gold = & $color '#f2b33d'; $goldLine = & $color '#6b5632'; $warn = & $color '#ff9a62'; $field = & $color '#14182b'
-$text = New-Object System.Drawing.Font('Segoe UI', 9.75)
-$bold = New-Object System.Drawing.Font('Segoe UI', 9.75, [System.Drawing.FontStyle]::Bold)
-$title = New-Object System.Drawing.Font('Segoe UI', 13, [System.Drawing.FontStyle]::Bold)
+$dark = & $color '#1b2036'; $card = & $color '#232842'; $line = & $color '#3d4363'; $ink = & $color '#f3ead6'
+$muted = & $color '#a9a6b8'; $warn = & $color '#ff9a62'; $field = & $color '#141831'; $fieldLine = & $color '#3a4066'
+$gold = & $color '#f2b33d'; $goldTop = & $color '#ffe08a'; $goldLow = & $color '#b9721a'; $goldEdge = & $color '#5a3410'
+$goldLine = & $color '#665338'; $onGold = & $color '#3a2208'; $trim = & $color '#c99a44'
+$chipTop = & $color '#343b60'; $chipLow = & $color '#272c4a'; $chipEdge = & $color '#4a5280'; $chipOver = & $color '#2c3252'
+$listBack = & $color '#1a1e32'
+# The text is 14 pixels as on the page, and semibold as there. The title and the main button are in the page's
+# display font when its file is given (RT_FONT), which only GDI+ can draw: text in it is drawn, not left to a control.
+$text = New-Object System.Drawing.Font('Segoe UI Semibold', 10.5)
+$bold = New-Object System.Drawing.Font('Segoe UI', 10.5, [System.Drawing.FontStyle]::Bold)
+$title = New-Object System.Drawing.Font('Segoe UI', 13.5, [System.Drawing.FontStyle]::Bold)
+$onMain = $bold
 try {
   if ($env:RT_FONT -and (Test-Path -LiteralPath $env:RT_FONT)) {
     $fonts = New-Object System.Drawing.Text.PrivateFontCollection
     $fonts.AddFontFile($env:RT_FONT)
-    $title = New-Object System.Drawing.Font($fonts.Families[0], 14)
+    $title = New-Object System.Drawing.Font($fonts.Families[0], 13.5)
+    $onMain = New-Object System.Drawing.Font($fonts.Families[0], 11.25)
   }
 } catch {
   # Segoe UI
@@ -42,16 +54,59 @@ function Round($control, $radius) {
   $p.CloseFigure()
   $control.Region = New-Object System.Drawing.Region($p)
 }
-# A button as wide as its label needs, gold when it is the main one
-function Button($label, $main) {
+function RoundPath($r, $radius) {
+  $d = [Math]::Min($radius * 2, [Math]::Min($r.Width, $r.Height))
+  $p = New-Object System.Drawing.Drawing2D.GraphicsPath
+  $p.AddArc($r.X, $r.Y, $d, $d, 180, 90); $p.AddArc($r.Right - $d, $r.Y, $d, $d, 270, 90)
+  $p.AddArc($r.Right - $d, $r.Bottom - $d, $d, $d, 0, 90); $p.AddArc($r.X, $r.Bottom - $d, $d, $d, 90, 90)
+  $p.CloseFigure()
+  $p
+}
+# The page's two buttons, drawn: the main one gold with the display font (.button), any other a dark pill whose edge
+# turns to gold under the mouse (.chip). One that can't be pressed is paler.
+$script:mainButtons = New-Object System.Collections.ArrayList
+$paintButton = { param($s, $e)
+  $g = $e.Graphics
+  $g.SmoothingMode = 'AntiAlias'; $g.TextRenderingHint = 'AntiAliasGridFit'
+  $main = $script:mainButtons.Contains($s)
+  $g.Clear($s.Parent.BackColor)
+  $r = New-Object System.Drawing.Rectangle(1, 1, ($s.Width - 3), ($s.Height - 3))
+  $path = RoundPath $r $(if ($main) { 10 } else { $r.Height / 2 })
+  $fill = New-Object System.Drawing.Drawing2D.LinearGradientBrush($s.ClientRectangle, $chipTop, $chipLow, 90.0)
+  if ($main) {
+    $blend = New-Object System.Drawing.Drawing2D.ColorBlend(3)
+    $blend.Colors = @($goldTop, $gold, $goldLow); $blend.Positions = @(0.0, 0.55, 1.0)
+    $fill.InterpolationColors = $blend
+  }
+  $g.FillPath($fill, $path)
+  $under = $s.Enabled -and $s.ClientRectangle.Contains($s.PointToClient([System.Windows.Forms.Cursor]::Position))
+  $edge = if ($main) { $goldEdge } elseif ($under -or $s.Focused) { $trim } else { $chipEdge }
+  $pen = New-Object System.Drawing.Pen($edge, 2)
+  $g.DrawPath($pen, $path)
+  $words = New-Object System.Drawing.SolidBrush($(if ($main) { $onGold } else { $ink }))
+  $middle = New-Object System.Drawing.StringFormat
+  $middle.Alignment = 'Center'; $middle.LineAlignment = 'Center'
+  $area = New-Object System.Drawing.RectangleF(0, 1, $s.Width, $s.Height)
+  $g.DrawString($s.Text, $s.Font, $words, $area, $middle)
+  if (-not $s.Enabled) {
+    $veil = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(140, $s.Parent.BackColor))
+    $g.FillRectangle($veil, $s.ClientRectangle); $veil.Dispose()
+  }
+  foreach ($used in @($fill, $pen, $words, $middle, $path)) { $used.Dispose() }
+}
+# A button as wide as its label needs, gold when it is the main one; `$small` for the row of the user's folders
+function Button($label, $main, $small) {
   $b = New-Object System.Windows.Forms.Button
-  $b.Text = $label; $b.FlatStyle = 'Flat'; $b.Font = $bold
-  $wide = [System.Windows.Forms.TextRenderer]::MeasureText($label, $bold).Width + 30
-  $b.Size = New-Object System.Drawing.Size([Math]::Max(96, $wide), 32)
+  $b.Text = $label; $b.FlatStyle = 'Flat'; $b.FlatAppearance.BorderSize = 0
+  $b.Font = if ($main) { $onMain } elseif ($small) { New-Object System.Drawing.Font('Segoe UI Semibold', 9) } else { $text }
+  $wide = [System.Windows.Forms.TextRenderer]::MeasureText($label, $bold).Width
+  $b.Size = if ($small) { New-Object System.Drawing.Size(($wide + 8), 26) }
+    else { New-Object System.Drawing.Size([Math]::Max(96, $wide + 30), 34) }
   $b.Cursor = [System.Windows.Forms.Cursors]::Hand
-  if ($main) { $b.BackColor = $gold; $b.ForeColor = & $color '#3a2408'; $b.FlatAppearance.BorderSize = 0 }
-  else { $b.BackColor = & $color '#2c3256'; $b.ForeColor = $ink; $b.FlatAppearance.BorderColor = & $color '#5a6190' }
-  Round $b 10
+  $b.BackColor = if ($main) { $gold } else { $chipLow }
+  if ($main) { [void]$script:mainButtons.Add($b) }
+  $b.Add_Paint($paintButton)
+  $b.Add_EnabledChanged({ $this.Invalidate() })
   $b
 }
 
@@ -64,7 +119,7 @@ $f.ForeColor = $ink; $f.Font = $text; $f.TopMost = $true; $f.KeyPreview = $true
 try { $f.Icon = [System.Drawing.Icon]::ExtractAssociatedIcon($env:RT_EXE) } catch {}
 
 $head = New-Object System.Windows.Forms.Label
-$head.Text = $env:RT_HEAD; $head.Font = $title; $head.ForeColor = & $color '#ffd76a'; $head.UseCompatibleTextRendering = $true
+$head.Text = $env:RT_HEAD; $head.Font = $title; $head.ForeColor = $goldTop; $head.UseCompatibleTextRendering = $true
 $head.SetBounds($pad, 12, $inner, 32); $head.TextAlign = 'MiddleLeft'
 $under = New-Object System.Windows.Forms.Panel
 $under.BackColor = $goldLine; $under.SetBounds(0, 54, $width, 1)
@@ -97,8 +152,8 @@ $y = $body.Bottom + 12
 if ($kind -eq 'ask') {
   $t = New-Object System.Windows.Forms.TextBox
   $t.BorderStyle = 'FixedSingle'; $t.BackColor = $field; $t.ForeColor = $ink; $t.Text = $env:RT_FOLDER
-  $browse = Button 'Browse...' $false
-  $t.SetBounds(16, $y + 3, $inner - 32 - $browse.Width - 8, 26)
+  $browse = Button "Browse$([char]0x2026)" $false
+  $t.SetBounds(16, $y + 4, $inner - 32 - $browse.Width - 8, 26)
   $browse.Location = New-Object System.Drawing.Point(($inner - 16 - $browse.Width), $y)
   # The tracker's own folder picker, in place of Windows': the folders of this PC as a list, one folder at a time. A
   # click on a folder opens it, Up goes to the one it is in, and above the disks there is nothing. Desktop, Documents,
@@ -110,7 +165,7 @@ if ($kind -eq 'ask') {
   $pick.Text = $env:RT_TITLE; $pick.FormBorderStyle = 'None'; $pick.StartPosition = 'CenterParent'; $pick.BackColor = $dark
   $pick.ForeColor = $ink; $pick.Font = $text; $pick.TopMost = $true; $pick.ShowInTaskbar = $false
   $pHead = New-Object System.Windows.Forms.Label
-  $pHead.Text = 'Pick a folder'; $pHead.Font = $title; $pHead.ForeColor = $head.ForeColor; $pHead.UseCompatibleTextRendering = $true
+  $pHead.Text = $env:RT_HEAD; $pHead.Font = $title; $pHead.ForeColor = $head.ForeColor; $pHead.UseCompatibleTextRendering = $true
   $pHead.SetBounds($pad, 12, $pin, 32); $pHead.TextAlign = 'MiddleLeft'
   $pUnder = New-Object System.Windows.Forms.Panel
   $pUnder.BackColor = $goldLine; $pUnder.SetBounds(0, 54, $pw, 1)
@@ -121,12 +176,12 @@ if ($kind -eq 'ask') {
   $pBox.BackColor = $card
 
   # where it is, with the way up
-  $pUp = Button 'Up' $false
-  $pUp.Size = New-Object System.Drawing.Size(56, 28); Round $pUp 10
-  $pUp.Location = New-Object System.Drawing.Point(16, 14)
+  $pUp = Button "$([char]0x2191) Up" $false
+  $pUp.Size = New-Object System.Drawing.Size(72, 30)
+  $pUp.Location = New-Object System.Drawing.Point(16, 13)
   $pWhere = New-Object System.Windows.Forms.Label
   $pWhere.Font = $bold; $pWhere.ForeColor = $ink; $pWhere.AutoEllipsis = $true; $pWhere.TextAlign = 'MiddleLeft'
-  $pWhere.SetBounds(82, 14, $pcard - 66, 28)
+  $pWhere.SetBounds(98, 14, $pcard - 82, 28)
   $pBox.Controls.AddRange(@($pUp, $pWhere))
 
   # the user's own folders, those that are there (Windows notes where Downloads is; the others it tells by name)
@@ -142,14 +197,11 @@ if ($kind -eq 'ask') {
   $px = 16; $py = 52
   foreach ($place in $places) {
     if (-not ($place[1] -and (Test-Path -LiteralPath $place[1] -PathType Container))) { continue }
-    $c = New-Object System.Windows.Forms.Button
-    $c.Text = $place[0]; $c.Tag = $place[1]; $c.FlatStyle = 'Flat'; $c.Font = $text; $c.Cursor = [System.Windows.Forms.Cursors]::Hand
-    $c.BackColor = & $color '#2c3256'; $c.ForeColor = $ink; $c.FlatAppearance.BorderColor = & $color '#5a6190'
-    $c.Size = New-Object System.Drawing.Size(([System.Windows.Forms.TextRenderer]::MeasureText($place[0], $text).Width + 18), 26)
+    $c = Button $place[0] $false $true
+    $c.Tag = $place[1]
     if ($px + $c.Width -gt 16 + $pcard) { $px = 16; $py += 32 }
     $c.Location = New-Object System.Drawing.Point($px, $py)
     $px += $c.Width + 6
-    Round $c 10
     $c.Add_Click({ [void](OpenFolder $this.Tag) })
     $pBox.Controls.Add($c)
   }
@@ -159,9 +211,9 @@ if ($kind -eq 'ask') {
   $pFrame = New-Object System.Windows.Forms.Panel
   $pFrame.BackColor = $line; $pFrame.SetBounds(16, $py, $pcard, 226)
   $pList = New-Object System.Windows.Forms.ListBox
-  $pList.BorderStyle = 'None'; $pList.BackColor = $field; $pList.ForeColor = $ink; $pList.IntegralHeight = $false
+  $pList.BorderStyle = 'None'; $pList.BackColor = $listBack; $pList.ForeColor = $ink; $pList.IntegralHeight = $false
   $pList.DrawMode = 'OwnerDrawFixed'; $pList.ItemHeight = 28; $pList.SetBounds(1, 1, $pcard - 2, 224)
-  $over = New-Object System.Drawing.SolidBrush((& $color '#2c3256')); $plain = New-Object System.Drawing.SolidBrush($field)
+  $over = New-Object System.Drawing.SolidBrush($chipOver); $plain = New-Object System.Drawing.SolidBrush($listBack)
   $goldBrush = New-Object System.Drawing.SolidBrush($gold)
   $pList.Add_DrawItem({ param($s, $e)
     if ($e.Index -lt 0) { return }
@@ -175,7 +227,7 @@ if ($kind -eq 'ask') {
     [System.Windows.Forms.TextRenderer]::DrawText($e.Graphics, [string]$pList.Items[$e.Index], $text, $area, $ink, $how)
   })
   $pEmpty = New-Object System.Windows.Forms.Label
-  $pEmpty.Text = 'There are no folders in this one.'; $pEmpty.ForeColor = & $color '#a9a6b8'; $pEmpty.BackColor = $field
+  $pEmpty.Text = 'There are no folders in this one.'; $pEmpty.ForeColor = $muted; $pEmpty.BackColor = $listBack
   $pEmpty.SetBounds(12, 10, $pcard - 30, 22); $pEmpty.Visible = $false
   $pList.Controls.Add($pEmpty)
   $pFrame.Controls.Add($pList)
@@ -185,7 +237,9 @@ if ($kind -eq 'ask') {
   $pMake = Button 'New folder' $false
   $pNew = New-Object System.Windows.Forms.TextBox
   $pNew.BorderStyle = 'FixedSingle'; $pNew.BackColor = $field; $pNew.ForeColor = $ink; $pNew.MaxLength = 100
-  $pNew.SetBounds(16, $py + 3, $pcard - $pMake.Width - 8, 26)
+  $pNew.SetBounds(16, $py + 4, $pcard - $pMake.Width - 8, 26)
+  # (the words the page's field shows while it is empty: EM_SETCUEBANNER)
+  $pNew.Add_HandleCreated({ [void][RtPopup.Win]::SendMessage($this.Handle, 0x1501, [IntPtr]1, 'Name of a new folder') })
   $pMake.Location = New-Object System.Drawing.Point((16 + $pcard - $pMake.Width), $py)
   $py += 40
   $pNote = New-Object System.Windows.Forms.Label
@@ -195,8 +249,9 @@ if ($kind -eq 'ask') {
   $pBox.SetBounds($pad, 70, $pin, $py)
   Round $pBox 12
   $pLine = New-Object System.Windows.Forms.Label
-  $pLine.Text = 'The tracker makes a folder named RumbleTracker in the folder you pick.'; $pLine.ForeColor = & $color '#a9a6b8'
-  $pLine.SetBounds($pad, $pBox.Bottom + 10, $pin, 20)
+  $pLine.Text = 'The tracker makes a folder of its own named RumbleTracker in the folder you pick.'; $pLine.ForeColor = $muted
+  $pLine.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 9) # (the page's small text, 12 pixels)
+  $pLine.SetBounds($pad, $pBox.Bottom + 10, $pin, 34)
   $pBottom = $pLine.Bottom + 12
   $pUse = Button 'Use this folder' $true
   $pUse.Location = New-Object System.Drawing.Point(($pw - $pad - $pUse.Width), $pBottom); $pUse.DialogResult = 'OK'
