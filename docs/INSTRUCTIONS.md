@@ -87,6 +87,10 @@ board with *Clear army* and remove a saved army with *Delete*. Give it a descrip
 example from a friend or a guide. An imported army may hold minis you don't own: they are listed under the board
 and have no level. The army you're editing is kept automatically, even if you close the window.
 
+A slot with a question mark holds a mini the tracker's game data doesn't list yet, as can happen with an army from a
+backup made after a game patch the tracker has not read. It stays in the army when you save, and shows as the mini it
+is once the game data is read again. Click the slot to take it out.
+
 ## Armory
 
 ![The Armory tab](screenshots/armory.webp)

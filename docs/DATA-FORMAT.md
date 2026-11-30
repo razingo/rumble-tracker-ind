@@ -28,7 +28,8 @@ What an entry may hold (a saved army's six minis, the length of a name, a talent
 `server/rules.mjs`, and asked whichever way the entry comes in: saved from the page, restored from a backup, or read
 from a file at start. An entry that is not as the rules keep it is put right, not dropped. Two things are left as
 they are on a restore and at start: a part of an entry the rules don't know (a newer tracker added it), and a mini
-this PC's game data doesn't list (the backup may be newer than the game data).
+this PC's game data doesn't list (the backup may be newer than the game data). Such a mini also stays when the army
+that has it is saved again from the page; a save takes no mini the game data doesn't list that the army did not have.
 
 To change what a file holds: raise `SCHEMA`, add a step, and describe the change here. A step has to leave alone data
 that already has the change.
