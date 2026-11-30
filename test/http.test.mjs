@@ -11,6 +11,8 @@ import { cleanArmy } from '../server/rules.mjs';
 import { flushWrites } from '../server/store.mjs';
 import { cleanAppSettings } from '../server/userdata.mjs';
 import { testContext, hexId } from './helpers.mjs';
+import look from '../desktop/look.cjs';
+import picker from '../desktop/picker.cjs';
 
 const ACC = hexId(1, 1), UNIT = hexId(0xa, 0xb), OTHER = hexId(0xc, 0xd);
 let ctx, cleanup, server, base;
@@ -363,12 +365,21 @@ test("the tracker's folder: a move from Settings is noted, then the tracker rest
   }
 });
 
+test('the page\'s look is a style sheet written from the one place that has it', async () => {
+  const r = await fetch(`${base}/styles/look.css`);
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-type'), /^text\/css/);
+  assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(await r.text(), look.lookCss());
+});
+
 test('the folders for the page\'s folder picker, and a new one', async () => {
   const dir = path.join(ctx.paths.DATA, 'picker');
   await mkdir(path.join(dir, 'Games'), { recursive: true });
   try {
     const disks = (await api('GET', '/api/folders')).body;
     assert.equal(disks.path, '');
+    assert.deepEqual(disks.words, picker.WORDS, 'with the words on the picker, the same on every picker');
     assert.ok(disks.folders.length > 0, 'the disks are listed');
     const listed = await api('GET', `/api/folders?dir=${encodeURIComponent(dir)}`);
     assert.deepEqual([listed.status, listed.body.folders], [200, [{ name: 'Games', path: path.join(dir, 'Games') }]]);

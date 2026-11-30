@@ -16,6 +16,10 @@ import { ISSUES_REPO, briefError } from './report.mjs';
 import { replaceFolder } from './store.mjs';
 import { createGuard } from './guard.mjs';
 import { listFolders } from './folders.mjs';
+import look from '../desktop/look.cjs';
+import picker from '../desktop/picker.cjs';
+
+const { WORDS } = picker; // (the words on a folder picker, the same on every one of the tracker's)
 import { platform } from './platform/index.mjs';
 import { givenGameFolder, setGameFolder } from './game/folder.mjs';
 import { esc } from '../web/scripts/lib/format.js';
@@ -69,17 +73,19 @@ export async function createGameData(ctx, { builder } = {}) {
     // tracker's page (web/styles/style.css): its fonts, served from its folder, and its colors, buttons and fields.
     const frame = (inner, again = false) => `<!doctype html><html lang="en"><head><meta charset="utf-8">${again
       ? '<meta http-equiv="refresh" content="1">' : ''}
-<title>${APP_NAME}</title><link rel="stylesheet" href="/fonts/fonts.css"></head>
-<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#161a2e;color:#f3ead6;
-  font:600 15px/1.5 Nunito,system-ui,'Segoe UI',sans-serif">
-<main style="width:min(560px,90vw);padding:24px;text-align:center"><h1 style="${DISPLAY};color:#ffe08a;font-size:26px;
+<title>${APP_NAME}</title><link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/styles/look.css"></head>
+<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:var(--back);color:var(--ink);
+  font:600 15px/1.5 var(--text)">
+<main style="width:min(560px,90vw);padding:24px;text-align:center"><h1 style="${DISPLAY};color:var(--gold-1);font-size:26px;
   letter-spacing:.3px">${APP_NAME}</h1>
 ${inner}</main></body></html>`;
-    const DISPLAY = "font-family:'Lilita One','Trebuchet MS',system-ui,sans-serif;font-weight:400";
-    const BUTTON = `${DISPLAY};font-size:15px;padding:6px 16px;border:2px solid #5a3410;border-radius:10px;color:#3a2208;
-  background:linear-gradient(180deg,#ffe08a,#f2b33d 55%,#b9721a);text-shadow:0 1px 0 rgb(255 240 200 / 70%);cursor:pointer;
+    const DISPLAY = 'font-family:var(--display);font-weight:400';
+    const GOLD = 'linear-gradient(180deg,var(--gold-1),var(--gold-2) 55%,var(--gold-3))';
+    const BUTTON = `${DISPLAY};font-size:var(--size-button);padding:6px 16px;border:2px solid var(--gold-edge);
+  border-radius:10px;color:var(--on-gold);background:${GOLD};text-shadow:0 1px 0 rgb(255 240 200 / 70%);cursor:pointer;
   box-shadow:inset 0 2px 0 rgb(255 255 255 / 45%),0 3px 0 rgb(0 0 0 / 45%)`;
-    const LINK = 'color:#f3ead6';
+    const LINK = 'color:var(--ink)';
     /**
      * The folders of this PC as a page of links, to find the game's folder without typing it: a click opens a folder,
      * and the button gives the open one as the game's (no script runs on these pages, so it is all links and a form).
@@ -94,19 +100,19 @@ ${inner}</main></body></html>`;
         at = await listFolders('', platform);
       }
       const to = (folder) => `/browse?dir=${encodeURIComponent(folder)}`;
-      const row = 'display:block;padding:6px 12px;border-radius:6px;color:#f3ead6;text-decoration:none';
+      const row = 'display:block;padding:6px 12px;border-radius:6px;color:var(--ink);text-decoration:none';
       const list = at.folders.map((f) => `<a href="${to(f.path)}" style="${row}">${esc(f.name)}</a>`).join('')
-        || '<p style="margin:8px 12px;opacity:.7">There are no folders in this one.</p>';
-      return frame(`<p style="margin:0 0 12px">Open the folder that holds WarcraftRumble.exe, then press Use this folder.</p>
-${problem ? `<p style="color:#ff9a62">${esc(problem)}</p>` : ''}
+        || `<p style="margin:8px 12px;opacity:.7">${esc(WORDS.empty)}</p>`;
+      return frame(`<p style="margin:0 0 12px">Open the folder that holds WarcraftRumble.exe, then press ${esc(WORDS.use)}.</p>
+${problem ? `<p style="color:var(--warn)">${esc(problem)}</p>` : ''}
 ${at.places.length ? `<p style="margin:0 0 8px;text-align:left;font-size:14px">${at.places.map((p) =>
-    `<a href="${to(p.path)}" style="color:#f2b33d;text-decoration:none;margin-right:14px">${esc(p.name)}</a>`).join('')}</p>` : ''}
+    `<a href="${to(p.path)}" style="color:var(--accent);text-decoration:none;margin-right:14px">${esc(p.name)}</a>`).join('')}</p>` : ''}
 <p style="margin:0 0 8px;text-align:left">${at.parent === null ? '' : `<a href="${to(at.parent)}"
-  style="color:#f2b33d;text-decoration:none">&uarr; Up</a> &nbsp; `}<b>${esc(at.path || 'This PC')}</b></p>
-<div style="height:260px;overflow:auto;text-align:left;padding:4px;border:1px solid #3d4363;border-radius:8px;
-  background:#1a1e32;scrollbar-color:#c99a44 #151933">${list}</div>
+  style="color:var(--accent);text-decoration:none">&uarr; ${esc(WORDS.up)}</a> &nbsp; `}<b>${esc(at.path || WORDS.disks)}</b></p>
+<div style="height:260px;overflow:auto;text-align:left;padding:4px;border:1px solid var(--line);border-radius:8px;
+  background:var(--list);scrollbar-color:var(--trim) var(--track)">${list}</div>
 <form method="post" action="/game-folder" style="margin-top:16px"><input type="hidden" name="dir" value="${esc(at.path)}">
-<button ${at.path ? '' : 'disabled'} style="${BUTTON}${at.path ? '' : ';opacity:.45'}">Use this folder</button>
+<button ${at.path ? '' : 'disabled'} style="${BUTTON}${at.path ? '' : ';opacity:.45'}">${esc(WORDS.use)}</button>
  &nbsp; <a href="/" style="${LINK}">Back</a></form>`);
     };
     const html = () => {
@@ -115,22 +121,23 @@ ${at.places.length ? `<p style="margin:0 0 8px;text-align:left;font-size:14px">$
       const ask = page.noGame ? `<form method="post" action="/game-folder" style="margin-top:20px">
 <p style="margin:0 0 8px">If it is installed, give its folder (the one that holds WarcraftRumble.exe):</p>
 <input name="dir" required autofocus placeholder="D:\\Games\\Warcraft Rumble" style="width:100%;box-sizing:border-box;
-  padding:6px 8px;border-radius:9px;border:2px solid #3a4066;background:#141831;color:#f3ead6;font:inherit;
+  padding:6px 8px;border-radius:9px;border:2px solid var(--field-line);background:var(--field);color:var(--ink);font:inherit;
   box-shadow:inset 0 2px 4px rgb(0 0 0 / 45%)">
-${page.folderError ? `<p style="color:#ff9a62">${esc(page.folderError)}</p>` : ''}
-<p><button style="${BUTTON}">Use this folder</button> &nbsp; <a href="/browse" style="${LINK}">Browse…</a>
+${page.folderError ? `<p style="color:var(--warn)">${esc(page.folderError)}</p>` : ''}
+<p><button style="${BUTTON}">${esc(WORDS.use)}</button> &nbsp; <a href="/browse" style="${LINK}">Browse…</a>
  &nbsp; <a href="/" style="${LINK}">Look again</a></p></form>` : '';
       return frame(`${page.error ? `<p>${esc(page.error)}</p>${ask || '<p style="opacity:.7">Trying again every 15 seconds.</p>'}`
     : `<p>Reading the game data from your Warcraft Rumble install…</p>
-<div style="height:16px;border-radius:8px;background:#141831;border:1px solid #3a4066;overflow:hidden">
-<div style="height:100%;width:${pct}%;border-radius:8px;background:linear-gradient(180deg,#ffe08a,#f2b33d 55%,#b9721a)"></div></div>
+<div style="height:16px;border-radius:8px;background:var(--field);border:1px solid var(--field-line);overflow:hidden">
+<div style="height:100%;width:${pct}%;border-radius:8px;background:${GOLD}"></div></div>
 <p style="opacity:.8">${steps()}</p>
 <p style="opacity:.6;font-size:13px">This is only needed the first time and takes about a minute.</p>`}`, !page.noGame);
     };
     const refusal = createGuard(ctx.port);
     const PAGE = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
       'content-security-policy': "default-src 'none'; style-src 'unsafe-inline' 'self'; font-src 'self'; form-action 'self'" };
-    // The page's fonts (web/fonts), which these pages use too: the style sheet that names them, and their files.
+    // The page's fonts (web/fonts) and its look (desktop/look.cjs), which these pages use too: the style sheets, and
+    // the fonts' files.
     const FONTS = { '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2' };
     const font = /^\/fonts\/([a-z0-9-]+)(\.css|\.woff2)$/;
     const boot = http.createServer((req, res) => {
@@ -156,6 +163,11 @@ ${page.folderError ? `<p style="color:#ff9a62">${esc(page.folderError)}</p>` : '
           res.writeHead(303, { location: '/' });
           res.end();
         });
+        return;
+      }
+      if (req.method === 'GET' && p === '/styles/look.css') {
+        res.writeHead(200, { 'content-type': FONTS['.css'], 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
+        res.end(look.lookCss());
         return;
       }
       if (req.method === 'GET' && font.test(p)) {

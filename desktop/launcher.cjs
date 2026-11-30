@@ -23,6 +23,9 @@ const sea = require('node:sea');
 const { FOLDER_NAME, locate: findFolder } = require('./launcher/folder.cjs');
 // Its own pop-ups, and how PowerShell is given a script:
 const { createPopups, psArgs, PS_RUN_FILE } = require('./launcher/popup.cjs');
+// The look, which the pop-ups and the window are handed (RT_LOOK), and the folder pickers' rules (RT_PICKER):
+const { lookForScripts } = require('./look.cjs');
+const { pickerForScripts } = require('./picker.cjs');
 // The program's own files, unpacked from this exe and replaced by an update:
 const update = require('./launcher/update.cjs');
 // One tracker at a time: the ports, and the lock of a start that is under way:
@@ -151,7 +154,7 @@ const windowProgram = keepWindow({
   start: (show) => spawn(POWERSHELL, psArgs(PS_RUN_FILE), {
     windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
     env: { ...process.env, RT_SCRIPT: path.join(APP_DIR, 'desktop', 'window.ps1'), RT_TITLE: TITLE, RT_AUMID: AUMID,
-      RT_PAGE: PAGE, RT_DATA: DATA, RT_EXE: process.execPath,
+      RT_LOOK: lookForScripts(), RT_PAGE: PAGE, RT_DATA: DATA, RT_EXE: process.execPath,
       RT_PARENT: String(process.pid), RT_GAME: 'WarcraftRumble', RT_LIB: path.join(APP_DIR, 'desktop', 'webview2'),
       RT_PROFILE: path.join(HOME, 'webview2'), RT_FONT: path.join(APP_DIR, 'desktop', 'LilitaOne-Regular.ttf'),
       RT_FONT_TEXT: path.join(APP_DIR, 'desktop', 'Nunito-SemiBold.ttf'),
@@ -212,7 +215,8 @@ const popups = createPopups({
   }),
   start: (args, options) => spawn(POWERSHELL, args, options),
   files: popupSources,
-  env: () => ({ ...process.env, RT_TITLE: TITLE, RT_EXE: process.execPath }),
+  env: () => ({ ...process.env, RT_TITLE: TITLE, RT_EXE: process.execPath, RT_LOOK: lookForScripts(),
+    RT_PICKER: pickerForScripts() }),
   say: (line) => console.log(line),
 });
 

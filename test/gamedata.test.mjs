@@ -158,6 +158,9 @@ test('the first start shows a loading page, which asks for the game folder when 
     assert.match(await page(), /is not the game(&#39;|')s folder/);
     // the folders of this PC, to find the game's without typing it: links from the disks down, and the open one to give
     assert.match(await page(), /href="\/browse"/);
+    // these pages have the tracker's look: its style sheet, which this server gives too, and no color of their own
+    assert.match(await page(), /<link rel="stylesheet" href="\/styles\/look\.css">/);
+    assert.match(await (await fetch(`${base}/styles/look.css`)).text(), /--panel: #232842;/);
     const browse = async (folder) => (await fetch(`${base}/browse${folder === undefined ? ''
       : `?dir=${encodeURIComponent(folder)}`}`)).text();
     assert.match(await browse(), /<b>This PC<\/b>/);

@@ -1,15 +1,21 @@
 # The launcher's own pop-ups (desktop/launcher.cjs), shown before the tracker's page can be: the question of where the
 # tracker keeps its files, the wait while they are moved, and messages. They look like the page's pop-ups: a dark box
 # without Windows' frame, a gold title, the text in a lighter card, a gold button. The title drags the window.
-# Environment: RT_KIND (ask, wait or message), RT_TITLE (the taskbar's name), RT_HEAD (the title), RT_TEXT, RT_FONT
-# and RT_FONT_TEXT (the files of the title's font and the text's; Segoe UI without them), for ask RT_FOLDER (the
+# Environment: RT_KIND (ask, wait or message), RT_TITLE (the taskbar's name), RT_HEAD (the title), RT_TEXT, RT_LOOK
+# (the tracker's look, as desktop/look.cjs gives it to a script: the colors by name and the sizes of text in points),
+# RT_FONT and RT_FONT_TEXT (the files of the title's font and the text's; Segoe UI without them), for ask RT_PICKER
+# (the folder pickers' rules, as desktop/picker.cjs gives them to a script), RT_FOLDER (the
 # folder filled in) and RT_PROBLEM (why the last answer would not do), and for message RT_BUTTONS (the buttons'
 # labels with | between them, the main one first; OK without it). RT_CHECK builds the pop-up without showing it and
 # prints "built" (for the tests); with RT_SHOT, the start of a file's path, it also saves what it looks like there as
-# -<kind>.png, and for ask the folder picker's.
+# -<kind>.png, and for ask the folder picker's. For ask, RT_CHECK as "folders" also prints the folders listed, one
+# to a line, and as "make" it makes a folder named RT_NEW in the one open and prints what the picker says to that.
 # Prints what was pressed: "ok <folder>" for ask, "ok <the button's number, from 0>" for a message with RT_BUTTONS,
 # "ok" for a plain message, and "cancel" when it was closed another way. The launcher takes anything else as the
 # pop-up not having been shown.
+$ProgressPreference = 'SilentlyContinue' # (nothing but the answer is written)
+# The answer is written as UTF-8, which is how the launcher reads it: a folder's name can have any letters in it.
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
 Add-Type -Namespace RtPopup -Name Win -MemberDefinition @'
@@ -20,23 +26,29 @@ Add-Type -Namespace RtPopup -Name Win -MemberDefinition @'
 public static extern IntPtr SendMessage(IntPtr hwnd, int message, IntPtr w, string l);
 '@
 
-# The page's colors and sizes (web/styles/style.css), so a pop-up of the launcher's looks like one of the page's: the
-# pop-up and its card, the text, the gold of titles and of the main button, the other buttons, and a field.
-$color = { param($hex) [System.Drawing.ColorTranslator]::FromHtml($hex) }
-$dark = & $color '#1b2036'; $card = & $color '#232842'; $line = & $color '#3d4363'; $ink = & $color '#f3ead6'
-$muted = & $color '#a9a6b8'; $warn = & $color '#ff9a62'; $field = & $color '#141831'; $fieldLine = & $color '#3a4066'
-$gold = & $color '#f2b33d'; $goldTop = & $color '#ffe08a'; $goldLow = & $color '#b9721a'; $goldEdge = & $color '#5a3410'
-$goldLine = & $color '#665338'; $onGold = & $color '#3a2208'; $trim = & $color '#c99a44'
-$chipTop = & $color '#343b60'; $chipLow = & $color '#272c4a'; $chipEdge = & $color '#4a5280'; $chipOver = & $color '#2c3252'
-$listBack = & $color '#1a1e32'
-# The text is 14 pixels as on the page, and semibold as there; small text is 12. The title and the main button are in
+# The page's colors and sizes, so a pop-up of the launcher's looks like one of the page's: the pop-up and its card,
+# the text, the gold of titles and of the main button, the other buttons, and a field. None is written here: they
+# are the tracker's look (desktop/look.cjs), which the launcher hands over. Without it nothing is shown, and the
+# launcher shows Windows' own pop-up.
+if (-not $env:RT_LOOK) { throw 'The look is not given (RT_LOOK).' }
+$look = $env:RT_LOOK | ConvertFrom-Json
+$color = { param($name) [System.Drawing.ColorTranslator]::FromHtml($look.colors.$name) }
+$dark = & $color 'panel-2'; $card = & $color 'panel'; $line = & $color 'line'; $ink = & $color 'ink'
+$muted = & $color 'muted'; $warn = & $color 'warn'; $field = & $color 'field'; $fieldLine = & $color 'field-line'
+$gold = & $color 'gold-2'; $goldTop = & $color 'gold-1'; $goldLow = & $color 'gold-3'; $goldEdge = & $color 'gold-edge'
+$goldLine = & $color 'gold-line'; $onGold = & $color 'on-gold'; $trim = & $color 'trim'
+$chipTop = & $color 'chip-top'; $chipLow = & $color 'chip-low'; $chipEdge = & $color 'chip-edge'; $chipOver = & $color 'chip'
+$listBack = & $color 'list'
+$ptText = [single]$look.points.text; $ptSmall = [single]$look.points.small
+$ptTitle = [single]$look.points.title; $ptButton = [single]$look.points.button
+# The text is as large as on the page, and semibold as there. The title and the main button are in
 # the page's display font and the text in its text font when their files are given (RT_FONT, RT_FONT_TEXT). Only GDI+
 # can draw a font from a file: text in one is drawn, or left to a label that draws that way, and what is typed into
 # a field stays in Segoe UI.
-$text = New-Object System.Drawing.Font('Segoe UI Semibold', 10.5)
-$small = New-Object System.Drawing.Font('Segoe UI Semibold', 9)
-$bold = New-Object System.Drawing.Font('Segoe UI', 10.5, [System.Drawing.FontStyle]::Bold)
-$title = New-Object System.Drawing.Font('Segoe UI', 13.5, [System.Drawing.FontStyle]::Bold)
+$text = New-Object System.Drawing.Font('Segoe UI Semibold', $ptText)
+$small = New-Object System.Drawing.Font('Segoe UI Semibold', $ptSmall)
+$bold = New-Object System.Drawing.Font('Segoe UI', $ptText, [System.Drawing.FontStyle]::Bold)
+$title = New-Object System.Drawing.Font('Segoe UI', $ptTitle, [System.Drawing.FontStyle]::Bold)
 $typed = $text
 $onMain = $bold
 $fonts = New-Object System.Drawing.Text.PrivateFontCollection
@@ -49,8 +61,8 @@ $fromFile = { param($file)
 try {
   $display = & $fromFile $env:RT_FONT
   if ($display) {
-    $title = New-Object System.Drawing.Font($display, 13.5)
-    $onMain = New-Object System.Drawing.Font($display, 11.25)
+    $title = New-Object System.Drawing.Font($display, $ptTitle)
+    $onMain = New-Object System.Drawing.Font($display, $ptButton)
   }
 } catch {
   # Segoe UI
@@ -58,9 +70,9 @@ try {
 try {
   $words = & $fromFile $env:RT_FONT_TEXT
   if ($words) {
-    $text = New-Object System.Drawing.Font($words, 10.5)
-    $small = New-Object System.Drawing.Font($words, 9)
-    $bold = New-Object System.Drawing.Font($words, 10.5, [System.Drawing.FontStyle]::Bold)
+    $text = New-Object System.Drawing.Font($words, $ptText)
+    $small = New-Object System.Drawing.Font($words, $ptSmall)
+    $bold = New-Object System.Drawing.Font($words, $ptText, [System.Drawing.FontStyle]::Bold)
   }
 } catch {
   # Segoe UI
@@ -189,7 +201,18 @@ if ($kind -eq 'ask') {
   # The tracker's own folder picker, in place of Windows': the folders of this PC as a list, one folder at a time. A
   # click on a folder opens it, Up goes to the one it is in, and above the disks there is nothing. Desktop, Documents,
   # Downloads and the user's other own folders are one click away. (The page has its own: web/scripts/folder-picker.js.)
-  $NOT_SHOWN = '^(\$.*|System Volume Information|Recovery|Config\.Msi)$' # Windows' own, at the top of a disk
+  # What is listed, what a new folder may be called and the words are the pickers' rules (desktop/picker.cjs), which
+  # the launcher hands over, so this picker and the page's keep to the same.
+  if (-not $env:RT_PICKER) { throw 'The pickers'' rules are not given (RT_PICKER).' }
+  $picker = $env:RT_PICKER | ConvertFrom-Json
+  $say = $picker.words
+  # One of the words with its {...} filled in
+  function Say($words, $values) {
+    foreach ($name in $values.Keys) { $words = $words.Replace("{$name}", [string]$values[$name]) }
+    $words
+  }
+  # Why Windows refused something, in a word (as the page says it in a word of its own)
+  function Why($problem) { $problem.Exception.GetBaseException().GetType().Name -replace 'Exception$', '' }
   $pw = 500; $pin = $pw - 2 * $pad; $pcard = $pin - 32
   $script:at = '' # the folder that is open ('': the disks)
   $pick = New-Object System.Windows.Forms.Form
@@ -207,7 +230,7 @@ if ($kind -eq 'ask') {
   $pBox.BackColor = $card
 
   # where it is, with the way up
-  $pUp = Button "$([char]0x2191) Up" $false
+  $pUp = Button "$([char]0x2191) $($say.up)" $false
   $pUp.Size = New-Object System.Drawing.Size(72, 30)
   $pUp.Location = New-Object System.Drawing.Point(16, 13)
   $pWhere = Words '' $bold $ink
@@ -215,16 +238,19 @@ if ($kind -eq 'ask') {
   $pWhere.SetBounds(98, 14, $pcard - 82, 28)
   $pBox.Controls.AddRange(@($pUp, $pWhere))
 
-  # the user's own folders, those that are there (Windows notes where Downloads is; the others it tells by name)
-  $downloads = $null
+  # the user's own folders, those that are there: Windows notes where each is (a user can move them), and one it has
+  # no note of is where it is at first, in the user's folder
+  $noted = $null
   try {
     $noted = Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -ErrorAction Stop
-    $downloads = [Environment]::ExpandEnvironmentVariables($noted.'{374DE290-123F-4565-9164-39C4925E467B}')
   } catch {}
-  if (-not $downloads) { $downloads = Join-Path $env:USERPROFILE 'Downloads' }
-  $places = @(@('Desktop', [Environment]::GetFolderPath('Desktop')), @('Documents', [Environment]::GetFolderPath('MyDocuments')),
-    @('Downloads', $downloads), @('Pictures', [Environment]::GetFolderPath('MyPictures')),
-    @('Music', [Environment]::GetFolderPath('MyMusic')), @('Videos', [Environment]::GetFolderPath('MyVideos')))
+  $places = @(foreach ($place in $picker.places) {
+    $where = if ($noted) { [Environment]::ExpandEnvironmentVariables([string]$noted.($place.key)) } else { '' }
+    if (-not ($where -and [System.IO.Path]::IsPathRooted($where) -and $where -notmatch '%')) {
+      $where = Join-Path $env:USERPROFILE $place.usual
+    }
+    , @($place.name, $where)
+  })
   $px = 16; $py = 52
   foreach ($place in $places) {
     if (-not ($place[1] -and (Test-Path -LiteralPath $place[1] -PathType Container))) { continue }
@@ -259,7 +285,7 @@ if ($kind -eq 'ask') {
     $e.Graphics.TextRenderingHint = 'AntiAliasGridFit'
     $e.Graphics.DrawString([string]$pList.Items[$e.Index], $text, $inkBrush, $area, $oneLine)
   })
-  $pEmpty = Words 'There are no folders in this one.' $text $muted
+  $pEmpty = Words $say.empty $text $muted
   $pEmpty.BackColor = $listBack
   $pEmpty.SetBounds(12, 10, $pcard - 30, 22); $pEmpty.Visible = $false
   $pList.Controls.Add($pEmpty)
@@ -267,12 +293,12 @@ if ($kind -eq 'ask') {
   $py += 238
 
   # a new folder in the open one
-  $pMake = Button 'New folder' $false
+  $pMake = Button $say.make $false
   $pNew = New-Object System.Windows.Forms.TextBox
-  $pNew.BorderStyle = 'FixedSingle'; $pNew.BackColor = $field; $pNew.ForeColor = $ink; $pNew.MaxLength = 100
+  $pNew.BorderStyle = 'FixedSingle'; $pNew.BackColor = $field; $pNew.ForeColor = $ink
   $pNew.SetBounds(16, $py + 4, $pcard - $pMake.Width - 8, 26)
   # (the words the page's field shows while it is empty: EM_SETCUEBANNER)
-  $pNew.Add_HandleCreated({ [void][RtPopup.Win]::SendMessage($this.Handle, 0x1501, [IntPtr]1, 'Name of a new folder') })
+  $pNew.Add_HandleCreated({ [void][RtPopup.Win]::SendMessage($this.Handle, 0x1501, [IntPtr]1, [string]$say.newName) })
   $pMake.Location = New-Object System.Drawing.Point((16 + $pcard - $pMake.Width), $py)
   $py += 40
   $pNote = Words '' $small $warn
@@ -284,9 +310,9 @@ if ($kind -eq 'ask') {
   $pLine = Words 'The tracker makes a folder of its own named RumbleTracker in the folder you pick.' $small $muted
   $pLine.SetBounds($pad, $pBox.Bottom + 10, $pin, 34)
   $pBottom = $pLine.Bottom + 12
-  $pUse = Button 'Use this folder' $true
+  $pUse = Button $say.use $true
   $pUse.Location = New-Object System.Drawing.Point(($pw - $pad - $pUse.Width), $pBottom); $pUse.DialogResult = 'OK'
-  $pCancel = Button 'Cancel' $false
+  $pCancel = Button $say.cancel $false
   $pCancel.Location = New-Object System.Drawing.Point(($pUse.Left - 8 - $pCancel.Width), $pBottom); $pCancel.DialogResult = 'Cancel'
   $pick.CancelButton = $pCancel
   $pick.Controls.AddRange(@($pHead, $pUnder, $pBox, $pLine, $pUse, $pCancel))
@@ -304,20 +330,23 @@ if ($kind -eq 'ask') {
     $p.Dispose(); $pen.Dispose()
   })
 
-  # Opens a folder ('' for the disks): its folders are listed by name. One that can't be listed leaves the open one.
+  # Opens a folder ('' for the disks): its folders are listed by name, a number in a name by how much it is (2 before
+  # 10). One that can't be listed leaves the open one.
   function OpenFolder($dir) {
     try {
       if ($dir) {
         $full = [System.IO.Path]::GetFullPath($dir)
         $names = @((New-Object System.IO.DirectoryInfo($full)).GetDirectories() | Where-Object {
-          $_.Name -notmatch $NOT_SHOWN -and -not ($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint)
-        } | Sort-Object Name | ForEach-Object { $_.Name })
+          $_.Name -notmatch $picker.notShown -and -not ($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint)
+        } | Sort-Object { [regex]::Replace($_.Name, '\d+', { param($m) $m.Value.PadLeft(20, '0') }) } |
+          ForEach-Object { $_.Name })
       } else {
         $full = ''
         $names = @([System.IO.DriveInfo]::GetDrives() | Where-Object { $_.IsReady } | ForEach-Object { $_.Name })
       }
     } catch {
-      $pNote.Text = "Windows does not let the tracker look into $dir."
+      $gone = $_.Exception.GetBaseException() -is [System.IO.DirectoryNotFoundException]
+      $pNote.Text = if ($gone) { Say $say.noFolder @{ path = $dir } } else { Say $say.cantLook @{ path = $dir; why = (Why $_) } }
       return $false
     }
     $script:at = $full
@@ -325,7 +354,7 @@ if ($kind -eq 'ask') {
     foreach ($n in $names) { [void]$pList.Items.Add($n) }
     $pList.EndUpdate()
     # (a path too long for its line loses folders from its start, so the open one's name stays in view)
-    $shown = if ($full) { $full } else { 'This PC' }
+    $shown = if ($full) { $full } else { $say.disks }
     $parts = $shown.Split('\')
     while ($parts.Length -gt 2 -and (Room $shown $bold).Width -gt $pWhere.Width) {
       $parts = @($parts[0]) + @($parts[2..($parts.Length - 1)])
@@ -343,14 +372,14 @@ if ($kind -eq 'ask') {
   }
   function MakeFolder {
     $name = $pNew.Text.Trim()
-    if (-not $name) { $pNote.Text = 'Give the new folder a name.'; return }
-    if ($name -match '[\\/:*?"<>|]' -or $name -match '^\.{1,2}$' -or $name -match '[. ]$') {
-      $pNote.Text = 'A folder''s name can''t have \ / : * ? " < > | in it, or end with a dot.'; return
-    }
+    if (-not $script:at) { $pNote.Text = $say.openFirst; return }
+    if (-not $name) { $pNote.Text = $say.noName; return }
+    if ($name.Length -gt $picker.nameMax) { $pNote.Text = Say $say.longName @{ max = $picker.nameMax }; return }
+    if ($name -match $picker.badName) { $pNote.Text = $say.badName; return }
     $made = [System.IO.Path]::Combine($script:at, $name)
-    if (Test-Path -LiteralPath $made) { $pNote.Text = "There is a $name in that folder already."; return }
+    if (Test-Path -LiteralPath $made) { $pNote.Text = Say $say.exists @{ name = $name }; return }
     try { [void][System.IO.Directory]::CreateDirectory($made) }
-    catch { $pNote.Text = 'The folder could not be made there.'; return }
+    catch { $pNote.Text = Say $say.cantMake @{ why = (Why $_) }; return }
     $pNew.Text = ''
     [void](OpenFolder $made)
   }
@@ -472,6 +501,12 @@ if ($env:RT_CHECK) {
     OpenAt $env:RT_FOLDER
     Shot $pick 'pick'
     [Console]::Out.Write("built $($pList.Items.Count) folders in $($script:at)")
+    if ($env:RT_CHECK -eq 'folders') { foreach ($n in $pList.Items) { [Console]::Out.Write("`n$n") } }
+    if ($env:RT_CHECK -eq 'make') {
+      $pNew.Text = $env:RT_NEW
+      MakeFolder
+      [Console]::Out.Write("`n$($pNote.Text)`n$($script:at)")
+    }
   } else { [Console]::Out.Write('built') }
   exit 0
 }

@@ -1,24 +1,12 @@
+/* The colors, fonts and sizes the page shares with the tracker's pop-ups (--panel, --ink, --gold-1, --display, ...)
+   are in /styles/look.css, which the server writes from desktop/look.cjs. These are the page's own. */
 :root {
-  --panel: #232842;
-  --panel-2: #1b2036;
-  --ink: #f3ead6;
-  --muted: #a9a6b8;
-  --line: #3d4363;
-  --accent: #f2b33d;
   --good: #6fdc8c;
-  --warn: #ff9a62;
   --error: #e5534b;
-  --chip: #2c3252;
-  --gold-1: #ffe08a;
-  --gold-2: #f2b33d;
-  --gold-3: #b9721a;
-  --gold-edge: #5a3410;
   --gem-1: #4aa3ff;
   --gem-2: #1f63c9;
   --gem-edge: #0d2c66;
-  --trim: #c99a44;
   --shadow: 0 2px 0 rgb(0 0 0 / 35%), 0 8px 22px rgb(0 0 0 / 35%);
-  --display: "Lilita One", "Trebuchet MS", system-ui, sans-serif;
   --rarity-0: #9aa0a6;
   --rarity-1: #43a95a;
   --rarity-2: #3b7fd9;
@@ -34,7 +22,7 @@
   --family-neutral: #8a8478;
 }
 
-* { box-sizing: border-box; scrollbar-color: var(--trim) #151933; }
+* { box-sizing: border-box; scrollbar-color: var(--trim) var(--track); }
 [hidden] { display: none !important; }
 /* The backdrop (art.css) is laid out over the whole page. A page shorter than the window (the tracker has stopped, its
    files are being moved) is still as tall as the window, or the backdrop's shading would repeat down the window. */
@@ -44,7 +32,7 @@ body {
   min-width: 1280px;
   margin: 0;
   color: var(--ink);
-  font: 600 14px/1.45 "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 600 var(--size-text)/1.45 var(--text);
 }
 h2 { margin: 0 0 10px; }
 h3 { margin: 18px 0 8px; font-size: 15px; font-family: var(--display); font-weight: 400; color: #ffe9b8; letter-spacing: .2px; }
@@ -54,8 +42,8 @@ button { cursor: pointer; }
 .button {
   font-family: var(--display);
   font-weight: 400;
-  font-size: 15px;
-  color: #3a2208;
+  font-size: var(--size-button);
+  color: var(--on-gold);
   background: linear-gradient(180deg, var(--gold-1), var(--gold-2) 55%, var(--gold-3));
   border: 2px solid var(--gold-edge);
   border-radius: 10px;
@@ -171,7 +159,7 @@ button { cursor: pointer; }
   font-weight: 400;
   font-size: 14px;
   letter-spacing: .3px;
-  color: #3a2208;
+  color: var(--on-gold);
   background: linear-gradient(180deg, #fff27a, #ffd400 55%, #d9a800);
   border: 2px solid var(--gold-edge);
   text-shadow: 0 1px 0 rgb(255 250 210 / 70%);
@@ -226,7 +214,7 @@ button { cursor: pointer; }
   box-shadow: inset 0 2px 0 rgb(255 255 255 / 35%), 0 3px 0 rgb(0 0 0 / 45%);
 }
 .tab[aria-selected="true"] {
-  color: #3a2208;
+  color: var(--on-gold);
   background: linear-gradient(180deg, var(--gold-1), var(--gold-2) 60%, var(--gold-3));
   border-color: var(--gold-edge);
   text-shadow: 0 1px 0 rgb(255 240 200 / 70%);
@@ -283,7 +271,7 @@ button { cursor: pointer; }
   border-radius: 999px;
   padding: 4px 14px;
   font-variant-numeric: tabular-nums;
-  background: #151933;
+  background: var(--track);
   border: 2px solid #4a4266;
   box-shadow: inset 0 2px 4px rgb(0 0 0 / 45%);
 }
@@ -484,7 +472,7 @@ button { cursor: pointer; }
 .trait-list { max-height: 300px; overflow: auto; display: grid; gap: 1px; scrollbar-width: thin; }
 .trait-separator { border: 0; border-top: 1px solid var(--line); margin: 4px 2px; }
 .pool-filter-row { display: flex; gap: 4px; align-items: center; }
-.small-chip { padding: 3px 8px; font-size: 12px; }
+.small-chip { padding: 3px 8px; font-size: var(--size-small); }
 .small-chip .icon { margin-left: 0; width: 22px; height: 22px; }
 /* Pools scroll inside a recessed well, and an edge fades where more follows (data-more, set by army-pools.js). */
 .pool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 8px; max-height: 520px; overflow: auto;
@@ -617,7 +605,7 @@ button { cursor: pointer; }
 }
 .cal-card > img { width: 54px; height: 54px; object-fit: contain; grid-row: 1 / span 4; filter: drop-shadow(0 2px 2px rgb(0 0 0 / 50%)); }
 /* Card titles use the body font in extra-bold, which reads better than the display font at this size. */
-.cal-name { font-family: "Nunito", system-ui, sans-serif; font-weight: 800; font-size: 17px; line-height: 1.2;
+.cal-name { font-family: var(--text); font-weight: 800; font-size: 17px; line-height: 1.2;
   letter-spacing: .1px; color: #fff3d8; text-shadow: 0 1px 0 rgb(0 0 0 / 60%); }
 .time-highlight { font-weight: 800; color: var(--gold-1); }
 .cal-dates { color: var(--muted); font-size: 12.5px; }
@@ -696,7 +684,7 @@ button { cursor: pointer; }
   border: 1px solid color-mix(in srgb, var(--event-color) 55%, transparent);
 }
 .card-label { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
-.rotation-now { display: flex; align-items: center; gap: 8px; font-family: "Nunito", system-ui, sans-serif;
+.rotation-now { display: flex; align-items: center; gap: 8px; font-family: var(--text);
   font-size: 19px; color: #fff3d8; text-shadow: 0 1px 0 rgb(0 0 0 / 60%); }
 .rotation-now b { font-weight: 800; }
 .rotation-icon { width: 22px; height: 22px; object-fit: contain; vertical-align: middle; }
@@ -852,7 +840,7 @@ button { cursor: pointer; }
 .picker-at output { flex: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
 .picker-at .chip:disabled, .picker-new .chip:disabled { opacity: .45; cursor: default; }
 .picker-list { list-style: none; margin: 0; padding: 4px; height: min(300px, 40vh); overflow: auto; border-radius: 8px;
-  border: 1px solid var(--line); background: rgb(0 0 0 / 25%); }
+  border: 1px solid var(--line); background: var(--list); }
 p.picker-list { padding: 12px; }
 .picker-folder { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 10px; border: 0; border-radius: 6px;
   background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
@@ -1013,8 +1001,8 @@ p.picker-list { padding: 12px; }
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: linear-gradient(180deg, #343b60, #272c4a);
-  border: 2px solid #4a5280;
+  background: linear-gradient(180deg, var(--chip-top), var(--chip-low));
+  border: 2px solid var(--chip-edge);
   color: var(--ink);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 10%), 0 2px 0 rgb(0 0 0 / 35%);
 }
@@ -1138,7 +1126,7 @@ p.picker-list { padding: 12px; }
 .pvp-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
 .pvp-card { display: grid; gap: 6px; align-content: start; background: var(--panel); border: 1px solid var(--line);
   border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow); }
-.pvp-big { font-family: "Nunito", system-ui, sans-serif; font-size: 22px; font-weight: 800; color: #fff3d8; }
+.pvp-big { font-family: var(--text); font-size: 22px; font-weight: 800; color: #fff3d8; }
 .pvp-big small { font-size: 13px; font-weight: 600; }
 .pvp-rank { grid-template-columns: auto 1fr; gap: 14px; align-items: center; }
 .pvp-rank-text { display: grid; gap: 4px; }
@@ -1216,8 +1204,8 @@ h2, .pool-head h2, .army-title, .drawer-head h2 {
 
 /* Inputs */
 select, input, textarea, .tag-editor, .army-meta textarea, .armory-desc {
-  background: #141831;
-  border: 2px solid #3a4066;
+  background: var(--field);
+  border: 2px solid var(--field-line);
   border-radius: 9px;
   color: var(--ink);
   box-shadow: inset 0 2px 4px rgb(0 0 0 / 45%);
@@ -1319,6 +1307,6 @@ select:focus, input:focus, textarea:focus { outline: 2px solid var(--gold-2); ou
 
 /* Misc */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track { background: #151933; }
+::-webkit-scrollbar-track { background: var(--track); }
 ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, var(--gold-2), var(--gold-3)); border-radius: 6px;
-  border: 2px solid #151933; }
+  border: 2px solid var(--track); }
