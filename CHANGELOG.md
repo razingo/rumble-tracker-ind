@@ -3,6 +3,13 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.6.18
+
+- Fixed: moving the tracker's folder in Settings could stop with *The files were not moved* (ENOENT) when the
+  window was still closing and writing one of its own files. The tracker now moves the files all the same.
+- Groundwork inside the tracker: what the launcher does with the tracker's folder is a part of its own, and the
+  tracker itself uses the same rules for a folder you pick. Nothing else changes on screen.
+
 ## 0.6.17
 
 - Groundwork inside the tracker: one place now keeps your spot when a tab is drawn again (the keyboard focus,
