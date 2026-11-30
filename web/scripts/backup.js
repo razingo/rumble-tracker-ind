@@ -1,7 +1,7 @@
 // The Backup menu: exporting, importing a file, and the automatic backups the tracker writes.
-import { poll } from './app.js';
 import { forgetDraft } from './army.js';
-import { $, getJson, post, setState } from './core.js';
+import { $, getJson, post } from './core.js';
+import { refresh } from './data.js';
 import { confirmDialog, alertDialog } from './dialogs.js';
 import { esc, dateTime, shortDay, localDay } from './lib/format.js';
 
@@ -21,8 +21,7 @@ async function restoreBackup(what, restore) {
   try {
     const r = await restore();
     forgetDraft(); // the draft comes from the restored data
-    setState(null);
-    await poll();
+    await refresh({ fresh: true });
     const named = (keys) => keys.map((k) => LABELS[k] || k).join(', ');
     const notes = [
       r.leftOut?.length ? `Left out, as they did not hold what the tracker keeps: ${named(r.leftOut)}.` : '',

@@ -1,8 +1,8 @@
 // PvP tab: the season, rank, Victory Road, season-end rewards and modifiers (gamedata/pvp.json), and the wins and
 // losses the server works out from honor and Victory Point changes. The calculations are in lib/pvp-season.js.
-import { poll } from './app.js';
 import { chartFrame, yLabel, linePath, timeScale } from './chart.js';
-import { $, store, imageUrl, getJson, post, state, onTablesReload, ui } from './core.js';
+import { $, store, imageUrl, getJson, state, onTablesReload, ui } from './core.js';
+import { save } from './data.js';
 import { alertDialog } from './dialogs.js';
 import { esc, fmt, plural, when, dayOnly, span, ago } from './lib/format.js';
 import { seasonAt, rankOf, nextRank, setAt, record, streak, matchesWithMods, modifierStats, withModifiers,
@@ -333,15 +333,15 @@ export function bindPvp() {
     const b = e.target.closest('[data-pvp-result]');
     if (!b || !state?.account) return;
     b.disabled = true;
+    // (the tab drawn once the result is saved gives the focus to the match's row)
+    marked = { selector: `button[data-pvp-result][data-entry="${CSS.escape(b.dataset.entry)}"]` };
     try {
-      await post('/api/pvp/result', { account: state.account, id: b.dataset.entry, result: b.dataset.pvpResult || null });
-      marked = { selector: `button[data-pvp-result][data-entry="${CSS.escape(b.dataset.entry)}"]` };
+      await save('/api/pvp/result', { account: state.account, id: b.dataset.entry, result: b.dataset.pvpResult || null });
     } catch (err) {
       b.disabled = false; // (nothing changed, so nothing is drawn anew: it can be tried again)
       alertDialog(err.message, { title: 'Not saved' });
     }
-    await poll();
-    // the tab drawn after the poll has used it by now; on another tab it is not kept for a later visit
+    // the tab drawn after the save has used it by now; on another tab it is not kept for a later visit
     setTimeout(() => { marked = null; });
   });
 }

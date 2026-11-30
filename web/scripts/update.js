@@ -1,6 +1,6 @@
 // The banner when the game is newer than the tracker's game data, and the pop-up for a new version of the tracker.
-import { schedulePoll, poll } from './app.js';
 import { $, post, openExternal, state } from './core.js';
+import { refresh, keepRefreshing } from './data.js';
 import { alertDialog } from './dialogs.js';
 import { RELEASES_URL } from './lib/constants.js';
 import { esc, megabytes } from './lib/format.js';
@@ -84,8 +84,9 @@ async function updateNow() {
   } catch (e) {
     alertDialog(e.message, { title: 'The update could not start' });
   }
-  await poll();
-  schedulePoll();
+  // (whether it started or not: the state says what the update does now, and is asked for at its pace)
+  await refresh();
+  keepRefreshing();
 }
 async function updateLater() {
   try {

@@ -1,5 +1,6 @@
 // Calendar tab: the event schedules from gamedata/events.json and the events the save reports as running.
-import { $, imageUrl, getJson, post, RULES, BY_SLUG, TAG_ICONS, state, onTablesReload, ui } from './core.js';
+import { $, imageUrl, getJson, RULES, BY_SLUG, TAG_ICONS, state, onTablesReload, ui } from './core.js';
+import { save } from './data.js';
 import { STORE, loadStore } from './grid.js';
 import { SECOND, MINUTE, DAY } from './lib/constants.js';
 import { esc, fmt, plural, when, dayOnly, dayWithYear, longDay, timeOnly, span, ago, titleCase } from './lib/format.js';
@@ -604,14 +605,11 @@ async function setGoal(button) {
   const plan = button.dataset.treeGoal === 'set'
     ? { cost: Number(button.dataset.treeCost), label: button.dataset.treeLabel } : null;
   try {
-    await post('/api/plans', { account: state.account, eventId: view.tree, plan });
+    await save('/api/plans', { account: state.account, eventId: view.tree, plan });
   } catch (err) {
     button.textContent = `Not saved. ${err.message}`;
     return;
   }
-  state.plans = { ...(state.plans || {}) };
-  if (plan) state.plans[view.tree] = plan;
-  else delete state.plans[view.tree];
   renderCalendar();
 }
 

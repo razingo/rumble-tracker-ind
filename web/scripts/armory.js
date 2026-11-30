@@ -1,11 +1,11 @@
 // Armory tab: the saved armies as cards, with their name, description and tags editable in place, and the whole
 // Armory exported to a file or imported from one.
-import { setTab, poll } from './app.js';
 import { encodeArmyCode } from './army-code.js';
 import { nameField, descriptionField, tagEditor, armyStats, persistArmy, editArmy, syncDraft, deleteSavedArmy,
   unknownNote } from './army.js';
 import { toggleIn } from './collection.js';
-import { $, showMessage, copyText, post, BY_SLUG, state } from './core.js';
+import { $, showMessage, copyText, BY_SLUG, state, openTab } from './core.js';
+import { save } from './data.js';
 import { alertDialog } from './dialogs.js';
 import { esc, plural } from './lib/format.js';
 import { LIMITS, tagKey } from './lib/limits.js';
@@ -148,8 +148,7 @@ async function importArmory(input) {
     return alertDialog(NOT_ARMORY, { title: 'Not imported' });
   }
   try {
-    const r = await post('/api/armory/import', { account: state.account, file });
-    await poll();
+    const r = await save('/api/armory/import', { account: state.account, file });
     alertDialog(importSummary(r), { title: 'Armory imported' });
   } catch (err) {
     alertDialog(err.message, { title: 'Not imported' });
@@ -212,7 +211,7 @@ async function cardClick(e) {
   if (!army) return;
   if (act.dataset.armoryAction === 'edit') {
     editArmy(army);
-    setTab('army');
+    openTab('army');
   } else if (act.dataset.armoryAction === 'copy') await copyCode(army, card.querySelector('.armory-message'));
   else if (act.dataset.armoryAction === 'delete') {
     try {

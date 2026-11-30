@@ -83,6 +83,11 @@ export async function copyText(text) {
   }
 }
 
+/** Shows another of the page's tabs, as a click on its button does (app.js switches the tabs). */
+export function openTab(tab) {
+  document.querySelector(`[data-tab="${CSS.escape(tab)}"]`)?.click();
+}
+
 /** Opens an outside link in a new browser tab. The exe's window opens it in the default browser instead. */
 export function openExternal(url) {
   window.open(url, '_blank', 'noopener,noreferrer');
