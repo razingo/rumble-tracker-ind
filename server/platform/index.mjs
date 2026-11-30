@@ -15,6 +15,8 @@
 //                                      system, or null where the tracker can't
 //   openFolder(folder)                 shows a folder in the system's file manager
 //   roots()                            where its folders start, for picking one (folders.mjs): the disks, or '/'
+//   places()                           the user's own folders the system keeps at hand, as [{ name, path }]: Desktop,
+//                                      Documents, Downloads and the like, those that are there
 //
 // Not behind this yet, and Windows only as well: the window, tray icon and installer (desktop/, reached through
 // host.mjs), reading the game data from the game install (gamedata.mjs, tools/gamedata) and the app update (update/).

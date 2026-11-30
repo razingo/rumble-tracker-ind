@@ -12,3 +12,4 @@ export const showNotification = async () => false;
 export const autostart = null;
 export const openFolder = () => {};
 export const roots = async () => ['/'];
+export const places = async () => [];

@@ -82,10 +82,10 @@ ${inner}</main></body></html>`;
       let at;
       let problem = '';
       try {
-        at = await listFolders(dir, platform.roots);
+        at = await listFolders(dir, platform);
       } catch (e) {
         problem = e.message;
-        at = await listFolders('', platform.roots);
+        at = await listFolders('', platform);
       }
       const to = (folder) => `/browse?dir=${encodeURIComponent(folder)}`;
       const row = 'display:block;padding:6px 12px;color:#f3ead6;text-decoration:none';
@@ -93,6 +93,8 @@ ${inner}</main></body></html>`;
         || '<p style="margin:8px 12px;opacity:.7">There are no folders in this one.</p>';
       return frame(`<p style="margin:0 0 12px">Open the folder that holds WarcraftRumble.exe, then press Use this folder.</p>
 ${problem ? `<p style="color:#ff9c8a">${esc(problem)}</p>` : ''}
+${at.places.length ? `<p style="margin:0 0 8px;text-align:left;font-size:14px">${at.places.map((p) =>
+    `<a href="${to(p.path)}" style="color:#f2c14e;text-decoration:none;margin-right:14px">${esc(p.name)}</a>`).join('')}</p>` : ''}
 <p style="margin:0 0 8px;text-align:left">${at.parent === null ? '' : `<a href="${to(at.parent)}"
   style="color:#f2c14e;text-decoration:none;font-weight:600">&uarr; Up</a> &nbsp; `}<b>${esc(at.path || 'This PC')}</b></p>
 <div style="height:260px;overflow:auto;text-align:left;border:1px solid #4a5280;border-radius:8px;background:#0f1224">${list}</div>

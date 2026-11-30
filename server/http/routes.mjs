@@ -165,7 +165,7 @@ export function createRoutes(ctx, deps) {
     // Picking a folder on the page: the folders in one (the disks when none is named), and making a new one.
     'GET /api/folders': async (req, url) => {
       try {
-        return [200, await listFolders(url.searchParams.get('dir'), platform.roots)];
+        return [200, await listFolders(url.searchParams.get('dir'), platform)];
       } catch (e) {
         return [400, { error: e.message }];
       }

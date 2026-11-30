@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { platform } from '../server/platform/index.mjs';
 import * as windows from '../server/platform/windows/index.mjs';
 import * as none from '../server/platform/none.mjs';
+import { parsePlaces } from '../server/platform/windows/places.mjs';
 
 test('every system offers the same things', () => {
   const names = Object.keys(windows).sort();
@@ -23,4 +24,26 @@ test('a system without code of its own reads no save and shows nothing, and says
   assert.equal(await none.gameRunningOnce(), false);
   assert.equal(await none.showNotification('a', 'b'), false);
   assert.equal(none.autostart, null);
+});
+
+test('the user\'s own folders are where Windows notes them, and where they are at first when it notes nothing', () => {
+  const env = { USERPROFILE: 'C:\\Users\\Jo', OneDrive: 'D:\\Cloud' };
+  const home = 'C:\\Users\\Jo';
+  const out = ['', 'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders',
+    '    Desktop    REG_EXPAND_SZ    %USERPROFILE%\\Desktop',
+    '    Personal    REG_EXPAND_SZ    %onedrive%\\My    Documents', // (moved, and with spaces in its name)
+    '    {374DE290-123F-4565-9164-39C4925E467B}    REG_SZ    E:\\Downloads\\',
+    '    My Pictures    REG_EXPAND_SZ    %NOSUCH%\\Pictures',
+    '    My Music    REG_DWORD    0x1', ''].join('\r\n');
+  assert.deepEqual(parsePlaces(out, env, home), [
+    { name: 'Desktop', path: 'C:\\Users\\Jo\\Desktop' },
+    { name: 'Documents', path: 'D:\\Cloud\\My    Documents' },
+    { name: 'Downloads', path: 'E:\\Downloads\\' },
+    { name: 'Pictures', path: 'C:\\Users\\Jo\\Pictures' }, // a name that can't be filled in: the usual place
+    { name: 'Music', path: 'C:\\Users\\Jo\\Music' },
+    { name: 'Videos', path: 'C:\\Users\\Jo\\Videos' },
+  ]);
+  // nothing read at all
+  assert.deepEqual(parsePlaces('', env, home).map((p) => p.path), ['Desktop', 'Documents', 'Downloads', 'Pictures', 'Music',
+    'Videos'].map((name) => `C:\\Users\\Jo\\${name}`));
 });

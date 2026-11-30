@@ -1,6 +1,7 @@
 // The page's own folder picker, in place of Windows': a pop-up that lists the folders of this PC, one folder at a
-// time. A click on a folder opens it, the arrow goes up, and at the top are the disks. The server names the folders
-// (/api/folders); the files in them are never shown.
+// time. A click on a folder opens it, the arrow goes up, and at the top are the disks. Desktop, Documents, Downloads
+// and the user's other own folders are one click away from anywhere. The server names the folders (/api/folders); the
+// files in them are never shown.
 import { $, getJson, post, showMessage } from './core.js';
 import { ENTER_STAYS } from './dialogs.js';
 import { esc } from './lib/format.js';
@@ -22,6 +23,8 @@ function pickerHtml({ title, note }, at) {
       <div class="picker-at"><button type="button" class="chip" data-picker-open="${esc(at.parent ?? '')}"
         title="Up one folder" aria-label="Up one folder" ${at.parent === null ? 'disabled' : ''}>↑</button>
         <output id="pickerPath">${esc(at.path || DISKS)}</output></div>
+      ${at.places.length ? `<div class="picker-places">${at.places.map((p) => `<button type="button" class="chip small-chip"
+        data-picker-open="${esc(p.path)}" title="${esc(p.path)}">${esc(p.name)}</button>`).join('')}</div>` : ''}
       ${list}
       <div class="picker-new"><input type="text" id="pickerNewName" placeholder="Name of a new folder" spellcheck="false"
         aria-label="Name of a new folder" ${at.path ? '' : 'disabled'}>

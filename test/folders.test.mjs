@@ -11,7 +11,8 @@ function scratch() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rt-folders-'));
   return { dir, at: (...rel) => path.join(dir, ...rel), cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
 }
-const roots = async () => ['C:\\', 'D:\\'];
+const PLACES = [{ name: 'Documents', path: 'C:\\Users\\Jo\\Documents' }];
+const roots = { roots: async () => ['C:\\', 'D:\\'], places: async () => PLACES };
 
 test('a folder is listed with its folders by name, without its files and Windows\' own folders', async () => {
   const s = scratch();
@@ -25,6 +26,7 @@ test('a folder is listed with its folders by name, without its files and Windows
     // a path with dots and a slash at its end is the same folder
     assert.equal((await listFolders(`${s.at('Games', '..')}${path.sep}`, roots)).path, s.dir);
     assert.deepEqual((await listFolders(s.at('apps'), roots)).folders, []);
+    assert.deepEqual(listed.places, PLACES, 'the user\'s own folders are named with every folder');
   } finally {
     s.cleanup();
   }
@@ -32,7 +34,7 @@ test('a folder is listed with its folders by name, without its files and Windows
 
 test('without a folder the disks are listed, and a disk leads back to them', async () => {
   assert.deepEqual(await listFolders('', roots), { path: '', parent: null,
-    folders: [{ name: 'C:\\', path: 'C:\\' }, { name: 'D:\\', path: 'D:\\' }] });
+    folders: [{ name: 'C:\\', path: 'C:\\' }, { name: 'D:\\', path: 'D:\\' }], places: PLACES });
   assert.deepEqual(await listFolders(null, roots), await listFolders('  ', roots));
   const top = path.parse(os.tmpdir()).root;
   assert.equal((await listFolders(top, roots)).parent, '');

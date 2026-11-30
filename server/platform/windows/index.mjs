@@ -2,6 +2,7 @@
 import { execFile } from 'node:child_process';
 import { access } from 'node:fs/promises';
 import { EXPLORER } from './system.mjs';
+import { places } from './places.mjs';
 import { readRumblePrefs } from './prefs.mjs';
 import { watchGame, watchGameFromTray, gameRunningOnce } from './watch.mjs';
 import { showToast } from './toast.mjs';
@@ -9,7 +10,7 @@ import { readAutostart, setAutostart, refreshAutostart, autostartCommand } from 
 
 export const name = 'windows';
 export const readSave = readRumblePrefs;
-export { watchGame, watchGameFromTray, gameRunningOnce };
+export { watchGame, watchGameFromTray, gameRunningOnce, places };
 export const showNotification = showToast;
 export const autostart = { command: autostartCommand, read: readAutostart, set: setAutostart, refresh: refreshAutostart };
 /** Shows a folder in Explorer. */

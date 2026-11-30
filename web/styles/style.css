@@ -856,6 +856,7 @@ p.picker-list { padding: 12px; }
 .picker-folder:hover, .picker-folder:focus-visible { background: var(--chip); }
 .picker-folder svg { flex: none; width: 18px; height: 18px; fill: var(--accent); }
 .picker-folder span { min-width: 0; overflow-wrap: anywhere; }
+.picker-places { display: flex; flex-wrap: wrap; gap: 6px; }
 .picker-new { display: flex; gap: 8px; align-items: center; }
 .picker-new input { flex: 1; min-width: 0; }
 .picker-note { margin: 0; }
