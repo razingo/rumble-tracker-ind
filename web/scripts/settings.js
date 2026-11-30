@@ -3,6 +3,7 @@
 // also while the page is closed.
 import { $, getJson, post, showMessage, state } from './core.js';
 import { showDialog, confirmDialog, alertDialog, ENTER_STAYS } from './dialogs.js';
+import { pickFolder } from './folder-picker.js';
 import { CLOSE_CHOICES } from './lib/constants.js';
 import { esc, dateTime, ago } from './lib/format.js';
 import { redraw } from './redraw.js';
@@ -25,9 +26,13 @@ const section = (title, body, kind = '') => (body ? `<section class="dialog-card
 const dialogHead = `${ENTER_STAYS}<div class="dialog-head"><h2>Settings</h2><button class="chip" value="close"
   aria-label="Close">✕</button></div>`;
 
-/** A folder field with a button beside it that opens the folder in Explorer (`which`: game or storage). */
+/**
+ * A folder field with two buttons beside it: one to pick the folder from a list (the page's own folder picker), one
+ * that opens the folder in Explorer (`which`: game or storage).
+ */
 const folderField = (id, label, input, which, there) => `<label class="folder-label" for="${id}">${label}</label>
     <div class="folder-row"><input type="text" id="${id}" spellcheck="false" ${input}>
+      <button type="button" class="chip" data-browse-folder="${which}">Browse…</button>
       <button type="button" class="chip folder-open" data-open-folder="${which}" title="Open this folder"
         aria-label="Open this folder" ${there ? '' : 'disabled'}><svg viewBox="0 0 20 20" aria-hidden="true"><path
         d="M2 5.5A1.5 1.5 0 0 1 3.5 4h4l2 2h7A1.5 1.5 0 0 1 18 7.5V8H5.2a2 2 0 0 0-1.9 1.4L2 13.6Zm3.2 4h13.3a1 1 0 0 1 1 1.3l-1.3
@@ -48,7 +53,7 @@ function storageSection() {
   if (!general?.storageFolder) return '';
   return `${folderField('storageFolder', 'The tracker\'s folder', `data-storage value="${esc(general.storageFolder)}"`, 'storage', true)}
     <p class="muted small">Everything the tracker keeps is here: your data, what it reads from the game and its own
-      program files. To move it, type another folder, such as D:\\Games. The tracker makes a folder of its own named
+      program files. To move it, pick or type another folder, such as D:\\Games. The tracker makes a folder of its own named
       RumbleTracker in it, moves its files there and restarts.</p>`;
 }
 
@@ -225,6 +230,23 @@ async function openSettings(dlg) {
   }
 }
 
+/**
+ * Asks for a folder with the page's folder picker and puts it in the field, as if it had been typed there: the
+ * game's folder is checked and saved, and a move of the tracker's folder is asked about first.
+ */
+async function browse(dlg, which) {
+  const picked = await pickFolder(which === 'storage'
+    ? { title: 'Where should the tracker keep its files?', start: general.storageFolder, above: true,
+      note: 'The tracker makes a folder of its own named RumbleTracker in the folder you pick.' }
+    : { title: 'Where is Warcraft Rumble?', start: general.gameFolder || general.gameFolderUsed,
+      note: 'Pick the folder that holds WarcraftRumble.exe.' });
+  // (Settings may have been drawn again meanwhile, so the field is looked up now)
+  const field = dlg.querySelector(which === 'storage' ? '#storageFolder' : '#gameFolder');
+  if (picked === null || !field) return;
+  field.value = picked;
+  field.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
 /** Saves one of the general settings or the game's folder; on failure the field goes back to what is saved. */
 async function saveGeneral(dlg, el) {
   const msg = dlg.querySelector('[data-setting-message]');
@@ -288,6 +310,7 @@ export function bindSettings() {
     if (e.target === dlg) dlg.close();
     else if (e.target.closest('[data-notify-test]')) sendTest(dlg);
     else if (e.target.closest('[data-uninstall]')) uninstall(dlg);
+    else if (e.target.closest('[data-browse-folder]')) browse(dlg, e.target.closest('[data-browse-folder]').dataset.browseFolder);
     else if (e.target.closest('[data-open-folder]')) {
       post('/api/open-folder', { which: e.target.closest('[data-open-folder]').dataset.openFolder }).catch(() => {});
     }

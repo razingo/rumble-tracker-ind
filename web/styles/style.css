@@ -843,6 +843,22 @@ button { cursor: pointer; }
 .folder-open { display: grid; place-items: center; padding: 6px 9px; }
 .folder-open svg { width: 18px; height: 18px; fill: var(--accent); }
 .folder-open:disabled { opacity: .45; cursor: default; }
+/* The folder picker: where it is, the folders there as a list that scrolls, and a new folder's name */
+.folder-dialog { width: min(520px, calc(100vw - 32px)); }
+.picker-at { display: flex; align-items: center; gap: 10px; }
+.picker-at output { flex: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.picker-at .chip:disabled, .picker-new .chip:disabled { opacity: .45; cursor: default; }
+.picker-list { list-style: none; margin: 0; padding: 4px; height: min(300px, 40vh); overflow: auto; border-radius: 8px;
+  border: 1px solid var(--line); background: rgb(0 0 0 / 25%); }
+p.picker-list { padding: 12px; }
+.picker-folder { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 10px; border: 0; border-radius: 6px;
+  background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.picker-folder:hover, .picker-folder:focus-visible { background: var(--chip); }
+.picker-folder svg { flex: none; width: 18px; height: 18px; fill: var(--accent); }
+.picker-folder span { min-width: 0; overflow-wrap: anywhere; }
+.picker-new { display: flex; gap: 8px; align-items: center; }
+.picker-new input { flex: 1; min-width: 0; }
+.picker-note { margin: 0; }
 .notify-table { width: 100%; border-collapse: collapse; }
 .notify-table.off { opacity: .5; }
 .notify-table th { font-size: 11px; font-weight: 700; color: var(--muted); text-align: center; line-height: 1.15; }

@@ -11,3 +11,4 @@ export const gameRunningOnce = async () => false;
 export const showNotification = async () => false;
 export const autostart = null;
 export const openFolder = () => {};
+export const roots = async () => ['/'];

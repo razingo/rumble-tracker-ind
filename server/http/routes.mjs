@@ -6,6 +6,7 @@ import { NOTIFY_TYPES } from '../notifications/notify.mjs';
 import { ISSUES_REPO, diagnostics } from '../report.mjs';
 import { buildState, liveState, resolveAccount, dataStale } from '../state.mjs';
 import { createHandlers, armoryFile } from './handlers.mjs';
+import { listFolders, makeFolder } from '../folders.mjs';
 import { host } from '../host.mjs';
 import { givenGameFolder, setGameFolder } from '../game/folder.mjs';
 import { noteMove } from '../storage.mjs';
@@ -160,6 +161,22 @@ export function createRoutes(ctx, deps) {
       if (!folder) return [400, { error: 'There is no such folder to open.' }];
       platform.openFolder(folder);
       return [200, { ok: true }];
+    },
+    // Picking a folder on the page: the folders in one (the disks when none is named), and making a new one.
+    'GET /api/folders': async (req, url) => {
+      try {
+        return [200, await listFolders(url.searchParams.get('dir'), platform.roots)];
+      } catch (e) {
+        return [400, { error: e.message }];
+      }
+    },
+    'POST /api/folders': async (req) => {
+      const { dir, name } = await readBody(req);
+      try {
+        return [200, { ok: true, path: await makeFolder(dir, name) }];
+      } catch (e) {
+        return [400, { error: e.message }];
+      }
     },
     // Script errors reported by the page, for "Report a problem".
     'POST /api/client-error': async (req) => {

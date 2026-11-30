@@ -14,6 +14,7 @@
 //   autostart                          { command(exe), read(), set(on, exe), refresh(exe) } for starting with the
 //                                      system, or null where the tracker can't
 //   openFolder(folder)                 shows a folder in the system's file manager
+//   roots()                            where its folders start, for picking one (folders.mjs): the disks, or '/'
 //
 // Not behind this yet, and Windows only as well: the window, tray icon and installer (desktop/, reached through
 // host.mjs), reading the game data from the game install (gamedata.mjs, tools/gamedata) and the app update (update/).

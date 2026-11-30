@@ -1,0 +1,103 @@
+// The page's own folder picker, in place of Windows': a pop-up that lists the folders of this PC, one folder at a
+// time. A click on a folder opens it, the arrow goes up, and at the top are the disks. The server names the folders
+// (/api/folders); the files in them are never shown.
+import { $, getJson, post, showMessage } from './core.js';
+import { ENTER_STAYS } from './dialogs.js';
+import { esc } from './lib/format.js';
+import { redraw } from './redraw.js';
+
+const FOLDER_ICON = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5.5A1.5 1.5 0 0 1 3.5 4h4l2 2h7A1.5 1.5 0 0 1 18
+  7.5v8A1.5 1.5 0 0 1 16.5 17h-13A1.5 1.5 0 0 1 2 15.5Z"/></svg>`;
+const DISKS = 'This PC';
+
+/** What the pop-up holds for one folder (`at`, from /api/folders): where it is, its folders, and a new one's name. */
+function pickerHtml({ title, note }, at) {
+  const list = at.folders.length
+    ? `<ul class="picker-list">${at.folders.map((f) => `<li><button type="button" class="picker-folder"
+        data-picker-open="${esc(f.path)}">${FOLDER_ICON}<span>${esc(f.name)}</span></button></li>`).join('')}</ul>`
+    : '<p class="picker-list muted">There are no folders in this one.</p>';
+  return `<form method="dialog" class="dialog-form">${ENTER_STAYS}
+    <div class="dialog-head"><h2>${esc(title)}</h2><button class="chip" value="cancel" aria-label="Close">✕</button></div>
+    <div class="dialog-card">
+      <div class="picker-at"><button type="button" class="chip" data-picker-open="${esc(at.parent ?? '')}"
+        title="Up one folder" aria-label="Up one folder" ${at.parent === null ? 'disabled' : ''}>↑</button>
+        <output id="pickerPath">${esc(at.path || DISKS)}</output></div>
+      ${list}
+      <div class="picker-new"><input type="text" id="pickerNewName" placeholder="Name of a new folder" spellcheck="false"
+        aria-label="Name of a new folder" ${at.path ? '' : 'disabled'}>
+        <button type="button" class="chip" data-picker-make ${at.path ? '' : 'disabled'}>New folder</button></div>
+      <span class="dialog-message small" data-picker-message role="status"></span>
+    </div>
+    ${note ? `<p class="muted small picker-note">${esc(note)}</p>` : ''}
+    <div class="message-actions"><button class="chip" value="cancel">Cancel</button>
+      <button class="button" value="use" ${at.path ? '' : 'disabled'}>Use this folder</button></div>
+  </form>`;
+}
+
+/**
+ * Asks for a folder and resolves to its whole path, or to null when the pop-up was closed without one. It opens at
+ * `start`, or the folder above it with `above` (where the folder picked is one to make another in), or at the disks
+ * when that is no folder. `note` is a line under the list.
+ */
+export function pickFolder({ title = 'Pick a folder', start = '', above = false, note = '' } = {}) {
+  const dlg = $('#folderDialog');
+  let at = null;
+  const message = (text, kind) => showMessage(dlg.querySelector('[data-picker-message]'), text, kind);
+  /** Opens a folder: its list is drawn, from the top; one that can't be listed leaves the open one as it is. */
+  async function open(dir) {
+    let next;
+    try {
+      next = await getJson(`/api/folders?dir=${encodeURIComponent(dir)}`, 'the folders');
+    } catch (err) {
+      if (at) message(err.message, 'warn');
+      return false;
+    }
+    at = next;
+    redraw(dlg, () => { dlg.innerHTML = pickerHtml({ title, note }, at); }, { name: at.path });
+    (dlg.querySelector('.picker-folder') || dlg.querySelector('[data-picker-open]:not(:disabled)')
+      || dlg.querySelector('.button'))?.focus();
+    return true;
+  }
+  async function make() {
+    const field = dlg.querySelector('#pickerNewName');
+    try {
+      const made = await post('/api/folders', { dir: at.path, name: field.value });
+      await open(made.path);
+    } catch (err) {
+      message(err.message, 'warn');
+      field.focus();
+    }
+  }
+  const onClick = (e) => {
+    const folder = e.target.closest('[data-picker-open]');
+    if (e.target === dlg) dlg.close('cancel'); // a click on the backdrop closes the pop-up
+    else if (folder) open(folder.dataset.pickerOpen);
+    else if (e.target.closest('[data-picker-make]')) make();
+  };
+  const onKey = (e) => {
+    if (e.key !== 'Enter' || e.target.id !== 'pickerNewName') return;
+    e.preventDefault();
+    make();
+  };
+
+  return new Promise((resolve) => {
+    const closed = () => {
+      dlg.removeEventListener('click', onClick);
+      dlg.removeEventListener('keydown', onKey);
+      dlg.removeEventListener('close', closed);
+      resolve(dlg.returnValue === 'use' && at?.path ? at.path : null);
+    };
+    dlg.addEventListener('click', onClick);
+    dlg.addEventListener('keydown', onKey);
+    dlg.addEventListener('close', closed);
+    dlg.returnValue = '';
+    (async () => {
+      // the folder named, the one above it when asked for, and the disks when there is no such folder
+      let shown = !!start && await open(start);
+      if (shown && above && at.parent) shown = await open(at.parent);
+      if (!shown && !await open('')) return closed(); // (the tracker does not answer: nothing to pick from)
+      dlg.showModal();
+      dlg.querySelector('.picker-folder')?.focus();
+    })();
+  });
+}

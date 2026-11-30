@@ -3,7 +3,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
 import path from 'node:path';
-import { readFile } from 'node:fs/promises';
+import { readFile, mkdir, rm } from 'node:fs/promises';
 import { createHttpServer } from '../server/http/server.mjs';
 import { createRoutes } from '../server/http/routes.mjs';
 import { cleanArmy, addArmory, armoryFile } from '../server/http/handlers.mjs';
@@ -324,7 +324,7 @@ test("the exe's window is shown on request, and the tracker uninstalls", async (
 
 test("the tracker's folder: a move from Settings is noted, then the tracker restarts; a folder is opened only by its kind", async () => {
   const { host } = await import('../server/host.mjs');
-  const { mkdtemp, mkdir, readFile, writeFile, rm } = await import('node:fs/promises');
+  const { mkdtemp, writeFile } = await import('node:fs/promises');
   const { tmpdir } = await import('node:os');
   const dir = await mkdtemp(path.join(tmpdir(), 'rt-http-storage-'));
   const storage = { folder: path.join(dir, 'now', 'RumbleTracker'), note: path.join(dir, 'roaming', 'location.json') };
@@ -358,6 +358,24 @@ test("the tracker's folder: a move from Settings is noted, then the tracker rest
   } finally {
     ctx.gameData = reading;
     host.attach({ options: {} });
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('the folders for the page\'s folder picker, and a new one', async () => {
+  const dir = path.join(ctx.paths.DATA, 'picker');
+  await mkdir(path.join(dir, 'Games'), { recursive: true });
+  try {
+    const disks = (await api('GET', '/api/folders')).body;
+    assert.equal(disks.path, '');
+    assert.ok(disks.folders.length > 0, 'the disks are listed');
+    const listed = await api('GET', `/api/folders?dir=${encodeURIComponent(dir)}`);
+    assert.deepEqual([listed.status, listed.body.folders], [200, [{ name: 'Games', path: path.join(dir, 'Games') }]]);
+    const made = await api('POST', '/api/folders', { dir, name: 'Rumble' });
+    assert.deepEqual([made.status, made.body.path], [200, path.join(dir, 'Rumble')]);
+    assert.match((await api('POST', '/api/folders', { dir, name: 'Rumble' })).body.error, /already/);
+    assert.match((await api('GET', '/api/folders?dir=Games')).body.error, /whole path/);
+  } finally {
     await rm(dir, { recursive: true, force: true });
   }
 });
