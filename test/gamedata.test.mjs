@@ -8,6 +8,7 @@ import { mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { givenGameFolder, setGameFolder, isGameFolder } from '../server/game/folder.mjs';
 import { createGameData } from '../server/gamedata.mjs';
 import { findGame } from '../tools/gamedata/build.mjs';
+import { esc } from '../web/scripts/lib/format.js';
 import { testContext, fakeGame } from './helpers.mjs';
 
 test('keeps a game folder given by hand, and refuses one that is not the game', async () => {
@@ -155,6 +156,17 @@ test('the first start shows a loading page, which asks for the game folder when 
     // a folder that is not the game's is refused, with the reason on the page
     assert.equal((await give(dir)).status, 303);
     assert.match(await page(), /is not the game(&#39;|')s folder/);
+    // the folders of this PC, to find the game's without typing it: links from the disks down, and the open one to give
+    assert.match(await page(), /href="\/browse"/);
+    const browse = async (folder) => (await fetch(`${base}/browse${folder === undefined ? ''
+      : `?dir=${encodeURIComponent(folder)}`}`)).text();
+    assert.match(await browse(), /<b>This PC<\/b>/);
+    assert.match(await browse(), /<button disabled /, 'the disks are no folder to give');
+    const inDir = await browse(path.dirname(dir));
+    assert.ok(inDir.includes(`href="/browse?dir=${encodeURIComponent(dir)}"`), 'a folder in it is a link');
+    assert.ok(inDir.includes(`name="dir" value="${esc(path.dirname(dir))}"`), 'the open folder is the one given');
+    assert.match(await browse(path.join(dir, 'no', 'such')), /There is no folder/);
+    assert.equal((await fetch(`${base}/browse`, { headers: { origin: 'http://evil.example' } })).status, 403);
     // another site's form is not taken
     const game = await fakeGame(dir);
     assert.equal((await give(game, { origin: 'http://evil.example' })).status, 403);
