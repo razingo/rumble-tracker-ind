@@ -32,13 +32,18 @@ function writeNote(file, note) {
 
 /** { files, bytes } under a folder, or of a file. */
 function measure(p, sum = { files: 0, bytes: 0 }) {
-  const st = fs.statSync(p);
-  if (!st.isDirectory()) {
-    sum.files++;
-    sum.bytes += st.size;
-    return sum;
+  try {
+    const st = fs.statSync(p);
+    if (!st.isDirectory()) {
+      sum.files++;
+      sum.bytes += st.size;
+      return sum;
+    }
+    for (const name of fs.readdirSync(p)) measure(path.join(p, name), sum);
+  } catch (e) {
+    // gone since it was listed: the window's browser, still closing, writes some of its files anew. It counts nothing.
+    if (e.code !== 'ENOENT') throw e;
   }
-  for (const name of fs.readdirSync(p)) measure(path.join(p, name), sum);
   return sum;
 }
 

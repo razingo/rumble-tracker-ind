@@ -119,6 +119,32 @@ test('a move that can\'t be finished leaves the files where they were, whole, an
   }
 });
 
+test('a file of the window that goes away while the files are counted does not stop a move', (t) => {
+  const s = scratch();
+  try {
+    // (the window's browser writes its Preferences anew as it closes: listed, then gone, then there again)
+    for (const f of ['old/RumbleTracker/data/names.json', 'old/RumbleTracker/webview2/Default/Preferences',
+      'old/RumbleTracker/webview2/Default/History']) s.file(f);
+    const moving = { from: s.at('old', 'RumbleTracker'), to: s.at('new', 'RumbleTracker') };
+    const list = launcher.moveList(launcher.movePairs(moving, s.at('roaming', 'RumbleTracker')));
+    const gone = s.at('old', 'RumbleTracker', 'webview2', 'Default', 'Preferences');
+    const statSync = fs.statSync;
+    t.mock.method(fs, 'statSync', (p, ...more) => {
+      if (path.resolve(String(p)) === gone) throw Object.assign(new Error(`ENOENT, stat '${p}'`), { code: 'ENOENT' });
+      return statSync(p, ...more);
+    });
+    assert.equal(launcher.roomFor(list).needed, 2, 'what is still there is counted');
+    // any other trouble with a file is still an error
+    t.mock.method(fs, 'statSync', (p, ...more) => {
+      if (path.resolve(String(p)) === gone) throw Object.assign(new Error('EPERM'), { code: 'EPERM' });
+      return statSync(p, ...more);
+    });
+    assert.throws(() => launcher.roomFor(list), /EPERM/);
+  } finally {
+    s.cleanup();
+  }
+});
+
 test('a folder in use: a new tracker takes over the data found, one with data of its own sets it aside', async () => {
   const s = scratch();
   const found = () => {
