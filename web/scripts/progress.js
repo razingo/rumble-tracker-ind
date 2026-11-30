@@ -2,43 +2,17 @@
 // The history comes from the server (progress.json).
 import { chartFrame, yLabel, linePath } from './chart.js';
 import { $, RULES, state } from './core.js';
-import { HOUR, DAY } from './lib/constants.js';
+import { DAY } from './lib/constants.js';
 import { esc, fmt, dateTime, dayWithYear } from './lib/format.js';
+import { progressPoints as pointsOf, enoughHistory, lifetimeOf as lifetimeAt, rateOf as rateOver, dailyDeltas as deltasOf,
+  legendaryProjection as projectionOf, slowestRow } from './lib/planning.js';
 import { balance, currencyName, remainingToLegendary } from './units.js';
 
-const MIN_SPAN = 12 * HOUR; // minimum history for rates
-
-/** History points for the account, oldest first. */
-function progressPoints() {
-  const p = state?.progress;
-  if (!p) return [];
-  const pts = [p.first, ...p.days].filter(Boolean).sort((a, b) => a.t - b.t);
-  return pts.filter((x, i) => i === 0 || x.t !== pts[i - 1].t);
-}
-const lifetimeOf = (pt, role) => pt.cur?.[RULES.currencyIds[role]]?.[1] ?? null;
-
-/** The rate per day over the last `days` days, or null with too little history. */
-function rateOf(get, days = 7) {
-  const pts = progressPoints();
-  if (pts.length < 2) return null;
-  const last = pts[pts.length - 1];
-  const first = pts.find((x) => x.t >= last.t - days * DAY) || pts[0];
-  const span = last.t - first.t;
-  const a = get(first), b = get(last);
-  if (span < MIN_SPAN || a == null || b == null) return null;
-  return ((b - a) / span) * DAY;
-}
-
-/** The change from each day to the next: [{ day, value }]. */
-function dailyDeltas(get) {
-  const days = state?.progress?.days || [];
-  const out = [];
-  for (let i = 1; i < days.length; i++) {
-    const a = get(days[i - 1]), b = get(days[i]);
-    if (a != null && b != null) out.push({ day: days[i].day, value: b - a });
-  }
-  return out.slice(-30);
-}
+// The history's points, the rates and the days' changes are worked out in lib/planning.js, from the state's history.
+const progressPoints = () => pointsOf(state?.progress);
+const lifetimeOf = (pt, role) => lifetimeAt(pt, RULES.currencyIds[role]);
+const rateOf = (get, days) => rateOver(progressPoints(), get, days);
+const dailyDeltas = (get) => deltasOf(state?.progress, get);
 
 const TOO_SHORT = '<p class="muted small">Needs at least two days of history.</p>';
 // a day's chart frame: dates as month-day under the ends
@@ -75,24 +49,11 @@ function lineChart(data, color, unit) {
     ${linePath(data.map((d, i) => [x(i), y(d.value)]), color)}${dots}`);
 }
 
+/** When every owned mini could be legendary (lib/planning.js), each row with the name of what it counts. */
 function legendaryProjection() {
-  const need = { arcEnergy: 0, stars: 0, cores: {} };
-  for (const u of state.units) {
-    if (u.synthetic) continue;
-    const r = remainingToLegendary(u);
-    need.arcEnergy += r.arcEnergy; need.stars += r.stars;
-    for (const [k, v] of Object.entries(r.cores)) need.cores[k] = (need.cores[k] || 0) + v;
-  }
-  const rows = [];
-  const add = (label, remaining, rate) => {
-    const left = Math.max(0, remaining);
-    const days = left === 0 ? 0 : rate > 0 ? left / rate : Infinity;
-    rows.push({ label, left, rate, days });
-  };
-  add(currencyName('arcEnergy'), need.arcEnergy - balance('arcEnergy'), rateOf((p) => lifetimeOf(p, 'arcEnergy')));
-  add('Stars', need.stars, rateOf((p) => p.stars));
-  for (const [role, n] of Object.entries(need.cores)) add(currencyName(role), n - balance(role), rateOf((p) => lifetimeOf(p, role)));
-  return rows;
+  return projectionOf({ units: state.units, progress: state.progress, currencyIds: RULES.currencyIds,
+    remaining: remainingToLegendary, balance })
+    .map((r) => ({ ...r, label: r.key === 'stars' ? 'Stars' : currencyName(r.key) }));
 }
 const whenText = (days) => (days === 0 ? 'done' : !isFinite(days) ? 'no income yet' : days > 3650 ? '10+ years'
   : dayWithYear(Date.now() + days * DAY));
@@ -102,12 +63,12 @@ export function renderProgress() {
   if (!page || !state) return;
   const pts = progressPoints();
   const since = pts[0] ? new Date(pts[0].t) : null;
-  const enough = pts.length >= 2 && pts[pts.length - 1].t - pts[0].t >= MIN_SPAN;
+  const enough = enoughHistory(pts);
   const tile = (label, v, sub) => `<div class="stat-card"><div class="stat-label">${esc(label)}</div>
     <div class="stat-value">${v == null ? '–' : esc(v)}</div><div class="small">${esc(sub)}</div></div>`;
   const perDay = (v) => (v == null ? null : `${v >= 0 ? '+' : ''}${fmt(Math.round(v))}`);
   const proj = legendaryProjection();
-  const slowest = proj.filter((r) => r.left > 0).sort((a, b) => b.days - a.days)[0];
+  const slowest = slowestRow(proj);
   const levelsWeek = rateOf((p) => p.lv);
   const row = (r) => `<tr${r === slowest ? ' class="slowest"' : ''}><td>${esc(r.label)}</td>
     <td>${fmt(Math.round(r.left))}</td><td>${r.rate == null ? '–' : fmt(Math.round(r.rate))}</td>

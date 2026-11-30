@@ -2,11 +2,15 @@
 import { $, imageUrl, getJson, RULES, BY_SLUG, TAG_ICONS, state, onTablesReload, ui } from './core.js';
 import { save } from './data.js';
 import { STORE, loadStore } from './grid.js';
-import { SECOND, MINUTE, DAY } from './lib/constants.js';
-import { ticketsFor, isFreeGift, DAILY_RESET_WORDS } from './lib/game-rules.js';
-import { esc, fmt, plural, when, dayOnly, dayWithYear, longDay, timeOnly, span, ago, titleCase } from './lib/format.js';
+import { SECOND, DAY } from './lib/constants.js';
+import { MONTH_NAMES, runsBetween as allRuns, eventsNow, ticketSlots as slotsShown, dailiesLeft, coinBonusPercent,
+  rewardLook as lookFor, treeTotals as totalsOf, rewardPlan, nextPicks, timelineWindow, eventRows, monthSpans, barEdges,
+  ruleText, repeatGroups, ordinal } from './lib/calendar.js';
+import { ticketsFor, eventName, isFreeGift, DAILY_RESET_WORDS } from './lib/game-rules.js';
+import { offerTome, tomePicture, offerTitle, timedOffers, offerGroups, offerTimerWords } from './lib/shop.js';
+import { esc, fmt, plural, when, dayOnly, dayWithYear, longDay, timeOnly, span, ago } from './lib/format.js';
 import { rewardKey, rewardPlanner } from './lib/reward-tree.js';
-import { occurrences, rotationAt, rotationName } from './lib/schedule.js';
+import { rotationAt, rotationName } from './lib/schedule.js';
 import { redraw } from './redraw.js';
 
 let EVENTS = null; // { currencies: { A|B|C: saveId }, rotations: [...], events: [...] }
@@ -14,40 +18,23 @@ onTablesReload(() => { EVENTS = null; });
 // How far the timeline is shifted (in days), the event whose reward tree is open, the rewards picked in it, and
 // whether its challenge list is open.
 const view = { offset: 0, tree: null, picks: [] };
-// The event ticket slots A, B and C, with their currency IDs (events.json).
-const ticketSlots = () => EVENTS?.currencies || {};
 // The event's ticket icon in events/, named by events.json
 const eventIcon = (ev) => `/static/events/${ev.icon || 'generic'}.webp`;
 const TIMELINE_DAYS = 35; // centered on today
 const TIMELINE_RANGE = 120; // slider range in days, each way
-const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
-  'November', 'December'];
-const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const ordinal = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : { 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th'}`;
-
 async function loadEvents() {
   if (EVENTS) return EVENTS;
   EVENTS = await getJson('/static/events.json', 'the event schedule');
   return EVENTS;
 }
 
-// Schedules
-
-function runsBetween(from, to) {
-  return EVENTS.events.flatMap((ev) => occurrences(ev, from, to).map((o) => ({ ev, ...o })));
-}
-
-/** "2nd Wednesday of every month · 7 days" */
-function ruleText(s) {
-  if (s.kind === 'once') return null;
-  const rule = s.kind === 'nthWeekday'
-    ? `${ordinal(s.nth)} ${WEEKDAY_NAMES[s.weekday]} of ${s.every === 'month' ? 'every month' : MONTH_NAMES[s.month - 1]}`
-    : `${s.every === 'month' ? 'Every month on the' : MONTH_NAMES[s.month - 1]} ${ordinal(s.day)}`;
-  return `${rule} · ${s.days} days`;
-}
+// What the tab shows is worked out in lib/calendar.js and lib/shop.js, from the tables, the state and the time: the
+// code here draws it.
+const runsBetween = (from, to) => allRuns(EVENTS, from, to);
 
 // Events and their tickets
 const isLive = (ev) => (state?.activeEvents || []).includes(ev.saveId);
+const nameOfMini = (slug) => BY_SLUG.get(slug)?.name;
 // Tickets reset between events, so a balance belongs to the event that uses its slot now (lib/game-rules.js, which
 // the notifications ask too).
 const ticketBalance = (ev) => ticketsFor(ev, state?.currencies, { events: EVENTS, activeEvents: state?.activeEvents,
@@ -91,33 +78,17 @@ function renderRotations(now) {
 }
 
 // Shop offers
-// The tome an offer sells, from the save or from a generic offer's name.
-function offerTome(o) {
-  if (o.tome && STORE?.tomes?.[o.tome]) return STORE.tomes[o.tome];
-  const m = /Tome(Modest|Major|Mega|Mythic)(?:_(\w+?))?_StoreOffer/.exec(STORE?.offers?.[o.offer]?.name || '');
-  return m ? `${m[1]} ${m[2] && !/Generic/.test(m[2]) ? `${m[2]} ` : ''}Tome` : null;
-}
-// a tome's icon (static/rewards). A tome of no faction is the game's "Generic" one, but for the Modest size, whose
-// picture the game calls "Star".
+// a tome's icon (static/rewards)
 function tomeIcon(name) {
-  const m = /^(Modest|Major|Mega|Mythic)(?: (\w+))? Tome$/.exec(name || '');
-  return m ? `/static/rewards/Shared_Tex_Tome${m[1]}_${m[2] || (m[1] === 'Modest' ? 'Star' : 'Generic')}.webp` : null;
-}
-function offerTitle(o) {
-  const info = STORE?.offers?.[o.offer];
-  const minis = (o.slugs || []).map((s) => BY_SLUG.get(s)?.name).filter(Boolean);
-  const filled = { '{mini}': minis.join(' + ') || 'Mini', '{tome}': offerTome(o) || 'Tome' };
-  // (each stretch of the game's capitals is put in title case; what is filled in stays as it is)
-  return (info?.title || 'Offer').split(/(\{mini\}|\{tome\})/).map((part) => filled[part] ?? titleCase(part)).join('');
+  const picture = tomePicture(name);
+  return picture ? `/static/rewards/${picture}.webp` : null;
 }
 // The save's timed store slots and limited offers, with titles and prices from static/store.json. Permanent packs
 // have no timer and aren't listed.
 function renderShopOffers(now) {
   const shop = state?.shop;
   if (!shop || !STORE) return '';
-  const timed = [...shop.offers.filter((o) => o.expires && Date.parse(o.expires) > now - MINUTE),
-    ...shop.limited.filter((o) => o.expires && Date.parse(o.expires) > now - MINUTE)]
-    .sort((a, b) => Date.parse(a.expires) - Date.parse(b.expires));
+  const timed = timedOffers(shop, now);
   if (!timed.length) return '';
   const card = (o) => {
     const info = STORE.offers[o.offer] || {};
@@ -126,7 +97,7 @@ function renderShopOffers(now) {
       ${info.cost.coins ? '<span class="gold">●</span>' : esc(info.cost.currency || '')}` : info.realMoney ? 'Real money' : '';
     const minis = (o.slugs || []).map((s) => s && BY_SLUG.get(s)).filter(Boolean);
     // The offered minis' art, else the tome, else the offer's own picture.
-    const tIcon = o.tome ? tomeIcon(offerTome(o)) : null;
+    const tIcon = o.tome ? tomeIcon(offerTome(o, STORE)) : null;
     const art = minis.length ? minis.slice(0, 2).map((m) => `<img src="/static/${m.art}" alt="">`).join('')
       : tIcon ? `<img class="tome" src="${tIcon}" alt="">`
         : info.icon ? `<img class="tome" src="${imageUrl('store', info.icon)}" alt="">`
@@ -134,21 +105,13 @@ function renderShopOffers(now) {
     return `<article class="shop-card">
       <div class="shop-art">${art}</div>
       <div class="shop-body">
-        <div class="cal-name">${esc(offerTitle(o))}</div>
-        <div class="time-highlight">${isFree ? 'Next free gift in' : /Siege|Chain/i.test(info.name || '')
-          ? 'Ends in' : 'Resets in'} ${esc(span(Date.parse(o.expires) - now))}</div>
+        <div class="cal-name">${esc(offerTitle(o, STORE, nameOfMini))}</div>
+        <div class="time-highlight">${offerTimerWords(info.name)} ${esc(span(Date.parse(o.expires) - now))}</div>
         <div class="cal-dates">${esc(when(Date.parse(o.expires)))}${price ? ` · ${price}` : ''}</div>
       </div>
     </article>`;
   };
-  // Daily offers first (the free gift leading), then special offers, then the rest.
-  const nameOf = (o) => STORE.offers[o.offer]?.name || '';
-  const groups = [
-    ['Daily offers', timed.filter((o) => /^(FreeGift|Daily)_/.test(nameOf(o))).sort((a, b) =>
-      isFreeGift(nameOf(b)) - isFreeGift(nameOf(a)))],
-    ['Special offers', timed.filter((o) => /^Special_/.test(nameOf(o)))],
-    ['Other offers', timed.filter((o) => !/^(FreeGift|Daily|Special)_/.test(nameOf(o)))],
-  ].filter(([, list]) => list.length);
+  const groups = offerGroups(timed, STORE);
   return `<section class="panel">
     <div class="section-head"><h2>Shop offers</h2><span class="muted small">From your save · daily offers reset at ${
       DAILY_RESET_WORDS}</span></div>
@@ -159,19 +122,12 @@ function renderShopOffers(now) {
 
 // Event currencies
 function renderTickets(now) {
-  const soon = runsBetween(now - DAY, now + 60 * DAY).sort((a, b) => a.start - b.start);
-  const chips = Object.entries(ticketSlots()).map(([k, id]) => {
-    const c = state?.currencies?.find((x) => x.id === id);
-    const runs = soon.filter((r) => r.ev.currency === k && r.end > now);
-    const users = [...new Set(runs.map((r) => r.ev.name || r.ev.id))].slice(0, 3);
+  const chips = slotsShown(EVENTS, state?.currencies, now).map(({ id, name, idle, balance, next, lead }) => {
     // Icon of the current or next event using these tickets.
-    const icon = RULES.currencyIcons?.[id] ? `/static/${RULES.currencyIcons[id]}` : runs[0] ? eventIcon(runs[0].ev) : null;
+    const icon = RULES.currencyIcons?.[id] ? `/static/${RULES.currencyIcons[id]}` : lead ? eventIcon(lead.ev) : null;
     // Between events the slot is idle; its old balance resets when the next event starts.
-    const name = c?.name || 'Event tickets';
-    const idle = !c?.event;
-    const next = users.filter((u) => u !== c?.event);
     return `<div class="currency" title="${esc(name)}${idle ? ' · no event is using these tickets now' : ''}">
-      ${icon ? `<img class="currency-icon" src="${icon}" alt="">` : ''}<span>${esc(name)}</span><b>${idle ? '–' : fmt(c?.balance ?? 0)}</b>
+      ${icon ? `<img class="currency-icon" src="${icon}" alt="">` : ''}<span>${esc(name)}</span><b>${idle ? '–' : fmt(balance)}</b>
       ${next.length ? `<small class="muted">next: ${esc(next.join(', '))}</small>` : ''}</div>`;
   }).join('');
   return `<div class="currencies cal-tickets">${chips}</div>`;
@@ -191,10 +147,6 @@ document.addEventListener('error', (e) => {
   delete img.dataset.imageFallback;
   img.src = fallback;
 }, true);
-/** Extra coin percentage from owned income bonuses. */
-function coinBonusPercent() {
-  return (state?.incomeBonuses || []).reduce((s, id) => s + (EVENTS.incomeBonuses?.[id]?.coinsPercent || 0), 0);
-}
 /** The event's challenges, which pay its tickets, collapsed at first. */
 function renderChallenges(ev) {
   const groups = ev.challenges || [];
@@ -218,40 +170,14 @@ function renderChallenges(ev) {
   </details>`;
 }
 
-/** Days left and remaining daily-challenge tickets for a running event. */
-function dailiesLeft(ev, now) {
-  const run = occurrences(ev, now, now + 1)[0];
-  const daily = (ev.challenges || []).find((g) => g.kind === 'daily');
-  if (!run || !daily) return null;
-  const days = Math.max(0, Math.ceil((run.end - now) / DAY));
-  return { days, tickets: days * daily.perDay, perDay: daily.perDay };
-}
-
-/**
- * How a reward is shown. As in the game, an owned cosmetic is replaced by its fallback. Avatars are checked against
- * the save. Skins aren't in the save, so their replacement is only mentioned.
- */
-function rewardLook(ev) {
-  const bonus = coinBonusPercent();
-  const coins = (r) => (r.coins && bonus ? Math.round(r.amount * (1 + bonus / 100)) : r.amount);
-  const owned = (r) => r.kind === 'avatar' && !!r.cosmetic && (state?.ownedAvatars || []).includes(r.cosmetic);
-  const fallbackText = (fb) => `${fb.amount ? `${fmt(fb.coins ? coins(fb) : fb.amount)} ` : ''}${fb.label}`;
+/** How a reward is shown to this account (lib/calendar.js), with the amount as the tree writes it. */
+function rewardLook() {
+  const look = lookFor({ bonus: coinBonusPercent(state?.incomeBonuses, EVENTS), ownedAvatars: state?.ownedAvatars });
   return {
-    bonus,
-    coins,
-    shown: (r) => (owned(r) && r.fallback
-      ? { ...r, label: r.fallback.label, amount: r.fallback.amount, coins: r.fallback.coins, icon: r.fallback.icon,
-        kind: 'currency', mini: null, swappedFrom: r.label }
-      : r),
-    swapNote: (r) => {
-      if (!r.fallback) return '';
-      if (owned(r)) return ` · you own ${r.label}, so you get ${fallbackText(r.fallback)} instead`;
-      if (r.kind === 'skin') return ` · if you already own this skin, you get ${fallbackText(r.fallback)} instead`;
-      return ` · you would get ${fallbackText(r.fallback)} instead if you owned it`;
-    },
+    ...look,
     amountText: (r) => {
       if (r.mini || r.kind === 'mini') return `x${r.amount || 1}`;
-      if (r.amount) return `+${fmt(coins(r))}`;
+      if (r.amount) return `+${fmt(look.coins(r))}`;
       if (r.choices) return `Pick 1 of ${r.choices}`;
       return r.kind === 'tome' ? 'x1' : esc(r.label);
     },
@@ -259,9 +185,7 @@ function rewardLook(ev) {
 }
 
 function treeTotals(ev, rewards) {
-  const total = rewards.reduce((sum, r) => sum + (r.cost || 0), 0);
-  const tickets = ev.challengeTickets;
-  const enough = tickets != null && tickets >= total;
+  const { total, tickets, enough } = totalsOf(ev, rewards);
   return `<div class="tree-totals">
     <span><small>Collectable tickets</small><b>${tickets != null ? fmt(tickets) : '–'}</b></span>
     <span><small>Total rewards cost</small><b>${fmt(total)}</b></span>
@@ -351,13 +275,8 @@ function renderRewardTree(ev) {
   const rewards = ev.rewards || [];
   if (!rewards.length) return '';
   const planner = rewardPlanner(rewards);
-  const look = rewardLook(ev);
-  const targets = view.picks.map((k) => planner.byKey.get(k)).filter(Boolean);
-  const best = targets.length ? planner.cheapest(targets.map(rewardKey)) : null;
-  const plan = best && best.cost < Infinity
-    ? { cost: best.cost, targets, claimed: new Set(best.take), picked: new Set(targets.map(rewardKey)),
-      path: planner.order.filter((r) => best.take.includes(rewardKey(r))) }
-    : null;
+  const look = rewardLook();
+  const plan = rewardPlan(planner, view.picks);
   return `<section class="panel" id="calendarTree" style="--event-color:var(--event-${esc(ev.family)}, var(--event-default))">
     <div class="section-head"><img class="tree-head-icon" src="${eventIcon(ev)}" alt=""><h2>${esc(ev.name || ev.id)} rewards</h2>
       <button class="chip" data-calendar-tree="">Close</button></div>
@@ -397,10 +316,8 @@ function eventCard(r, now) {
 
 /** The timeline's date range, e.g. "Nov 2 – Dec 6, 2026". */
 function timelineRange(now) {
-  const t = new Date(now);
-  const a = new Date(t.getFullYear(), t.getMonth(), t.getDate() - Math.floor(TIMELINE_DAYS / 2) + (view.offset || 0));
-  const b = new Date(a.getFullYear(), a.getMonth(), a.getDate() + TIMELINE_DAYS - 1);
-  return `${dayOnly(a)} – ${dayWithYear(b)}`;
+  const w = timelineWindow(now, view.offset, TIMELINE_DAYS);
+  return `${dayOnly(w.dates[0])} – ${dayWithYear(w.dates[w.n - 1])}`;
 }
 
 /** The timeline: header, slider and bars. */
@@ -426,30 +343,6 @@ function renderCalendarTimeline(now) {
 const barLabel = (full, short) => `<span class="bar-label bar-label-full">${full}</span><span
   class="bar-label bar-label-short">${short}</span>`;
 
-/** The days the timeline shows: TIMELINE_DAYS centered on today, shifted by the slider. */
-function timelineWindow(now) {
-  const n = TIMELINE_DAYS;
-  const today = new Date(now);
-  const base = new Date(today.getFullYear(), today.getMonth(), today.getDate() - Math.floor(n / 2) + (view.offset || 0));
-  const dates = Array.from({ length: n + 1 }, (_, i) => new Date(base.getFullYear(), base.getMonth(), base.getDate() + i));
-  const from = dates[0].getTime();
-  const to = dates.pop().getTime();
-  // A time's position across the timeline, in percent.
-  const pct = (t) => ((Math.min(Math.max(t, from), to) - from) / (to - from)) * 100;
-  return { n, today, dates, from, to, pct };
-}
-
-/** One row per event name, in alphabetical order so rows keep their place while the slider moves. */
-function eventRows(runs) {
-  const byName = new Map();
-  for (const r of runs.sort((x, y) => x.start - y.start)) {
-    const key = r.ev.name || r.ev.id;
-    if (!byName.has(key)) byName.set(key, { ev: r.ev, runs: [] });
-    byName.get(key).runs.push(r);
-  }
-  return [...byName].sort(([x], [y]) => x.localeCompare(y)).map(([, row]) => row);
-}
-
 function dayHeader(w) {
   return w.dates.map((d, i) => {
     const cls = [d.getDay() === 3 ? 'wednesday' : '', d.toDateString() === w.today.toDateString() ? 'today' : '',
@@ -460,19 +353,10 @@ function dayHeader(w) {
 
 /** Month labels spanning their days; short names where a month has only a few days showing. */
 function monthHeader(w) {
-  const months = [];
-  w.dates.forEach((d, i) => {
-    const last = months[months.length - 1];
-    if (last && last.m === d.getMonth()) last.span++;
-    else months.push({ m: d.getMonth(), y: d.getFullYear(), start: i + 1, span: 1 });
-  });
-  return months.map((x) => `<span class="${x.start > 1 ? 'month-start' : ''}"
+  return monthSpans(w.dates).map((x) => `<span class="${x.start > 1 ? 'month-start' : ''}"
     style="grid-column:${x.start} / span ${x.span}" title="${MONTH_NAMES[x.m]} ${x.y}">${x.span >= 6
     ? `${MONTH_NAMES[x.m]} ${x.y}` : MONTH_NAMES[x.m].slice(0, 3)}</span>`).join('');
 }
-
-/** The classes a bar gets for being over, or cut off by either edge. */
-const barEdges = (w, start, end, now) => [end <= now ? 'past' : '', start < w.from ? 'cut-l' : '', end > w.to ? 'cut-r' : ''];
 
 function eventBar(w, r, now) {
   const left = w.pct(r.start), width = Math.max(w.pct(r.end) - left, 0.8);
@@ -499,7 +383,7 @@ function rotationRow(w, rot, now, nowLine) {
 }
 
 function renderTimelineBody(now) {
-  const w = timelineWindow(now);
+  const w = timelineWindow(now, view.offset, TIMELINE_DAYS);
   const rows = eventRows(runsBetween(w.from, w.to));
   if (!rows.length) return '<p class="muted">No events in the game files for these days.</p>';
   const nowLine = now >= w.from && now < w.to ? `<span class="cal-now" style="left:${w.pct(now)}%"></span>` : '';
@@ -516,30 +400,20 @@ function renderTimelineBody(now) {
 
 function renderCalendarRules() {
   // One line per event name (some events have one definition per month).
-  const groups = new Map();
-  for (const ev of EVENTS.events) {
-    if (ev.schedule.kind === 'once') continue;
-    const key = ev.name || ev.id;
-    if (!groups.has(key)) groups.set(key, { ev, items: [] });
-    groups.get(key).items.push(ev.schedule);
-  }
-  const line = ({ ev, items }) => {
-    let text;
-    if (items.length > 1 && items.every((s) => s.kind === 'dayOfMonth' && s.day === items[0].day && s.days === items[0].days)) {
-      const months = items.map((s) => s.month).sort((a, b) => a - b).map((m) => MONTH_NAMES[m - 1].slice(0, 3));
-      text = `${ordinal(items[0].day)} of the month · ${items[0].days} days <span
-        class="muted">(${months.length === 12 ? 'every month' : months.join(', ')})</span>`;
-    } else {
-      text = items.map(ruleText).map(esc).join('<br>');
-    }
-    return `<li><img src="${eventIcon(ev)}" alt=""><b>${esc(ev.name || ev.id)}</b><span>${text}</span></li>`;
+  const line = ({ ev, items, monthly }) => {
+    const text = monthly
+      ? `${ordinal(monthly.day)} of the month · ${monthly.days} days <span
+        class="muted">(${monthly.months.length === 12 ? 'every month'
+        : monthly.months.map((m) => MONTH_NAMES[m - 1].slice(0, 3)).join(', ')})</span>`
+      : items.map(ruleText).map(esc).join('<br>');
+    return `<li><img src="${eventIcon(ev)}" alt=""><b>${esc(eventName(ev))}</b><span>${text}</span></li>`;
   };
   const hour = timeOnly(Date.UTC(2026, 0, 1, 18));
   return `<section class="panel cal-rules">
     <h2>How events repeat</h2>
     <p class="muted small">Events switch at 18:00 UTC (${esc(hour)} your time). A patch can change this;
       "Running in your game" always matches your game.</p>
-    <ul>${[...groups.values()].sort((a, b) => (a.ev.name || '').localeCompare(b.ev.name || '')).map(line).join('')}</ul>
+    <ul>${repeatGroups(EVENTS).map(line).join('')}</ul>
   </section>`;
 }
 
@@ -555,15 +429,7 @@ export async function renderCalendar() {
   }
   if (ui.tab !== 'calendar') return;
   const now = Date.now();
-  const soon = runsBetween(now - 60 * DAY, now + 60 * DAY);
-  const running = soon.filter((r) => r.start <= now && now < r.end).sort((a, b) => a.end - b.end);
-  // Events the game runs now though their schedule has no run now.
-  for (const id of state?.activeEvents || []) {
-    if (running.some((r) => r.ev.saveId === id)) continue;
-    const ev = EVENTS.events.find((e) => e.saveId === id);
-    if (ev) running.push({ ev, start: now, end: now, unknown: true });
-  }
-  const upcoming = soon.filter((r) => r.start > now).sort((a, b) => a.start - b.start).slice(0, 8);
+  const { running, upcoming } = eventsNow(EVENTS, state?.activeEvents, now);
 
   const treeEv = view.tree && EVENTS.events.find((e) => e.id === view.tree);
   // (the one goal button keeps the focus, whether it sets the goal or removes it; the challenge list stays open)
@@ -592,11 +458,7 @@ export async function renderCalendar() {
 
 /** A click picks one reward and a second click clears it; Ctrl+click adds or removes it from the picks. */
 function pickReward(el, multi) {
-  const k = el.dataset.treePick;
-  const picks = view.picks || [];
-  if (!k) view.picks = [];
-  else if (multi) view.picks = picks.includes(k) ? picks.filter((x) => x !== k) : [...picks, k];
-  else view.picks = picks.length === 1 && picks[0] === k ? [] : [k];
+  view.picks = nextPicks(view.picks, el.dataset.treePick, multi);
   renderCalendar();
 }
 
