@@ -53,8 +53,11 @@ holds FMOD's libraries) is left out.
 
 ## Fonts
 
-The page uses two bundled fonts under the SIL Open Font License 1.1: Lilita One (© 2011 Juan Montoreano) and Nunito
-(© 2014 The Nunito Project Authors). Their licenses are in `web/fonts/` and in the zip under `THIRD-PARTY-NOTICES`.
+The page, and the pop-ups and tray menu the exe shows outside it, use two bundled fonts under the SIL Open Font
+License 1.1: Lilita One (© 2011 Juan Montoreano) and Nunito (© 2014 The Nunito Project Authors). The page has them in
+`web/fonts/`; the exe also carries each as a file Windows can draw (`desktop/LilitaOne-Regular.ttf` and
+`desktop/Nunito-SemiBold.ttf`, from Google Fonts). Their licenses are in `web/fonts/` and in the zip under
+`THIRD-PARTY-NOTICES`.
 
 ## The player's own data
 

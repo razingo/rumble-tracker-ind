@@ -60,7 +60,7 @@ The tracker reads its game data from the Warcraft Rumble installed on this PC. T
 nothing is downloaded.
 
 - **The first time it starts**, there is nothing to show yet, so the window has a loading bar until the data is read
-  (about a minute). If the game isn't found, the window asks for its folder.
+  (about a minute). If the game isn't found, the window asks for its folder, to type or to find with *Browse…*.
 - **After a game patch**, the tracker sees that the installed game is another version than the one its data was read
   from, and reads the data again in the background, at low priority. It looks at start, when the game closes and
   every half hour. The tracker stays usable on the old data meanwhile; the new data replaces it only once it is
@@ -107,8 +107,8 @@ A few seconds after each start, the exe makes sure of these, for your Windows ac
 
 Everything the tracker keeps is in one folder named `RumbleTracker`. The first start asks where to put it, with
 `%LOCALAPPDATA%` filled in, and the tracker makes the `RumbleTracker` folder in the folder you pick. **⚙ Settings →
-The tracker's folder** shows where it is and opens it. To move it, type another folder there: the tracker closes,
-moves its files into a `RumbleTracker` folder in it, and starts again.
+The tracker's folder** shows where it is and opens it. To move it, pick another folder there with **Browse…** or type
+one: the tracker closes, moves its files into a `RumbleTracker` folder in it, and starts again.
 
 A move copies everything first, then notes the new folder, and only then removes the files from where they were. So
 a move that fails, or is cut off by the PC going off, leaves the files whole in one place: where they were while
@@ -131,7 +131,9 @@ pick it starts empty, also when you pick the same one again, or with a tracker's
 in another place are left as they are.
 
 The question, and a message that the tracker can't start, are shown before the tracker's own window can open. They
-have the tracker's look; if that can't be shown, Windows' own message box and folder picker are.
+have the tracker's look, and **Browse…** in the question opens the tracker's own folder picker: the folders of your
+PC as a list to click through, with Desktop, Documents, Downloads and your other own folders one click away. If
+that can't be shown, Windows' own message box and folder picker are.
 
 What each data file holds is described in [The tracker's data files](DATA-FORMAT.md).
 
@@ -140,7 +142,7 @@ What each data file holds is described in [The tracker's data files](DATA-FORMAT
 | `%APPDATA%\RumbleTracker\location.json` | The note of where the tracker's folder is. It stays here wherever the folder is |
 | `data` | Your data: what you entered, the history, settings, the game data read from your game install (`gamedata`, with the reading's working files in `gamedata-build`), the game's folder if you gave one (`config.json`), automatic backups (`backups`), a downloaded update (`update`, removed once installed) and the log (`tracker.log`, `tracker.previous.log`) |
 | `data\state` | The last read of each account's save (rebuilt by the next read; not in backups) |
-| `%TEMP%\RumbleTracker-launcher` | The script and the title font of the pop-ups the tracker shows before its window can open (the folder question, a message that it can't start), written again at each use. While the tracker starts, also `starting.lock`, so that a second start does not ask or move files too; it brings the first one's question to the front and leaves an empty file, `show`, so the first one opens its window once it runs. After a new version that could not start, `restored.txt` holds the reason until the previous version has shown it. Removed by Uninstall |
+| `%TEMP%\RumbleTracker-launcher` | The script and the two fonts of the pop-ups the tracker shows before its window can open (the folder question, a message that it can't start), written again at each use. While the tracker starts, also `starting.lock`, so that a second start does not ask or move files too; it brings the first one's question to the front and leaves an empty file, `show`, so the first one opens its window once it runs. After a new version that could not start, `restored.txt` holds the reason until the previous version has shown it. Removed by Uninstall |
 | `app` | The program's files, unpacked from the exe once per version |
 | `webview2` | The window's WebView2 data (Microsoft Edge WebView2 shows the page). The files there are WebView2's own (cache, settings); the tracker stores nothing of yours in it, and deleting the folder only resets the window |
 

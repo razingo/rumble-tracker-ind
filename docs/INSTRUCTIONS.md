@@ -189,11 +189,15 @@ for example after moving the game by hand: then give the folder that holds `Warc
 it right away.
 
 **The tracker's folder** shows where the tracker keeps everything: your data, what it reads from the game and its
-own program files. The first start asks where to put it. To move it, pick another folder with **Browse…** or type one, such as `D:\Games`: the
-tracker makes a folder named `RumbleTracker` in it, closes, moves its files there and starts again. If the move can't
-be done, the files stay where they were and the tracker says why. It is only in `RumbleTracker.exe`.
+own program files. The first start asks where to put it. To move it, pick another folder with **Browse…** or type
+one, such as `D:\Games`: the tracker makes a folder named `RumbleTracker` in it, closes, moves its files there and
+starts again. If the move can't be done, the files stay where they were and the tracker says why. It is only in
+`RumbleTracker.exe`.
 
-The folder button beside each of the two folders opens it in Explorer.
+**Browse…** beside each of the two folders lists the folders of your PC to click through: a click opens a folder,
+*↑ Up* goes back, Desktop, Documents, Downloads and your other own folders are one click away, and *New folder*
+makes one in the folder that is open. *Use this folder* puts the open one in the field, as if you had typed it. The
+folder button beside each of the two folders opens it in Explorer.
 
 **Uninstall the tracker…**, at the bottom, removes the tracker from this PC: it stops, then deletes
 `RumbleTracker.exe`, its data and backups, the game data it read, the Start menu shortcut and Start with Windows.

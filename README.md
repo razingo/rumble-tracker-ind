@@ -138,7 +138,7 @@ libraries, two open-licensed fonts, and Python with the packages that read the g
 
 ## For developers
 
-The tracker is plain Node.js (no npm packages): a local server that reads the game's save and a page it serves on this
+The tracker is plain Node.js (no npm packages; its tests use one, jsdom): a local server that reads the game's save and a page it serves on this
 PC only. Run it from source with Node.js 22 or newer on Windows:
 
 ```
@@ -155,7 +155,8 @@ in the project folder, or to the folder in `RUMBLE_DATA_DIR`.
 `npm run fetch-webview2` downloads the window's WebView2 libraries into `desktop/webview2/` (a pinned version, checked
 against its checksum and Microsoft's signature); the window's tests and `npm run build-release` need them.
 
-`npm test` runs the tests, which need neither game data nor a save. `npm run check-style` checks the files against
+`npm ci` gets the one package the tests use (jsdom, a page to draw into; nothing of it goes into the exe), once.
+`npm test` then runs the tests, which need neither game data nor a save. `npm run check-style` checks the files against
 `.editorconfig` (lines up to 140 characters and comments up to 120, LF, no tabs or trailing spaces); CI runs both.
 
 Environment variables for development and testing:
@@ -172,20 +173,20 @@ Environment variables for development and testing:
 
 | Folder | What |
 |---|---|
-| `server/` | The local server. `main.mjs` starts the parts and runs the timers. `host.mjs` connects it to the exe's launcher when there is one. Also the shared state (`context.mjs`), game tables (`tables.mjs`), the user's files (`userdata.mjs`, `store.mjs`; their version and the steps from older ones in `migrations.mjs`, the notes of what changed in `changes.mjs`, and what of it is the player's in `playerdata.mjs`; see [docs/DATA-FORMAT.md](docs/DATA-FORMAT.md)), the page's state (`state.mjs`), backups, request filtering (`guard.mjs`), the problem report's details (`report.mjs`), moving the tracker's folder (`storage.mjs`) and downloads with a size limit (`download.mjs`) |
-| `server/platform/` | What the server asks of the system it runs on, listed in `index.mjs`. `windows/` does it on Windows: reading the save from the registry (`prefs.mjs`), whether the game runs (`watch.mjs`), the notification itself (`toast.mjs`), Start with Windows (`autostart.mjs`) and the Windows programs it runs (`system.mjs`). `none.mjs` stands in on a system there is no code for yet |
+| `server/` | The local server. `main.mjs` starts the parts and runs the timers. `host.mjs` connects it to the exe's launcher when there is one. Also the shared state (`context.mjs`), game tables (`tables.mjs`), the user's files (`userdata.mjs`, `store.mjs`; their version and the steps from older ones in `migrations.mjs`, the notes of what changed in `changes.mjs`, and what of it is the player's in `playerdata.mjs`; see [docs/DATA-FORMAT.md](docs/DATA-FORMAT.md)), the page's state (`state.mjs`), backups, request filtering (`guard.mjs`), the problem report's details (`report.mjs`), moving the tracker's folder (`storage.mjs`, with the rules the launcher has for it), the folders of this PC for the page's folder picker (`folders.mjs`) and downloads with a size limit (`download.mjs`) |
+| `server/platform/` | What the server asks of the system it runs on, listed in `index.mjs`. `windows/` does it on Windows: reading the save from the registry (`prefs.mjs`), whether the game runs (`watch.mjs`), the notification itself (`toast.mjs`), Start with Windows (`autostart.mjs`), the user's own folders such as Documents and Downloads (`places.mjs`) and the Windows programs it runs (`system.mjs`). `none.mjs` stands in on a system there is no code for yet |
 | `server/scan/` | Reading the save on a timer (`scanner.mjs`) and the history kept from it (`history.mjs`) |
 | `server/http/` | The HTTP server and static files (`server.mjs`), the API routes (`routes.mjs`) and the handlers that change the user's data (`handlers.mjs`) |
 | `server/update/` | New versions: asking GitHub for the latest release (`checker.mjs`), the download and its checks (`appupdate.mjs`), and *Download now* (`updater.mjs`) |
 | `server/game/` | The save: decoding it (`model.mjs`, with `web/scripts/lib/protobuf.js`), currency names, PvP match results and the game's folder when it is given by hand (`folder.mjs`) |
 | `server/notifications/` | What's due (`notify.mjs`) and sending it (`runner.mjs`) |
 | `server/gamedata.mjs` | Reading the game data from the game install: the first time behind a loading page, after a game patch in the background |
-| `web/` | The page. `scripts/app.js` starts it and switches tabs, `core.js` holds what the modules share, and each tab, dialog and menu has its own module; the Army tab also has `army-code.js` (army codes) and `army-pools.js`. `scripts/lib/` has the code the server and build tools use too: shared names and units, formatting, IDs, the protobuf reader and writer, schedules, PvP seasons, input limits and the reward-tree planner. `styles/style.css` is the page's look; `styles/art.css` adds the textures and frames from the game files |
+| `web/` | The page. `scripts/app.js` starts it and switches tabs, `core.js` holds what the modules share, `redraw.js` keeps the player's place (focus, scroll, open sections) when a part of the page is drawn again, and each tab, dialog and menu has its own module, as has the folder picker (`folder-picker.js`); the Army tab also has `army-code.js` (army codes) and `army-pools.js`. `scripts/lib/` has the code the server and build tools use too: shared names and units, formatting, IDs, the protobuf reader and writer, schedules, PvP seasons, input limits and the reward-tree planner. `styles/style.css` is the page's look; `styles/art.css` adds the textures and frames from the game files |
 | `gamedata/` | Game data and art (© Blizzard, see NOTICE), served as `/static/…`. Not in the repository; read from the game install |
 | `desktop/` | The exe's launcher (`launcher.cjs`, with its parts in `launcher/`, which the build joins into one file), the window and tray icon (`window.ps1`, with the WebView2 libraries in `webview2/`), the pop-ups shown before the window can open (`popup.ps1`, with the page's two fonts as `LilitaOne-Regular.ttf` for titles and `Nunito-SemiBold.ttf` for text), Windows integration (`integration.ps1`), Uninstall in Settings (`uninstall.ps1`) and the script that draws the icon (`make-icon.ps1`, into `web/favicon.ico`) |
 | `tools/gamedata/` | The game-data builder: `build.mjs` runs the steps, with the table builders, the image extractors and `seed/`, the tracker's own few tables |
-| `tools/` | What the exe carries (`fetch-python.mjs`, `fetch-webview2.ps1`), building the release (`build-release.mjs`, Node.js 25.5+) and the checks: style (`check-style.mjs`), that two reads of the game data give the same files (`check-gamedata.mjs`) and pinned software with a newer version out (`check-pins.mjs`). `git.mjs` finds Git for the ones that need it |
-| `test/` | Node's built-in test runner. `helpers.mjs` builds save values and a tracker in a temporary folder; the tests of the window, tray and Windows integration (`desktop.test.mjs`) run on Windows only |
+| `tools/` | What the exe carries (`fetch-python.mjs`, `fetch-webview2.ps1`), building the release (`build-release.mjs`, Node.js 25.5+, with `join-launcher.mjs`, which makes one file of the launcher and its parts) and the checks: style (`check-style.mjs`), that two reads of the game data give the same files (`check-gamedata.mjs`) and pinned software with a newer version out (`check-pins.mjs`). `git.mjs` finds Git for the ones that need it |
+| `test/` | Node's built-in test runner. `helpers.mjs` builds save values and a tracker in a temporary folder; the tests of redraws (`redraw.test.mjs`) draw into a jsdom page; the tests of the window, tray and Windows integration (`desktop.test.mjs`) run on Windows only |
 | `.github/workflows/` | `test.yml` runs the tests and the style check on every push, compiles the Python scripts, and builds the exe on pushes to `main`; `pins.yml` runs `check-pins` once a month; `release.yml` builds and attests a release when a `v<version>` tag is pushed, once the tests of that commit passed |
 | `docs/` | The player guide with its screenshots, and how the tracker works in the background |
 
