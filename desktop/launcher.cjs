@@ -29,6 +29,8 @@ const {
 const update = require('./launcher/update.cjs');
 // One tracker at a time: the ports, and the lock of a start that is under way:
 const start = require('./launcher/start.cjs');
+// The window program, kept running:
+const { keepWindow } = require('./launcher/window.cjs');
 
 const TITLE = 'Rumble Collection Tracker';
 // First free port from 8765 to 8784; PORT forces one port, RUMBLE_FIRST_PORT moves the range (for testing).
@@ -210,19 +212,10 @@ function shellOpen(url) {
 
 // The window and the tray icon (desktop/window.ps1)
 
-let windowHost = null; // the window program while it runs
-let windowRestarts = 0;
-const MAX_WINDOW_RESTARTS = 3;
-
-/** Opens the window or brings it to the front. */
-function showWindow() {
-  if (windowHost) windowHost.stdin.write('show\n');
-  else console.log('Window: asked to open, but the window program isn\'t running');
-}
-
-/** Starts the window program; `show` opens the window right away. */
-function startWindowHost(onQuit, show = !NO_WINDOW) {
-  const child = spawn(POWERSHELL, psArgs(PS_RUN_FILE), {
+// It is kept running, and what it reports is passed on (launcher/window.cjs). Started here: `show` opens the window
+// right away.
+const windowProgram = keepWindow({
+  start: (show) => spawn(POWERSHELL, psArgs(PS_RUN_FILE), {
     windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
     env: { ...process.env, RT_SCRIPT: path.join(APP_DIR, 'desktop', 'window.ps1'), RT_TITLE: TITLE, RT_AUMID: AUMID,
       RT_PAGE: PAGE, RT_DATA: DATA, RT_EXE: process.execPath,
@@ -231,46 +224,20 @@ function startWindowHost(onQuit, show = !NO_WINDOW) {
       RT_FONT_TEXT: path.join(APP_DIR, 'desktop', 'Nunito-SemiBold.ttf'),
       RT_CACHE: path.join(APP_DIR, 'desktop', 'window-helpers.dll'),
       RT_SHOW: show ? '1' : '' },
-  });
-  windowHost = child;
-  let buf = '';
-  let err = '';
-  child.stdout.setEncoding('utf8');
-  child.stdout.on('data', (chunk) => {
-    buf += chunk;
-    let i;
-    while ((i = buf.indexOf('\n')) >= 0) {
-      const line = buf.slice(0, i).trim();
-      buf = buf.slice(i + 1);
-      if (line === 'closed') host.windowClosed();
-      else if (line === 'quit') onQuit('Quit from the tray');
-      else if (line === 'shutdown') onQuit('Windows is signing out or shutting down');
-      // Whether the game runs, for the server (server/platform/windows/watch.mjs).
-      else if (line === 'game 1' || line === 'game 0') host.reportGame(line === 'game 1');
-      // Without WebView2 the window program shows how to install it, and closing that stops the tracker.
-      else if (line === 'no-webview-closed') onQuit('Closed the pop-up about installing WebView2');
-      else if (line.startsWith('no-webview')) console.log(`Window: WebView2 can't run (${line.slice('no-webview'.length).trim()})`);
-    }
-  });
-  child.stdin.on('error', () => {}); // the window program has ended
-  child.stderr.setEncoding('utf8');
-  child.stderr.on('data', (c) => { if (err.length < 4000) err += c; });
-  // Without the window program there's no window or tray icon, so the tracker says so and stops.
-  child.on('error', (e) => {
-    windowHost = null;
-    fatal(`The tracker's window and tray icon could not start: ${e.message}`);
-  });
-  child.on('exit', (code) => {
-    windowHost = null;
-    // PowerShell starts redirected error output with an empty "#< CLIXML" header
-    const msg = err.replace(/^#< CLIXML\s*/, '').trim();
-    if (code || msg) console.log(`The window and tray icon stopped (${code}): ${msg.slice(0, 1000)}`);
-    if (quitting) return;
-    // started again (without opening the window), so the tracker isn't left running without its tray icon
-    if (windowRestarts++ < MAX_WINDOW_RESTARTS) startWindowHost(onQuit, false);
-    else host.gameWatchFailed();
-  });
-}
+  }),
+  on: {
+    closed: () => host.windowClosed(),
+    quit: (reason) => quitFromTray(reason),
+    game: (running) => host.reportGame(running),
+    // Without the window program there's no window or tray icon, so the tracker says so and stops.
+    cantStart: (message) => fatal(message),
+    // (the tracker goes on without its tray icon, and no longer hears from it whether the game runs)
+    gaveUp: () => host.gameWatchFailed(),
+  },
+  quitting: () => quitting,
+});
+/** Opens the window or brings it to the front. */
+const showWindow = () => windowProgram.show();
 
 // Starting up
 // This tracker's repository, as its server names it.
@@ -738,7 +705,7 @@ async function main() {
   if (!await startServer(app)) return;
   startLock.drop();
   // after the server, not alongside it: starting both at once slows each of them down
-  startWindowHost(quitFromTray, !NO_WINDOW || startLock.showAsked());
+  windowProgram.open(!NO_WINDOW || startLock.showAsked());
   // (a second start that saw the lock just before it went may leave its request a moment later)
   setTimeout(() => { if (startLock.showAsked()) showWindow(); }, SHOW_REQUEST_LATE);
   if (args.has('--restored')) showRestored();
