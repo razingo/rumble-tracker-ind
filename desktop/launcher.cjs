@@ -36,6 +36,8 @@ const start = require('./launcher/start.cjs');
 const { keepWindow } = require('./launcher/window.cjs');
 // The log:
 const { createLog } = require('./launcher/log.cjs');
+// The order of a start, and stopping (with a roll back after a failed update) when it fails:
+const { runStart, createStop } = require('./launcher/run.cjs');
 
 const TITLE = 'Rumble Collection Tracker';
 // First free port from 8765 to 8784; PORT forces one port, RUMBLE_FIRST_PORT moves the range (for testing).
@@ -104,31 +106,22 @@ const POWERSHELL = path.join(SYSTEM32, 'WindowsPowerShell', 'v1.0', 'powershell.
 const startApart = (file, args) => spawn(file, args, { detached: true, stdio: 'ignore' });
 
 /**
- * Shows a start-up error in a pop-up, then exits. With `rollback`, the new version failed to start right after an
- * app update, so the previous exe is put back and started instead. This one then ends at once, without a pop-up: the
- * previous version says what happened once it runs (--restored, see showRestored), with the reason left in RESTORED.
+ * Shows a start-up error in a pop-up, then exits; with `rollback`, right after an app update, the previous version is
+ * put back and started instead (launcher/run.cjs). The reason is left for it in RESTORED (see showRestored).
  */
-function fatal(message, { rollback = false } = {}) {
-  console.log(`Stopped: ${message}`);
-  if (rollback && afterUpdate && update.hasPrevious(process.execPath)) {
-    try {
-      fs.mkdirSync(LAUNCHER_TEMP, { recursive: true });
-      fs.writeFileSync(RESTORED, message);
-    } catch {
-      // the previous version then says it without the reason
-    }
-    try {
-      update.restorePrevious({ target: process.execPath,
-        args: [`--after-update=${process.pid}:${afterUpdate.port}`, '--restored'], start: startApart }).unref();
-      console.log('App update: the new version failed to start; the previous version was restored');
-      return process.exit(1);
-    } catch (e) {
-      console.log(`App update: could not restore the previous version: ${e.message}`);
-      fs.rmSync(RESTORED, { force: true });
-    }
-  }
-  popups.show('message', 'The tracker stopped', message).then(() => process.exit(1));
-}
+const fatal = createStop({
+  afterUpdate, pid: process.pid,
+  hasPrevious: () => update.hasPrevious(process.execPath),
+  restore: (startArgs) => update.restorePrevious({ target: process.execPath, args: startArgs, start: startApart }).unref(),
+  leaveReason: (message) => {
+    fs.mkdirSync(LAUNCHER_TEMP, { recursive: true });
+    fs.writeFileSync(RESTORED, message);
+  },
+  forgetReason: () => fs.rmSync(RESTORED, { force: true }),
+  show: (head, text) => popups.show('message', head, text),
+  exit: (code) => process.exit(code),
+  say: (line) => console.log(line),
+});
 
 /** In the previous version, started again after a new one could not start: says so, with the new one's reason. */
 function showRestored() {
@@ -341,27 +334,6 @@ function restart() {
   quitFromTray('Restart to move the files');
 }
 
-/**
- * Picks the port: hands over to a tracker that already runs, or stops when every port is taken. Returns whether this
- * instance goes on starting.
- */
-async function claimPort() {
-  const found = await findPort();
-  if (found.running) {
-    usePort(found.port);
-    await handOver();
-    return false;
-  }
-  if (!found.port) {
-    fatal(PORTS.length === 1
-      ? `Port ${PORTS[0]} (set with PORT) is already in use, so the tracker can't start.`
-      : `Ports ${PORTS[0]}-${PORTS[PORTS.length - 1]} are all in use by other programs, so the tracker can't start.`);
-    return false;
-  }
-  usePort(found.port);
-  return true;
-}
-
 /** Another instance can start at the same time and win the port; this one then hands over to it. */
 function handOverOnPortRace() {
   process.on('uncaughtException', async (e) => {
@@ -379,16 +351,15 @@ function handOverOnPortRace() {
 /**
  * Loads the server from the unpacked files, connected through server/host.mjs. The first start reads the game data
  * from the game install before the server finishes loading and serves a progress page meanwhile, so this returns as
- * soon as the port answers. Returns whether it started.
+ * soon as the port answers. Resolves to null once it answers, or to why it did not start.
  */
 async function startServer(app) {
   const load = createRequire(path.join(app.dir, 'launcher-helper.cjs'))(path.join(app.dir, 'import.cjs'));
-  const failedToStart = (e) => fatal(`The tracker could not start: ${e?.message || e}`, { rollback: true });
+  const why = (e) => `The tracker could not start: ${e?.message || e}`;
   try {
     host = (await load(pathToFileURL(path.join(app.dir, 'server', 'host.mjs')).href)).host;
   } catch (e) {
-    failedToStart(e);
-    return false;
+    return why(e);
   }
   host.attach({
     // (storage: the tracker's folder and the note that names it; null when RUMBLE_DATA_DIR fixes the data folder)
@@ -399,51 +370,47 @@ async function startServer(app) {
     showWindow,
     uninstall,
   });
-  let failed = false;
-  load(pathToFileURL(path.join(app.dir, 'server', 'main.mjs')).href).catch((e) => {
-    failed = true;
-    failedToStart(e);
-  });
+  let failed = null;
+  load(pathToFileURL(path.join(app.dir, 'server', 'main.mjs')).href).catch((e) => { failed = why(e); });
   const answered = await waitForServer();
-  if (failed) return false;
-  if (!answered) fatal(`The tracker started but its page at ${PAGE} doesn't answer. See ${LOG}.`, { rollback: true });
-  return answered;
+  return failed || (answered ? null : `The tracker started but its page at ${PAGE} doesn't answer. See ${LOG}.`);
 }
 
-async function main() {
-  if (process.platform !== 'win32') return fatal(`${TITLE} runs on Windows only.`);
-  if (afterUpdate || restartOf) await waitForExit(afterUpdate?.pid || restartOf);
-  if (!await claimPort()) return;
-  if (!takeStartLock()) {
+/** The start, in the order launcher/run.cjs keeps. */
+const main = () => runStart({
+  onWindows: process.platform === 'win32', title: TITLE, ports: PORTS, stop: fatal,
+  waitForOld: async () => { if (afterUpdate || restartOf) await waitForExit(afterUpdate?.pid || restartOf); },
+  findPort, usePort, handOver,
+  takeLock: takeStartLock,
+  whileLocked: () => {
     // (nothing is written to the log: the other start may be moving the folder it is in)
     log.drop();
     LOG = null;
     if (!NO_WINDOW) startLock.askToShow();
     showStartQuestion();
-    return;
-  }
-  if (!await locate()) return;
-  log.open(); // (this start's own log begins: it is the instance that runs)
-  let app;
-  try {
-    app = unpack();
-  } catch (e) {
-    return fatal(`Could not unpack the tracker's files: ${e.message}`, { rollback: true });
-  }
-  APP_DIR = app.dir;
-  console.log(`${TITLE} ${app.index.version}, unpacked in ${app.dir}`);
-  handOverOnPortRace();
-  if (!await startServer(app)) return;
-  startLock.drop();
-  // after the server, not alongside it: starting both at once slows each of them down
-  windowProgram.open(!NO_WINDOW || startLock.showAsked());
-  // (a second start that saw the lock just before it went may leave its request a moment later)
-  setTimeout(() => { if (startLock.showAsked()) showWindow(); }, SHOW_REQUEST_LATE);
-  if (args.has('--restored')) showRestored();
-  update.removeLeftovers(process.execPath); // (the previous exe, kept since an update, and a rolled-back one)
-  // not needed right away, so it doesn't slow down the window opening
-  setTimeout(integrate, INTEGRATE_DELAY);
-}
+  },
+  locate,
+  openLog: () => log.open(), // (this start's own log begins: it is the instance that runs)
+  unpack: () => {
+    const app = unpack();
+    APP_DIR = app.dir;
+    console.log(`${TITLE} ${app.index.version}, unpacked in ${app.dir}`);
+    handOverOnPortRace();
+    return app;
+  },
+  startServer,
+  started: () => {
+    startLock.drop();
+    // after the server, not alongside it: starting both at once slows each of them down
+    windowProgram.open(!NO_WINDOW || startLock.showAsked());
+    // (a second start that saw the lock just before it went may leave its request a moment later)
+    setTimeout(() => { if (startLock.showAsked()) showWindow(); }, SHOW_REQUEST_LATE);
+    if (args.has('--restored')) showRestored();
+    update.removeLeftovers(process.execPath); // (the previous exe, kept since an update, and a rolled-back one)
+    // not needed right away, so it doesn't slow down the window opening
+    setTimeout(integrate, INTEGRATE_DELAY);
+  },
+});
 
 // Windows integration
 // The Start menu shortcut gives notifications the tracker's name and icon (app ID AUMID). Clicking one opens a
