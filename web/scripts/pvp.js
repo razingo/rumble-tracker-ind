@@ -6,7 +6,7 @@ import { save } from './data.js';
 import { alertDialog } from './dialogs.js';
 import { esc, fmt, plural, when, dayOnly, span, ago } from './lib/format.js';
 import { seasonAt, rankOf, nextRank, setAt, record, streak, matchesWithMods, modifierStats, withModifiers, vpValues,
-  winRateSeries, standing, roadProgress, endRewards } from './lib/pvp-season.js';
+  winRateSeries, pvpView, seasonName, seasonSpan, roadProgress, endRewards } from './lib/pvp-season.js';
 import { redraw, refocus } from './redraw.js';
 
 // The modifiers chosen to filter the win rate, kept between visits.
@@ -14,6 +14,9 @@ let chosenMods = store.get('pvpMods', []);
 
 // The row of the match that was just marked, as { selector } for its first button, until the tab is drawn again.
 let marked = null;
+
+// The past season opened under Past seasons: { account, season, log }, or null.
+let past = null;
 
 let PVP = null;
 onTablesReload(() => { PVP = null; });
@@ -40,11 +43,12 @@ function pvpReward(r) {
 /** A season chart's frame: full width, dates under the ends. */
 const seasonFrame = (H, label, t0, t1) => ({ W: 1100, H, pad: 44, label, from: dayOnly(t0), to: dayOnly(t1), cls: 'chart pvp-chart' });
 
-function pvpHonorChart(log, season) {
+/** Honor over a season; `span` is the time it covers (seasonSpan in lib/pvp-season.js). */
+function pvpHonorChart(log, span) {
   const pts = log.map((e) => ({ t: Date.parse(e.t), honor: e.honor, e }));
   if (pts.length < 2) return '<p class="muted small">The chart fills in as the tracker sees your honor change.</p>';
-  const t0 = Math.min(Date.parse(season.start), pts[0].t), t1 = Math.max(Date.now(), pts[pts.length - 1].t);
-  const size = seasonFrame(170, 'Honor this season', t0, t1);
+  const t0 = span.start, t1 = span.end;
+  const size = seasonFrame(170, 'Honor over the season', t0, t1);
   const { W, H, pad } = size;
   const lo = Math.min(...pts.map((p) => p.honor)), hi = Math.max(...pts.map((p) => p.honor));
   const range = Math.max(200, hi - lo), base = lo - range * 0.1, top = hi + range * 0.1;
@@ -102,7 +106,7 @@ function rankCard({ mine, stale, mySeason }) {
   </div>`;
 }
 
-function recordCard({ log }) {
+function recordCard({ log, label }) {
   const midnight = new Date();
   midnight.setHours(0, 0, 0, 0);
   const season = record(log), today = record(log, midnight.getTime());
@@ -115,14 +119,14 @@ function recordCard({ log }) {
   const rate = season.wins + season.losses ? ` <small class="muted">${percent(season.wins, season.losses)}</small>` : '';
   const inARow = run ? ` · ${run.kind === 'win' ? plural(run.n, 'win') : plural(run.n, 'loss', 'losses')} in a row` : '';
   return `<div class="pvp-card">
-    <div class="card-label">Wins / losses${estimated}</div>
+    <div class="card-label">Wins / losses${label ? ` · ${esc(label)}` : ''}${estimated}</div>
     <div class="pvp-big"><span class="pvp-win">${fmt(season.wins)}</span> – <span class="pvp-loss">${fmt(season.losses)}</span>${rate}</div>
     <div class="small">Today ${fmt(today.wins)} – ${fmt(today.losses)}${inARow}</div>
     <div class="small">Counted from the honor and Victory Point changes the tracker sees, so matches from before it first saw
       this account are not included.${season.honorOnly ? ' Victory Points stopped moving, so some results come '
         + 'from honor alone and losses at a rank floor may be missing.' : ''}</div>
     ${unexplained ? `<div class="small"><span class="flag warn">${unexplained}
-      unexplained</span> ${unexplained > 1 ? 'changes are' : 'change is'} listed below. Mark
+      unexplained</span> ${unexplained > 1 ? 'changes are' : 'change is'} listed under Honor below. Mark
       ${unexplained > 1 ? 'them' : 'it'} as a win or a loss.</div>` : ''}
   </div>`;
 }
@@ -199,16 +203,16 @@ function matchTable(log) {
   </table></div>`;
 }
 
-function historyPanel({ log, season }) {
+function historyPanel({ log, span, label }) {
   return `<section class="panel">
-    <div class="section-head"><h2>Honor this season</h2></div>
-    ${pvpHonorChart(log, season)}
+    <div class="section-head"><h2>Honor ${label ? `· ${esc(label)}` : 'this season'}</h2></div>
+    ${pvpHonorChart(log, span)}
     ${matchTable(log)}
   </section>`;
 }
 
 /** The record while each modifier was active; chosen modifiers narrow the chart to matches played with all of them. */
-function winRatePanel({ log, season }) {
+function winRatePanel({ log, span }) {
   const matches = matchesWithMods(PVP, log);
   const byMod = modifierStats(matches);
   const ids = Object.keys(byMod).sort((x, y) => (byMod[y].wins + byMod[y].losses) - (byMod[x].wins + byMod[x].losses));
@@ -231,7 +235,41 @@ function winRatePanel({ log, season }) {
     <div class="pvp-stats">${ids.map(chip).join('')}</div>
     <div class="pvp-stat-sum">${label}: <b>${wins}–${losses}</b> · ${percent(wins, losses)}
       ${chosen.length ? ' <button class="chip" data-pvp-modifier-clear>Show all</button>' : ''}</div>
-    ${pvpWinRateChart(winRateSeries(shown), season)}
+    ${pvpWinRateChart(winRateSeries(shown), span)}
+  </section>`;
+}
+
+/** A past season's readings, as GET /api/pvp/season gives them. */
+const loadSeason = async (season) => (await getJson(`/api/pvp/season?account=${encodeURIComponent(state.account)}&season=${
+  encodeURIComponent(season)}`, 'that season\'s matches')).log;
+
+/**
+ * Past seasons: one row each of the seasons the tracker saw other than the save's, the newest first. The one opened
+ * (`past`) shows its honor, its matches (to mark too) and its win rate under the list.
+ */
+function pastSeasonsPanel(mine, now) {
+  const rows = (state?.pvpSeasons || []).filter((s) => s.season !== mine?.season);
+  if (!rows.length) return '';
+  const open = past?.account === state.account ? rows.find((s) => s.season === past.season) : null;
+  const gameSeason = (s) => PVP.seasons.find((x) => x.saveId === s.season) || null;
+  const row = (s) => {
+    const g = gameSeason(s), on = s === open;
+    const dates = g ? `${dayOnly(g.start)} – ${dayOnly(g.end)}` : `${dayOnly(s.from)} – ${dayOnly(s.to)}`;
+    return `<tr><td><button class="chip" data-pvp-past="${on ? '' : esc(s.season)}" aria-pressed="${on}">${esc(seasonName(PVP,
+      s.season))}</button>${s.unexplained ? ` <span class="flag warn">${s.unexplained} unexplained</span>` : ''}</td>
+      <td>${esc(dates)}</td><td>${fmt(s.wins)} – ${fmt(s.losses)} · ${percent(s.wins, s.losses)}</td>
+      <td>${esc(pvpRankOf(s.honor).name)}</td><td>${fmt(s.vp)}</td></tr>`;
+  };
+  const shown = open ? { log: past.log, label: seasonName(PVP, open.season), span: seasonSpan(gameSeason(open), past.log, now) } : null;
+  return `<section class="panel">
+    <div class="section-head"><h2>Past seasons</h2><span class="muted small">The seasons the tracker saw. Open one to see
+      its matches.</span></div>
+    <div class="pvp-matches"><table class="progress-table">
+      <thead><tr><th>Season</th><th>Dates</th><th>Wins – losses</th><th>Rank at the end</th><th>Victory Points</th></tr></thead>
+      <tbody>${rows.map(row).join('')}</tbody>
+    </table></div>
+    ${shown ? `<p><button class="chip" data-pvp-past="">Back to this season</button></p>
+      ${historyPanel(shown)}${winRatePanel(shown)}` : ''}
   </section>`;
 }
 
@@ -276,27 +314,28 @@ export async function renderPvp() {
   if (ui.tab !== 'pvp') return;
   const now = Date.now();
   const mine = state?.pvp || null;
-  // (the save's numbers may be last season's: lib/pvp-season.js)
-  const { season, mySeason, stale } = standing(PVP, mine, now);
-  const v = { now, season, mine, mySeason, stale, log: state?.pvpLog || [] };
-  const current = mine && season && !stale;
+  // (the save's numbers may be last season's, or of a season the game data lacks: lib/pvp-season.js)
+  const { season, mySeason, stale, current, label } = pvpView(PVP, mine, now);
+  const log = state?.pvpLog || [];
+  const v = { now, season, mine, mySeason, stale, label, log, span: seasonSpan(current ? season : mySeason, log, now) };
   redraw(page, () => {
     page.innerHTML = `
       ${stale ? `<div class="panel small">This account's save still shows ${esc(mySeason.name)}. The game updates it
         after the next PvP match.</div>` : ''}
       <section class="pvp-cards">${rankCard(v)}${recordCard(v)}${roadCard(v)}${seasonCard(v)}</section>
-      ${modifiersPanel(v)}${current ? historyPanel(v) + winRatePanel(v) : ''}${endRewardsPanel(v)}${roadPanel(v)}`;
+      ${modifiersPanel(v)}${mine ? historyPanel(v) + winRatePanel(v) : ''}${endRewardsPanel(v)}${roadPanel(v)}
+      ${pastSeasonsPanel(mine, now)}`;
   });
   // (a match just marked has other buttons in its row: the focus goes to the first of them)
   refocus(page, marked);
   marked = null;
 }
 
-/** The win rate over the season after each match, with 50% marked. */
-function pvpWinRateChart(series, season) {
+/** The win rate over a season after each match, with 50% marked; `span` is the time it covers. */
+function pvpWinRateChart(series, span) {
   if (series.length < 2) return '<p class="muted small">The chart needs at least two matches.</p>';
-  const t0 = Math.min(Date.parse(season.start), series[0].t), t1 = Math.max(Date.now(), series[series.length - 1].t);
-  const size = seasonFrame(150, 'Win rate this season', t0, t1);
+  const t0 = span.start, t1 = span.end;
+  const size = seasonFrame(150, 'Win rate over the season', t0, t1);
   const { W, H, pad } = size;
   const x = timeScale(size, t0, t1);
   const y = (r) => 8 + (1 - r) * (H - 16);
@@ -322,6 +361,19 @@ export function bindPvp() {
       renderPvp();
       return;
     }
+    // a past season opened, or closed again
+    const pick = e.target.closest('[data-pvp-past]');
+    if (pick && state?.account) {
+      const season = pick.dataset.pvpPast;
+      try {
+        past = season ? { account: state.account, season, log: await loadSeason(season) } : null;
+      } catch (err) {
+        alertDialog(err.message, { title: 'Not loaded' });
+        return;
+      }
+      renderPvp();
+      return;
+    }
     const b = e.target.closest('[data-pvp-result]');
     if (!b || !state?.account) return;
     b.disabled = true;
@@ -329,6 +381,11 @@ export function bindPvp() {
     marked = { selector: `button[data-pvp-result][data-entry="${CSS.escape(b.dataset.entry)}"]` };
     try {
       await save('/api/pvp/result', { account: state.account, id: b.dataset.entry, result: b.dataset.pvpResult || null });
+      // (a match of a past season: its readings are asked for again, as the state holds only the save's season)
+      if (past?.log.some((x) => x.id === b.dataset.entry)) {
+        past = { ...past, log: await loadSeason(past.season) };
+        renderPvp();
+      }
     } catch (err) {
       b.disabled = false; // (nothing changed, so nothing is drawn anew: it can be tried again)
       alertDialog(err.message, { title: 'Not saved' });

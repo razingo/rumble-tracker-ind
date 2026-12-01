@@ -7,7 +7,7 @@ import { starsBefore, rarityNumbers } from '../../web/scripts/lib/game-rules.js'
 
 const PROGRESS_DAYS = 400;
 const GRID_HISTORY_MAX = 400;
-const MAX_PVP_LOG = 2000; // PvP readings per account (about a season of play)
+export const MAX_PVP_LOG = 2000; // PvP readings per account and season (more than a season of play has)
 
 /**
  * Progress keeps the first sample and the latest sample of each local day,
@@ -51,11 +51,20 @@ export function logGrid(gridHistory, account, grid, now) {
   return true;
 }
 
+/** `list` without the `n` oldest entries of season `season`. */
+function dropOldest(list, season, n) {
+  let left = n;
+  return list.filter((e) => !(e.season === season && left-- > 0));
+}
+
 /** Logs a PvP reading when honor or Victory Points change (pvpReading). acc.pvp holds the last reading. */
 export function recordPvp(pvpHistory, account, acc, cur, now, vpRules) {
   const entry = pvpReading(acc.pvp, cur, now, vpRules);
   if (!entry) return false;
-  pvpHistory[account] = [...(pvpHistory[account] || []), { id: newId(), ...entry }].slice(-MAX_PVP_LOG);
+  const list = [...(pvpHistory[account] || []), { id: newId(), ...entry }];
+  // (at most MAX_PVP_LOG of a season: its oldest go, and no season is cut short by the next)
+  const over = list.filter((e) => e.season === entry.season).length - MAX_PVP_LOG;
+  pvpHistory[account] = over > 0 ? dropOldest(list, entry.season, over) : list;
   acc.pvp = cur;
   return true;
 }

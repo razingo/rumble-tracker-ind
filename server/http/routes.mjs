@@ -97,6 +97,12 @@ export function createRoutes(ctx, deps) {
         { 'content-disposition': `attachment; filename="rumble-armory-${localDay()}.json"` }];
     },
     'POST /api/armory/import': json(h.importArmory, MB),
+    // One season's PvP readings of an account (season: the save's id of it), for Past seasons on the PvP tab.
+    'GET /api/pvp/season': async (req, url) => {
+      const account = resolveAccount(ctx, url.searchParams.get('account'));
+      const season = url.searchParams.get('season');
+      return [200, { log: ((account && ctx.user.pvpHistory[account]) || []).filter((e) => e.season === season) }];
+    },
     // The automatic backups, and restoring one of them.
     'GET /api/backups': async () => [200, { backups: await listDailyBackups(ctx.paths.BACKUPS) }],
     'POST /api/backups/restore': async (req) => {

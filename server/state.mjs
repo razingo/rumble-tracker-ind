@@ -4,6 +4,7 @@ import { compareVersions } from './game/model.mjs';
 import { unitSlug } from './userdata.mjs';
 import { accountView } from './account-view.mjs';
 import { liveGoals } from '../web/scripts/lib/reward-goal.js';
+import { seasonSummaries } from '../web/scripts/lib/pvp-season.js';
 
 /** The requested account if the tracker knows it, else the first one, or null when there is none yet. */
 export function resolveAccount(ctx, requested) {
@@ -70,6 +71,8 @@ export function buildState(ctx, account) {
     activeEvents: acc?.activeEvents || [],
     pvp: acc?.pvp || null,
     pvpLog: acc?.pvp ? (u.pvpHistory[account] || []).filter((e) => e.season === acc.pvp.season) : [],
+    // each season the tracker saw, for Past seasons; one season's readings are asked for apart (GET /api/pvp/season)
+    pvpSeasons: account ? seasonSummaries(u.pvpHistory[account]) : [],
     activeEventsAt: acc?.activeEventsAt || null,
     incomeBonuses: acc?.incomeBonuses || [],
     ownedAvatars: acc?.ownedAvatars || [],

@@ -2,7 +2,6 @@
 // The page's PvP tab and the server's notifications both use them.
 import { DAY } from './constants.js';
 
-/** The season running at time t, or null. */
 /**
  * Victory Points for a loss and for wins (one value per win-streak band), from pvp.json's victoryPoints; the game's
  * usual numbers where the game data names none.
@@ -15,6 +14,7 @@ export function vpValues(rules) {
   return { loss, wins };
 }
 
+/** The season running at time t, or null. */
 export const seasonAt = (pvp, t) => pvp.seasons.find((s) => Date.parse(s.start) <= t && t < Date.parse(s.end)) || null;
 
 /** The rank for an honor value. */
@@ -105,6 +105,53 @@ export function standing(pvp, mine, now) {
   const season = seasonAt(pvp, now);
   const mySeason = (mine && pvp.seasons.find((x) => x.saveId === mine.season)) || null;
   return { season, mySeason, stale: !!(mine && season && mySeason && mySeason.id !== season.id) };
+}
+
+/**
+ * What the tab shows of the season the save names: { season, mySeason, stale, current, label }. `current`: the save's
+ * numbers are of the season that runs, which the game data knows. Otherwise (the save still names last season, or the
+ * game data doesn't have the new one yet) the record and the matches shown are still those of the season the save
+ * names, and `label` names it, so a change to mark always has its buttons. `mine` as for standing.
+ */
+export function pvpView(pvp, mine, now) {
+  const { season, mySeason, stale } = standing(pvp, mine, now);
+  const current = !!(season && mySeason && mySeason.id === season.id);
+  // (a season the game data doesn't name, while the save is newer than the game data, is the one played now)
+  const label = !mine || current ? null : mySeason ? mySeason.name : 'This season (not in the game data yet)';
+  return { season, mySeason, stale, current, label };
+}
+
+/** A season's name by the save's id of it: the game data's, or "An earlier season" where it names none. */
+export const seasonName = (pvp, saveId) => pvp.seasons.find((s) => s.saveId === saveId)?.name || 'An earlier season';
+
+/**
+ * The time a season's charts span: { start, end }. `season` is the game data's (null when it names none), `log` the
+ * season's readings and `now` the time: a season that still runs ends now.
+ */
+export function seasonSpan(season, log, now) {
+  const ts = log.map((e) => Date.parse(e.t));
+  const first = Math.min(season ? Date.parse(season.start) : Infinity, ...ts);
+  const start = Number.isFinite(first) ? first : now;
+  const end = season ? Math.min(now, Date.parse(season.end)) : -Infinity;
+  return { start, end: Math.max(end, ...ts, start) };
+}
+
+/**
+ * Each season in an account's PvP log, the newest first: [{ season (the save's id of it), from, to, wins, losses,
+ * estimated, unexplained, honor, vp }]. `from` and `to` are the first and last readings' times, `honor` and `vp` the
+ * last reading's, and `unexplained` the changes still to mark.
+ */
+export function seasonSummaries(log) {
+  const by = new Map();
+  for (const e of log || []) {
+    if (!e.season) continue;
+    if (!by.has(e.season)) by.set(e.season, []);
+    by.get(e.season).push(e);
+  }
+  return [...by].map(([season, list]) => ({
+    season, from: list[0].t, to: list.at(-1).t, ...record(list),
+    unexplained: list.filter((e) => e.unexplained && !e.manual).length, honor: list.at(-1).honor, vp: list.at(-1).vp,
+  })).sort((a, b) => Date.parse(b.to) - Date.parse(a.to));
 }
 
 /**
