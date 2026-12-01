@@ -84,7 +84,7 @@ export function renderProgress() {
       <h2>Progress</h2>
       <span class="muted small">${since
         ? `History since ${esc(dateTime(since))}, from the game's lifetime totals: days without the tracker count too.`
-        : 'History starts with the next read.'}
+        : 'History starts once the tracker next reads your game.'}
         ${enough ? '' : ' Rates appear after 12 hours, charts after two days.'}</span>
     </section>
     <div class="summary">
@@ -94,17 +94,17 @@ export function renderProgress() {
       ${tile('Levels per week', levelsWeek == null ? null : `+${(levelsWeek * 7).toFixed(1)}`, 'all minis together')}
     </div>
     <section class="panel">
-      <h2>All minis legendary</h2>
+      <h2>All minis Legendary</h2>
       ${slowest ? `<p class="progress-hero">${!enough || slowest.days == null ? '<b>Not enough history yet</b> for a date'
         : isFinite(slowest.days) ? `About <b>${esc(whenText(slowest.days))}</b> at the current pace`
           : `<b>No date yet.</b> No ${esc(slowest.label)} was earned in the last 7 days.`}
         <span class="muted small">· slowest: ${esc(slowest.label)}</span></p>` : '<p class="progress-hero"><b>Done.</b> '
-          + 'Every owned mini is legendary.</p>'}
+          + 'Every owned mini is Legendary.</p>'}
       <table class="progress-table"><thead>
         <tr><th>Still needed</th><th class="num">Amount</th><th class="num">Income per day</th><th>Done by</th></tr></thead><tbody>
         ${proj.map(row).join('')}
       </tbody></table>
-      <p class="muted small">For owned minis only, this is what legendary still needs, minus what you have, divided by your income over the
+      <p class="muted small">For owned minis: what reaching Legendary still needs, minus what you have, divided by your income over the
         last 7 days. Cores bought with coins aren't counted.</p>
     </section>
     <div class="progress-charts">

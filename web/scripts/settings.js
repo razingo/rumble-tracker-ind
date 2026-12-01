@@ -127,11 +127,11 @@ function notificationsSection() {
       ${accounts.map((a) => `<option value="${a.id}" ${s.account === a.id ? 'selected' : ''}>${esc(a.label)}</option>`).join('')}
     </select></label>
     <table class="notify-table${s.enabled ? '' : ' off'}">
-      <thead><tr><th></th><th title="When unticked, this isn't sent while the game is running">Also while<br>playing</th></tr></thead>
+      <thead><tr><th></th><th title="When unticked, this waits until the game closes">Also while<br>playing</th></tr></thead>
       <tbody>${notify.types.map(notificationRow).join('')}</tbody>
     </table>
-    <p class="muted small">Types left unticked under "Also while playing" are skipped while the game is
-      running${notify.playing ? ' (it is running now)' : ''}. Reward goals are set in an event's reward tree on the Calendar.</p>
+    <p class="muted small">Types left unticked under "Also while playing" wait while you play and arrive once the game
+      closes${notify.playing ? ' (it is running now)' : ''}. Reward goals are set in an event's reward tree on the Calendar.</p>
     <div class="notify-quiet">
       <label><input type="checkbox" data-notify-field="quiet.on" ${s.quiet.on ? 'checked' : ''}> Quiet hours</label>
       <input type="time" data-notify-field="quiet.from" value="${esc(s.quiet.from)}"> – <input type="time"

@@ -23,7 +23,7 @@ export function codeTable(t) {
 /** A code can't be made: no leader, or one the table doesn't know (`slug`). */
 export class NoLeader extends Error {
   constructor(slug) {
-    super(slug ? 'This leader can\'t go in a code yet: this PC\'s game data doesn\'t know it.' : 'Choose a leader first.');
+    super(slug ? 'This leader can\'t go in a code yet: it isn\'t in the tracker\'s game data yet.' : 'Pick a leader first.');
     this.slug = slug || null;
   }
 }
@@ -58,7 +58,7 @@ export function decodeArmy(table, code) {
   }
   const leaderField = findField(top, 1);
   const leader = leaderField ? table.toSlug.get(numberOf(leaderField)) : null;
-  if (!leader) throw new Error('This code\'s leader isn\'t known to this PC\'s game data yet.');
+  if (!leader) throw new Error('This code\'s leader isn\'t in the tracker\'s game data yet.');
   const talents = { [leader]: table.toApp(leader, numberOf(findField(top, 2))) };
   let unknown = 0;
   const minis = top.filter((f) => f.fn === 3 && f.wt === 2).map((f) => {

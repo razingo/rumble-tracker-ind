@@ -308,6 +308,7 @@ function Add-Caption($f) {
     $e.Graphics.DrawString($s.FindForm().Text, $titleFont, $titleBrush, $room, $titleFormat)
     $e.Graphics.DrawLine($titlePen, 0, ($s.Height - 1), $s.Width, ($s.Height - 1))
   })
+  $script:captionTips = New-Object System.Windows.Forms.ToolTip
   $button = {
     param($sign, $tip, $over)
     $b = New-Object System.Windows.Forms.Button
@@ -320,6 +321,8 @@ function Add-Caption($f) {
     $b.BackColor = $frameColor
     $b.ForeColor = Get-Hue 'ink'
     $b.AccessibleName = $tip
+    # (what the button does, shown on hover too)
+    $captionTips.SetToolTip($b, $tip)
     $b
   }
   $min = & $button 0xE921 'Minimize' 'chip'
@@ -340,6 +343,10 @@ function Add-Caption($f) {
     $edge = if ($full) { 0 } else { $EDGE }
     if ($s.Padding.Left -ne $edge) { $s.Padding = New-Object System.Windows.Forms.Padding($edge, 0, $edge, $edge) }
     $s.Controls[1].Tag.Text = [string][char]$(if ($full) { 0xE923 } else { 0xE922 })
+    # (maximized, the middle button puts the window back: it says so)
+    $tip = if ($full) { 'Restore down' } else { 'Maximize' }
+    $s.Controls[1].Tag.AccessibleName = $tip
+    $captionTips.SetToolTip($s.Controls[1].Tag, $tip)
   })
 }
 

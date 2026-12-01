@@ -36,6 +36,6 @@ test('a code from newer game data keeps the minis this PC knows, and says how ma
     talents: { lead: 2, a: 0, b: 0 } }, unknown: 2 });
   // a leader this PC doesn't know: the code can't be read
   const { code: led } = encodeArmy(newer, { ...army, leader: 'fresh' }, talentOf({}));
-  assert.throws(() => decodeArmy(table, led), /leader isn't known/);
+  assert.throws(() => decodeArmy(table, led), /leader isn't in the tracker's game data yet/);
   assert.throws(() => decodeArmy(table, 'rumblo:!!!'), /Not a Warcraft Rumble army code/);
 });

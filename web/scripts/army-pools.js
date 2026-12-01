@@ -66,7 +66,7 @@ function poolCard(x, kind) {
   const tip = kind === 'units' && L ? (x.slots.length ? `Matches slot ${x.slots.join(', ')}` : 'No matching slot') : '';
   return `<button class="pool-card${x.used ? ' used' : ''}${x.slots.length ? ' fits' : ''}" draggable="true"
     data-pool-slug="${u.slug}" data-pool-kind="${kind}" style="--rarity-color:${rarityColor(u.rarity)}"
-    title="${esc(m.name)}${tip ? ` · ${tip}` : ''}${x.used ? ' · in this army' : ''}">
+    title="${esc(m.name)} · level ${x.level} · costs ${m.cost} gold${tip ? ` · ${tip}` : ''}${x.used ? ' · in this army' : ''}">
     <img src="/static/${m.art}" alt="" draggable="false">
     <span class="pool-cost">${m.cost}</span>
     <span class="pool-name">${esc(m.name)}</span>

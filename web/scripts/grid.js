@@ -1,5 +1,5 @@
 // G.R.I.D. tab: the current grid, when it refreshes, and which minis are on cooldown. A mini isn't offered again until
-// a number of other minis have been: 12, 16 for leaders, 20 for special leaders. The cooldowns come from the grids the
+// a number of other minis have been (the numbers are store.json's). The cooldowns come from the grids the
 // tracker has seen (grid_history.json).
 import { currencyChip } from './collection.js';
 import { $, imageUrl, getJson, RULES, MINIS, BY_SLUG, state, onTablesReload, ui } from './core.js';
@@ -30,7 +30,7 @@ function gridSlot(s) {
     const x = STORE.xpBoosts[s.xpBoost] || {};
     return `<div class="grid-slot xp"><div class="grid-art xp-art">${x.icon
       ? `<img src="${imageUrl('store', x.icon)}" alt="">` : 'XP'}</div><div
-      class="grid-name">${esc((x.name || 'XP Boost').replace(/!$/, ''))}</div>
+      class="grid-name">${esc((x.name || 'XP boost').replace(/!$/, ''))}</div>
       <div class="grid-price">${x.coins != null ? `${fmt(x.coins)} <span class="gold">●</span>` : ''}</div></div>`;
   }
   const m = BY_SLUG.get(s.slug);
@@ -39,7 +39,7 @@ function gridSlot(s) {
   const rarity = gridRarityOf(STORE.gridRarity[s.rarity]?.name);
   return `<div class="grid-slot${m ? '' : ' unknown'}" style="--rarity-color:${rarityColor(Math.max(0, rarity.index))}">
     <div class="grid-art">${m ? `<img src="/static/${m.art}" alt="">` : '?'}</div>
-    <div class="grid-name"${m ? '' : ' title="Not in the tracker\'s data yet"'}>${esc(m?.name || newMiniName(s.mini || '?'))}</div>
+    <div class="grid-name"${m ? '' : ' title="Not in the tracker\'s game data yet"'}>${esc(m?.name || newMiniName(s.mini || '?'))}</div>
     <div class="grid-meta">${esc(rarity.label)}${own ? ` · <span class="text-good">Level ${totalLevel(own)}</span>` : m
       ? ' · <span class="text-warn">not owned</span>' : ''}</div>
     <div class="grid-price">${price != null ? `${fmt(price)} <span class="gold">●</span>` : ''}</div>
@@ -65,7 +65,8 @@ function gridHeader(shop, currencies) {
 function miniChip(m, slug, { cls = '', title = m?.name || slug, extra = '' } = {}) {
   const art = m ? `<img src="/static/${m.art}" alt="">` : '';
   const owned = ownedUnit(slug, { alwaysOwned: false }) ? '' : ' not-owned';
-  return `<span class="cooldown-chip${cls}${owned}" title="${esc(title)}">${art}<span>${esc(m?.name || slug)}</span>${extra}</span>`;
+  return `<span class="cooldown-chip${cls}${owned}" title="${esc(title)}${owned ? ' · not owned' : ''}">${art}<span>${
+    esc(m?.name || slug)}</span>${extra}</span>`;
 }
 
 function cooldownPanel(cooldowns, history) {
@@ -108,7 +109,7 @@ function historyPanel(history) {
   const list = [...history].reverse().slice(0, 30).map((g) => `<li><span class="muted small">${esc(dateTime(g.seen))}</span>
     <span class="history-items">${g.items.map(historyItem).join('')}</span></li>`).join('');
   return `<section class="panel grid-hist">
-    <h2>Grids seen <span class="muted small">newest first</span></h2>
+    <h2>Grids seen <span class="muted small">newest first, the last 30</span></h2>
     ${history.length ? `<ol>${list}</ol>` : '<p class="muted">The tracker logs each new grid it sees.</p>'}
   </section>`;
 }

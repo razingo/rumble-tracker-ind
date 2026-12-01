@@ -7,7 +7,8 @@ import { fmt } from './format.js';
  * Change `e` (server/game/model.mjs, diffSnapshots) in words. `who` is the unit's name (null when the account no
  * longer has it), `rarityName(n)` names a rarity.
  */
-export function changeText(e, { who, rarityName }) {
+export function changeText(e, { who: unit, rarityName }) {
+  const who = unit || 'A mini'; // (one the account no longer has)
   switch (e.type) {
     case 'unit_new': return `${who} joined your collection`;
     case 'unit_xp': return `${who} +${fmt(e.gained)} XP${e.to.level !== e.from.level ? ` → XP level ${e.to.level}` : ''}`;

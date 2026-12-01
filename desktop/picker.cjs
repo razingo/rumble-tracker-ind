@@ -38,7 +38,7 @@ const WORDS = {
   openFirst: 'Open the folder the new one goes into first.',
   noName: 'Give the new folder a name.',
   longName: 'A folder\'s name can have {max} characters at most.',
-  badName: 'A folder\'s name can\'t have \\ / : * ? " < > | in it, or end with a dot.',
+  badName: 'A folder\'s name can\'t have \\ / : * ? " < > | in it, or end with a dot or a space.',
   exists: 'There is a {name} in that folder already.',
   cantMake: 'The folder could not be made there ({why}).',
 };

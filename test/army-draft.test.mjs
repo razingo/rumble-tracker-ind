@@ -194,7 +194,7 @@ test('a move on the board: what it does, and when it is refused, the same for a 
   // dropped on a slot: it goes there, and one already on the board changes places
   assert.deepEqual(boardAfter(led, { place: 'x', slot: 1 }).minis, ['x', null, 'c', null, null, null]);
   assert.deepEqual(boardAfter(led, { place: 'c', slot: 1 }).minis, ['c', null, 'a', null, null, null]);
-  assert.equal(moveRefused(led, { place: 'x', slot: 0 }), 'Not a slot for a mini.');
+  assert.equal(moveRefused(led, { place: 'x', slot: 0 }), 'That slot can\'t take a mini.');
   // a full board takes no more from the pool
   const full = { leader: 'tirion', minis: ['a', 'b', 'c', 'd', 'e', 'f'] };
   assert.equal(moveRefused(full, { fromPool: 'x', fits: [1], wild: [] }), ARMY_FULL);

@@ -38,7 +38,7 @@ const modifierIcon = (m) => (m.icon ? `<img src="${imageUrl('pvp', m.icon)}" alt
 /** A reward, named and counted as on every tab (lib/reward-text.js). */
 function pvpReward(r) {
   const icon = r.icon ? `<img src="${imageUrl('rewards', r.icon)}" alt="">` : '';
-  const options = r.options ? ` <small class="muted">(pick from ${r.options})</small>` : '';
+  const options = r.options ? ` <small class="muted">(Pick 1 of ${r.options})</small>` : '';
   return `<span class="pvp-reward">${icon}<span>${esc(rewardLine(r))}${options}</span></span>`;
 }
 
@@ -93,7 +93,7 @@ function rankCard({ mine, stale, mySeason }) {
   const rank = pvpRankOf(mine.honor), next = pvpNextRank(rank);
   const pct = next ? Math.min(100, Math.max(0, ((mine.honor - rank.from) / (next.from - rank.from)) * 100)) : 100;
   const progress = next
-    ? `<div class="bar" title="${fmt(mine.honor - rank.from)} of ${fmt(next.from - rank.from)}"><span
+    ? `<div class="bar" title="${fmt(mine.honor - rank.from)} of ${fmt(next.from - rank.from)} honor to ${esc(next.name)}"><span
       style="width:${pct.toFixed(1)}%"></span></div>
       <div class="small">${fmt(next.from - mine.honor)} to ${esc(next.name)}</div>`
     : '<div class="small">Top rank</div>';
@@ -121,9 +121,9 @@ function recordCard({ log, label }) {
   const rate = season.wins + season.losses ? ` <small class="muted">${percent(season.wins, season.losses)}</small>` : '';
   const inARow = run ? ` · ${run.kind === 'win' ? plural(run.n, 'win') : plural(run.n, 'loss', 'losses')} in a row` : '';
   return `<div class="pvp-card">
-    <div class="card-label">Wins / losses${label ? ` · ${esc(label)}` : ''}${estimated}</div>
-    <div class="pvp-big"><span class="pvp-win">${fmt(season.wins)}</span> – <span class="pvp-loss">${fmt(season.losses)}</span>${rate}</div>
-    <div class="small">Today ${fmt(today.wins)} – ${fmt(today.losses)}${inARow}</div>
+    <div class="card-label">Wins and losses${label ? ` · ${esc(label)}` : ''}${estimated}</div>
+    <div class="pvp-big"><span class="pvp-win">${fmt(season.wins)}</span>–<span class="pvp-loss">${fmt(season.losses)}</span>${rate}</div>
+    <div class="small">Today ${fmt(today.wins)}–${fmt(today.losses)}${inARow}</div>
     <div class="small">Counted from the honor and Victory Point changes the tracker sees, so matches from before it first saw
       this account are not included.${season.honorOnly ? ' Victory Points stopped moving, so some results come '
         + 'from honor alone and losses at a rank floor may be missing.' : ''}</div>
@@ -193,7 +193,7 @@ function matchTable(log) {
     const note = e.manual
       ? ` <span class="muted small">(set by you)</span> <button class="chip" data-pvp-result=""
         data-entry="${esc(e.id)}" title="Mark as unexplained again">Undo</button>`
-      : e.estimated ? ' <span class="muted small" title="More than one combination fits this change">(est.)</span>' : '';
+      : e.estimated ? ' <span class="muted small" title="More than one combination fits this change">(estimated)</span>' : '';
     return `<td class="${cls}">${esc(pvpResult(e))}${note}</td>`;
   };
   const signed = (n) => `${n > 0 ? '+' : ''}${fmt(n)}`;

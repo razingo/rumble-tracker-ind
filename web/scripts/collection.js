@@ -56,11 +56,11 @@ export function renderSummary() {
   const coresText = outlook.filter((r) => r.key !== 'arcEnergy' && r.left > 0)
     .map((r) => `${fmt(r.left)} ${coreName(r.key).replace(/ Upgrade Core$/, '')}`).join(', ') || 'none';
   $('#summary').innerHTML = [
-    ['Minis owned', `${units.length} / ${MINIS.length}`, `${identified} identified`],
+    ['Minis owned', `${units.length} / ${MINIS.length}`, `${identified} named`],
     ['Upgrades ready now', ready, `enough stars, ${currencyName('arcEnergy')} and cores`],
     ['Open talent slots', openSlots, 'buy in the G.R.I.D.'],
-    ['Talents to tick', picksMissing, 'minis with unrecorded talents'],
-    [`${currencyName('arcEnergy')} to all legendary`, fmt(arcLeft), `after what you have · upgrade cores: ${coresText}`],
+    ['Talents to check', picksMissing, 'minis whose ticked talents don\'t match the game'],
+    [`${currencyName('arcEnergy')} to all Legendary`, fmt(arcLeft), `after what you have · upgrade cores: ${coresText}`],
     ...(() => {
       const a = diamondSlots(units);
       if (!a.leaders) return [];
@@ -97,7 +97,7 @@ function miniOptions() {
   const taken = new Set(state.units.map((u) => u.slug).filter(Boolean));
   const groups = { Unit: [], Leader: [], Spell: [] };
   for (const m of MINIS) if (!taken.has(m.slug)) groups[m.category].push(m);
-  return '<option value="">Choose a mini…</option>' + Object.entries(groups)
+  return '<option value="">Pick a mini…</option>' + Object.entries(groups)
     .map(([g, list]) => `<optgroup label="${g}s">${list.map((m) =>
       `<option value="${m.slug}">${esc(m.name)}</option>`).join('')}</optgroup>`)
     .join('');
@@ -110,7 +110,7 @@ export function renderNeeds() {
   for (const u of unknownUnits.slice(0, 12)) {
     const ev = lastEventFor(u.id);
     rows.push(`<div class="row">
-      <div class="what"><b>${esc(unitName(u))}</b> <span class="muted small">not in the tracker's data yet</span><br>
+      <div class="what"><b>${esc(unitName(u))}</b> <span class="muted small">isn&#39;t in the tracker&#39;s game data yet</span><br>
         <span class="small">${rarityName(u.rarity)} · level ${totalLevel(u)} · XP level
           ${u.xpLevel}${u.xpLevel < RULES.maxXpLevel ? ` (${fmt(u.xp)} / ${fmt(u.xpNeeded)})` : ' (max)'} · ${u.stars}
           stars${ev ? ` · last change: ${esc(eventText(ev))} ${ago(ev.t)}` : ''}</span></div>
@@ -164,7 +164,7 @@ export function renderPlanner() {
     const costs = [`${fmt(up.arcEnergy)} ${currencyName('arcEnergy')}`,
       up.core ? `1 ${coreName(up.core)}` : null].filter(Boolean).join(' + ');
     const status = up.ready
-      ? '<span class="flag good">Ready - upgrade now</span>'
+      ? '<span class="flag good">Ready to upgrade</span>'
       : togo === 0
         ? `<span class="flag warn">Stars done · need ${[!up.arcOk ? currencyName('arcEnergy') : '',
           !up.coreOk ? coreName(up.core) : ''].filter(Boolean).join(' + ')}</span>`
@@ -250,7 +250,7 @@ export function renderFilters() {
   const traitCount = (name) => count('traits', (m) => !!m && m.traits.some((t) => t.name === name));
   const picker = traitPicker({
     scope: 'collection', traits, filter: f, open: view.traitPickerOpen, query: view.traitSearch, count: traitCount,
-    label: f.traits.length ? `${f.traits.length} selected` : 'Choose traits',
+    label: f.traits.length ? `${f.traits.length} selected` : 'Pick traits',
   });
 
   const filters = $('#filters');
@@ -284,11 +284,15 @@ function cardForUnit(u) {
   const up = nextUpgrade(u);
   const slots = talentSlots(u);
   const flags = [];
-  if (up?.ready) flags.push('<span class="flag good upgrade" title="Upgrade ready">UPG</span>');
-  if (u.talents < slots) flags.push('<span class="flag good">Talent slot open</span>');
-  if (unitTalents(u).toTick) flags.push('<span class="flag warn">Tick talents</span>');
+  if (up?.ready) flags.push('<span class="flag good upgrade" title="Ready to upgrade">UPG</span>');
+  if (u.talents < slots) {
+    flags.push('<span class="flag good" title="A talent slot is free: buy a talent in the G.R.I.D.">Talent slot open</span>');
+  }
+  if (unitTalents(u).toTick) {
+    flags.push('<span class="flag warn" title="The ticked talents don\'t match the game\'s count">Check talents</span>');
+  }
   if (isLeader(u) && armyOf(u).some((s) => s.type === 'Wildcard')) flags.push(`<span
-    class="flag wild">${iconImage(TAG_ICONS.Wildcard, 'Wildcard')}Wildcard</span>`);
+    class="flag wild" title="This leader's army has a Wildcard slot">${iconImage(TAG_ICONS.Wildcard, 'Wildcard')}Wildcard</span>`);
   if (hasBoost(u)) flags.push('<span class="flag boost" title="Its army has a Boost slot, so that mini plays at XP '
     + `level ${RULES.maxXpLevel}"><svg class="boost-bolt" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 0 2 9h5l-1.5 7L14 `
     + '6.5H8.8z"/></svg>Boost</span>');

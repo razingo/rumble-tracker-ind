@@ -231,9 +231,9 @@ test('an army code reads back as the army it was made from', async () => {
       talents: { lead: 1, a: 0, b: 0 } }, note: '' });
     // a mini this PC's game data doesn't know yet is named as left out
     assert.match((await encodeArmyCode({ ...army, minis: ['a', 'new-mini', null, null, null, null] })).note,
-      /^Left out new-mini: this PC's game data doesn't know it yet.$/);
+      /^Left out new-mini: it isn't in the tracker's game data yet.$/);
     await assert.rejects(encodeArmyCode({ ...army, leader: 'new-leader' }), /new-leader can't go in a code yet/);
-    await assert.rejects(encodeArmyCode({ ...army, leader: null }), /Choose a leader first/);
+    await assert.rejects(encodeArmyCode({ ...army, leader: null }), /Pick a leader first/);
     await assert.rejects(decodeArmyCode('rumblo:!!!'), /Not a Warcraft Rumble army code/);
   } finally {
     globalThis.fetch = realFetch;
