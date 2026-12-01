@@ -8,7 +8,7 @@ import { closestToLevel, closestToRarity } from './lib/planning.js';
 import { redraw } from './redraw.js';
 import { traitPicker, bindTraitPicker } from './trait-picker.js';
 import { rarityName, rarityColor, miniOf, unitName, balance, currencyName, coreName, nextUpgrade, unitTalents,
-  talentSlots, isLeader, armyOf, hasBoost, totalLevel, armyTotals, remainingToLegendary, familiesOf } from './units.js';
+  talentSlots, isLeader, armyOf, hasBoost, totalLevel, armyTotals, legendaryOutlook, familiesOf } from './units.js';
 
 // The earlier tracker, whose data this one uses, saved these without the tab's name.
 for (const key of ['filters', 'show', 'sort', 'planExpanded']) {
@@ -49,19 +49,17 @@ export function renderSummary() {
   const openSlots = units.reduce((n, u) => n + Math.max(0, talentSlots(u) - u.talents), 0);
   // (too few ticked, or too many: lib/game-rules.js, as the card and the side panel say)
   const picksMissing = units.filter((u) => unitTalents(u).toTick).length;
-  const toLeg = { arcEnergy: 0, cores: {} };
-  for (const u of units) {
-    const r = remainingToLegendary(u);
-    toLeg.arcEnergy += r.arcEnergy;
-    for (const [k, v] of Object.entries(r.cores)) toLeg.cores[k] = (toLeg.cores[k] || 0) + v;
-  }
-  const coresText = Object.entries(toLeg.cores).map(([k, v]) => `${v} ${coreName(k).replace(/ Upgrade Core$/, '')}`).join(', ') || 'none';
+  // what legendary still needs, less what the account has: as Progress says it (units.js)
+  const outlook = legendaryOutlook().filter((r) => r.key !== 'stars');
+  const arcLeft = outlook.find((r) => r.key === 'arcEnergy')?.left || 0;
+  const coresText = outlook.filter((r) => r.key !== 'arcEnergy' && r.left > 0)
+    .map((r) => `${fmt(r.left)} ${coreName(r.key).replace(/ Upgrade Core$/, '')}`).join(', ') || 'none';
   $('#summary').innerHTML = [
     ['Minis owned', `${units.length} / ${MINIS.length}`, `${identified} identified`],
     ['Upgrades ready now', ready, `enough stars, ${currencyName('arcEnergy')} and cores`],
     ['Open talent slots', openSlots, 'buy in the G.R.I.D.'],
     ['Talents to tick', picksMissing, 'minis with unrecorded talents'],
-    [`${currencyName('arcEnergy')} to all legendary`, fmt(toLeg.arcEnergy), `upgrade cores: ${coresText}`],
+    [`${currencyName('arcEnergy')} to all legendary`, fmt(arcLeft), `after what you have · upgrade cores: ${coresText}`],
     ...(() => {
       const a = armyTotals(units);
       if (!a.leaders) return [];

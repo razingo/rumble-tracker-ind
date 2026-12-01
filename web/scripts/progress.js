@@ -5,8 +5,8 @@ import { $, RULES, state } from './core.js';
 import { DAY } from './lib/constants.js';
 import { esc, fmt, dateTime, dayWithYear } from './lib/format.js';
 import { progressPoints as pointsOf, enoughHistory, lifetimeOf as lifetimeAt, rateOf as rateOver, dailyDeltas as deltasOf,
-  legendaryProjection as projectionOf, slowestRow } from './lib/planning.js';
-import { balance, currencyName, remainingToLegendary } from './units.js';
+  slowestRow } from './lib/planning.js';
+import { currencyName, legendaryOutlook } from './units.js';
 
 // The history's points, the rates and the days' changes are worked out in lib/planning.js, from the state's history.
 const progressPoints = () => pointsOf(state?.progress);
@@ -51,11 +51,11 @@ function lineChart(data, color, unit) {
 
 /** When every owned mini could be legendary (lib/planning.js), each row with the name of what it counts. */
 function legendaryProjection() {
-  return projectionOf({ units: state.units, progress: state.progress, currencyIds: RULES.currencyIds,
-    remaining: remainingToLegendary, balance })
+  return legendaryOutlook()
     .map((r) => ({ ...r, label: r.key === 'stars' ? 'Stars' : currencyName(r.key) }));
 }
-const whenText = (days) => (days === 0 ? 'done' : !isFinite(days) ? 'no income yet' : days > 3650 ? '10+ years'
+const whenText = (days) => (days === 0 ? 'done' : days == null ? 'not known yet' : !isFinite(days) ? 'no income yet'
+  : days > 3650 ? '10+ years'
   : dayWithYear(Date.now() + days * DAY));
 
 export function renderProgress() {
@@ -91,7 +91,7 @@ export function renderProgress() {
     </div>
     <section class="panel">
       <h2>All minis legendary</h2>
-      ${slowest ? `<p class="progress-hero">${!enough ? '<b>Not enough history yet</b> for a date'
+      ${slowest ? `<p class="progress-hero">${!enough || slowest.days == null ? '<b>Not enough history yet</b> for a date'
         : isFinite(slowest.days) ? `About <b>${esc(whenText(slowest.days))}</b> at the current pace`
           : `<b>No date yet.</b> No ${esc(slowest.label)} was earned in the last 7 days.`}
         <span class="muted small">· slowest: ${esc(slowest.label)}</span></p>` : '<p class="progress-hero"><b>Done.</b> '
