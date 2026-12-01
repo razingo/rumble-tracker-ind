@@ -5,7 +5,7 @@ import { $, store, imageUrl, getJson, state, onTablesReload, ui } from './core.j
 import { save } from './data.js';
 import { alertDialog } from './dialogs.js';
 import { esc, fmt, plural, when, dayOnly, span, ago } from './lib/format.js';
-import { seasonAt, rankOf, nextRank, setAt, record, streak, matchesWithMods, modifierStats, withModifiers,
+import { seasonAt, rankOf, nextRank, setAt, record, streak, matchesWithMods, modifierStats, withModifiers, vpValues,
   winRateSeries, standing, roadProgress, endRewards } from './lib/pvp-season.js';
 import { redraw, refocus } from './redraw.js';
 
@@ -254,12 +254,12 @@ function endRewardsPanel({ season, mine, stale }) {
 
 function roadPanel({ season, mine, stale }) {
   if (!season) return '';
-  const vp = PVP.victoryPoints;
+  const vp = PVP.victoryPoints && vpValues(PVP.victoryPoints); // (as the server counts them: lib/pvp-season.js)
   const steps = season.victoryRoad.map((m) => `<div class="pvp-step${mine && !stale && mine.vp >= m.vp
     ? ' got' : ''}"><span class="pvp-step-vp">${fmt(m.vp)}</span>${pvpReward(m.reward)}</div>`);
   return `<section class="panel">
     <div class="section-head"><h2>Victory Road</h2><span class="muted small">${esc(season.name)}.${vp ? ` Every finished match
-      adds Victory Points: ${fmt(Math.round(vp.base * vp.loss))} for a loss, ${fmt(Math.round(vp.base * vp.win))} for a win, more on a
+      adds Victory Points: ${fmt(vp.loss)} for a loss, ${fmt(vp.wins[0])} for a win, more on a
       win streak.` : ''}</span></div>
     <div class="pvp-road">${steps.join('')}</div>
   </section>`;

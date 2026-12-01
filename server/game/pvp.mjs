@@ -4,6 +4,7 @@
 // tells how many wins and losses happened since the previous read, and honor breaks ties, as two losses can equal
 // one win in VP.
 import { parseMessage, fieldsOf, findField, numberOf, readId } from '../../web/scripts/lib/protobuf.js';
+import { vpValues } from '../../web/scripts/lib/pvp-season.js';
 
 /** { season: save id, honor, honor2, vp } from PvpPlayerRankState, or null. honor2 is a second honor value
  *  (equal to honor so far; maybe the season's best). */
@@ -22,14 +23,8 @@ export function parsePvp(buf) {
   };
 }
 
-/** VP for a loss and for wins (one value per win-streak band), from pvp.json victoryPoints. */
-export function vpValues(rules) {
-  const base = rules?.base ?? 80;
-  const loss = Math.round(base * (rules?.loss ?? 1));
-  const wins = [...new Set((rules?.streak?.length ? rules.streak
-    : [{ x: 1 }]).map((b) => Math.round(base * (rules?.win ?? 2) * (b.x ?? 1))))];
-  return { loss, wins };
-}
+// VP for a loss and for wins: the page's PvP tab says them too
+export { vpValues };
 
 /**
  * The matches between two readings of the same season: { wins, losses, estimated, honorOnly }, or null when nothing
