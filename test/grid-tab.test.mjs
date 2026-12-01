@@ -21,3 +21,12 @@ test('Grids seen: a known mini, a new one as "?" with its name, and an XP boost'
   assert.deepEqual(shown.map((x) => [x.className, x.textContent]), [['', ''], ['history-new', '?'], ['history-xp', 'XP']]);
   assert.match(shown[1].title, /^New mini 01234567 isn't in the tracker's game data yet$/);
 });
+
+test('a new mini on the board is not taken for another new mini the account owns', async () => {
+  ui.tab = 'grid';
+  setState({ units: [{ id: 'owned-new', slug: null, level: 9, rarity: 1, stars: 0, xpLevel: 1, talents: 0 }], currencies: [],
+    shop: { grid: { refresh: null, rows: [[{ mini: 'ffffeeee00001111', slug: null, rarity: 0 }]] } }, gridHistory: [] });
+  await renderGridTab();
+  const meta = window.document.querySelector('.grid-slot .grid-meta').textContent;
+  assert.doesNotMatch(meta, /Level/, 'no level: it isn\'t owned');
+});
