@@ -55,7 +55,7 @@ function gridHeader(shop, currencies) {
   return `<section class="panel grid-head">
     <h2>G.R.I.D.</h2>
     <span class="grid-timer">${timer}</span>
-    <span class="muted small">${refresh ? esc(weekdayTime(refresh)) : ''} · every
+    <span class="muted small">${refresh ? `${esc(weekdayTime(refresh))} · ` : ''}every
       ${plural(Math.round((STORE.rules?.refreshSeconds || DAY / SECOND) * SECOND / HOUR), 'hour')}</span>
     ${currencies.length ? `<div class="currencies grid-currencies">${currencies.map(currencyChip).join('')}</div>` : ''}
   </section>`;

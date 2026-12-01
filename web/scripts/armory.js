@@ -79,13 +79,14 @@ export function renderArmory() {
         <input id="armorySearch" type="search" placeholder="Search names, descriptions, tags, minis…" value="${esc(view.q)}">
         <span class="armory-files">
           ${all.length ? `<a class="chip" href="/api/armory?account=${encodeURIComponent(state.account || '')}" download
-            title="Saves every army here, with its name, description and tags, to one file">Export armory</a>` : ''}
-          <button class="chip" data-armory-import title="Adds the armies from an exported Armory file">Import armory…</button>
+            title="Save every army here, with its name, description and tags, to one file">Export armory</a>` : ''}
+          <button class="chip" data-armory-import title="Add the armies from an exported Armory file">Import armory…</button>
           <input type="file" id="armoryFile" accept="application/json,.json" hidden>
         </span>
         ${tags.length ? `<div class="chips armory-tag-filters">${tags.map((t) => `<button class="chip small-chip"
           aria-pressed="${view.tags.some((x) => x.toLowerCase() === t.tag.toLowerCase())}"
-          data-armory-tag-filter="${esc(t.tag)}">${esc(t.tag)}<small>${t.count}</small></button>`).join('')}</div>` : ''}
+          data-armory-tag-filter="${esc(t.tag)}" title="Show only the armies with this tag">${esc(t.tag)}<small>${
+            t.count}</small></button>`).join('')}</div>` : ''}
       </div>
       <datalist id="armoryTagList">${tags.map((t) => `<option value="${esc(t.tag)}">`).join('')}</datalist>
       ${all.length === 0
@@ -124,7 +125,7 @@ function searchInput(e) {
   renderArmory();
 }
 
-const NOT_ARMORY = 'This file is not an Armory exported from the tracker.';
+const NOT_ARMORY = 'This file is not an Armory exported from the tracker. Pick a file saved with Export armory.';
 
 /** What an import added, skipped and left out. */
 function importSummary({ added, duplicates, full, leftOut }) {

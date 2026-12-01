@@ -55,7 +55,7 @@ still missing.
 Further down, filter the grid of minis by type (units, leaders, spells, and *New minis* while you have one that isn't
 in the tracker's game data yet), faction and traits, and use *Show* (owned, or
 owned + not owned) and *Sort*. *Neutral* holds the minis of no faction, and those of a faction the tracker doesn't
-know yet. Click a mini for its details: level, XP, stars and rarity, the next upgrade and its cost, traits and
+know yet. With *Owned + not owned*, the minis you don't own are greyed out after yours. Click a mini for its details: level, XP, stars and rarity, the next upgrade and its cost, traits and
 talents, and its stats, which the slider shows at any level.
 
 A leader's details also hold its **Army slots**: the leader's own slot on top, then the top and bottom rows. Copy each
@@ -143,10 +143,11 @@ offers from your save, with prices and when they reset.
 
 Further down:
 
-1. **Coming up**, the next events.
-2. A **timeline** of 35 days with today in the middle. Drag the slider above it to look up to 4 months back or ahead;
+1. **Dungeons, raids & sieges**: this week's dungeon faction, dungeon, and raid or siege, and the next ones.
+2. **Coming up**, the next events.
+3. A **timeline** of 35 days with today in the middle. Drag the slider above it to look up to 4 months back or ahead;
    *Today* brings it back.
-3. **Dungeons, raids & sieges** and **How events repeat**.
+4. **How events repeat**.
 
 ## PvP
 
@@ -222,7 +223,7 @@ folder button beside each of the two folders opens it in Explorer.
 
 **Uninstall the tracker…**, at the bottom, removes the tracker from this PC: it stops, then deletes
 `RumbleTracker.exe`, its data and backups, the game data it read, the Start menu shortcut and Start with Windows.
-It asks first: **Uninstall, keep a backup** saves your names, armies, goals, history and settings to a file where you
+It asks first: **Uninstall, keep a backup** saves your names, talents, army slots, armies, goals, history and settings to a file where you
 choose (*Backup → Import backup* in a new tracker brings them back), and **Uninstall everything** keeps nothing.
 
 ### Notifications

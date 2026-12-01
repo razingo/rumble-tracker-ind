@@ -96,7 +96,7 @@ function rankCard({ mine, stale, mySeason }) {
   const progress = next
     ? `<div class="bar" title="${fmt(mine.honor - rank.from)} of ${fmt(next.from - rank.from)} honor to ${esc(next.name)}"><span
       style="width:${pct.toFixed(1)}%"></span></div>
-      <div class="small">${fmt(next.from - mine.honor)} to ${esc(next.name)}</div>`
+      <div class="small">${fmt(next.from - mine.honor)} honor to ${esc(next.name)}</div>`
     : '<div class="small">Top rank</div>';
   return `<div class="pvp-card pvp-rank">
     <div class="pvp-frame">${rank.frame ? `<img src="${pvpFrame(rank)}" alt="">` : ''}<b>${fmt(mine.honor)}</b></div>

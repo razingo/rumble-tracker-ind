@@ -89,8 +89,8 @@ function lastEventFor(id) {
 }
 
 /** The select and Save button that say which mini an unknown one is (also in its side panel). */
-export const unitNameForm = (u) => `<select data-unit-name="${u.id}">${miniOptions()}</select>
-  <button class="button" data-unit-save="${u.id}">Save</button>`;
+export const unitNameForm = (u) => `<select data-unit-name="${u.id}" aria-label="Which mini this is">${miniOptions()}</select>
+  <button class="button" data-unit-save="${u.id}" title="Save which mini this is">Save</button>`;
 
 /** Draws `root` anew with `draw`, and puts back what was chosen in each of its unitNameForm lists, not saved yet. */
 export function keepUnitChoices(root, draw) {
@@ -133,7 +133,9 @@ export function renderNeeds() {
   const needs = $('#needs');
   needs.hidden = rows.length === 0;
   redraw(needs, () => keepUnitChoices(needs, () => {
-    needs.innerHTML = rows.length ? `<h2>Needs your input (${unknownUnits.length})</h2>${rows.join('')}` : '';
+    needs.innerHTML = rows.length ? `<h2>Needs your input (${unknownUnits.length})</h2><p class="muted small">These get
+      their names by themselves once the tracker reads the new game data. Until then, you can pick which mini each one
+      is.</p>${rows.join('')}` : '';
   }));
 }
 
@@ -212,7 +214,7 @@ export function allTraits() {
 
 /** The factions the Collection is filtered by: the chosen ones that have a filter button. */
 const shownFamilies = () => shownChoices(view.filters.families, FAMILIES);
-/** The types that have a button: "Not in game data yet" only while the account has such a mini. */
+/** The types that have a button: "New minis" only while the account has such a mini. */
 const offeredTypes = () => TYPES.map(([k]) => k).filter((k) => k !== 'unknown' || state.units.some((u) => !u.slug));
 /** The types the Collection is filtered by: the chosen ones that have a button (one that went filters nothing). */
 const shownTypes = () => shownChoices(view.filters.types, offeredTypes());

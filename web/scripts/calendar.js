@@ -289,8 +289,8 @@ function renderRewardTree(ev) {
       <button class="chip" data-calendar-tree="">Close</button></div>
     ${goalLine(ev)}
     ${treeTotals(ev, rewards)}
-    <p class="muted small">Collectable means every challenge, random dailies and weeklies at their usual
-      count${ev.family === 'darkmoon' ? ', plus tickets from guild mates' : ''}.
+    <p class="muted small">Collectable counts every challenge, with daily and weekly ones at their usual
+      number${ev.family === 'darkmoon' ? ', plus tickets from guild mates' : ''}.
       ${look.bonus ? `Coins include your +${look.bonus}% Booster bonus.` : 'Coins are shown without the Booster (+50%).'}
       Click a reward to see the cheapest path to it. Ctrl+click adds more rewards.</p>
     ${renderChallenges(ev)}

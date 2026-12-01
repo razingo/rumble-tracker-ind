@@ -23,7 +23,7 @@ export function traitPicker({ scope, traits, filter, open, query = '', count, la
         <span class="segmented"><button class="chip small-chip" aria-pressed="${!any}" data-trait-mode="all"
           title="Minis with every selected trait">Match all</button><button class="chip small-chip"
           aria-pressed="${any}" data-trait-mode="any" title="Minis with any selected trait">Match any</button></span>
-        ${filter.traits.length ? '<button class="chip small-chip" data-trait-clear>Clear</button>' : ''}
+        ${filter.traits.length ? '<button class="chip small-chip" data-trait-clear title="Untick every trait">Clear</button>' : ''}
       </div>
       <input class="trait-search" type="search" placeholder="Search traits…" value="${esc(query)}">
       <div class="trait-list">${chosen.map(option).join('')}${chosen.length && rest.length

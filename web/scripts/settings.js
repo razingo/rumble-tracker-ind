@@ -163,9 +163,9 @@ function uninstallSection() {
 }
 
 const UNINSTALL_MESSAGE = 'This removes RumbleTracker.exe and everything the tracker keeps on this PC: your names, '
-  + 'armies, goals, history and settings, the automatic backups, the game data, the Start menu shortcut and Start '
-  + 'with Windows. It can\'t be undone.\n\nIf you might come back, keep a backup: your names, armies, goals, history '
-  + 'and settings are saved to a file you pick, and Backup → Import backup in a new tracker brings them back.';
+  + 'talents, army slots, armies, goals, history and settings, the automatic backups, the game data, the Start menu shortcut and Start '
+  + 'with Windows. It can\'t be undone.\n\nIf you might come back, keep a backup: your names, talents, army slots, armies, '
+  + 'goals, history and settings are saved to a file you pick, and Backup → Import backup in a new tracker brings them back.';
 
 /**
  * Saves the backup (what Backup → Export backup gives) to a file the user picks. Returns whether it was saved; when
