@@ -205,7 +205,7 @@ function goalLine(ev) {
 function goalButton(ev, plan) {
   const goal = state?.plans?.[ev.id];
   if (goalFor(goal, plan)) { // (the rewards picked now: reward-goal.js; the goal line above has Remove)
-    return `<span class="chip small-chip goal-set"
+    return `<span class="chip small-chip"
       title="You'll get a notification when you have ${fmt(goal.cost)} tickets">🔔 Goal set</span>`;
   }
   const label = plan.targets.length === 1 ? plan.targets[0].label : `${plan.targets.length} rewards`;

@@ -31,6 +31,13 @@ const doc = window.document;
 const click = (el) => el.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
 const sums = () => [...doc.querySelectorAll('.pvp-stat-sum')].map((s) => s.textContent.replace(/\s+/g, ' ').trim());
 
+test('this season\'s matches are listed, with their record', async () => {
+  await renderPvp();
+  const rows = [...doc.querySelectorAll('.pvp-matches tbody tr')].filter((r) => !r.matches('[data-pvp-past]'));
+  assert.equal(rows.length, 2);
+  assert.match(sums()[0], /All matches: 2–0/);
+});
+
 test('a modifier picked in an open past season filters that season only, and is not kept for next time', async () => {
   await renderPvp();
   click(await until(() => doc.querySelector('tr[data-pvp-past="s1"]')));

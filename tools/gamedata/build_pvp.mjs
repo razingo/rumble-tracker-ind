@@ -9,7 +9,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bundleFiles, saveIdOf } from './unityfs.mjs';
 import { dataObjects, englishStrings, CURRENCY_NAMES } from './game_objects.mjs';
-import { STAR_POINT_TOME, isStarPointTome, rewardName, rewardKind } from './transforms.mjs';
+import { STAR_POINT_TOME, isStarPointTome, rewardName, rewardKind, oneLine } from './transforms.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.RUMBLE_GAMEDATA || join(HERE, '..', '..', 'gamedata'); // the game data being built
@@ -42,7 +42,7 @@ load((b) => extra.has(b));
 
 // English strings: tables say which container holds each locale
 const str = englishStrings(objs);
-const clean = (s) => s?.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim() || null;
+const clean = oneLine;
 const spriteOf = (ref) => (ref ? String(ref).split(',')[1] || null : null);
 const pretty = (n) => String(n || '').replace(/^(PVP_Ranked_|PVP_|PvpModifier_|PvpMap_)/, '').replace(/_Reward$/,
   '').replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').trim();
