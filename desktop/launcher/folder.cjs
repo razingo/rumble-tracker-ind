@@ -385,7 +385,7 @@ function cantWrite(home) {
     fs.rmSync(probe);
   } catch (e) {
     dropEmpty(made); // the folders made for the try do not stay
-    return `The tracker can't write to that folder (${e.code || e.message}).`;
+    return 'The tracker can\'t write to that folder. Pick one in your Documents, or on another drive.';
   }
   return null;
 }

@@ -107,7 +107,7 @@ test('an account file that holds something else is moved aside, and one account 
   ctx.user.progress = null; // (what stops the first account's update)
   const failing = createScanner(ctx, { readPrefs: async () => ({ [ACC]: save({ xp: 5 })[ACC], [OTHER]: both[OTHER] }) });
   for (let i = 0; i < FAILS_BEFORE_ERROR; i++) await failing.scan(); // (does not throw)
-  assert.match(ctx.scan.lastError, /Could not update/);
+  assert.match(ctx.scan.lastError, /Couldn't update/);
 });
 
 test('a history file that can\'t be written does not stop the scan, and is written by a later one', async (t) => {
@@ -117,7 +117,7 @@ test('a history file that can\'t be written does not stop the scan, and is writt
   const real = ctx.user.save, saved = [];
   ctx.user.save = async () => { throw new Error('ENOSPC: no space left'); };
   for (let i = 0; i < FAILS_BEFORE_ERROR; i++) await scan(); // (does not throw: the tracker starts with a full disk)
-  assert.match(ctx.scan.lastError, /Could not save the history: ENOSPC/);
+  assert.match(ctx.scan.lastError, /Couldn't save the history. If it keeps happening/);
   assert.equal(ctx.errorLog.list().at(-1).source, 'saving the history');
   // nothing changes in the save any more: what was not written is all the same
   ctx.user.save = async (key) => { saved.push(key); return real(key); };
@@ -212,7 +212,7 @@ test('a shop or PvP part that can\'t be read changes nothing, and is reported on
   assert.equal(ctx.scan.lastError, null, 'once may be the game saving just then');
   assert.equal(JSON.stringify(ctx.accounts.get(ACC).activeEvents ?? null), before, 'nothing of a part that failed is taken');
   for (let i = 1; i < FAILS_BEFORE_ERROR; i++) await scan();
-  assert.match(ctx.scan.lastError, /Could not read (the shop|PvP) of /);
+  assert.match(ctx.scan.lastError, /Couldn't read (the shop|PvP) of /);
   assert.deepEqual(ctx.errorLog.list().map((e) => e.source).sort(), ['reading PvP', 'reading the shop']);
   // read again: the problem is gone
   next = save();

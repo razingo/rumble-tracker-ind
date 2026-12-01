@@ -57,14 +57,14 @@ owned + not owned) and *Sort*. *Neutral* holds the minis of no faction, and thos
 know yet. Click a mini for its details: level, XP, stars and rarity, the next upgrade and its cost, traits and
 talents, and its stats, which the slider shows at any level.
 
-A leader's details also hold its **Army slots**. Copy each slot's type and tier (Bronze to Diamond) and the Boost from
-the game's Army screen: the Army tab plays minis at the levels these give, and the Valor count above comes from them.
+A leader's details also hold its **Army slots**: the leader's own slot on top, then the top and bottom rows. Copy each
+slot's type and tier (Bronze to Diamond) and the Boost (⚡ on the last slot) from the game's Army screen: the Army tab plays minis at the levels these give, and the Valor count above comes from them.
 
 Two things need you now and then:
 
 - **Talents.** The save only says *how many* talents a mini has, not which ones. Tick the ones you picked in the mini's
   details; *Talents to check* counts the minis still waiting for that, and those with more ticked than they have (as
-  after restoring an older backup).
+  after restoring an older backup), and their cards say **Check talents**.
 - **Needs your input** appears when your save has a mini the tracker can't name yet, usually a brand-new one right
   after a patch. It gets its name by itself once the tracker has read the new game data; until then you can pick
   which mini it is.
@@ -116,7 +116,8 @@ current 3×3 grid with prices, your level of each mini and what you've bought.
 The game won't offer a mini again until a number of other minis have been offered: 12 for minis, more for leaders.
 **On cooldown** shows, on each mini, how many more must show up first. The tracker works this out from the grids it
 has seen, so the list gets more complete the longer it runs. **Can be offered** lists the minis that can show up next,
-and **Grids seen** every grid the tracker has recorded.
+and **Grids seen** the last 30 grids, each offer ringed in the rarity it came at. A **?** there is a mini that isn't in
+the tracker's game data yet; it still counts for the cooldowns.
 
 ## Calendar
 
@@ -130,9 +131,11 @@ using shows as –.
 
 **Running now** lists the events the game says are on, with how long they last and your tickets. Open an event's
 **reward tree** to see what each step costs and the event's challenges. Click a reward to see the cheapest way to it,
-Ctrl+click to add more (Enter and Space work too), and *Clear* to start over. Set your picks as a **reward goal** and
-the tracker can notify you when you have enough tickets. A goal lasts while that run of the event does: when the
-event comes back, set it again. **Shop offers** has today's daily offers and the special
+Ctrl+click to add more (Enter and Space work too), and *Clear* to start over. *Notify me when I have enough tickets*
+sets your picks as the event's **reward goal**, and the tracker notifies you once you have the tickets (with *Enough
+tickets for a reward goal* on in Settings → Notifications). An event has one goal: its tree opens on the goal's
+rewards, with a *Goal* line and *Remove* at the top, and with other rewards picked the button reads *Replace goal*. A
+goal lasts while that run of the event does: when the event comes back, set it again. **Shop offers** has today's daily offers and the special
 offers from your save, with prices and when they reset.
 
 Further down:
@@ -266,6 +269,10 @@ isn't in it, because it comes back from your save by itself.
 
 The tracker also backs up by itself when it starts, every 24 hours and when it stops. It keeps one backup per day for
 7 days, listed under **Backup → Automatic backups**; click one to restore it.
+
+A restore can be undone. Just before it, the tracker keeps what you had, so the message after a restore offers **Undo
+restore**, and **Backup → Undo the last restore** does the same later, even after the tracker was closed. Only the
+last restore can be undone.
 
 ## Tips
 

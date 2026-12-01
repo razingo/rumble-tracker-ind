@@ -45,6 +45,11 @@ They hold everything you entered (names, talents, army slots, armies, the army b
 and the history the save can't give back (G.R.I.D., PvP and progress). Restore one from **Backup → Automatic backups** on the page.
 *Export backup* saves the same content to a file of your choice; *Import backup…* restores such a file.
 
+Just before any restore, what you had is written to `data\backups\rumble-tracker-backup-before-restore.json`, which
+the next restore replaces. *Undo restore* restores that file (keeping what it replaces the same way, so an undo can be
+undone too). The day's automatic backup can't do this: it is written again with the restored data when the tracker
+stops.
+
 If a data file is damaged when the tracker starts, it is moved aside (`<name>.corrupt-<date>`) and the tracker starts
 without it. A file that is whole but holds something else in places (one changed by hand) keeps all but those places,
 and a copy of it as it was stays beside it under the same kind of name. Automatic backups pause until the next start,

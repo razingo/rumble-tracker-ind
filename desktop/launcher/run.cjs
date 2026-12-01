@@ -3,10 +3,17 @@
 // tracker that already runs, and a new version that fails right after an app update, without starting anything.
 'use strict';
 
-/** Why no port could be had: `ports` are those the tracker may use. */
+/** What a pop-up says to do after a start that failed for no reason the player can fix. */
+const TRY_AGAIN = 'Start RumbleTracker.exe again. If it keeps happening, report it on the tracker\'s GitHub page.';
+
+/**
+ * Why no port could be had: `ports` are those the tracker may use. One port is one set with PORT, which only a
+ * developer does, so it is named.
+ */
 const portsTaken = (ports) => (ports.length === 1
-  ? `Port ${ports[0]} (set with PORT) is already in use, so the tracker can't start.`
-  : `Ports ${ports[0]}-${ports[ports.length - 1]} are all in use by other programs, so the tracker can't start.`);
+  ? `Another program uses port ${ports[0]} (set with PORT), so the tracker can't start. Close that program or pick `
+    + 'another port.'
+  : 'Other programs use what the tracker needs to start. Restart the PC, then start the tracker again.');
 
 /**
  * What stops the tracker when it can't start: stop(message, { rollback }). It says why in a pop-up, then ends the
@@ -57,6 +64,7 @@ function createStop({ afterUpdate, hasPrevious, restore, leaveReason, forgetReas
  *   startServer(app)   resolves to null once the server answers, or to why it did not start
  *   started(app)       what follows a start: the window, the Windows integration
  *   stop(message, { rollback })   as createStop gives it
+ *   say(line)          writes a line to the log (what went wrong in detail, where the pop-up says it plainly)
  * A step that fails after the folder is found may be a new version's fault, so its stop asks for a roll back; one
  * before that is not (another program holds the ports, say).
  */
@@ -87,7 +95,9 @@ async function runStart(s) {
   try {
     app = s.unpack();
   } catch (e) {
-    s.stop(`Could not unpack the tracker's files: ${e.message}`, { rollback: true });
+    s.say(`Unpacking failed: ${e.message}`);
+    s.stop('The tracker couldn\'t unpack its files. Download RumbleTracker.exe again from the tracker\'s GitHub '
+      + 'Releases and start that one.', { rollback: true });
     return 'unpack failed';
   }
   const failed = await s.startServer(app);
@@ -99,4 +109,4 @@ async function runStart(s) {
   return 'running';
 }
 
-module.exports = { runStart, createStop, portsTaken };
+module.exports = { runStart, createStop, portsTaken, TRY_AGAIN };

@@ -80,7 +80,7 @@ export function diamondSlots(units) {
 /** What a unit still needs to reach the top rarity (lib/game-rules.js). */
 export const remainingToLegendary = (u) => remainingToTop(u, RULES);
 
-/** When every owned mini could be legendary, as Progress and the Collection both show it (lib/planning.js). */
+/** When every owned mini could be Legendary, as Progress and the Collection both show it (lib/planning.js). */
 export const legendaryOutlook = () => legendaryProjection({ units: state.units, progress: state.progress,
   currencyIds: RULES.currencyIds, remaining: remainingToLegendary, balance });
 

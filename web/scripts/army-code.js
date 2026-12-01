@@ -26,7 +26,7 @@ export async function encodeArmyCode(d) {
       ? 'it isn\'t' : 'they aren\'t'} in the tracker's game data yet.` : '' };
   } catch (e) {
     if (e instanceof NoLeader && e.slug) {
-      throw new Error(`${nameOf(e.slug)} can't go in a code yet: it isn't in the tracker's game data yet.`);
+      throw new Error(`${nameOf(e.slug)} can't go in a code: it isn't in the tracker's game data yet.`);
     }
     throw e;
   }

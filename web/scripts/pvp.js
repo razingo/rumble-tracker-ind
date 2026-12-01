@@ -236,7 +236,7 @@ function winRatePanel({ log, span }) {
       while all of them were active</span></div>
     <div class="pvp-stats">${ids.map(chip).join('')}</div>
     <div class="pvp-stat-sum">${label}: <b>${fmt(wins)}–${fmt(losses)}</b> · ${percent(wins, losses)}
-      ${chosen.length ? ' <button class="chip" data-pvp-modifier-clear>Show all</button>' : ''}</div>
+      ${chosen.length ? ' <button class="chip" data-pvp-modifier-clear title="Clear the picked modifiers">Show all</button>' : ''}</div>
     ${pvpWinRateChart(winRateSeries(shown), span)}
   </section>`;
 }

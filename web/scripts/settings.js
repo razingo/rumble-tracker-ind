@@ -78,7 +78,8 @@ async function moveStorage(dlg, el) {
 
 /** When a newer version was last looked for, or why that did not work. */
 function lastCheck() {
-  if (general.updateCheckError) return ` The last check did not work (${esc(general.updateCheckError)}).`;
+  // (the reason is a sentence of its own)
+  if (general.updateCheckError) return ` The last check did not work. ${esc(general.updateCheckError)}`;
   return general.lastUpdateCheck ? ` Last checked ${esc(ago(general.lastUpdateCheck))}.` : '';
 }
 
@@ -141,7 +142,8 @@ function notificationsSection() {
         data-notify-field="quiet.to" value="${esc(s.quiet.to)}">
       <span class="muted small">held until they end${notify.pending ? ` · ${notify.pending} waiting` : ''}</span>
     </div>
-    <div class="dialog-actions"><button type="button" class="button" data-notify-test>Send a test notification</button><span
+    <div class="dialog-actions"><button type="button" class="button" data-notify-test
+      title="Check that Windows shows the tracker's notifications">Send a test notification</button><span
       class="dialog-message small"></span></div>`;
 }
 
@@ -172,7 +174,7 @@ const UNINSTALL_MESSAGE = 'This removes RumbleTracker.exe and everything the tra
 async function saveBackupAs() {
   try {
     const res = await fetch('/api/backup');
-    if (!res.ok) throw new Error(`The tracker answered ${res.status}.`);
+    if (!res.ok) throw new Error('The tracker couldn\'t make the backup.');
     const text = await res.text();
     const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') || '')?.[1] || 'rumble-tracker-backup.json';
     const file = await window.showSaveFilePicker({ suggestedName: name,

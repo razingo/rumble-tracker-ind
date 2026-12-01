@@ -1,4 +1,4 @@
-// Progress tab: daily income from the lifetime totals, level growth, and when every owned mini could be legendary.
+// Progress tab: daily income from the lifetime totals, level growth, and when every owned mini could be Legendary.
 // The history comes from the server (progress.json).
 import { chartFrame, yLabel, linePath } from './chart.js';
 import { $, RULES, state } from './core.js';
@@ -53,7 +53,7 @@ function lineChart(data, color, unit) {
     ${linePath(data.map((d, i) => [x(i), y(d.value)]), color)}${dots}`);
 }
 
-/** When every owned mini could be legendary (lib/planning.js), each row with the name of what it counts. */
+/** When every owned mini could be Legendary (lib/planning.js), each row with the name of what it counts. */
 function legendaryProjection() {
   return legendaryOutlook()
     .map((r) => ({ ...r, label: r.key === 'stars' ? 'Stars' : currencyName(r.key) }));

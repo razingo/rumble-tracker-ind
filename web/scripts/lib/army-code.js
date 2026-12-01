@@ -23,7 +23,7 @@ export function codeTable(t) {
 /** A code can't be made: no leader, or one the table doesn't know (`slug`). */
 export class NoLeader extends Error {
   constructor(slug) {
-    super(slug ? 'This leader can\'t go in a code yet: it isn\'t in the tracker\'s game data yet.' : 'Pick a leader first.');
+    super(slug ? 'This leader can\'t go in a code: it isn\'t in the tracker\'s game data yet.' : 'Pick a leader first.');
     this.slug = slug || null;
   }
 }
@@ -54,7 +54,7 @@ export function decodeArmy(table, code) {
     bytes = Uint8Array.from(atob(has ? text.slice(table.prefix.length) : text), (c) => c.charCodeAt(0));
     top = parseMessage(bytes);
   } catch {
-    throw new Error('Not a Warcraft Rumble army code.');
+    throw new Error('Not a Warcraft Rumble army code. Copy the whole code from the game\'s Army screen.');
   }
   const leaderField = findField(top, 1);
   const leader = leaderField ? table.toSlug.get(numberOf(leaderField)) : null;

@@ -1,5 +1,5 @@
 // What three tabs work out from an account's state, apart from drawing it: which minis the G.R.I.D. holds back (the
-// G.R.I.D. tab), how fast the account earns and when every mini could be legendary (Progress), and which minis are
+// G.R.I.D. tab), how fast the account earns and when every mini could be Legendary (Progress), and which minis are
 // closest to their next step (the Collection's planner). Nothing here reads the page or the clock: the state, the
 // game's tables and what else is needed are handed in.
 import { DAY, HOUR } from './constants.js';
@@ -92,7 +92,7 @@ export function dailyDeltas(progress, get) {
 }
 
 /**
- * When every owned mini could be legendary: a row for Arc Energy, for stars and for each core, [{ key, left, rate,
+ * When every owned mini could be Legendary: a row for Arc Energy, for stars and for each core, [{ key, left, rate,
  * days }] (`key`: 'arcEnergy', 'stars' or a core's role). `left` is what is still needed less what the account has,
  * `rate` what it earns a day (null with too little history), and `days` how long that takes: 0 when nothing is
  * left, Infinity when nothing is earned, null when what a day brings is not known yet. Handed in: `remaining(u)`
