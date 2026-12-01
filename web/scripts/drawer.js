@@ -6,10 +6,10 @@ import { alertDialog } from './dialogs.js';
 import { esc, fmt, plural } from './lib/format.js';
 import { slotChoices } from './lib/army-slots.js';
 import { talentTickable } from './lib/game-rules.js';
+import { talentNote } from './lib/mini-panel.js';
 import { redraw } from './redraw.js';
 import { rarityName, rarityColor, miniOf, unitName, balance, currencyName, coreName, nextUpgrade, talentSlots,
-  unitTalents, xpToMax, isLeader, armyOf,
-  leaderSlotBonus, totalLevel, diamondSlots, familiesOf } from './units.js';
+  unitTalents, xpToMax, isLeader, armyOf, levelOf, totalLevel, diamondSlots, familiesOf } from './units.js';
 
 // The item shown in the side panel ({ kind: 'unit', id } or { kind: 'mini', slug }) and the level its stats preview.
 export const panel = { open: null, previewLevel: null };
@@ -89,12 +89,13 @@ function drawerHead(u, m) {
 function progressSection(u) {
   const slots = talentSlots(u);
   const up = nextUpgrade(u);
-  const leaderSlot = isLeader(u) ? ` + ${leaderSlotBonus(u)} Leader slot
-    (${RULES.armySlots.tiers[armyOf(u)[RULES.armySlots.leaderSlot].tier].name})` : '';
+  // (the level's parts: lib/mini-panel.js)
+  const lv = levelOf(u);
+  const leaderSlot = lv.leaderTier ? ` + ${lv.leaderBonus} Leader slot (${lv.leaderTier})` : '';
   const nextTalent = u.talents < slots
     ? ` · next costs ${RULES.talentCostCoins} ${currencyName('coins')} (have ${fmt(balance('coins'))})` : '';
   return `<h3>Progress</h3><dl class="key-values">
-    <dt>Level</dt><dd>${totalLevel(u)} = XP level ${u.xpLevel} + ${u.rarity} rarity + ${plural(u.talents, 'talent')}${leaderSlot}</dd>
+    <dt>Level</dt><dd>${lv.total} = XP level ${lv.xpLevel} + ${lv.rarity} rarity + ${plural(lv.talents, 'talent')}${leaderSlot}</dd>
     <dt>XP</dt><dd>${u.xpLevel >= RULES.maxXpLevel ? 'Max XP level'
       : `${fmt(u.xp)} / ${fmt(u.xpNeeded)} · ${fmt(xpToMax(u))} XP to level ${RULES.maxXpLevel}`}</dd>
     <dt>Stars</dt><dd>${up ? `${u.stars} / ${up.stars}` : `${u.stars} (max rarity)`}</dd>
@@ -121,17 +122,15 @@ function talentsSection(u, m) {
   const mine = u ? unitTalents(u) : null;
   const picks = new Set(mine ? mine.picks : []);
   const owned = mine ? mine.owned : 0;
-  const auto = !!mine?.all;
-  let note = '';
-  if (!u) note = '<div class="note">You don\'t own this mini (or it isn\'t identified yet).</div>';
-  else if (auto) note = '<div class="note">You own every talent for this mini, so they\'re all ticked automatically.</div>';
-  else if (owned === 0) {
-    note = `<div class="note">No talents bought yet.
-      ${talentSlots(u) ? 'A slot is open, and talents appear in the G.R.I.D.' : 'Upgrade to Uncommon to unlock the first slot.'}</div>`;
-  } else if (mine.toTick) {
-    note = `<div class="note warn">The game says you bought ${plural(owned, 'talent')} for this mini.
-      Tick which ${owned === 1 ? 'one' : 'ones'}.</div>`;
-  }
+  // (which note: lib/mini-panel.js)
+  const note = {
+    notOwned: '<div class="note">You don\'t own this mini (or it isn\'t identified yet).</div>',
+    all: '<div class="note">You own every talent for this mini, so they\'re all ticked automatically.</div>',
+    noneYet: '<div class="note">No talents bought yet. A slot is open, and talents appear in the G.R.I.D.</div>',
+    locked: '<div class="note">No talents bought yet. Upgrade to Uncommon to unlock the first slot.</div>',
+    tick: `<div class="note warn">The game says you bought ${plural(owned, 'talent')} for this mini.
+      Tick which ${owned === 1 ? 'one' : 'ones'}.</div>`,
+  }[talentNote(u, mine, u ? talentSlots(u) : 0)] || '';
   return `<h3>Talents</h3>${note}` + m.talents.map((t, i) => {
     const checked = picks.has(i);
     const disabled = !mine || !talentTickable(mine, i);
@@ -263,7 +262,11 @@ export function bindDrawer() {
       try {
         await save('/api/talents', { account: state.account, unitId: u.id, picks });
         if (panel.open) renderDrawer();
-      } catch (err) { alertDialog(err.message, { title: 'Not saved' }); }
+      } catch (err) {
+        // (the tick that wasn't kept goes back: the panel is drawn again from what is saved)
+        if (panel.open) renderDrawer();
+        alertDialog(err.message, { title: 'Not saved' });
+      }
     }
   });
 }
