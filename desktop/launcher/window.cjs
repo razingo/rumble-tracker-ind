@@ -7,19 +7,22 @@
 'use strict';
 const { WINDOW, eachLine } = require('../talk.cjs');
 
+// A program that stops more than this often within RESTART_SPAN is not started again: it can't run. Stops further
+// apart, as weeks apart in a tracker that sits in the tray, are each one-off, and it is started again every time.
 const MAX_RESTARTS = 3;
+const RESTART_SPAN = 10 * 60 * 1000;
 
 /**
  * Returns { open(show), show() } for the window program.
  * `start(show)` starts it and returns the program as child_process.spawn gives it, with its input, output and error
  * output as pipes; with `show` the window opens right away. `on` says what is done about what it reports:
- * closed(), quit(reason), game(running), cantStart(message), and gaveUp() once it has stopped more often than it is
- * started again. `quitting()` is whether the tracker is stopping, when the program is left stopped. `say` gets the
- * lines for the log.
+ * closed(), quit(reason), game(running), cantStart(message), and gaveUp() once it has stopped more than MAX_RESTARTS
+ * times within RESTART_SPAN. `quitting()` is whether the tracker is stopping, when the program is left stopped. `say`
+ * gets the lines for the log; `now()` is the time.
  */
-function keepWindow({ start, on, quitting, say = console.log }) {
+function keepWindow({ start, on, quitting, say = console.log, now = Date.now }) {
   let program = null; // the window program while it runs
-  let restarts = 0;
+  let stops = []; // when it stopped, within RESTART_SPAN
 
   function open(show) {
     const child = start(show);
@@ -50,7 +53,8 @@ function keepWindow({ start, on, quitting, say = console.log }) {
       if (code || msg) say(`The window and tray icon stopped (${code}): ${msg.slice(0, 1000)}`);
       if (quitting()) return;
       // started again (without opening the window), so the tracker isn't left running without its tray icon
-      if (restarts++ < MAX_RESTARTS) open(false);
+      stops = [...stops.filter((t) => now() - t < RESTART_SPAN), now()];
+      if (stops.length <= MAX_RESTARTS) open(false);
       else on.gaveUp();
     });
   }
@@ -66,4 +70,4 @@ function keepWindow({ start, on, quitting, say = console.log }) {
   };
 }
 
-module.exports = { keepWindow, MAX_RESTARTS };
+module.exports = { keepWindow, MAX_RESTARTS, RESTART_SPAN };
