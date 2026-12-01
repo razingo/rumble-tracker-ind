@@ -128,7 +128,8 @@ using shows as –.
 **Running now** lists the events the game says are on, with how long they last and your tickets. Open an event's
 **reward tree** to see what each step costs and the event's challenges. Click a reward to see the cheapest way to it,
 Ctrl+click to add more (Enter and Space work too), and *Clear* to start over. Set your picks as a **reward goal** and
-the tracker can notify you when you have enough tickets. **Shop offers** has today's daily offers and the special
+the tracker can notify you when you have enough tickets. A goal lasts while that run of the event does: when the
+event comes back, set it again. **Shop offers** has today's daily offers and the special
 offers from your save, with prices and when they reset.
 
 Further down:
