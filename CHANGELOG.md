@@ -3,6 +3,19 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.6.38
+
+- Rewards read the same on every tab. The Star tome is "Modest Star Point Tome" on the PvP tab and in reward trees
+  alike, choices lose their trailing "!", and amounts are written one way: "Coins ×500", "×500" under a picture, and
+  none for a single item. The game data is read again once after the update.
+- Fixed: Recent changes named ticket changes after whichever event used the slot now, so tickets earned in one event
+  later read as "Event tickets" or as the next event's. Each change now keeps the name it had.
+- A mini the game data doesn't know yet is called "New mini" and the start of its ID everywhere, notifications
+  included. Progress charts write their dates as "Nov 19" like the other charts, and a few counts get their thousands
+  commas.
+- Groundwork inside the tracker: stale code left by the recent changes is removed, and the docs are brought up to date,
+  with the G.R.I.D. and PvP pictures in the guide retaken.
+
 ## 0.6.37
 
 - New: **Past seasons** on the PvP tab lists every earlier season the tracker saw, with your wins and losses, rank at
