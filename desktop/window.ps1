@@ -15,7 +15,9 @@
 # open the window right away), RT_CHECK (build everything without showing it, for the tests; RT_SHOT with it is a
 # file to save a picture of the tray icon's menu in), RT_FONT (the title
 # bar's font file; Segoe UI without it), RT_FONT_TEXT (the tray menu's font file, the page's for text), RT_LOOK (the
-# tracker's look, as desktop/look.cjs gives it to a script: the colors by name and the sizes of text in points).
+# tracker's look, as desktop/look.cjs gives it to a script: the colors by name and the sizes of text in points), RT_TALK
+# (the words named above and how long a page is waited for, as desktop/talk.cjs gives them to a script: this file
+# writes none of them out).
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -24,6 +26,10 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 if (-not $env:RT_LOOK) { throw 'The look is not given (RT_LOOK).' }
 $look = $env:RT_LOOK | ConvertFrom-Json
 function Get-Hue($name) { [System.Drawing.ColorTranslator]::FromHtml($look.colors.$name) }
+# The words said to the page and to the launcher (desktop/talk.cjs), handed over the same way.
+if (-not $env:RT_TALK) { throw 'The words are not given (RT_TALK).' }
+$talk = $env:RT_TALK | ConvertFrom-Json
+$toPage = $talk.page; $toLauncher = $talk.window
 function Say($m) { [Console]::Out.WriteLine($m); [Console]::Out.Flush() }
 
 $helpers = @'
@@ -145,10 +151,11 @@ public static class RtTaskbar {
 // seconds for that. A hidden top-level window receives WM_ENDSESSION.
 public class RtEndSession : NativeWindow {
   int parent;
+  public static string Word; // what the launcher is told (set once this is loaded)
   public RtEndSession(int parent) { this.parent = parent; CreateHandle(new CreateParams()); }
   protected override void WndProc(ref Message m) {
     if (m.Msg == 0x16 && m.WParam != IntPtr.Zero) {
-      Console.Out.WriteLine("shutdown"); Console.Out.Flush();
+      Console.Out.WriteLine(Word); Console.Out.Flush();
       var sw = Stopwatch.StartNew();
       while (sw.ElapsedMilliseconds < 4000) { try { Process.GetProcessById(parent).Dispose(); } catch { break; } Thread.Sleep(100); }
     }
@@ -205,6 +212,7 @@ if ($cache -and (Test-Path -LiteralPath $cache)) { Add-Type -LiteralPath $cache 
 else { Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition $helpers }
 [RtMenuColors]::Dark = Get-Hue 'panel-2'; [RtMenuColors]::Line = Get-Hue 'line'
 [RtMenuColors]::Over = Get-Hue 'chip'; [RtMenuColors]::Edge = Get-Hue 'chip-edge'
+[RtEndSession]::Word = $toLauncher.shutdown
 
 $lib = $env:RT_LIB
 $script:webview = $null # why WebView2 can't run, once that's known; $null while it may
@@ -341,7 +349,7 @@ $script:firstShow = $true
 $script:closeAsked = $null # when the page was asked whether the window may close, while it hasn't answered
 $script:closeAgreed = $false # the page agreed (or didn't answer in time), so the next close goes ahead
 $script:closeNow = $false # the page answered "close"
-$CLOSE_WAIT = 1500 # ms
+$CLOSE_WAIT = [int]$talk.closeWait # ms a page is waited for
 
 function Test-TrackerPage($uri) {
   try { return ([Uri]$uri).GetLeftPart('Authority') -eq ([Uri]$env:RT_PAGE).GetLeftPart('Authority') } catch { return $false }
@@ -400,12 +408,10 @@ function New-TrackerWindow {
     $core.add_WebMessageReceived({
       param($c, $m)
       if (-not (Test-TrackerPage $m.Source)) { return }
-      switch ($m.TryGetWebMessageAsString()) {
-        # closed by the timer, not inside WebView2's own event
-        'close' { $script:closeNow = $true }
-        'asking' { $script:closeAsked = $null }
-        'stay' { $script:closeAsked = $null }
-      }
+      $said = $m.TryGetWebMessageAsString()
+      # closed by the timer, not inside WebView2's own event
+      if ($said -ceq $toPage.close) { $script:closeNow = $true }
+      elseif ($said -ceq $toPage.asking -or $said -ceq $toPage.stay) { $script:closeAsked = $null }
     })
   })
   $f.add_Shown({ param($s) $s.Controls[0].Source = [Uri]$env:RT_PAGE })
@@ -417,7 +423,7 @@ function New-TrackerWindow {
     if (-not $core) { return }
     $e.Cancel = $true
     if (-not $script:closeAsked) { $script:closeAsked = [DateTime]::UtcNow }
-    $core.PostWebMessageAsString('close?')
+    $core.PostWebMessageAsString($toPage.ask)
   })
   $f.add_FormClosed({
     param($s, $e)
@@ -426,7 +432,7 @@ function New-TrackerWindow {
     $script:closeAgreed = $false
     $s.Dispose()
     # closed by the user (not by Windows or a quit): the tracker decides whether to keep running
-    if ($e.CloseReason -eq 'UserClosing' -and -not $script:webview) { Say 'closed' }
+    if ($e.CloseReason -eq 'UserClosing' -and -not $script:webview) { Say $toLauncher.closed }
   })
   $f
 }
@@ -532,14 +538,14 @@ function New-WebViewHelp {
     param($s)
     $script:help = $null
     $s.Dispose()
-    Say 'no-webview-closed'
+    Say $toLauncher.noWebviewClosed
     [System.Windows.Forms.Application]::Exit()
   })
   $f
 }
 
 function Show-WebViewHelp {
-  Say "no-webview $script:webview"
+  Say "$($toLauncher.noWebview) $script:webview"
   $tray.Visible = $false
   if ($script:help) { Show-Front $script:help; return }
   $script:help = New-WebViewHelp
@@ -586,7 +592,7 @@ foreach ($item in @($open, $folder, $quit)) {
 $open.ForeColor = Get-Hue 'gold-1'
 $open.add_Click({ Show-TrackerWindow })
 $folder.add_Click({ Start-Process explorer.exe -ArgumentList ('"' + $env:RT_DATA + '"') })
-$quit.add_Click({ $tray.Visible = $false; Say 'quit'; [System.Windows.Forms.Application]::Exit() })
+$quit.add_Click({ $tray.Visible = $false; Say $toLauncher.quit; [System.Windows.Forms.Application]::Exit() })
 $tray.add_MouseClick({ param($s, $e) if ($e.Button -eq 'Left') { Show-TrackerWindow } })
 $tray.ContextMenuStrip = $menu
 
@@ -622,7 +628,7 @@ $timer = New-Object System.Windows.Forms.Timer
 $timer.Interval = 100
 $timer.add_Tick({
   $line = $null
-  while ([RtInput]::Lines.TryDequeue([ref]$line)) { if ($line -eq 'show') { Show-TrackerWindow } }
+  while ([RtInput]::Lines.TryDequeue([ref]$line)) { if ($line -ceq $toLauncher.show) { Show-TrackerWindow } }
   if ($script:closeNow -or ($script:closeAsked -and ([DateTime]::UtcNow - $script:closeAsked).TotalMilliseconds -gt $CLOSE_WAIT)) {
     Close-TrackerWindow
   }
@@ -631,14 +637,14 @@ $timer.add_Tick({
   try { [System.Diagnostics.Process]::GetProcessById($parent).Dispose() }
   catch { $tray.Visible = $false; [System.Windows.Forms.Application]::Exit(); return }
   $found = [System.Diagnostics.Process]::GetProcessesByName($env:RT_GAME)
-  $game = if ($found.Length) { 'game 1' } else { 'game 0' }
+  $game = if ($found.Length) { $toLauncher.gameOn } else { $toLauncher.gameOff }
   foreach ($p in $found) { $p.Dispose() }
   if ($game -ne $script:lastGame) { $script:lastGame = $game; Say $game }
 })
 $timer.Start()
 if (Test-WebView) {
   $tray.Visible = $true
-  Say 'ready'
+  Say $toLauncher.ready
   if ($env:RT_SHOW -eq '1') { Show-TrackerWindow }
 } else {
   Show-WebViewHelp

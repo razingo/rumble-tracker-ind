@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { POWERSHELL } from '../server/platform/windows/system.mjs';
 import look from '../desktop/look.cjs';
 import picker from '../desktop/picker.cjs';
+import talk from '../desktop/talk.cjs';
 
 const { lookForScripts } = look;
 
@@ -23,7 +24,7 @@ const windowArgs = ['-NoProfile', '-NonInteractive', '-Sta', '-ExecutionPolicy',
   encoded('. ([ScriptBlock]::Create([IO.File]::ReadAllText($env:RT_SCRIPT)))')];
 const run = (env, script = 'window.ps1') => new Promise((resolve, reject) => {
   execFile(POWERSHELL, windowArgs, { windowsHide: true, env: { ...process.env, RT_SCRIPT: path.join(DESKTOP, script),
-    RT_LOOK: lookForScripts(), RT_PICKER: picker.pickerForScripts(), ...env } },
+    RT_LOOK: lookForScripts(), RT_PICKER: picker.pickerForScripts(), RT_TALK: talk.talkForScripts(), ...env } },
     (e, stdout, stderr) => (e ? reject(new Error(stderr || e.message)) : resolve(stdout)));
 });
 
@@ -50,6 +51,7 @@ test('the tray icon reports ready, then the game state', { skip: !windows && 'Wi
     windowsHide: true,
     // A game name that never runs, so the answer is known; no window is opened (RT_SHOW unset).
     env: { ...process.env, RT_SCRIPT: path.join(DESKTOP, 'window.ps1'), RT_TITLE: 'Tray test', RT_LOOK: lookForScripts(),
+      RT_TALK: talk.talkForScripts(),
       RT_DATA: process.cwd(), RT_EXE: process.execPath,
       RT_PARENT: String(process.pid), RT_GAME: 'NoSuchGameForTrayTest', RT_LIB: LIB, RT_PROFILE: process.cwd() },
   });

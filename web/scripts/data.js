@@ -35,7 +35,7 @@ export const onState = (fn) => { listeners.push(fn); };
 const tell = (what, more = {}) => { for (const fn of listeners) fn(what, more); };
 
 // State that changes without a new revision (the server's liveState).
-const LIVE_FIELDS = ['lastScan', 'lastError', 'problems', 'gameRunning', 'update'];
+const LIVE_FIELDS = ['lastScan', 'lastError', 'problems', 'gameRunning', 'update', 'closeWindow'];
 
 // An answer that comes in after a later request was made is left out: it was asked before the account was switched
 // or a backup restored, and would put the page back to what it showed then.

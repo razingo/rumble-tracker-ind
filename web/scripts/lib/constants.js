@@ -8,6 +8,9 @@ export const DEFAULT_PORT = 8765;
 
 // What closing the exe's window can do (web/scripts/closing.js, server/main.mjs), with the Settings dialog's labels
 export const CLOSE_CHOICES = { ask: 'Ask me', tray: 'Keep running in the tray', quit: 'Quit the tracker' };
+// The words the exe's window and the page say to each other about closing. They are the launcher's (desktop/talk.cjs,
+// PAGE), which the page can't load: a test holds these equal to them.
+export const CLOSE_TALK = { ask: 'close?', close: 'close', asking: 'asking', stay: 'stay' };
 
 export const SECOND = 1000;
 export const MINUTE = 60 * SECOND;
