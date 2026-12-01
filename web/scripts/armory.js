@@ -9,6 +9,7 @@ import { $, showMessage, copyText, BY_SLUG, state, openTab } from './core.js';
 import { save } from './data.js';
 import { alertDialog } from './dialogs.js';
 import { esc, plural } from './lib/format.js';
+import { newMiniName } from './lib/game-rules.js';
 import { LIMITS, tagKey } from './lib/limits.js';
 import { redraw } from './redraw.js';
 import { rarityColor } from './units.js';
@@ -29,7 +30,7 @@ function armoryCard(a) {
         ${x.talent ? `<img class="armory-talent" src="/static/${x.talent.icon}" alt="">` : ''}
       </span>`
     : x.slug ? `<span class="armory-mini empty${i === 0 ? ' armory-leader' : ''}"
-      title="New mini ${esc(x.slug)}: it isn't in the tracker's game data yet. It stays in the army">?</span>`
+      title="${esc(newMiniName(x.slug))} isn't in the tracker's game data yet · it stays in the army">?</span>`
       : `<span class="armory-mini empty${i === 0 ? ' armory-leader' : ''}" title="Empty slot">+</span>`;
   return `<article class="panel armory-card" data-armory-id="${esc(a.id)}">
     <div class="armory-head">
@@ -46,7 +47,7 @@ function armoryCard(a) {
       <button class="button" data-armory-action="edit">Edit</button>
       <button class="chip" data-armory-action="copy">Copy code</button>
       <span class="armory-message small"></span>
-      <button class="chip danger armory-delete" data-armory-action="delete">Delete</button>
+      <button class="chip danger armory-delete" data-armory-action="delete" title="Remove this saved army">Delete</button>
     </div>
   </article>`;
 }
@@ -167,7 +168,10 @@ function fieldChange(e) {
   if (!army) return;
   let value = e.target.value;
   if (field === 'name') value = value.trim() || army.name;
-  if (value === (army[field] || '')) return;
+  if (value === (army[field] || '')) {
+    e.target.value = value; // (a name cleared is kept: the field shows it again)
+    return;
+  }
   updateSavedArmy(army.id, { [field]: value }, card);
 }
 

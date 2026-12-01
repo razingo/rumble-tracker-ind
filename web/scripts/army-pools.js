@@ -102,21 +102,24 @@ export function renderPool(kind) {
   });
   // (a filter that was clicked keeps the focus)
   redraw(el, () => {
+    // (the sort sits by the search in both pools, so the filters below can wrap as they need)
     el.innerHTML = `<div class="pool-head">
         <h2>${kind === 'leaders' ? 'Leaders' : 'Units & Spells'}</h2>
-        <input class="pool-search" type="search" data-pool-search="${kind}" placeholder="Search…" value="${esc(p.q)}">
+        <div class="pool-head-tools">
+          <input class="pool-search" type="search" data-pool-search="${kind}" placeholder="Search…" value="${esc(p.q)}">
+          <select data-pool-sort="${kind}" aria-label="Sort" title="Sort the cards">${sorts.map(([k, l]) =>
+            `<option value="${k}" ${p.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        </div>
       </div>
       ${(() => {
-        const sortSel = `<select data-pool-sort="${kind}" aria-label="Sort">${sorts.map(([k, l]) =>
-          `<option value="${k}" ${p.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
         const active = poolFiltered(kind);
         const clearBtn = `<button class="chip small-chip clear-filters" data-pool-clear="${kind}"
           ${active ? '' : 'disabled'}>✕ Clear filters</button>`;
-        if (kind !== 'leaders') return `<div class="pool-filters">${typeChips}${famChips.join('')}${picker}${clearBtn}${sortSel}</div>`;
+        if (kind !== 'leaders') return `<div class="pool-filters">${typeChips}${famChips.join('')}${picker}${clearBtn}</div>`;
         // The Leaders pool shows the factions in two rows of three.
         return `<div class="pool-filters pool-filters-rows">
           <div class="pool-filter-row">${famChips.slice(0, 3).join('')}${picker}</div>
-          <div class="pool-filter-row">${famChips.slice(3).join('')}${clearBtn}${sortSel}</div>
+          <div class="pool-filter-row">${famChips.slice(3).join('')}${clearBtn}</div>
         </div>`;
       })()}
       <div class="pool-well"><div class="pool-grid" id="pool-grid-${kind}"></div></div>`;

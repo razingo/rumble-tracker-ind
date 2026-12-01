@@ -95,12 +95,17 @@ function cooldownPanel(cooldowns, history) {
   </section>`;
 }
 
-/** What a grid offered, as pictures: minis, or the XP boost's icon. */
+/** What a grid offered, as pictures: minis (a "?" for one the game data doesn't have yet), or the XP boost's icon. */
 function historyItem(x) {
   const m = x.slug && BY_SLUG.get(x.slug);
-  if (m) return `<img src="/static/${m.art}" alt="" title="${esc(m.name)}">`;
+  // (the ring shows the rarity it was offered at, as on the board)
+  const ring = x.rarity == null ? ''
+    : ` style="--rarity-color:${rarityColor(Math.max(0, gridRarityOf(STORE.gridRarity[x.rarity]?.name).index))}"`;
+  if (m) return `<img src="/static/${m.art}" alt="" title="${esc(m.name)}"${ring}>`;
   // (a mini the game data doesn't have yet: as on the board)
-  if (x.mini) return `<span class="history-xp" title="${esc(newMiniName(x.mini))} isn't in the tracker's game data yet">?</span>`;
+  if (x.mini) {
+    return `<span class="history-new"${ring} title="${esc(newMiniName(x.mini))} isn't in the tracker's game data yet">?</span>`;
+  }
   const boost = STORE.xpBoosts[x.xpBoost];
   return boost?.icon
     ? `<img class="history-xp-image" src="${imageUrl('store', boost.icon)}" alt="" title="${esc(boost.name)}">`

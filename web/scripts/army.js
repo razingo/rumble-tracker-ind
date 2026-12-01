@@ -108,8 +108,8 @@ function armyToolbar(d) {
     ${nameField({ id: 'armyName' }, builder.nameText, d.id ? 'Rename army' : 'Name this army')}
     <button class="button" data-army-action="save">${d.id ? 'Save' : 'Save as new'}</button>
     ${d.id ? '<button class="chip" data-army-action="saveas" title="Save as a new army, keeping this one">Save as copy</button>' : ''}
-    <button class="chip" data-army-action="new">New</button>
-    ${d.id ? '<button class="chip danger" data-army-action="delete">Delete</button>' : ''}
+    <button class="chip" data-army-action="new" title="Start an empty army; the saved ones stay">New</button>
+    ${d.id ? '<button class="chip danger" data-army-action="delete" title="Remove this saved army">Delete</button>' : ''}
     <div class="army-meta">
       ${descriptionField({ id: 'armyDesc' }, d.description)}
       ${tagEditor(d.tags || [], { attrs: { id: 'armyTagInput' }, removeAttr: 'data-army-tag-remove', listId: 'armyTagList',
@@ -218,10 +218,10 @@ export function renderArmy() {
           </div>
         </div>
         <div class="army-board">${stats.slots.map((s, i) => armySlot(i, s, leader)).join('')}</div>
-        ${armyNotes(stats, leader)}
-        <div class="small muted">Drag or click cards to add them, drag between slots to swap, or drag back down to remove.
+        <div class="army-help">${armyNotes(stats, leader)}
+          <div class="small muted">Drag or click cards to add them, drag between slots to swap, or drag back down to remove.
           A mini's level in a slot is its XP level + rarity + talents, plus the slot's tier bonus if it matches the slot
-          type (Wildcard matches all). A Boost slot counts as XP level ${RULES.maxXpLevel}.</div>
+          type (Wildcard matches all). A Boost slot counts as XP level ${RULES.maxXpLevel}.</div></div>
       </div>
       <div class="army-pools" data-army-drop-remove>
         <section class="panel pool" id="pool-leaders"></section>

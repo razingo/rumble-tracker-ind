@@ -411,7 +411,7 @@ button { cursor: pointer; }
 .talent-icon { width: 28px !important; height: 28px !important; border-radius: 4px !important; padding: 0 !important;
   background: none !important; }
 /* only a hint, as matching a slot is optional */
-.army-notes { margin: 12px 0 4px; padding-left: 18px; color: #d9b44a; font-size: 13px; }
+.army-notes { margin: 0 0 8px; padding-left: 18px; color: #e9c35a; font-size: 13px; }
 .army-head-right { justify-self: end; display: flex; gap: 8px; align-items: center; }
 .army-slot:has(.talent-popup) { z-index: 20; }
 .army-slot.no-synergy .army-slot-head .icon { filter: grayscale(1); opacity: .55; }
@@ -457,9 +457,9 @@ button { cursor: pointer; }
 .pool-well > .pool-grid { flex: 1 1 520px; max-height: none; min-height: 0; align-content: start; } /* don't stretch rows */
 .pool-head { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .pool-head h2 { margin: 0; }
-.pool-search { flex: 1; max-width: 240px; }
+.pool-head-tools { flex: 1; display: flex; gap: 6px; justify-content: flex-end; min-width: 0; }
+.pool-search { flex: 1; min-width: 0; max-width: 240px; }
 .pool-filters { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 10px; }
-.pool-filters select { margin-left: auto; }
 .pool-filters-rows { flex-direction: column; align-items: stretch; gap: 6px; }
 .clear-filters:disabled { opacity: .45; cursor: default; }
 .filter-row .clear-filters { margin-left: auto; }
@@ -523,7 +523,6 @@ button { cursor: pointer; }
 .armory-page { max-width: 1280px; margin: 0 auto; padding: 20px; }
 /* title, search, files; the tag filters sit under the search field, from its left edge */
 .armory-toolbar { display: grid; grid-template-columns: auto minmax(220px, 420px) 1fr; gap: 10px 14px; align-items: center; }
-.armory-toolbar h2 { margin: 0; }
 #armorySearch { width: 100%; }
 .armory-tag-filters { grid-column: 2 / -1; grid-row: 2; }
 .armory-files { display: flex; gap: 8px; align-items: center; justify-self: end; }
@@ -613,7 +612,7 @@ button { cursor: pointer; }
 .cal-dates { color: var(--muted); font-size: 12.5px; }
 .nowrap { white-space: nowrap; }
 .tree-goal-line { margin: 0 0 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.cal-badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.cal-badges { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
 .cal-badge { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; color: var(--good);
   background: rgb(111 220 140 / 14%); border: 1px solid rgb(111 220 140 / 35%); }
 .cal-badge.tickets { color: var(--gold-1); background: rgb(242 179 61 / 12%); border-color: rgb(242 179 61 / 35%); }
@@ -677,9 +676,8 @@ button { cursor: pointer; }
 
 .cal-tickets { margin: 0; }
 .cal-tickets .currency small { margin-left: 4px; font-size: 11px; }
-.tree-button { cursor: pointer; color: var(--gold-1); background: rgb(242 179 61 / 12%);
-  border-color: rgb(242 179 61 / 45%); font: inherit; font-size: 11px; font-weight: 800; }
-.tree-button:hover, .tree-button[aria-pressed="true"] { background: rgb(242 179 61 / 30%); }
+/* (a button, so it looks like the other buttons, not like the tags beside it) */
+.tree-button { margin-left: auto; }
 
 /* Rotations */
 .rotation-card {
@@ -775,8 +773,10 @@ button { cursor: pointer; }
 .tree-path li.pick { box-shadow: inset 0 0 0 2px var(--gold-1); }
 .tree-path { margin: 4px 0 10px; padding: 10px 12px; border-radius: 10px; background: rgb(242 179 61 / 10%);
   border: 1px solid rgb(242 179 61 / 40%); }
-.tree-path > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.tree-path [data-tree-pick=""] { margin-left: 8px; }
+/* The path's title with its buttons at the right, and what it costs against the tickets on a line below */
+.tree-path-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.tree-path-actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; }
+.tree-path-head + .muted { margin-top: 2px; }
 .tree-path ol { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; counter-reset: step; }
 .tree-path li { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px 3px 4px; border-radius: 999px;
   background: rgb(10 12 26 / 55%); font-size: 12.5px; counter-increment: step; }
@@ -786,7 +786,6 @@ button { cursor: pointer; }
 .tree-cost { display: inline-flex; align-items: center; gap: 3px; font-weight: 800; font-size: 13px; color: #e8e2f6;
   font-variant-numeric: tabular-nums; }
 .tree-cost img { width: 16px; height: 16px; object-fit: contain; }
-.tree-goal { margin-left: 8px; }
 
 .cal-rules ul { list-style: none; margin: 0; padding: 0; display: grid;
   grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); gap: 6px 18px; }
@@ -921,7 +920,7 @@ p.picker-list { padding: 12px; }
 .grid-art img { width: 100%; height: 100%; object-fit: cover; }
 .xp-art { font-family: var(--display); font-size: 22px; color: #bfe0ff; }
 .xp-art img { object-fit: contain; padding: 6px; }
-.history-items img.history-xp-image { object-fit: contain; background: #1f3a5c; padding: 3px; }
+.history-items img.history-xp-image { object-fit: contain; background: #1f3a5c; padding: 4px; }
 .grid-name { font-weight: 800; font-size: 13.5px; line-height: 1.2; margin-top: 4px; }
 .grid-meta { font-size: 11.5px; color: var(--muted); }
 .grid-price { font-weight: 800; color: var(--gold-1); margin-top: auto; }
@@ -936,12 +935,17 @@ p.picker-list { padding: 12px; }
 .cooldown-chip.not-owned { border-color: rgb(255 154 98 / 45%); }
 .cooldown-eligible { margin-top: 12px; }
 .cooldown-eligible summary { cursor: pointer; font-weight: 800; margin-bottom: 8px; }
-.grid-hist ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+/* Grids seen, in two columns; every offer on the same dark round, ringed in the rarity it was offered at */
+.grid-hist ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 32px; }
 .grid-hist li { display: flex; align-items: center; gap: 12px; }
 .grid-hist li > span:first-child { min-width: 120px; }
-.history-items { display: flex; flex-wrap: wrap; gap: 4px; }
-.history-items img, .history-xp { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
-.history-xp { display: grid; place-items: center; background: #1f3a5c; color: #bfe0ff; font-size: 10px; font-weight: 800; }
+.history-items { display: flex; flex-wrap: wrap; gap: 6px; }
+.history-items img, .history-xp, .history-new { width: 36px; height: 36px; border-radius: 50%; object-fit: cover;
+  background: #14172c; border: 2px solid color-mix(in srgb, var(--rarity-color, #3d8ad6) 80%, #000); }
+.history-xp, .history-new { display: grid; place-items: center; color: #bfe0ff; font-size: 11px; font-weight: 800; }
+.history-xp { background: #1f3a5c; }
+.history-new { font-size: 15px; color: var(--muted); }
 
 /* Collection tab: army slots, the planner, filters and cards */
 .army-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
@@ -965,20 +969,22 @@ p.picker-list { padding: 12px; }
   border: 1px solid #0b5c55;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 60%), 0 0 10px rgb(63 208 192 / 55%), 0 2px 0 rgb(0 0 0 / 40%);
 }
-.boost-button { align-self: flex-start; border: 1px dashed var(--line); background: transparent; border-radius: 999px;
-  padding: 2px 10px; font-size: 12px; color: var(--muted); }
+.boost-button { flex: none; width: 24px; height: 24px; padding: 0; border: 1px dashed var(--line); background: transparent;
+  border-radius: 999px; font-size: 12px; filter: grayscale(1); opacity: .7; }
 .boost-button[aria-pressed="true"] { border: 1px solid #3fd0c0; background: color-mix(in srgb, #3fd0c0 20%, transparent);
-  color: inherit; font-weight: 600; }
+  filter: none; opacity: 1; }
 .slot.boosted { box-shadow: inset 0 0 0 2px #3fd0c0; }
-.army-grid { display: grid; grid-template-columns: 1.1fr repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+/* The leader's slot on its own row, then the top and bottom rows of three */
+.army-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
 .slot { border: 2px solid var(--type-color); border-radius: 10px; padding: 8px;
   background: color-mix(in srgb, var(--type-color) 14%, var(--panel)); display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.slot.leader-slot { grid-row: span 2; justify-content: center; }
-.slot-type { display: flex; align-items: center; gap: 6px; font-weight: 600; min-width: 0; }
-.slot-type select { width: 100%; min-width: 0; padding: 4px; }
+.slot.leader-slot { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.slot-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.slot-type { flex: 1; display: flex; align-items: center; gap: 6px; font-weight: 600; min-width: 0; }
+.slot-type select { width: 100%; min-width: 0; padding: 4px 2px; }
 .slot-tier { font-size: 12px; color: var(--muted); }
 .slot-type .lock { font-size: 11px; opacity: .7; }
-.tier-btns { display: flex; gap: 3px; flex-wrap: wrap; }
+.tier-btns { display: flex; gap: 3px; flex-wrap: nowrap; }
 .tier-button { width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel-2);
   font-size: 11px; font-weight: 700; padding: 0; }
 .tier-button[aria-pressed="true"] { background: var(--type-color); color: #1b1712; border-color: var(--type-color); }
@@ -1071,7 +1077,6 @@ p.picker-list { padding: 12px; }
 
 /* Recent changes, a compact list with the latest first */
 .recent { margin-bottom: 12px; padding-top: 10px; padding-bottom: 10px; }
-.recent h2 { margin: 0 0 6px; }
 .events { list-style: none; margin: 0; padding: 0 4px 0 0; max-height: calc(5 * (1.45em + 9px) - 1px); overflow: auto; }
 .events li { display: flex; gap: 14px; align-items: baseline; padding: 4px 0; border-top: 1px solid var(--line); line-height: 1.45; }
 .events li:first-child { border-top: 0; }
@@ -1105,6 +1110,7 @@ p.picker-list { padding: 12px; }
   border-radius: 10px; border: 1px solid var(--line); margin-bottom: 8px; }
 .talent img { width: 44px; height: 44px; border-radius: 8px; }
 .talent input { width: 18px; height: 18px; margin-top: 12px; }
+.talent-owned { width: 18px; margin-top: 10px; color: var(--accent); font-weight: 700; text-align: center; }
 .talent.picked { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .trait { margin-bottom: 10px; display: flex; gap: 10px; align-items: flex-start; }
 .trait b { display: block; }
@@ -1190,7 +1196,6 @@ p.picker-list { padding: 12px; }
 h2, .pool-head h2, .army-title, .drawer-head h2 {
   font-family: var(--display);
   font-weight: 400;
-  text-transform: none;
   letter-spacing: .3px;
   font-size: 18px;
   color: var(--gold-1);
