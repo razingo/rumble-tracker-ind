@@ -141,7 +141,7 @@ body {
   filter: drop-shadow(0 4px 0 rgb(0 0 0 / 45%)) drop-shadow(0 14px 24px rgb(0 0 0 / 45%));
   padding: 6px 8px 8px;
 }
-/* The hints and the help under the board, in one dark box on the board's frame */
+/* The hints and the help beside the board, in one dark box on the board's frame */
 .army-help { padding: 10px 14px; border-radius: 10px; background: rgb(20 14 10 / 62%);
   color: #f6e6c8; text-shadow: 0 1px 0 rgb(0 0 0 / 70%); }
 .army-help .muted { color: #e3d3b4; }

@@ -20,7 +20,10 @@ const undoRestore = (again) => restoreBackup(null, () => post('/api/backups/rest
 async function restoreBackup(what, restore, undos = 0) {
   const message = 'This replaces what you entered (names, talents, army slots, armies, the army you\'re editing, goals and '
     + `settings) and the G.R.I.D., PvP and progress history with ${what}. You can undo it afterwards.`;
-  if (what && !(await confirmDialog(message, { title: 'Restore this backup?', ok: 'Restore' }))) return;
+  // (an undo from the menu is asked as an undo)
+  const asUndo = undos % 2 === 1;
+  if (what && !(await confirmDialog(message, { title: asUndo ? 'Undo the last restore?' : 'Restore this backup?',
+    ok: asUndo ? 'Undo restore' : 'Restore' }))) return;
   try {
     const r = await restore();
     armyDraft.forget(); // the draft comes from the restored data

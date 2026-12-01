@@ -107,9 +107,11 @@ function armyToolbar(d) {
   const options = saved.map((a) => `<option value="${esc(a.id)}"
     ${a.id === d.id ? 'selected' : ''}>${esc(a.name)}${a.tags?.length ? ` · ${esc(a.tags.join(', '))}` : ''}</option>`).join('');
   return `<div class="army-toolbar panel">
-    <label>Saved armies <select id="armySaved"><option value="">(unsaved)</option>${options}</select></label>
+    <label>Saved armies <select id="armySaved" title="Open a saved army to edit it"><option
+      value="">(unsaved)</option>${options}</select></label>
     ${nameField({ id: 'armyName' }, builder.nameText, d.id ? 'Rename army' : 'Name this army')}
-    <button class="button" data-army-action="save">${d.id ? 'Save' : 'Save as new'}</button>
+    <button class="button" data-army-action="save" title="${d.id ? 'Save the changes to this army'
+      : 'Save this army to the Armory'}">${d.id ? 'Save' : 'Save as new'}</button>
     ${d.id ? '<button class="chip" data-army-action="saveas" title="Save as a new army, keeping this one">Save as copy</button>' : ''}
     <button class="chip" data-army-action="new" title="Start an empty army; the saved ones stay">New</button>
     ${d.id ? '<button class="chip danger" data-army-action="delete" title="Remove this saved army">Delete</button>' : ''}
@@ -350,7 +352,7 @@ async function runArmyAction(name) {
   try {
     await ARMY_ACTIONS[name]?.();
   } catch (err) {
-    alertDialog(err.message, { title: 'Something went wrong' });
+    alertDialog(err.message, { title: 'Not saved' });
   }
 }
 
