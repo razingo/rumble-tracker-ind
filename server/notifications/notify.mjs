@@ -197,7 +197,7 @@ function planAffordable(c, add) {
       if (!ev?.currency || !plan.cost || !occurrences(ev, c.now, c.now + 1).length || goalOver(plan, ev, c.now)) continue;
       const have = tickets(c, a, ev);
       if (have >= plan.cost) add('planAffordable', `plan:${a.id}:${evId}:${plan.cost}`, `Enough tickets${c.who(a)}`,
-        `You have ${fmt(have)} tickets, enough for ${plan.label} (${fmt(plan.cost)}).`, `${plan.label}${c.who(a)}`);
+        `You have ${fmt(have)} tickets, enough for ${plan.label} (costs ${fmt(plan.cost)}).`, `${plan.label}${c.who(a)}`);
     }
   }
 }

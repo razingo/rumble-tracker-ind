@@ -16,7 +16,7 @@ export const awayAccount = (ctx, settings) => (settings.account && !ctx.accounts
   ? { id: settings.account, label: accountLabel(ctx, settings.account) } : null);
 
 export const REMEMBERED_DAYS = 30; // how long a notification is remembered as sent
-const LOG_MAX = 50; // the notifications the log shows
+const LOG_MAX = 50; // the notifications kept in the log; Settings shows the last 20
 
 /** gameRunning(): Promise<boolean>; now(): the time in ms. Returns { tick, test }. */
 export function createNotifier(ctx, { gameRunning, toast = platform.showNotification, now: clock = Date.now }) {

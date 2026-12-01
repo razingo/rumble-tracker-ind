@@ -48,7 +48,7 @@ saved them: coins, Arc Energy, upgrade cores and Valor. Event tickets are on the
 Rare-O-Matics and Tinker's Gems on the G.R.I.D. tab.
 
 The summary cards count the minis you own, the upgrades you can afford right now and your open talent slots. They also
-show how much Arc Energy and how many cores every mini still needs to reach legendary, and how much Valor the Diamond
+show how much Arc Energy and how many cores every mini still needs to reach Legendary, and how much Valor the Diamond
 slots need. **Closest to next step** picks the minis nearest to their next level and their next rarity, with what's
 still missing.
 
@@ -176,7 +176,7 @@ Victory Points you reached, and how many of its changes are still unexplained. C
 
 How fast you're growing, from one point per day of history. The tab shows the coins and Arc Energy you earn per day,
 the stars you put into minis and the levels you gain per week. **All minis Legendary** works out what every mini you
-own still needs to reach legendary and, at your current pace, when you'd be done. Charts show your income and total
+own still needs to reach Legendary and, at your current pace, when you'd be done. Charts show your income and total
 level over time.
 
 History starts the day you first run the tracker. Daily income comes from the game's own lifetime totals, so days you

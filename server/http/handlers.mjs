@@ -9,7 +9,7 @@ import { APP_NAME } from '../../web/scripts/lib/constants.js';
 import { newId } from '../../web/scripts/lib/ids.js';
 
 // The page only sends these for accounts and units it shows, so they mean the page is out of date.
-const STALE = [400, { error: 'The tracker could not save this. Reload the page and try again.' }];
+const STALE = [400, { error: 'The tracker could not save this. Close and open its window again, then try again.' }];
 
 // An exported armory: one account's saved armies, to keep or share, and to import into any account.
 const ARMORY_FORMAT = 'rumble-tracker-armory';
@@ -62,10 +62,10 @@ export function createHandlers(ctx) {
       const names = u().names;
       if (!isId(id) || (kind !== 'unit' && kind !== 'account')) return STALE;
       if (kind === 'unit') {
-        if (v && !ctx.tables.slugs.has(v)) return [400, { error: 'That mini is not in the game data.' }];
+        if (v && !ctx.tables.slugs.has(v)) return [400, { error: 'That mini isn\'t in the tracker\'s game data yet.' }];
         const ids = new Set([...Object.keys(ctx.tables.builtinUnits), ...Object.keys(names.units)]);
         const takenBy = [...ids].find((other) => other !== id && unitSlug(ctx, other) === v);
-        if (v && takenBy) return [409, { error: 'That mini is already assigned to another unit.', takenBy }];
+        if (v && takenBy) return [409, { error: 'Another mini in your collection already has that name.', takenBy }];
         return ok(u().setUnitSlug(id, v));
       }
       if (v.length > LIMITS.accountName) return [400, { error: `An account name can be at most ${LIMITS.accountName} characters long.` }];

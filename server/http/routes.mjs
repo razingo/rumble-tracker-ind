@@ -119,7 +119,10 @@ export function createRoutes(ctx, deps) {
     'POST /api/notifications': async (req) => {
       const { settings } = await readBody(req);
       // (without them, every setting would go back to what it is at first)
-      if (!isRecord(settings)) return [400, { error: 'The notification settings were not sent. Reload the page and try again.' }];
+      if (!isRecord(settings)) {
+        return [400, { error: 'The notification settings were not sent. Close and open the tracker\'s window again, then try '
+          + 'again.' }];
+      }
       await ctx.user.setNotifySettings(settings);
       return [200, { ok: true, settings: ctx.user.notifySettings }];
     },
@@ -209,7 +212,7 @@ export function createRoutes(ctx, deps) {
     // The tracker's folder in Settings: the move is noted, then the tracker restarts and moves its files
     routes.set('POST /api/storage', async (req) => {
       const { folder } = await readBody(req);
-      if (!host.options.storage) return [400, { error: 'This tracker\'s folder is set where it was started.' }];
+      if (!host.options.storage) return [400, { error: 'Only RumbleTracker.exe can move its folder.' }];
       if (ctx.gameData.reading) return [400, { error: 'The game data is being read. Move the files once that is done.' }];
       let home;
       try {

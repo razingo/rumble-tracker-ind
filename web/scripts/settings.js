@@ -32,7 +32,7 @@ const dialogHead = `${ENTER_STAYS}<div class="dialog-head"><h2>Settings</h2><but
  */
 const folderField = (id, label, input, which, there) => `<label class="folder-label" for="${id}">${label}</label>
     <div class="folder-row"><input type="text" id="${id}" spellcheck="false" ${input}>
-      <button type="button" class="chip" data-browse-folder="${which}">Browse…</button>
+      <button type="button" class="chip" data-browse-folder="${which}" title="Pick the folder from a list">Browse…</button>
       <button type="button" class="chip folder-open" data-open-folder="${which}" title="Open this folder"
         aria-label="Open this folder" ${there ? '' : 'disabled'}><svg viewBox="0 0 20 20" aria-hidden="true"><path
         d="M2 5.5A1.5 1.5 0 0 1 3.5 4h4l2 2h7A1.5 1.5 0 0 1 18 7.5V8H5.2a2 2 0 0 0-1.9 1.4L2 13.6Zm3.2 4h13.3a1 1 0 0 1 1 1.3l-1.3
@@ -163,7 +163,7 @@ function uninstallSection() {
 const UNINSTALL_MESSAGE = 'This removes RumbleTracker.exe and everything the tracker keeps on this PC: your names, '
   + 'armies, goals, history and settings, the automatic backups, the game data, the Start menu shortcut and Start '
   + 'with Windows. It can\'t be undone.\n\nIf you might come back, keep a backup: your names, armies, goals, history '
-  + 'and settings are saved to a file where you choose, and Backup → Import backup in a new tracker brings them back.';
+  + 'and settings are saved to a file you pick, and Backup → Import backup in a new tracker brings them back.';
 
 /**
  * Saves the backup (what Backup → Export backup gives) to a file the user picks. Returns whether it was saved; when

@@ -49,7 +49,10 @@ export async function noteMove(storage, picked) {
     const gb = (bytes) => (bytes / 2 ** 30).toFixed(1);
     const needed = await bytesIn(storage.folder);
     const free = await statfs(home).then((s) => s.bavail * s.bsize, () => null);
-    if (free != null && needed > free) throw new Error(`The files take ${gb(needed)} GB, and ${gb(free)} GB is free there.`);
+    if (free != null && needed > free) {
+      throw new Error(`The files need ${gb(needed)} GB, and only ${gb(free)} GB is free there. Pick a folder on a drive with `
+        + 'more room.');
+    }
     // (what an earlier move left to remove stays in the note)
     // (a note that can't be read lists nothing; the launcher looks at what a note lists before it removes anything)
     const clear = await readFile(storage.note, 'utf8').then((text) => JSON.parse(text).clear).catch(() => null);

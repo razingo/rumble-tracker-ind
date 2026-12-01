@@ -6,7 +6,7 @@ import { SECOND, DAY } from './lib/constants.js';
 import { MONTH_NAMES, runsBetween as allRuns, eventsNow, ticketSlots as slotsShown, dailiesLeft, coinBonusPercent,
   rewardLook as lookFor, treeTotals as totalsOf, rewardPlan, nextPicks, timelineWindow, eventRows, monthSpans, barEdges,
   ruleText, repeatGroups, ordinal, runView } from './lib/calendar.js';
-import { ticketsFor, eventName, isFreeGift, DAILY_RESET_WORDS } from './lib/game-rules.js';
+import { ticketsFor, eventName, isFreeGift, DAILY_RESET_WORDS, resetToday } from './lib/game-rules.js';
 import { offerTome, tomePicture, offerTitle, timedOffers, offerGroups, offerTimerWords } from './lib/shop.js';
 import { esc, fmt, plural, when, dayOnly, dayWithYear, longDay, timeOnly, span, ago } from './lib/format.js';
 import { rewardKey, rewardPlanner } from './lib/reward-tree.js';
@@ -115,7 +115,7 @@ function renderShopOffers(now) {
   const groups = offerGroups(timed, STORE);
   return `<section class="panel">
     <div class="section-head"><h2>Shop offers</h2><span class="muted small">From your save · daily offers reset at ${
-      esc(timeOnly(Date.UTC(2026, 0, 1, 18)))} your time (${DAILY_RESET_WORDS})</span></div>
+      esc(timeOnly(resetToday(Date.now())))} your time (${DAILY_RESET_WORDS})</span></div>
     ${groups.map(([title, list]) => `<h3 class="shop-group">${title}</h3><div
       class="cal-cards">${list.map(card).join('')}</div>`).join('')}
   </section>`;
@@ -128,7 +128,7 @@ function renderTickets(now) {
     const icon = RULES.currencyIcons?.[id] ? `/static/${RULES.currencyIcons[id]}` : lead ? eventIcon(lead.ev) : null;
     // Between events the slot is idle; its old balance resets when the next event starts.
     return `<div class="currency" title="${esc(name)}${idle ? ' · no event is using these tickets now' : ''}">
-      ${icon ? `<img class="currency-icon" src="${icon}" alt="">` : ''}<span>${esc(name)}</span><b>${idle ? '–' : fmt(balance)}</b>
+      ${icon ? `<img class="currency-icon" src="${icon}" alt="">` : ''}<span>${esc(name)}</span>${idle ? '' : `<b>${fmt(balance)}</b>`}
       ${next.length ? `<small class="muted">next: ${esc(next.join(', '))}</small>` : ''}</div>`;
   }).join('');
   return `<div class="currencies cal-tickets">${chips}</div>`;
@@ -188,7 +188,7 @@ function treeTotals(ev, rewards) {
     <span><small>Total rewards cost</small><b>${fmt(total)}</b></span>
     <span><small>Rewards</small><b>${rewards.length}</b></span>
     ${tickets != null ? `<span class="${enough ? 'text-good' : 'text-warn'}"><small>${enough
-      ? 'Enough for everything' : 'Tickets short for everything'}</small><b>${enough ? '✓' : fmt(total - tickets)}</b></span>` : ''}
+      ? 'Enough for everything' : 'Short of tickets for everything'}</small><b>${enough ? '✓' : fmt(total - tickets)}</b></span>` : ''}
   </div>`;
 }
 
@@ -226,7 +226,7 @@ function treePath(ev, plan, look) {
     dailies ? `daily challenges still pay about ${fmt(dailies.tickets)} (${plural(dailies.days, 'day')} left)` : null,
   ].filter(Boolean);
   const title = plan.targets.length === 1 ? `Cheapest path to ${esc(plan.targets[0].label)}`
-    : `Cheapest way to get all ${plan.targets.length} picks`;
+    : `Cheapest path to all ${plan.targets.length} picks`;
   const item = (r0) => {
     const r = look.shown(r0);
     const swapped = r.swappedFrom ? ` <small class="muted">(owned ${esc(r.swappedFrom)})</small>` : '';
@@ -237,7 +237,7 @@ function treePath(ev, plan, look) {
   return `<div class="tree-path">
     <div><b>${title}: ${fmt(plan.cost)} tickets</b>
       <span class="muted">· ${notes.join(' · ')}</span>
-      <button class="chip small-chip" data-tree-pick="">Clear</button>
+      <button class="chip small-chip" data-tree-pick="" title="Clear the picked rewards">Clear</button>
       ${goalButton(ev, plan)}</div>
     <ol>${plan.path.map(item).join('')}</ol>
   </div>`;
@@ -260,8 +260,8 @@ function treeGrid(ev, rewards, planner, plan, look) {
     const title = `${r0.label}${look.swapNote(r0)}${r0.requireAll
       ? ' · needs all linked rewards above' : ''}${solo < Infinity ? ` · cheapest path ${fmt(solo)} tickets` : ''}`;
     const badge = r.swappedFrom ? '<span class="tree-tag owned" title="You own this, so you get its replacement">Owned</span>'
-      : r0.fallback && r0.kind === 'skin' ? '<span class="tree-tag maybe" title="Owned skins are not in the save. '
-        + 'If you have this one, you get its replacement.">?</span>' : '';
+      : r0.fallback && r0.kind === 'skin' ? '<span class="tree-tag maybe" title="Owned skins aren\'t in the save: if you own '
+        + 'it, you get its replacement">?</span>' : '';
     const cls = `tree-node${r0.kind === 'avatar' || r0.kind === 'skin' ? ' cosmetic' : ''}${onPath.has(k)
       ? ' on-path' : ''}${picked.has(k) ? ' target' : ''}`;
     return `<div class="${cls}" data-tree-pick="${k}" role="button" tabindex="0" aria-pressed="${picked.has(k)}"
@@ -412,10 +412,10 @@ function renderCalendarRules() {
       : items.map(ruleText).map(esc).join('<br>');
     return `<li><img src="${eventIcon(ev)}" alt=""><b>${esc(eventName(ev))}</b><span>${text}</span></li>`;
   };
-  const hour = timeOnly(Date.UTC(2026, 0, 1, 18));
+  const hour = timeOnly(resetToday(Date.now()));
   return `<section class="panel cal-rules">
     <h2>How events repeat</h2>
-    <p class="muted small">Events switch at ${esc(hour)} your time (18:00 UTC). A patch can change this;
+    <p class="muted small">Events switch at ${esc(hour)} your time (${DAILY_RESET_WORDS}). A patch can change this;
       "Running in your game" always matches your game.</p>
     <ul>${repeatGroups(EVENTS).map(line).join('')}</ul>
   </section>`;

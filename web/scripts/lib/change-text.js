@@ -13,7 +13,7 @@ export function changeText(e, { who: unit, rarityName }) {
     case 'unit_new': return `${who} joined your collection`;
     case 'unit_xp': return `${who} +${fmt(e.gained)} XP${e.to.level !== e.from.level ? ` → XP level ${e.to.level}` : ''}`;
     case 'unit_rarity': return `${who} upgraded to ${rarityName(e.to)}`;
-    case 'unit_talent': return `${who} unlocked a talent (${e.to} total)`;
+    case 'unit_talent': return `${who} bought a talent (${e.to} in all)`;
     case 'unit_stars': return `${who} stars ${e.from} → ${e.to}`;
     case 'currency': return `${e.name || `Currency ${e.id.slice(0, 8)}`} ${e.delta > 0 ? '+' : ''}${fmt(e.delta)} (now ${fmt(e.to)})`;
     default: return e.type;

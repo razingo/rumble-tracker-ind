@@ -15,7 +15,8 @@ export const chartFrame = ({ W, H, pad, label, from, to, cls = 'chart' }, body) 
   </svg>`;
 
 /** A y label, right-aligned against the plot. */
-export const yLabel = (pad, y, text) => `<text x="${pad - 4}" y="${y}" class="tick" text-anchor="end">${esc(text)}</text>`;
+export const yLabel = (pad, y, text) => `<text x="${pad - 6}" y="${y}" class="tick" text-anchor="end"
+  dominant-baseline="middle">${esc(text)}</text>`;
 
 /** A line through [x, y] points. */
 export const linePath = (points, color) => `<path d="${points.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`)

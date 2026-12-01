@@ -73,7 +73,7 @@ export function renderArmory() {
   // The focus and the caret stay where they were (every card has the same fields: the card tells them apart).
   redraw(page, () => {
     page.innerHTML = `<div class="panel armory-toolbar">
-        <h2>Armory <span class="muted small">${plural(all.length, 'saved army', 'saved armies')}</span></h2>
+        <div class="section-head"><h2>Armory</h2><span class="muted small">${plural(all.length, 'saved army', 'saved armies')}</span></div>
         <input id="armorySearch" type="search" placeholder="Search names, descriptions, tags, minis…" value="${esc(view.q)}">
         <span class="armory-files">
           ${all.length ? `<a class="chip" href="/api/armory?account=${encodeURIComponent(state.account || '')}" download
@@ -130,8 +130,8 @@ function importSummary({ added, duplicates, full, leftOut }) {
     added ? `Added ${plural(added, 'army', 'armies')}.` : 'No armies were added.',
     duplicates ? `${plural(duplicates, 'army was', 'armies were')} already in the Armory.` : '',
     full ? `${plural(full, 'army', 'armies')} didn't fit: the Armory holds at most ${LIMITS.savedArmies}.` : '',
-    leftOut ? `${plural(leftOut, 'mini was', 'minis were')} left out: the file names ${leftOut === 1 ? 'a mini' : 'minis'} the tracker `
-      + 'doesn\'t know.' : '',
+    leftOut ? `${plural(leftOut, 'mini was', 'minis were')} left out: ${leftOut === 1 ? 'its name' : 'their names'} in the file `
+      + `${leftOut === 1 ? 'was' : 'were'} damaged.` : '',
   ].filter(Boolean).join(' ');
 }
 
