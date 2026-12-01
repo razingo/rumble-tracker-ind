@@ -316,7 +316,6 @@ async function deleteSaved() {
   if (builder.draft.id && await deleteSavedArmy(builder.draft)) renderArmy();
 }
 
-/** Saves the draft, over its saved army or (`asNew`, or when it has none) as a new one. */
 /**
  * Saves the draft as a saved army: over the one it edits, or (`asNew`) as another. `typed`: the name and tag in the
  * fields.

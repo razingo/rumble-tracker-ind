@@ -63,7 +63,7 @@ the game's Army screen: the Army tab plays minis at the levels these give, and t
 Two things need you now and then:
 
 - **Talents.** The save only says *how many* talents a mini has, not which ones. Tick the ones you picked in the mini's
-  details; *Talents to tick* counts the minis still waiting for that, and those with more ticked than they have (as
+  details; *Talents to check* counts the minis still waiting for that, and those with more ticked than they have (as
   after restoring an older backup).
 - **Needs your input** appears when your save has a mini the tracker can't name yet, usually a brand-new one right
   after a patch. It gets its name by itself once the tracker has read the new game data; until then you can pick
@@ -79,18 +79,18 @@ from one slot to another to swap them; click it on the board, or drag it back to
 lists, filter them by type, faction and trait, and sort them.
 
 Each slot shows the mini's level, its talent and the slot's type, from the leader's army slots (see
-[Collection](#collection)); click the talent to choose another. The **Boost** slot gives the mini there full XP level.
+[Collection](#collection)); click the talent to pick another. The **Boost** slot gives the mini there full XP level.
 The average gold cost and average level sit at the top of the board.
 
 Save the army with *Save as new* (*Save* once it has been saved) or *Save as copy*, start over with *New*, empty the
 board with *Clear army* and remove a saved army with *Delete*. Give it a description and tags such as "pvp" or
 "event". *Copy code* gives the game's army code to paste into Warcraft Rumble, and *Import code* loads one, for
 example from a friend or a guide. An imported army may hold minis you don't own: they are listed under the board
-and have no level. A mini your game data doesn't know yet (after a patch, before the tracker has read the game
-again) can't go into a code: *Copy code* says which it left out, and *Import code* says how many it couldn't read.
+and have no level. A mini that isn't in the tracker's game data yet (after a patch, before the tracker has read
+the game again) can't go into a code: *Copy code* says which it left out, and *Import code* says how many it couldn't read.
 The army you're editing is kept automatically, even if you close the window.
 
-A slot with a question mark holds a mini the tracker's game data doesn't list yet, as can happen with an army from a
+A slot with a question mark holds a mini that isn't in the tracker's game data yet, as can happen with an army from a
 backup or an Armory file made after a game patch the tracker has not read. It stays in the army when you save, and
 shows as the mini it is once the game data is read again. Click the slot to take it out.
 
@@ -150,7 +150,7 @@ The PvP season, your rank and your matches. **Rank** shows your honor and how mu
 **Season** has the end date and the maps; **Modifiers** the three in play now and the next ones (they change every 3
 days).
 
-**Wins / losses** has this season's record, today's and your current streak. The game doesn't save match results, so
+**Wins and losses** has this season's record, today's and your current streak. The game doesn't save match results, so
 the tracker works them out from changes in honor and Victory Points. Matches played while it isn't running still
 count once it sees the change. A result is marked *estimated* when a change fits more than one combination of wins and
 losses. When no combination explains a change, it is listed as *unexplained* under **Honor this season**, where you
@@ -175,7 +175,7 @@ Victory Points you reached, and how many of its changes are still unexplained. C
 ![The Progress tab](screenshots/progress.webp)
 
 How fast you're growing, from one point per day of history. The tab shows the coins and Arc Energy you earn per day,
-the stars you put into minis and the levels you gain per week. **All minis legendary** works out what every mini you
+the stars you put into minis and the levels you gain per week. **All minis Legendary** works out what every mini you
 own still needs to reach legendary and, at your current pace, when you'd be done. Charts show your income and total
 level over time.
 
@@ -226,7 +226,8 @@ ending soon, a new dungeon faction, dungeon or raid/siege, a mini ready to upgra
 the PvP season ending (time to claim your Victory Road rewards), new PvP modifiers and a new tracker version. Clicking
 one opens the tracker.
 
-- *For* sends them for all accounts or just one.
+- *For* sends them for all accounts or just one. An account that isn't on this PC (after restoring a backup from
+  another PC) shows as *not on this PC*: nothing is sent for it until it is back.
 - For an event or the PvP season ending, set how many hours before the end the notification comes.
 - Types left unticked under *Also while playing* wait while Warcraft Rumble is running, and are sent once the game
   has closed.
