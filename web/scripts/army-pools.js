@@ -4,6 +4,7 @@ import { allTraits, toggleIn } from './collection.js';
 import { $, store, TAG_ICONS, FAMILIES, state } from './core.js';
 import { iconImage } from './drawer.js';
 import { esc } from './lib/format.js';
+import { passesFilter, shownFactions } from './lib/mini-filter.js';
 import { redraw } from './redraw.js';
 import { traitPicker } from './trait-picker.js';
 import { rarityColor, miniOf, armyOf, totalLevel, slotMatches, familiesOf } from './units.js';
@@ -36,20 +37,18 @@ function poolFactions(kind) {
   return FAMILIES.filter((f) => here.has(f));
 }
 /** The factions a pool is filtered by: the chosen ones that have a button. */
-const chosenFactions = (kind) => pools()[kind].fam.filter((f) => poolFactions(kind).includes(f));
+const chosenFactions = (kind) => shownFactions(pools()[kind].fam, poolFactions(kind));
 function poolItems(kind) {
   const p = pools()[kind];
   const d = builder.draft;
   const used = new Set([d.leader, ...d.minis].filter(Boolean));
-  const q = p.q.trim().toLowerCase();
-  const fams = chosenFactions(kind);
+  const offered = poolFactions(kind);
   const items = state.units
     .map((u) => ({ u, m: miniOf(u) }))
     .filter(({ u, m }) => m && !u.synthetic && inPool(kind)(m))
-    .filter(({ m }) => !q || m.name.toLowerCase().includes(q))
-    .filter(({ m }) => !fams.length || familiesOf(m).some((f) => fams.includes(f)))
-    .filter(({ m }) => kind === 'leaders' || !p.type.length || p.type.includes(m.category))
-    .filter(({ m }) => !p.traits.length || p.traits[p.traitMode === 'any' ? 'some' : 'every']((t) => m.traits.some((x) => x.name === t)))
+    // (the same filter as the Collection's: lib/mini-filter.js; the Leaders pool has no type buttons)
+    .filter(({ m }) => passesFilter(m, { types: kind === 'leaders' ? [] : p.type, factions: p.fam, traits: p.traits,
+      traitMode: p.traitMode, name: p.q }, { offered }))
     .map((x) => ({ ...x, used: used.has(x.u.slug), level: kind === 'leaders' ? totalLevel(x.u) : x.u.level,
       slots: kind === 'units' ? matchingSlots(x.m) : [] }));
   const by = {
