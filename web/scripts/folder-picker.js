@@ -37,12 +37,23 @@ function pickerHtml({ title, note }, at) {
   </form>`;
 }
 
+// The pick under way, if one is.
+let picking = null;
+
 /**
  * Asks for a folder and resolves to its whole path, or to null when the pop-up was closed without one. It opens at
  * `start`, or the folder above it with `above` (where the folder picked is one to make another in), or at the disks
- * when that is no folder. `note` is a line under the list.
+ * when that is no folder. `note` is a line under the list. One asked for while another is under way (Browse… clicked
+ * again while the disks are still being listed) opens no second picker: it resolves to null once the first is done,
+ * so what was picked is taken once.
  */
-export function pickFolder({ title = 'Pick a folder', start = '', above = false, note = '' } = {}) {
+export function pickFolder(options = {}) {
+  if (picking) return picking.then(() => null);
+  picking = pickOne(options).finally(() => { picking = null; });
+  return picking;
+}
+
+function pickOne({ title = 'Pick a folder', start = '', above = false, note = '' } = {}) {
   const dlg = $('#folderDialog');
   let at = null;
   const message = (text, kind) => showMessage(dlg.querySelector('[data-picker-message]'), text, kind);

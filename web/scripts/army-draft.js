@@ -87,8 +87,15 @@ export function createArmyDraft({ send, later = setTimeout, cancel = clearTimeou
       draft = { ...draft, id: null };
       changed();
     },
-    /** The draft is dropped (after a restore: it is taken up again from what the tracker has then). */
-    forget() { draft = null; },
+    /**
+     * The draft is dropped (after a restore: it is taken up again from what the tracker has then), and so is a save of
+     * it still waiting or being tried again: it would put the draft from before the restore back.
+     */
+    forget() {
+      cancel(timer);
+      pending = null;
+      draft = null;
+    },
     /** The change not saved yet, for a last save as the page closes, or null. */
     unsaved: () => pending,
   };

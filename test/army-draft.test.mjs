@@ -205,3 +205,17 @@ test('a move on the board: what it does, and when it is refused, the same for a 
   // the board handed in is left as it was
   assert.deepEqual(led, { leader: 'tirion', minis: ['a', null, 'c', null, null, null] });
 });
+
+test('a restore drops a save of the draft still waiting, so the draft from before it doesn\'t come back', async () => {
+  const { draft, at, pass } = draftWith({ failing: 5 });
+  draft.use(A, null);
+  draft.draft.leader = 'tirion';
+  draft.changed();
+  await pass(SAVE_AFTER); // (it fails, and is to be tried again)
+  assert.ok(draft.unsaved());
+  draft.forget(); // (a backup was restored)
+  at.failing = 0;
+  await pass(RETRY_AFTER * 3);
+  assert.deepEqual(at.sent, [], 'nothing sent after the restore');
+  assert.equal(draft.unsaved(), null);
+});
