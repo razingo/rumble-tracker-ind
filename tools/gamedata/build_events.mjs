@@ -11,7 +11,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bundleFiles, saveIdOf } from './unityfs.mjs';
 import { dataObjects, englishStrings, COINS, CURRENCY_NAMES } from './game_objects.mjs';
-import { STAR_POINT_TOME, isStarPointTome, rewardName, rewardKind } from './transforms.mjs';
+import { STAR_POINT_TOME, isStarPointTome, rewardName, rewardKind, oneLine } from './transforms.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.RUMBLE_GAMEDATA || join(HERE, '..', '..', 'gamedata'); // the game data being built
@@ -39,7 +39,7 @@ dataObjects(all.filter((p) => BUNDLES.test(p.split(/[\\/]/).pop())),
   { wanted: (type) => WANT.test(type), limit: 2e6, maxFile: 2e8, into: objs, bundle: true });
 
 const str = englishStrings(objs);
-const clean = (s) => s?.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim() || null;
+const clean = oneLine;
 
 // event currencies (data_currencytype.bundle): A, B, C share one balance each across events
 const CUR = { '0c6d981755f2d43f28921e60e9555871': 'A', '0d9e33ea4c36c4bb79ef30d6d82203d3': 'B', '0152633a93ba94c2bab0dae8daa8745a': 'C' };

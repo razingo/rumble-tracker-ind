@@ -89,10 +89,13 @@ test('Uninstall everything goes ahead without a backup', async () => {
     <dialog id="messageDialog"></dialog>`;
   bindSettings();
   posted = [];
+  written.length = 0;
   doc.querySelector('#settingsButton').click();
   (await until(() => doc.querySelector('[data-uninstall]'))).click();
   const dialog = doc.querySelector('#messageDialog');
   await until(() => dialog.open);
   dialog.close([...dialog.querySelectorAll('button')].find((b) => b.textContent === 'Uninstall everything').value);
   await until(() => posted.includes('/api/uninstall'));
+  assert.equal(written.length, 0, 'no backup was asked for');
+  assert.match(doc.body.textContent, /The tracker is being removed/, 'the page says goodbye');
 });

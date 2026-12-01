@@ -25,8 +25,9 @@ export const freePort = () => new Promise((resolve) => {
 });
 
 /**
- * Waits for something done in the background: asks `fn` every `every` ms until it is true, at most `tries` times.
- * Resolves to its last answer; the test's own assertion then says what was not done.
+ * Waits for something done in the background: asks `fn` every `every` ms until it is true, at most `tries` times, and
+ * resolves to that answer. When it never comes true the test fails, saying what it waited for, so a wait is a check
+ * of its own: a test can't pass for a thing that never happened.
  */
 export async function until(fn, { tries = 100, every = 10 } = {}) {
   let ok = await fn();
@@ -34,6 +35,7 @@ export async function until(fn, { tries = 100, every = 10 } = {}) {
     await new Promise((r) => setTimeout(r, every));
     ok = await fn();
   }
+  if (!ok) throw new Error(`Waited ${tries * every} ms, and this never came true: ${String(fn).replace(/\s+/g, ' ')}`);
   return ok;
 }
 

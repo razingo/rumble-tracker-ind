@@ -109,7 +109,7 @@ const DEVICE_FILE = 'device.json';
 const CHANGES_FILE = 'changes.json';
 const isDevice = (v) => isRecord(v) && typeof v.id === 'string' && !!v.id;
 // The files whose saving doesn't change what the page shows (see save)
-export const UNSEEN = new Set(['drafts', 'sentLog']);
+const UNSEEN = new Set(['drafts', 'sentLog']);
 
 /**
  * Loads every file (missing ones start empty) and brings data of an older version up to date. `schema` and `steps`

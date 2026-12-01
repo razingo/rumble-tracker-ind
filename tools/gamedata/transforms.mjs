@@ -14,6 +14,9 @@ export const DAMAGE_TYPES = { Squad: 'Squad', AOE: 'AOE', AoE: 'AOE', OneTarget:
 export const plainText = (s) => (s == null ? null : String(s).replace(/<br\s*\/?>/gi, '\n').replace(/<sprite[^>]*>/gi, '')
   .replace(/<[^>]+>/g, '').replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').trim());
 
+/** A name or a line of game text on one line, without its tags; null for none (the events' and PvP tables'). */
+export const oneLine = (s) => s?.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim() || null;
+
 /**
  * A mini's talents in the order the tracker keeps them. `talents` are the game's, in the game's order; `order` (from
  * army_code_minis.json's talentOrder, for this mini) gives each game talent's place in the tracker's order, or is
