@@ -11,7 +11,7 @@ import { offerTome, tomePicture, offerTitle, timedOffers, offerGroups, offerTime
 import { esc, fmt, plural, when, dayOnly, dayWithYear, longDay, timeOnly, span, ago } from './lib/format.js';
 import { rewardKey, rewardPlanner } from './lib/reward-tree.js';
 import { rewardLine, underPicture } from './lib/reward-text.js';
-import { goalFor } from './lib/reward-goal.js';
+import { goalFor, openingPicks } from './lib/reward-goal.js';
 import { rotationAt, rotationName } from './lib/schedule.js';
 import { redraw } from './redraw.js';
 
@@ -192,6 +192,14 @@ function treeTotals(ev, rewards) {
   </div>`;
 }
 
+/** The event's reward goal, shown whatever is picked, with a way to remove it; nothing when it has none. */
+function goalLine(ev) {
+  const goal = state?.plans?.[ev.id];
+  if (!goal) return '';
+  return `<p class="tree-goal-line">🔔 Goal: <b>${esc(goal.label)}</b>, ${fmt(goal.cost)} tickets
+    <button class="chip small-chip" data-tree-goal="clear">Remove</button></p>`;
+}
+
 /** The goal button: a notification once the ticket balance reaches the path's cost. */
 function goalButton(ev, plan) {
   const goal = state?.plans?.[ev.id];
@@ -200,9 +208,10 @@ function goalButton(ev, plan) {
       title="You'll get a notification when you have ${fmt(goal.cost)} tickets">🔔 Goal set · remove</button>`;
   }
   const label = plan.targets.length === 1 ? plan.targets[0].label : `${plan.targets.length} rewards`;
+  // (an event has one goal: a goal for other rewards takes its place, which the button says)
   return `<button class="chip small-chip tree-goal" data-tree-goal="set" data-tree-cost="${plan.cost}"
-    data-tree-label="${esc(label)}" title="Get a notification when you have ${fmt(plan.cost)} tickets">🔔 Notify me when I
-    have enough tickets</button>`;
+    data-tree-label="${esc(label)}" title="Get a notification when you have ${fmt(plan.cost)} tickets">🔔 ${goal
+      ? `Replace goal (was ${esc(goal.label)})` : 'Notify me when I have enough tickets'}</button>`;
 }
 
 /** The cheapest path to the picked rewards, with what it costs against the tickets the player has and can collect. */
@@ -277,6 +286,7 @@ function renderRewardTree(ev) {
   return `<section class="panel" id="calendarTree" style="--event-color:var(--event-${esc(ev.family)}, var(--event-default))">
     <div class="section-head"><img class="tree-head-icon" src="${eventIcon(ev)}" alt=""><h2>${esc(ev.name || ev.id)} rewards</h2>
       <button class="chip" data-calendar-tree="">Close</button></div>
+    ${goalLine(ev)}
     ${treeTotals(ev, rewards)}
     <p class="muted small">Collectable means every challenge, random dailies and weeklies at their usual
       count${ev.family === 'darkmoon' ? ', plus tickets from guild mates' : ''}.
@@ -472,7 +482,9 @@ async function setGoal(button) {
 /** Opens an event's reward tree, or closes it when it is already open. */
 async function toggleTree(id) {
   view.tree = id && view.tree !== id ? id : null;
-  view.picks = [];
+  // (a tree with a goal opens on the goal's rewards: lib/reward-goal.js)
+  const ev = view.tree && EVENTS?.events.find((e) => e.id === view.tree);
+  view.picks = ev ? openingPicks(state?.plans?.[ev.id], (ev.rewards || []).map(rewardKey)) : [];
   await renderCalendar();
   if (view.tree) $('#calendarTree')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }

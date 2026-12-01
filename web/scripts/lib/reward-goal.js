@@ -29,6 +29,13 @@ export function goalFor(goal, plan) {
   return goal.picks.length === plan.picked.size && goal.picks.every((k) => plan.picked.has(k));
 }
 
+/**
+ * The rewards a reward tree opens with: those of the goal set for the event (`goal`, one still running), so a goal is
+ * seen and can be removed when the tree is opened again; else none. `keys` are the tree's rewards' keys: a pick the
+ * tree no longer has (game data read again) is left out. An older goal, saved without its picks, opens with none.
+ */
+export const openingPicks = (goal, keys) => (Array.isArray(goal?.picks) ? goal.picks.filter((k) => keys.includes(k)) : []);
+
 /** An account's goals ({ [eventId]: goal }) without those that are over. `events` is events.json's list. */
 export function liveGoals(goals, events, now) {
   const byId = new Map((events || []).map((e) => [e.id, e]));

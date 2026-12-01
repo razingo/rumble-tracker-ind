@@ -610,6 +610,7 @@ button { cursor: pointer; }
 .time-highlight { font-weight: 800; color: var(--gold-1); }
 .cal-dates { color: var(--muted); font-size: 12.5px; }
 .nowrap { white-space: nowrap; }
+.tree-goal-line { margin: 0 0 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .cal-badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
 .cal-badge { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; color: var(--good);
   background: rgb(111 220 140 / 14%); border: 1px solid rgb(111 220 140 / 35%); }
