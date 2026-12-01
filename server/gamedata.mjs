@@ -28,9 +28,10 @@ import { APP_NAME, SECOND, HOUR } from '../web/scripts/lib/constants.js';
 const RETRY_MS = 15 * SECOND;
 const AFTER_FAILURE_MS = HOUR; // a background read that failed is not tried again sooner
 // What a failed read tells the player, where the reason is not one they can fix themselves: after a game patch, the
-// game's files may be in a form this version of the tracker does not know yet.
-const unread = (e) => `The game data could not be read (${briefError(e)}). If this started with a game patch, a newer `
-  + 'version of the tracker may be able to read it.'; // (the first start's page; the banner has its own words)
+// game's files may be in a form this version of the tracker does not know yet. What went wrong is in the log: Report a
+// problem can't be reached from the first start's page, so it says where. (The banner has its own words.)
+const UNREAD = 'The game data could not be read. If this started with a game patch, a newer version of the tracker '
+  + 'may be able to read it. The details are in tracker.log in the tracker\'s data folder.';
 
 /**
  * The game data's part of the tracker: firstRead() before the tables are loaded, check() whenever a newer game may be
@@ -196,7 +197,7 @@ ${page.folderError ? `<p style="color:var(--warn)">${esc(page.folderError)}</p>`
       } catch (e) {
         console.log(`Reading the game data failed: ${e.message}`);
         errorLog.add('game data', e.message);
-        page.error = e instanceof builder.BuildError ? e.message : unread(e);
+        page.error = e instanceof builder.BuildError ? e.message : UNREAD;
         page.noGame = !!e.needsFolder;
         const wait = new AbortController();
         retryNow = () => wait.abort();

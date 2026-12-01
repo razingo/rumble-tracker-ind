@@ -3,19 +3,23 @@ import { armyDraft } from './army-draft.js';
 import { $, getJson, post } from './core.js';
 import { refresh } from './data.js';
 import { confirmDialog, alertDialog, showDialog } from './dialogs.js';
-import { esc, dateTime, shortDay, localDay } from './lib/format.js';
+import { esc, dateTime, shortDay, localDay, timeOnly } from './lib/format.js';
 
 
-/** Puts back what the player had before the last restore, without asking: they just pressed Undo restore. */
-const undoRestore = () => restoreBackup(null, () => post('/api/backups/restore', { before: true }));
+/**
+ * Puts back what the player had before the last restore, without asking: they just pressed Undo restore (or Redo
+ * restore after an undo, which puts back what the undo replaced). `again` is how many undos came before this one.
+ */
+const undoRestore = (again) => restoreBackup(null, () => post('/api/backups/restore', { before: true }), again + 1);
 
 /**
  * Asks first, then restores a backup by calling restore(). `what` names it, as in "the backup from …"; with none it
- * doesn't ask. The tracker keeps what it replaces, so the message offers Undo restore.
+ * doesn't ask (an undo). The tracker keeps what it replaces, so the message offers to undo it, or after an undo to
+ * redo the restore. `undos` is how many undos in a row this is (0 for a restore).
  */
-async function restoreBackup(what, restore) {
-  const message = 'This replaces what you entered (names, talents, army slots, armies, goals and settings) and the '
-    + `G.R.I.D., PvP and progress history with ${what}. You can undo it afterwards.`;
+async function restoreBackup(what, restore, undos = 0) {
+  const message = 'This replaces what you entered (names, talents, army slots, armies, the army you\'re editing, goals and '
+    + `settings) and the G.R.I.D., PvP and progress history with ${what}. You can undo it afterwards.`;
   if (what && !(await confirmDialog(message, { title: 'Restore this backup?', ok: 'Restore' }))) return;
   try {
     const r = await restore();
@@ -34,9 +38,12 @@ async function restoreBackup(what, restore) {
       alertDialog(`Nothing in this backup could be restored.${notes}`, { title: 'Not restored' });
       return;
     }
-    const undo = await showDialog({ title: 'Backup restored', message: `Restored ${named(r.restored)}.${notes}`,
-      buttons: [{ label: 'Undo restore', value: true }, { label: 'OK', value: false, primary: true }] });
-    if (undo) await undoRestore();
+    // (an undo puts back what was there before: a second one puts back the restore again)
+    const undone = undos % 2 === 1;
+    const again = await showDialog({ title: undone ? 'Restore undone' : 'Backup restored',
+      message: `${undone ? 'Put back' : 'Restored'} ${named(r.restored)}.${notes}`,
+      buttons: [{ label: undone ? 'Redo restore' : 'Undo restore', value: true }, { label: 'OK', value: false, primary: true }] });
+    if (again) await undoRestore(undos);
   } catch (err) {
     alertDialog(err.message, { title: 'Not restored' });
   }
@@ -49,12 +56,15 @@ async function renderBackupList() {
     const { backups, beforeRestore } = await getJson('/api/backups', 'the automatic backups');
     const today = localDay();
     const label = (day) => (day === today ? 'today' : shortDay(`${day}T12:00:00`));
+    // (when it was saved shows beside it: the day's backup is replaced through the day)
+    const name = (b) => (b.day === today ? 'Today' : shortDay(`${b.day}T12:00:00`));
     const undo = beforeRestore ? `<button role="menuitem" data-backup-undo
-      title="Put back what you had before the restore on ${esc(dateTime(beforeRestore.created))}">Undo the last restore</button>`
+      title="Put back what the last restore replaced (on ${esc(dateTime(beforeRestore.created))})">Undo the last restore</button>`
       : '';
     el.innerHTML = undo + (backups.length
       ? backups.map((b) => `<button role="menuitem" data-backup-day="${esc(b.day)}" data-backup-label="${esc(label(b.day))}"
-        title="Saved ${esc(dateTime(b.created))}">Restore ${esc(label(b.day))}</button>`).join('')
+        title="Restore the backup saved ${esc(dateTime(b.created))}"><span>${esc(name(b))}</span><small>${
+          esc(timeOnly(b.created))}</small></button>`).join('')
       : '<p class="small muted">None yet. The tracker saves one when it starts, every 24 hours and when it stops.</p>');
   } catch (err) {
     el.innerHTML = `<p class="small muted">${esc(err.message)}</p>`;
@@ -79,7 +89,7 @@ export function bindBackupMenu() {
     if (e.target.closest('[data-backup-undo]')) {
       setMenu(false);
       await restoreBackup('what you had before the last restore',
-        () => post('/api/backups/restore', { before: true }));
+        () => post('/api/backups/restore', { before: true }), 1);
       return;
     }
     const b = e.target.closest('[data-backup-day]');
@@ -96,8 +106,9 @@ export function bindBackupMenu() {
     let backup;
     try {
       backup = JSON.parse(await file.text());
-    } catch (err) {
-      alertDialog(`The file could not be read (${err.message}).`, { title: 'Not restored' });
+    } catch {
+      alertDialog('This file isn\'t a tracker backup, or it is damaged. Pick a file saved with Export backup.',
+        { title: 'Not restored' });
       return;
     }
     // (a file that holds no backup, `null` included, is refused by the server like any other)

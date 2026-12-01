@@ -185,7 +185,7 @@ async function saveBackupAs() {
     return true;
   } catch (err) {
     if (err.name !== 'AbortError') {
-      await alertDialog(`The backup was not saved (${err.message}), so nothing was uninstalled. Save one with Backup → `
+      await alertDialog('The backup was not saved, so nothing was uninstalled. Save one with Backup → '
         + 'Export backup, then uninstall.', { title: 'Not uninstalled' });
     }
     return false;

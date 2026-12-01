@@ -151,7 +151,7 @@ test('an update that can\'t be made leaves the exe as it was, and says why', asy
     // the new exe is not there to copy
     const none = starter();
     await assert.rejects(update.updateTo({ target, exe: s.at('download', 'missing.exe'), version: '2.0.0', args: [],
-      start: none.start, say: (line) => said.push(line) }), /could not be replaced \(ENOENT\)\. Download version 2\.0\.0/);
+      start: none.start, say: (line) => said.push(line) }), /could not be replaced\. Download version 2\.0\.0/);
     assert.equal(s.read('RumbleTracker.exe'), 'version 1');
     assert.equal(s.has('RumbleTracker.exe.old'), false);
     assert.equal(none.started.length, 0, 'nothing is started');
@@ -159,10 +159,11 @@ test('an update that can\'t be made leaves the exe as it was, and says why', asy
     const exe = s.file('download/RumbleTracker.exe', 'version 2');
     const broken = starter('spawn UNKNOWN');
     await assert.rejects(update.updateTo({ target, exe, version: '2.0.0', args: [], start: broken.start,
-      say: (line) => said.push(line) }), /could not be started \(spawn UNKNOWN\)/);
+      say: (line) => said.push(line) }), /could not be started\. Download it from GitHub Releases/);
     assert.equal(s.read('RumbleTracker.exe'), 'version 1');
     assert.equal(s.has('RumbleTracker.exe.old'), false);
     assert.equal(said.length, 2, 'each failure is in the log');
+    assert.ok(said[0].includes('ENOENT') && said[1].includes('spawn UNKNOWN'), 'with what went wrong');
   } finally {
     s.cleanup();
   }

@@ -34,13 +34,13 @@ const WORDS = {
   cancel: 'Cancel',
   notWhole: 'Give the whole path of a folder, such as D:\\Games.',
   noFolder: 'There is no folder {path}.',
-  cantLook: 'Windows does not let the tracker look into {path} ({why}).',
+  cantLook: 'Windows does not let the tracker open {path}. Pick another folder.',
   openFirst: 'Open the folder the new one goes into first.',
   noName: 'Give the new folder a name.',
   longName: 'A folder\'s name can have {max} characters at most.',
   badName: 'A folder\'s name can\'t have \\ / : * ? " < > | in it, or end with a dot or a space.',
   exists: 'There is a {name} in that folder already.',
-  cantMake: 'The folder could not be made there ({why}).',
+  cantMake: 'The folder could not be made there. Pick another place for it.',
 };
 
 /** One of the WORDS with its {...} filled in from `values`. */

@@ -7,7 +7,7 @@ import { goalOver } from '../../web/scripts/lib/reward-goal.js';
 import { APP_NAME, DAY, HOUR } from '../../web/scripts/lib/constants.js';
 import { ticketsFor, upgradeStep, balanceByRole, newMiniName, isFreeGift,
   lastDailyReset } from '../../web/scripts/lib/game-rules.js';
-import { fmt, when, spanWords } from '../../web/scripts/lib/format.js';
+import { fmt, plural, when, spanWords } from '../../web/scripts/lib/format.js';
 import { seasonAt, setAt, rankOf } from '../../web/scripts/lib/pvp-season.js';
 
 const GRACE = 3 * HOUR; // older occurrences (tracker not running) are not announced
@@ -141,7 +141,7 @@ function events(c, add) {
       told.add(`end:${name}`);
       const left = Math.max(0, ...c.accounts.map((a) => tickets(c, a, r.ev)));
       add('eventEnding', `evEnd:${r.ev.id}:${r.end}`, `${name} ends in ${spanWords(r.end - now)}`,
-        left > 0 ? `You still have ${fmt(left)} tickets to spend.` : `It ends ${when(r.end)}.`, name);
+        left > 0 ? `You still have ${plural(left, 'ticket')} to spend.` : `It ends ${when(r.end)}.`, name);
     }
   }
 }
