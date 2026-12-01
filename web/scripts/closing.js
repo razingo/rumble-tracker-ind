@@ -2,7 +2,7 @@
 // the page answers "close", or "stay" when the question below was canceled. With "Ask me", it first asks whether to
 // keep running in the tray or quit, and saves the answer, which the server then follows (server/main.mjs). An army
 // edit not saved yet is saved before the window closes.
-import { flushDraft } from './army.js';
+import { armyDraft } from './army-draft.js';
 import { getJson, post } from './core.js';
 import { showDialog } from './dialogs.js';
 import { CLOSE_CHOICES } from './lib/constants.js';
@@ -11,7 +11,7 @@ let asking = false;
 
 async function answerClose(reply) {
   const close = async () => {
-    await flushDraft();
+    await armyDraft.flush();
     reply('close');
   };
   if (asking) return reply('asking');
