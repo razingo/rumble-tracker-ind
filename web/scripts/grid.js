@@ -8,7 +8,7 @@ import { SECOND, HOUR, DAY } from './lib/constants.js';
 import { esc, fmt, plural, dateTime, dayWithYear, weekdayTime, span } from './lib/format.js';
 import { redraw } from './redraw.js';
 import { rarityColor, ownedUnit, gridRarityOf, totalLevel } from './units.js';
-import { newMiniName } from './lib/game-rules.js';
+import { newMiniName, isLeaderMini } from './lib/game-rules.js';
 
 export let STORE = null; // static/store.json
 onTablesReload(() => { STORE = null; });
@@ -17,7 +17,7 @@ export async function loadStore() {
   return STORE;
 }
 
-const isLeaderSlug = (slug) => BY_SLUG.get(slug)?.category === 'Leader';
+const isLeaderSlug = (slug) => isLeaderMini(BY_SLUG.get(slug));
 
 // Which minis are held back, and for how long, is worked out in lib/planning.js from the grids seen so far.
 const cooldownLimits = () => limitsOf(STORE);

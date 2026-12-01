@@ -939,7 +939,6 @@ p.picker-list { padding: 12px; }
 .grid-art img { width: 100%; height: 100%; object-fit: cover; }
 .xp-art { font-family: var(--display); font-size: 22px; color: #bfe0ff; }
 .xp-art img { object-fit: contain; padding: 6px; }
-.history-items img.history-xp-image { object-fit: contain; background: #1f3a5c; padding: 4px; }
 .grid-name { font-weight: 800; font-size: 13.5px; line-height: 1.2; margin-top: 4px; }
 .grid-meta { font-size: 11.5px; color: var(--muted); }
 .grid-price { font-weight: 800; color: var(--gold-1); margin-top: auto; }
@@ -963,7 +962,9 @@ p.picker-list { padding: 12px; }
 .history-items img, .history-xp, .history-new { width: 36px; height: 36px; border-radius: 50%; object-fit: cover;
   background: #14172c; border: 2px solid color-mix(in srgb, var(--rarity-color, #3d8ad6) 80%, #000); }
 .history-xp, .history-new { display: grid; place-items: center; color: #bfe0ff; font-size: 11px; font-weight: 800; }
-.history-xp { background: #1f3a5c; }
+/* an XP boost, as its icon or the word, on the blue of the board's XP tile */
+.history-xp, .history-items img.history-xp-image { background: #1f3a5c; }
+.history-items img.history-xp-image { object-fit: contain; padding: 4px; }
 .history-new { font-size: 15px; color: var(--muted); }
 
 /* Collection tab: army slots, the planner, filters and cards */

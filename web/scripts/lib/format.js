@@ -51,10 +51,10 @@ export function spanWords(ms) {
   return plural(Math.max(1, Math.round(ms / MINUTE)), 'minute');
 }
 
-/** How long ago a time was: "12 seconds ago", "5 minutes ago", "3 hours ago", then the date. */
-export function ago(t) {
+/** How long ago a time was, at `now`: "12 seconds ago", "5 minutes ago", "3 hours ago", then the date. */
+export function ago(t, now = Date.now()) {
   if (!t) return 'never';
-  const ms = Math.max(0, Date.now() - new Date(t));
+  const ms = Math.max(0, now - new Date(t));
   if (ms < SECOND / 2) return 'just now';
   if (ms < MINUTE) return `${plural(Math.round(ms / SECOND), 'second')} ago`;
   if (ms < HOUR) return `${plural(Math.round(ms / MINUTE), 'minute')} ago`;

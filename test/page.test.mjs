@@ -127,11 +127,12 @@ test('formats numbers, dates, durations and day keys in en-US', () => {
   assert.equal(plural(1, 'mini'), '1 mini');
   assert.equal(plural(1200, 'army', 'armies'), '1,200 armies');
   assert.equal(megabytes(3 * 1024 * 1024), '3.0');
-  assert.equal(ago(Date.now() - 100), 'just now');
-  assert.equal(ago(Date.now() - 5 * 1000), '5 seconds ago');
-  assert.equal(ago(Date.now() - MINUTE), '1 minute ago');
-  assert.equal(ago(Date.now() - 3 * HOUR), '3 hours ago');
-  assert.equal(ago(null), 'never');
+  const now = Date.UTC(2026, 10, 30, 12);
+  assert.equal(ago(now - 100, now), 'just now');
+  assert.equal(ago(now - 5 * 1000, now), '5 seconds ago');
+  assert.equal(ago(now - MINUTE, now), '1 minute ago');
+  assert.equal(ago(now - 3 * HOUR, now), '3 hours ago');
+  assert.equal(ago(null, now), 'never');
 });
 
 test('cleans tags, keeps them unique ignoring case and keeps the known spelling', async () => {

@@ -32,8 +32,10 @@ test('the rules are plain values a script can be handed, and their words are fil
   assert.deepEqual(given, { notShown: picker.NOT_SHOWN, badName: picker.BAD_NAME, nameMax: picker.NAME_MAX,
     places: picker.PLACES, words: picker.WORDS });
   assert.ok(picker.pickerForScripts().length < 4000, 'short enough for the environment of a program');
-  assert.equal(picker.say(picker.WORDS.exists, { name: 'Games' }), 'There is a Games in that folder already.');
-  assert.equal(picker.say(picker.WORDS.longName, { max: 100 }), 'A folder\'s name can have 100 characters at most.');
+  // (what a value is put into: the words themselves may change)
+  assert.equal(picker.say(picker.WORDS.exists, { name: 'Games' }), picker.WORDS.exists.replace('{name}', 'Games'));
+  assert.match(picker.say(picker.WORDS.longName, { max: 100 }), /\b100\b/);
+  assert.doesNotMatch(picker.say(picker.WORDS.longName, { max: 100 }), /\{max\}/);
   assert.equal(picker.say('{a} and {b}', { a: '$&' }), '$& and {b}', 'a value is put in as it is; one not given stays');
   // the places, in the pickers' order, are the ones the server reads from Windows' notes
   assert.deepEqual(parsePlaces('', {}, 'C:\\Users\\Jo').map((p) => p.name), picker.PLACES.map((p) => p.name));

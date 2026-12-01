@@ -13,16 +13,18 @@ const zlib = require('node:zlib');
 
 /**
  * Renames a folder that was just written. A virus scanner looks at new program files for a moment and Windows refuses
- * the rename meanwhile, so one that is refused for that is tried again for up to 15 seconds.
+ * the rename meanwhile, so one that is refused for that is tried again for up to 15 seconds. `wait(ms)` pauses
+ * between tries (the tests give one that doesn't).
  */
-function renameWhenFree(from, to) {
-  const pause = new Int32Array(new SharedArrayBuffer(4));
+const pause = new Int32Array(new SharedArrayBuffer(4));
+const waitHere = (ms) => Atomics.wait(pause, 0, 0, ms);
+function renameWhenFree(from, to, wait = waitHere) {
   for (let tries = 0; ; tries++) {
     try {
       return fs.renameSync(from, to);
     } catch (e) {
       if (tries >= 60 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e;
-      Atomics.wait(pause, 0, 0, 250);
+      wait(250);
     }
   }
 }

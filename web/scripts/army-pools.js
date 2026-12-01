@@ -10,6 +10,7 @@ import { traitPicker } from './trait-picker.js';
 import { rarityColor, miniOf, armyOf, totalLevel } from './units.js';
 import { slotMatches } from './lib/army-slots.js';
 import { factionsOf } from './lib/mini-filter.js';
+import { isLeaderMini } from './lib/game-rules.js';
 
 const POOL_DEFAULT = { leaders: { q: '', fam: [], traits: [], traitMode: 'all', sort: 'level' },
   units: { q: '', fam: [], type: [], traits: [], traitMode: 'all', sort: 'level' } };
@@ -32,7 +33,7 @@ export function matchingSlots(m, includeWildcard = false) {
     ? i : null)).filter((x) => x != null);
 }
 
-const inPool = (kind) => (m) => (kind === 'leaders' ? m.category === 'Leader' : m.category !== 'Leader');
+const inPool = (kind) => (m) => (kind === 'leaders') === isLeaderMini(m);
 /** The factions of a pool's minis, which get a filter button (the minis every player has are not in the pools). */
 function poolFactions(kind) {
   const here = new Set(state.units.filter((u) => !u.synthetic).map(miniOf).filter((m) => m && inPool(kind)(m)).flatMap(factionsOf));

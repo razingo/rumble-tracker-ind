@@ -4,6 +4,7 @@
 import os from 'node:os';
 import { host } from './host.mjs';
 import { REPO } from '../web/scripts/lib/constants.js';
+import launcherLog from '../desktop/launcher/log.cjs';
 
 // Repository where issues are filed. RUMBLE_ISSUES_REPO points tests of the report flow at another repository.
 export const ISSUES_REPO = process.env.RUMBLE_ISSUES_REPO || REPO;
@@ -19,16 +20,11 @@ const USER = (() => {
     return '';
   }
 })();
-const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Removes personal details from text. `home` and `userName` are this PC's (given by tests). */
 export function clean(text, { home = HOME, userName = USER } = {}) {
-  let s = String(text ?? '');
-  // (only whole folder names: a word that happens to be the name, or a folder that only starts with it, stays)
-  const end = '(?=[\\\\/]|$|["\'\\s:;,)])';
-  for (const h of home ? [home, home.replace(/\\/g, '/')] : []) s = s.replace(new RegExp(escapeRe(h) + end, 'gi'), '~');
-  if (userName) s = s.replace(new RegExp(`(?<=[\\\\/])${escapeRe(userName)}${end}`, 'gi'), '<user>');
-  return s
+  // (the Windows user name goes as it goes from the log: desktop/launcher/log.cjs)
+  return launcherLog.withoutUserName(String(text ?? ''), home, userName)
     .replace(/eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*/g, '<token>')                 // JWTs (login / state tokens)
     .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '<email>')
     .replace(/\b[0-9a-f]{32}\b/gi, '<id>')                                  // account, save and unit IDs

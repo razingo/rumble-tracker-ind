@@ -2,7 +2,8 @@
 // minis.json. Without the DOM, so the tests can run them.
 import { RULES, BY_SLUG, state } from './core.js';
 import { tidySlots, levelInSlot as levelIn } from './lib/army-slots.js';
-import { upgradeStep, newMiniName, talentsOf, armyTalent, xpToMax as xpLeft, remainingToTop } from './lib/game-rules.js';
+import { upgradeStep, newMiniName, talentsOf, armyTalent, xpToMax as xpLeft, remainingToTop, isLeaderMini }
+  from './lib/game-rules.js';
 import { legendaryProjection } from './lib/planning.js';
 import { levelParts } from './lib/mini-panel.js';
 
@@ -41,7 +42,7 @@ export const talentSlots = (u) => unitTalents(u).slots;
 export const effectivePicks = (u) => unitTalents(u).picks;
 /** The XP a unit still needs to reach the top XP level (lib/game-rules.js). */
 export const xpToMax = (u) => xpLeft(u, RULES);
-export const isLeader = (u) => !u.synthetic && miniOf(u)?.category === 'Leader';
+export const isLeader = (u) => !u.synthetic && isLeaderMini(miniOf(u));
 // A leader's army slots (the rule is lib/army-slots.js, which the tracker keeps them by too)
 /** A unit's army slots as they hold by the rule. */
 export const armyOf = (u) => tidySlots(u.army, miniOf(u), RULES.armySlots);
