@@ -9,14 +9,14 @@
 // A build goes into a folder beside the data and replaces it at the end, so a failed one leaves the data as it was.
 import http from 'node:http';
 import path from 'node:path';
-import { rm, cp, stat, readFile } from 'node:fs/promises';
+import { rm, cp, stat } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { ISSUES_REPO, briefError } from './report.mjs';
 import { replaceFolder } from './store.mjs';
-import { createGuard } from './guard.mjs';
+import { requestPath } from './guard.mjs';
+import { createBasics } from './http/basics.mjs';
 import { listFolders } from './folders.mjs';
-import look from '../desktop/look.cjs';
 import picker from '../desktop/picker.cjs';
 
 const { WORDS } = picker; // (the words on a folder picker, the same on every one of the tracker's)
@@ -34,10 +34,11 @@ const unread = (e) => `The game data could not be read (${briefError(e)}). If th
 
 /**
  * The game data's part of the tracker: firstRead() before the tables are loaded, check() whenever a newer game may be
- * there. `builder` is tools/gamedata/build.mjs (given by tests; an app folder without it, as in tests, builds nothing).
+ * there. `builder` is tools/gamedata/build.mjs (given by tests; an app folder without it, as in tests, builds nothing);
+ * `showWindow` brings the exe's window to the front (given by tests).
  * ctx.gameData tells the page what is going on: { canBuild, reading, forTracker, error }.
  */
-export async function createGameData(ctx, { builder } = {}) {
+export async function createGameData(ctx, { builder, showWindow } = {}) {
   const { paths, errorLog } = ctx;
   builder ??= await import(pathToFileURL(path.join(paths.ROOT, 'tools', 'gamedata', 'build.mjs')).href).catch(() => null);
   const out = paths.GAMEDATA, stage = `${out}-new`, work = path.join(paths.DATA, 'gamedata-build');
@@ -133,21 +134,20 @@ ${page.folderError ? `<p style="color:var(--warn)">${esc(page.folderError)}</p>`
 <p style="opacity:.8">${steps()}</p>
 <p style="opacity:.6;font-size:13px">This is only needed the first time and takes about a minute.</p>`}`, !page.noGame);
     };
-    const refusal = createGuard(ctx.port);
     const PAGE = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
       'content-security-policy': "default-src 'none'; style-src 'unsafe-inline' 'self'; font-src 'self'; form-action 'self'" };
-    // The page's fonts (web/fonts) and its look (desktop/look.cjs), which these pages use too: the style sheets, and
-    // the fonts' files.
-    const FONTS = { '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2' };
-    const font = /^\/fonts\/([a-z0-9-]+)(\.css|\.woff2)$/;
-    const boot = http.createServer((req, res) => {
-      const p = new URL(req.url, 'http://localhost').pathname;
-      // (only this page's own address, and a form of this page only: another site's form carries another Origin)
-      if (refusal(req, p)) {
-        res.writeHead(403);
+    // What every stage of the tracker's server answers comes first (http/basics.mjs): only this page's own address
+    // may ask (a form of another site carries another Origin), the look and the fonts these pages use too, and
+    // "show your window" when the exe is started a second time while the game data is read.
+    const basics = createBasics(ctx, { showWindow });
+    const boot = http.createServer(async (req, res) => {
+      const p = requestPath(req.url);
+      if (p === null) {
+        res.writeHead(400);
         res.end();
         return;
       }
+      if (await basics(req, res, p)) return;
       // the folder given on this page
       if (req.method === 'POST' && p === '/game-folder') {
         let body = '';
@@ -161,22 +161,6 @@ ${page.folderError ? `<p style="color:var(--warn)">${esc(page.folderError)}</p>`
             page.folderError = e.message;
           }
           res.writeHead(303, { location: '/' });
-          res.end();
-        });
-        return;
-      }
-      if (req.method === 'GET' && p === '/styles/look.css') {
-        res.writeHead(200, { 'content-type': FONTS['.css'], 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
-        res.end(look.lookCss());
-        return;
-      }
-      if (req.method === 'GET' && font.test(p)) {
-        const [, name, kind] = font.exec(p);
-        readFile(path.join(ctx.paths.PUBLIC, 'fonts', name + kind)).then((file) => {
-          res.writeHead(200, { 'content-type': FONTS[kind], 'cache-control': 'max-age=3600', 'x-content-type-options': 'nosniff' });
-          res.end(file);
-        }, () => {
-          res.writeHead(404);
           res.end();
         });
         return;

@@ -140,7 +140,10 @@ test('the first start shows a loading page, which asks for the game folder when 
       if (!o.game) throw Object.assign(new builder.BuildError('Warcraft Rumble was not found on this PC.'), { needsFolder: true });
       return read(o);
     };
-    const gameData = await createGameData(ctx, { builder });
+    // (as in the exe, where a second start asks the running tracker for its window)
+    ctx.standalone = true;
+    let shown = 0;
+    const gameData = await createGameData(ctx, { builder, showWindow: () => { shown++; } });
     const reading = gameData.firstRead();
     const base = `http://localhost:${ctx.port}`;
     const page = async () => (await fetch(base)).text();
@@ -170,6 +173,16 @@ test('the first start shows a loading page, which asks for the game folder when 
     assert.ok(inDir.includes(`name="dir" value="${esc(path.dirname(dir))}"`), 'the open folder is the one given');
     assert.match(await browse(path.join(dir, 'no', 'such')), /There is no folder/);
     assert.equal((await fetch(`${base}/browse`, { headers: { origin: 'http://evil.example' } })).status, 403);
+    // What the tracker's server answers at every stage (server/http/basics.mjs) it answers here too. The exe
+    // started a second time during the first read: the window comes to the front.
+    const json = { 'content-type': 'application/json' };
+    const show = (headers) => fetch(`${base}/api/show-window`, { method: 'POST', headers, body: '{}' });
+    assert.deepEqual([(await show(json)).status, shown], [200, 1]);
+    assert.deepEqual([(await show({ ...json, origin: 'http://evil.example' })).status, shown], [403, 1], 'not for another site');
+    assert.deepEqual([(await show({ 'content-type': 'text/plain' })).status, shown], [403, 1], 'nor for a form');
+    assert.deepEqual(await (await fetch(`${base}/api/report`)).json(), { repo: 'razingo/rumble-tracker-ind', starting: true },
+      'a second start is told a tracker runs here');
+    assert.equal((await fetch(`${base}/fonts/no-such-font.woff2`)).status, 404);
     // another site's form is not taken
     const game = await fakeGame(dir);
     assert.equal((await give(game, { origin: 'http://evil.example' })).status, 403);

@@ -249,11 +249,6 @@ export function createRoutes(ctx, deps) {
       setTimeout(() => host.uninstall(), 200);
       return [200, { ok: true }];
     });
-    // the exe started again, or a notification was clicked: the running tracker shows its window
-    routes.set('POST /api/show-window', async () => {
-      host.showWindow();
-      return [200, { ok: true }];
-    });
   }
   return routes;
 }

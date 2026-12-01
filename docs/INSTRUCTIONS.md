@@ -217,7 +217,8 @@ one opens the tracker.
 
 - *For* sends them for all accounts or just one.
 - For an event or the PvP season ending, set how many hours before the end the notification comes.
-- Types left unticked under *Also while playing* are skipped while Warcraft Rumble is running.
+- Types left unticked under *Also while playing* wait while Warcraft Rumble is running, and are sent once the game
+  has closed.
 - During *Quiet hours*, notifications are held until the quiet hours end.
 - When several of one kind are due at once, they come as one notification that says how many there are and names
   the first three.
