@@ -55,3 +55,50 @@ export function nameToSave({ typed, replacing, draftName, leaderName, saved }) {
   const made = `${leaderName ? `${leaderName} army` : 'Army'} ${saved + 1}`;
   return (typed || '').trim() || (replacing ? draftName : made);
 }
+
+// Moves on the board. A board is { leader, minis } (minis: the six, each a mini's key or null). A move is one of:
+//   { setLeader: slug }          the leader's slot (0) takes a leader
+//   { takeOffLeader: true }      the leader goes
+//   { place: slug, slot }        a mini goes into slot 1-6 (one on the board already swaps with what was there)
+//   { fromPool: slug, fits, wild }   a mini picked in the pool goes where slotFromPool says (or comes off)
+//   { swap: [a, b] }             two slots change places
+//   { takeOff: slot }            a slot is emptied
+// A mini needs a leader on the board first: without one the slots can't say what they match or what level it plays at.
+export const NO_LEADER = 'Pick a leader first.';
+export const ARMY_FULL = 'The army is full. Drag a mini onto a slot to replace it.';
+
+/** Why a move can't be made on a board, or null when it can. Click and drag both ask this. */
+export function moveRefused(board, move) {
+  if (move.setLeader != null) return null;
+  if (move.place != null) return move.slot >= 1 && move.slot <= 6 ? (board.leader ? null : NO_LEADER) : 'Not a slot for a mini.';
+  if (move.fromPool != null) {
+    if (board.minis.includes(move.fromPool)) return null; // (taking one off needs no leader)
+    if (!board.leader) return NO_LEADER;
+    return slotFromPool(board.minis, move.fromPool, move.fits || [], move.wild || []).full ? ARMY_FULL : null;
+  }
+  if (move.swap) {
+    const [a, b] = move.swap;
+    return a >= 1 && a <= 6 && b >= 1 && b <= 6 && a !== b ? null : 'Not two slots for minis.';
+  }
+  return null;
+}
+
+/** The board after a move, or the board as it was when the move is refused (moveRefused says why). */
+export function boardAfter(board, move) {
+  if (moveRefused(board, move)) return board;
+  if (move.setLeader != null) return { ...board, leader: move.setLeader };
+  if (move.takeOffLeader) return { ...board, leader: null };
+  if (move.place != null) return { ...board, minis: withMiniIn(board.minis, move.place, move.slot) };
+  if (move.fromPool != null) {
+    const to = slotFromPool(board.minis, move.fromPool, move.fits || [], move.wild || []);
+    return to.clear ? boardAfter(board, { takeOff: to.clear }) : boardAfter(board, { place: move.fromPool, slot: to.place });
+  }
+  if (move.swap) {
+    const [a, b] = move.swap;
+    const minis = [...board.minis];
+    [minis[a - 1], minis[b - 1]] = [minis[b - 1], minis[a - 1]];
+    return { ...board, minis };
+  }
+  if (move.takeOff != null) return { ...board, minis: board.minis.map((s, k) => (k === move.takeOff - 1 ? null : s)) };
+  return board;
+}
