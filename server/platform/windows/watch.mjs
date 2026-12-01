@@ -1,19 +1,27 @@
 // Whether Warcraft Rumble is running, without starting a process per check. One PowerShell process looks every
-// 2 seconds and writes "1" or "0" when it changes. It exits with the tracker.
+// 2 seconds and writes a line when that changes. It exits with the tracker. In the exe the tray icon's process tells
+// (desktop/window.ps1 looks the same way, in its own timer), and this watcher is what the tracker falls back on.
+// The lines are the window program's words for it, and they are read the way its lines are (desktop/talk.cjs).
 import { spawn, execFile } from 'node:child_process';
 import { POWERSHELL, TASKLIST, powershellArgs } from './system.mjs';
 import { host } from '../../host.mjs';
 import { SECOND } from '../../../web/scripts/lib/constants.js';
+import talk from '../../../desktop/talk.cjs';
 
 const GAME = 'WarcraftRumble';
+const { gameOn: ON, gameOff: OFF } = talk.WINDOW;
+export const RESTART_AFTER = 5 * SECOND; // a watcher that stopped is started again after this
+export const FAILURES = 3; // this many stops in a row, with no report between them, and it is given up
 
+// (the check itself, a process of the game's name being there, is these few lines here and in desktop/window.ps1:
+// each runs in a loop of its own kind, and sharing three lines between two scripts would cost more than it saves)
 const SCRIPT = `
 $parent = [int]$env:RT_PARENT
 $last = $null
 while ($true) {
   try { [System.Diagnostics.Process]::GetProcessById($parent).Dispose() } catch { exit 0 }
   $found = [System.Diagnostics.Process]::GetProcessesByName($env:RT_GAME)
-  $now = if ($found.Length) { '1' } else { '0' }
+  $now = if ($found.Length) { $env:RT_ON } else { $env:RT_OFF }
   foreach ($p in $found) { $p.Dispose() }
   if ($now -ne $last) {
     [Console]::Out.WriteLine($now)
@@ -23,6 +31,15 @@ while ($true) {
   Start-Sleep -Seconds 2
 }
 `;
+
+/** Starts the watching process, or nothing where there is no Windows to ask. */
+function startWatcher() {
+  if (process.platform !== 'win32') return null;
+  const child = spawn(POWERSHELL, powershellArgs(SCRIPT), { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'],
+    env: { ...process.env, RT_PARENT: String(process.pid), RT_GAME: GAME, RT_ON: ON, RT_OFF: OFF } });
+  child.unref();
+  return child;
+}
 
 /** One check with tasklist (used before the watcher has reported, and if it can't run). */
 export function gameRunningOnce() {
@@ -38,31 +55,22 @@ export function gameRunningOnce() {
 /**
  * Starts watching. onChange(running) is called on the first report and on every change. Returns { running() }:
  * the last known state (null before the first report, or when the watcher failed and checks fall back to tasklist).
- * The watcher is restarted if it stops; after 3 failures in a row it gives up (onFail(message)).
+ * The watcher is restarted if it stops; after FAILURES stops in a row it gives up (onFail(message)).
+ * `start()` starts the watching process and `later(fn, ms)` waits (the real ones, unless a test hands in its own).
  */
-export function watchGame(onChange, onFail = () => {}) {
+export function watchGame(onChange, onFail = () => {}, { start = startWatcher, later = setTimeout } = {}) {
   let state = null;
   let failures = 0;
-  const start = () => {
-    if (process.platform !== 'win32') return;
-    const child = spawn(POWERSHELL, powershellArgs(SCRIPT), {
-      windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, RT_PARENT: String(process.pid), RT_GAME: GAME },
-    });
-    let buf = '';
-    child.stdout.setEncoding('utf8');
-    child.stdout.on('data', (c) => {
-      buf += c;
-      let i;
-      while ((i = buf.indexOf('\n')) >= 0) {
-        const v = buf.slice(0, i).trim();
-        buf = buf.slice(i + 1);
-        if (v !== '0' && v !== '1') continue;
-        failures = 0;
-        const running = v === '1';
-        if (running !== state) {
-          state = running;
-          onChange(running);
-        }
+  const open = () => {
+    const child = start();
+    if (!child) return;
+    talk.eachLine(child.stdout, (line) => {
+      if (line !== ON && line !== OFF) return;
+      failures = 0;
+      const running = line === ON;
+      if (running !== state) {
+        state = running;
+        onChange(running);
       }
     });
     let done = false;
@@ -70,32 +78,32 @@ export function watchGame(onChange, onFail = () => {}) {
       if (done) return; // 'error' and 'exit' can both fire
       done = true;
       state = null;
-      if (++failures >= 3) return onFail(`the game watcher stopped (${why})`);
-      setTimeout(start, 5 * SECOND);
+      if (++failures >= FAILURES) return onFail(`the game watcher stopped (${why})`);
+      later(open, RESTART_AFTER);
     };
     child.on('error', (e) => stopped(e.message));
     child.on('exit', (code) => stopped(`exit ${code}`));
-    child.unref();
   };
-  start();
+  open();
   return { running: () => state };
 }
 
 /**
  * In the exe the tray icon's process reports whether the game runs (host.mjs), so no second process is needed. If
- * those reports stop, the tracker starts its own watcher. Same interface as watchGame.
+ * those reports stop, the tracker starts its own watcher. Same interface as watchGame. `tray` is where the reports come
+ * from and `watch` the tracker's own watcher (the real ones, unless a test hands in its own).
  */
-export function watchGameFromTray(onChange, onFail = () => {}) {
+export function watchGameFromTray(onChange, onFail = () => {}, { tray = host.onGame.bind(host), watch = watchGame } = {}) {
   let state = null;
   let own = null;
-  host.onGame((running) => {
+  tray((running) => {
     if (own) return;
     state = running;
     onChange(running);
   }, () => {
     if (own) return;
     state = null;
-    own = watchGame(onChange, onFail);
+    own = watch(onChange, onFail);
   });
   return { running: () => (own ? own.running() : state) };
 }

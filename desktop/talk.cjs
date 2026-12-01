@@ -23,10 +23,29 @@ const CLOSE_WAIT = 1500;
 //                        noWebview        WebView2 can't run, followed by why: how to install it is shown instead
 //                        noWebviewClosed  that was closed: the tracker stops
 //   launcher -> window   show             open the window, or bring it to the front
+// The server's own watcher of the game, which runs where there is no window program (from source) or when that one
+// stops reporting, says gameOn and gameOff too (server/platform/windows/watch.mjs).
 const WINDOW = { ready: 'ready', closed: 'closed', quit: 'quit', shutdown: 'shutdown', gameOn: 'game 1', gameOff: 'game 0',
   noWebview: 'no-webview', noWebviewClosed: 'no-webview-closed', show: 'show' };
+
+/**
+ * Hears a program's output a line at a time: onLine(line) for each whole line, trimmed, however the output arrives
+ * in pieces. (`stream` is the program's output, as child_process gives it.)
+ */
+function eachLine(stream, onLine) {
+  let rest = '';
+  stream.setEncoding('utf8');
+  stream.on('data', (chunk) => {
+    rest += chunk;
+    for (let end = rest.indexOf('\n'); end >= 0; end = rest.indexOf('\n')) {
+      const line = rest.slice(0, end).trim();
+      rest = rest.slice(end + 1);
+      onLine(line);
+    }
+  });
+}
 
 /** What the window program is handed (RT_TALK), as JSON. */
 const talkForScripts = () => JSON.stringify({ page: PAGE, window: WINDOW, closeWait: CLOSE_WAIT });
 
-module.exports = { PAGE, WINDOW, CLOSE_WAIT, talkForScripts };
+module.exports = { PAGE, WINDOW, CLOSE_WAIT, eachLine, talkForScripts };
