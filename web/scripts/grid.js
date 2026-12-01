@@ -8,6 +8,7 @@ import { SECOND, HOUR, DAY } from './lib/constants.js';
 import { esc, fmt, plural, dateTime, dayWithYear, weekdayTime, span } from './lib/format.js';
 import { redraw } from './redraw.js';
 import { rarityColor, ownedUnit, gridRarityOf, totalLevel } from './units.js';
+import { newMiniName } from './lib/game-rules.js';
 
 export let STORE = null; // static/store.json
 onTablesReload(() => { STORE = null; });
@@ -38,7 +39,7 @@ function gridSlot(s) {
   const rarity = gridRarityOf(STORE.gridRarity[s.rarity]?.name);
   return `<div class="grid-slot${m ? '' : ' unknown'}" style="--rarity-color:${rarityColor(Math.max(0, rarity.index))}">
     <div class="grid-art">${m ? `<img src="/static/${m.art}" alt="">` : '?'}</div>
-    <div class="grid-name">${esc(m?.name || 'New mini (not in the tracker\'s data yet)')}</div>
+    <div class="grid-name"${m ? '' : ' title="Not in the tracker\'s data yet"'}>${esc(m?.name || newMiniName(s.mini || '?'))}</div>
     <div class="grid-meta">${esc(rarity.label)}${own ? ` · <span class="text-good">Level ${totalLevel(own)}</span>` : m
       ? ' · <span class="text-warn">not owned</span>' : ''}</div>
     <div class="grid-price">${price != null ? `${fmt(price)} <span class="gold">●</span>` : ''}</div>

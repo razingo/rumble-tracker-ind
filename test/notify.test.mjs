@@ -99,3 +99,13 @@ test('the first run notifies about nothing, and the run after it does, even when
   await notifier.tick();
   assert.deepEqual(shown, ['Tracker update available']);
 });
+
+test('a mini the game data doesn\'t have yet is named as the page names it, never by its raw key', () => {
+  const rules = { rarityUpgrade: [{ stars: 1, arcEnergy: 0 }], currencyIds: { arcEnergy: 'arc' }, rarities: [{ name: 'Common' },
+    { name: 'Rare' }] };
+  const unit = (more) => ({ id: 'abcdef0123456789abcdef0123456789', rarity: 0, stars: 5, ...more });
+  const body = (u) => dueNotifications(ctx({ rules, accounts: [{ id: 'a', label: 'Main', currencies: [], units: [u] }] }))
+    .find((n) => n.type === 'upgradeReady').body;
+  assert.match(body(unit({ slug: 'a-later-mini', name: null })), /^New mini abcdef01 can be upgraded/);
+  assert.match(body(unit({ slug: 'footmen', name: 'Footmen' })), /^Footmen can be upgraded/);
+});
