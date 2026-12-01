@@ -239,9 +239,9 @@ one opens the tracker.
 - Types left unticked under *Also while playing* wait while Warcraft Rumble is running, and are sent once the game
   has closed.
 - During *Quiet hours*, notifications are held until the quiet hours end.
-- A held notification goes out only if it's still true then: one about an event that has ended meanwhile is dropped,
-  and "ends in …" counts the time left when it's sent.
-- When several of one kind are due at once, they come as one notification that says how many there are and names
+- A held notification is dropped when it's no longer true by then: an event that has ended, a mini you have upgraded
+  meanwhile, a reward goal you can no longer afford. "Ends in …" counts the time left when it's sent.
+- When three or more of one kind are due at once, they come as one notification that says how many there are and names
   the first three.
 
 **Recent** lists the last 20 notifications sent; *(not delivered)* means Windows didn't show one.
