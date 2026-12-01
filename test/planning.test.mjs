@@ -52,6 +52,10 @@ test('a rate is told from the last days of the history, and only with enough of 
   const long = progressPoints({ first: point(t0, 0, 0, 0), days: [point(t0 + 20 * DAY, 7000, 0, 0), point(t0 + 27 * DAY, 7700, 0, 0)] });
   assert.equal(rateOf(long, (p) => lifetimeOf(p, ARC)), 100);
   assert.equal(rateOf(long, (p) => lifetimeOf(p, ARC), 30), 7700 / 27);
+  // a week and more without the tracker (the PC off): the rate is told over the gap, from the lifetime totals
+  const away = progressPoints({ first: point(t0, 0, 0, 0), days: [point(t0 + 10 * DAY, 1000, 0, 0), point(t0 + 20 * DAY, 2000, 0, 0),
+    point(t0 + 20 * DAY + HOUR, 2010, 0, 0)] });
+  assert.equal(rateOf(away, (p) => lifetimeOf(p, ARC)), (1010 / (10 * DAY + HOUR)) * DAY);
   // under 12 hours of history: no rate
   const short = progressPoints({ first: point(t0, 0, 0, 0), days: [point(t0 + MIN_SPAN - 1, 50, 0, 0)] });
   assert.equal(enoughHistory(short), false);
@@ -79,15 +83,20 @@ test('when every owned mini could be legendary: what is left, what a day brings,
     { key: 'arcEnergy', left: 1200, rate: 200, days: 6 },
     { key: 'stars', left: 20, rate: 5, days: 4 },
     { key: 'rareCore', left: 0, rate: 0, days: 0 }, // (enough already: done, whatever a day brings)
-    { key: 'epicCore', left: 1, rate: null, days: Infinity }, // (nothing known of what a day brings)
+    { key: 'epicCore', left: 1, rate: null, days: null }, // (nothing known of what a day brings: not "never")
   ], 'minis every player owns are left out');
   assert.equal(slowestRow(rows).key, 'epicCore');
   assert.equal(slowestRow(rows.slice(0, 3)).key, 'arcEnergy');
   assert.equal(slowestRow([rows[2]]), undefined, 'all done');
   // no history at all: what is left is still told
   const bare = legendaryProjection({ units, progress: null, currencyIds: {}, remaining: (u) => u.need, balance: () => 0 });
-  assert.deepEqual(bare.map((r) => [r.key, r.left, r.rate, r.days]).slice(0, 2), [['arcEnergy', 1500, null, Infinity], ['stars', 20, null,
-    Infinity]]);
+  assert.deepEqual(bare.map((r) => [r.key, r.left, r.rate, r.days]).slice(0, 2), [['arcEnergy', 1500, null, null], ['stars', 20, null,
+    null]]);
+  // what is not known yet goes before what is never earned, before the longest time
+  const row = (key, days) => ({ key, left: 1, days });
+  assert.equal(slowestRow([row('a', 9), row('b', Infinity), row('c', null), row('d', 99)]).key, 'c');
+  assert.equal(slowestRow([row('a', 9), row('b', Infinity), row('d', 99)]).key, 'b');
+  assert.equal(slowestRow([row('a', 9), row('d', 99)]).key, 'd');
 });
 
 test('the planner lists the minis closest to their next step, the closest first', () => {

@@ -61,11 +61,15 @@ export const enoughHistory = (pts) => pts.length >= 2 && pts[pts.length - 1].t -
 /** What a point holds of a currency's lifetime total, or null. */
 export const lifetimeOf = (pt, id) => pt.cur?.[id]?.[1] ?? null;
 
-/** The rate per day of what `get(point)` gives, over the last `days` days, or null with too little history. */
+/**
+ * The rate per day of what `get(point)` gives, over the last `days` days, or null with too little history. It is
+ * told from the newest point at or before the start of those days, so a gap in tracking (the PC off for a week) gives
+ * the rate over the gap: what the points hold are lifetime totals.
+ */
 export function rateOf(pts, get, days = 7) {
   if (pts.length < 2) return null;
   const last = pts[pts.length - 1];
-  const first = pts.find((x) => x.t >= last.t - days * DAY) || pts[0];
+  const first = pts.findLast((x) => x.t <= last.t - days * DAY) || pts[0];
   const span = last.t - first.t;
   const a = get(first), b = get(last);
   if (span < MIN_SPAN || a == null || b == null) return null;
@@ -87,8 +91,9 @@ export function dailyDeltas(progress, get) {
  * When every owned mini could be legendary: a row for Arc Energy, for stars and for each core, [{ key, left, rate,
  * days }] (`key`: 'arcEnergy', 'stars' or a core's role). `left` is what is still needed less what the account has,
  * `rate` what it earns a day (null with too little history), and `days` how long that takes: 0 when nothing is
- * left, Infinity when nothing is earned. Handed in: `remaining(u)` gives what a mini still needs ({ arcEnergy, stars,
- * cores }), `balance(role)` what the account has, `currencyIds` the roles' currency ids.
+ * left, Infinity when nothing is earned, null when what a day brings is not known yet. Handed in: `remaining(u)`
+ * gives what a mini still needs ({ arcEnergy, stars, cores }), `balance(role)` what the account has, `currencyIds`
+ * the roles' currency ids.
  */
 export function legendaryProjection({ units, progress, currencyIds, remaining, balance }) {
   const pts = progressPoints(progress);
@@ -102,7 +107,7 @@ export function legendaryProjection({ units, progress, currencyIds, remaining, b
   const earned = (role) => rateOf(pts, (p) => lifetimeOf(p, currencyIds[role]));
   const row = (key, remainingNow, rate) => {
     const left = Math.max(0, remainingNow);
-    return { key, left, rate, days: left === 0 ? 0 : rate > 0 ? left / rate : Infinity };
+    return { key, left, rate, days: left === 0 ? 0 : rate == null ? null : rate > 0 ? left / rate : Infinity };
   };
   return [
     row('arcEnergy', need.arcEnergy - balance('arcEnergy'), earned('arcEnergy')),
@@ -112,7 +117,10 @@ export function legendaryProjection({ units, progress, currencyIds, remaining, b
 }
 
 /** The row that takes longest, of those with something left, or undefined when all is done. */
-export const slowestRow = (rows) => rows.filter((r) => r.left > 0).sort((a, b) => b.days - a.days)[0];
+// (not known yet before nothing earned, before the longest time)
+const slowness = (days) => (days == null ? [2, 0] : days === Infinity ? [1, 0] : [0, days]);
+export const slowestRow = (rows) => rows.filter((r) => r.left > 0).map((r) => [slowness(r.days), r])
+  .sort(([a], [b]) => b[0] - a[0] || b[1] - a[1])[0]?.[1];
 
 // The Collection's planner: the minis closest to their next step
 

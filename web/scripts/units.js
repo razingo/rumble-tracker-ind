@@ -5,6 +5,7 @@ import { tidySlots, fixedSlot as fixedOf, slotLocked as lockedOf, bottomSlotOpti
   levelInSlot as levelIn } from './lib/army-slots.js';
 import { upgradeStep, newMiniName, talentsOf, armyTalent, xpToMax as xpLeft, remainingToTop } from './lib/game-rules.js';
 import { factionsOf } from './lib/mini-filter.js';
+import { legendaryProjection } from './lib/planning.js';
 
 export const rarityName = (r) => RULES.rarities[r]?.name ?? `Rarity ${r}`;
 export const rarityColor = (r) => `var(--rarity-${r})`;
@@ -75,6 +76,10 @@ export function armyTotals(units) {
 
 /** What a unit still needs to reach the top rarity (lib/game-rules.js). */
 export const remainingToLegendary = (u) => remainingToTop(u, RULES);
+
+/** When every owned mini could be legendary, as Progress and the Collection both show it (lib/planning.js). */
+export const legendaryOutlook = () => legendaryProjection({ units: state.units, progress: state.progress,
+  currencyIds: RULES.currencyIds, remaining: remainingToLegendary, balance });
 
 // Which minis fit a slot type, and the level a unit plays at in a slot (lib/army-slots.js)
 export { slotMatches };
