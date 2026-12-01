@@ -6,7 +6,7 @@ import { save } from './data.js';
 import { alertDialog } from './dialogs.js';
 import { esc, fmt, plural, when, dayOnly, span, ago } from './lib/format.js';
 import { seasonAt, rankOf, nextRank, setAt, record, streak, matchesWithMods, modifierStats, withModifiers,
-  winRateSeries } from './lib/pvp-season.js';
+  winRateSeries, standing, roadProgress, endRewards } from './lib/pvp-season.js';
 import { redraw, refocus } from './redraw.js';
 
 // The modifiers chosen to filter the win rate, kept between visits.
@@ -129,18 +129,15 @@ function recordCard({ log }) {
 
 function roadCard({ season, mine, stale }) {
   if (!season) return '';
-  const vp = mine && !stale ? mine.vp : 0;
   const road = season.victoryRoad;
-  const next = road.find((m) => m.vp > vp);
-  const prevVp = [...road].reverse().find((m) => m.vp <= vp)?.vp ?? 0;
-  const pct = next ? Math.min(100, ((vp - prevVp) / (next.vp - prevVp)) * 100) : 100;
+  const { vp, next, pct, reached } = roadProgress(season, mine, stale);
   return `<div class="pvp-card">
     <div class="card-label">Victory Road</div>
     <div class="pvp-big">${fmt(vp)} <small class="muted">Victory Points</small></div>
     ${next ? `<div class="bar"><span style="width:${pct.toFixed(1)}%"></span></div>
       <div class="small">${fmt(next.vp - vp)} to the next reward,
         ${pvpReward(next.reward)}</div>` : '<div class="small">Every reward reached.</div>'}
-    <div class="small">${road.filter((m) => m.vp <= vp).length} of ${road.length} rewards reached. Victory Road resets
+    <div class="small">${reached} of ${road.length} rewards reached. Victory Road resets
       when the season ends, so claim them in the game before then.</div>
   </div>`;
 }
@@ -240,21 +237,18 @@ function winRatePanel({ log, season }) {
 
 function endRewardsPanel({ season, mine, stale }) {
   if (!season) return '';
-  const rank = mine && !stale ? pvpRankOf(mine.honor) : PVP.ranks[0];
-  const rowFor = (r) => season.endRewards.find((e) => e.rank === r.id && !e.top);
-  const lowest = PVP.ranks.find((r) => rowFor(r));
-  const target = PVP.ranks.slice(PVP.ranks.indexOf(rank) + 1).find((r) => rowFor(r));
+  const { rank, row, lowest, target, targetRow, more: missing } = endRewards(PVP, season, mine, stale);
   const line = (label, row) => `<div class="pvp-end"><div>${label}</div><div
     class="pvp-rewards">${row.rewards.map(pvpReward).join('')}</div></div>`;
-  const current = rowFor(rank)
-    ? line(`At your rank, <b>${esc(rank.name)}</b>`, rowFor(rank))
+  const current = row
+    ? line(`At your rank, <b>${esc(rank.name)}</b>`, row)
     : lowest ? `<p class="small">There are no season-end rewards below ${esc(lowest.name)} (${fmt(lowest.from)} honor).</p>` : '';
-  const more = mine && !stale && target ? ` <span class="muted">(${fmt(target.from - mine.honor)} more honor)</span>` : '';
+  const more = missing != null ? ` <span class="muted">(${fmt(missing)} more honor)</span>` : '';
   return `<section class="panel">
     <div class="section-head"><h2>Season-end rewards</h2><span class="muted small">By your rank when ${esc(season.name)}
       ends on ${esc(dayOnly(season.end))}</span></div>
     ${current}
-    ${target ? line(`At ${esc(target.name)}${more}`, rowFor(target)) : ''}
+    ${target ? line(`At ${esc(target.name)}${more}`, targetRow) : ''}
   </section>`;
 }
 
@@ -281,11 +275,9 @@ export async function renderPvp() {
   }
   if (ui.tab !== 'pvp') return;
   const now = Date.now();
-  const season = pvpSeasonAt(now);
   const mine = state?.pvp || null;
-  const mySeason = mine && PVP.seasons.find((x) => x.saveId === mine.season);
-  // The save keeps the last season's honor and Victory Points until the account plays a match in the new one.
-  const stale = !!(mine && season && mySeason && mySeason.id !== season.id);
+  // (the save's numbers may be last season's: lib/pvp-season.js)
+  const { season, mySeason, stale } = standing(PVP, mine, now);
   const v = { now, season, mine, mySeason, stale, log: state?.pvpLog || [] };
   const current = mine && season && !stale;
   redraw(page, () => {
