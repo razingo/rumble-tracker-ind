@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { keepWindow, MAX_RESTARTS } from '../desktop/launcher/window.cjs';
+import { keepWindow, MAX_RESTARTS, RESTART_SPAN } from '../desktop/launcher/window.cjs';
 
 /** The window program, standing in: its output and error output are written to with says() and complains(). */
 function program() {
@@ -101,4 +101,26 @@ test('a window program that can\'t be started is reported, with the reason', () 
   assert.deepEqual(heard, [['cantStart', 'The tracker\'s window and tray icon could not start: spawn powershell.exe ENOENT']]);
   window.show();
   assert.match(said[0], /isn't running/);
+});
+
+test('stops far apart are each started again, however many: only quick ones in a row give up', () => {
+  let at = 0;
+  const started = [], heard = [];
+  const window = keepWindow({ start: () => { const c = program(); started.push(c); return c; }, quitting: () => false,
+    on: { gaveUp: () => heard.push('gaveUp') }, say: () => {}, now: () => at });
+  window.open(false);
+  // a tracker in the tray for weeks: a stop every few days
+  for (let i = 0; i < 10; i++) {
+    at += 3 * 24 * 60 * 60 * 1000;
+    started.at(-1).emit('exit', 1);
+  }
+  assert.equal(started.length, 11, 'started again every time');
+  assert.deepEqual(heard, []);
+  // then stops a minute apart (the last stop above among them): the program can't run, and is given up on
+  for (let i = 0; i < MAX_RESTARTS; i++) {
+    at += 60 * 1000;
+    started.at(-1).emit('exit', 1);
+  }
+  assert.deepEqual(heard, ['gaveUp']);
+  assert.ok(RESTART_SPAN >= 5 * 60 * 1000);
 });
