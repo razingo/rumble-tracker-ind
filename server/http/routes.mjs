@@ -9,11 +9,11 @@ import { createHandlers, armoryFile } from './handlers.mjs';
 import { listFolders, makeFolder } from '../folders.mjs';
 import picker from '../../desktop/picker.cjs';
 import { host } from '../host.mjs';
-import { givenGameFolder, setGameFolder } from '../game/folder.mjs';
+import { createSettings } from '../settings.mjs';
 import { noteMove } from '../storage.mjs';
 import { isRecord } from '../store.mjs';
 import { platform } from '../platform/index.mjs';
-import { MINUTE, MB, CLOSE_CHOICES } from '../../web/scripts/lib/constants.js';
+import { MINUTE, MB } from '../../web/scripts/lib/constants.js';
 import { localDay } from '../../web/scripts/lib/format.js';
 
 
@@ -66,19 +66,7 @@ export function createRoutes(ctx, deps) {
   // at most 20 page error reports a minute
   const clientErrors = rateLimit(20, MINUTE);
   const json = (handler, limit) => async (req) => handler(await readBody(req, limit));
-  // Start with Windows and what closing the window does; null where they don't apply (running from source)
-  const settings = async () => ({
-    startWithWindows: deps.autostart ? await deps.autostart.get() : null,
-    closeWindow: ctx.standalone ? ctx.user.appSettings.closeWindow : null,
-    checkUpdates: ctx.user.appSettings.checkUpdates,
-    // when a newer version was last looked for, and why that failed if it did
-    ...ctx.appUpdate.settingsView(),
-    // the game's folder given by hand ('' when none), and the one in use ('' when the game is not found)
-    gameFolder: await givenGameFolder(ctx),
-    gameFolderUsed: await deps.gameData?.gameFolder() || '',
-    // the folder the tracker keeps its files in (null where there is no choice: from source)
-    storageFolder: host.options.storage?.folder || null,
-  });
+  const appSettings = createSettings(ctx, deps);
 
   // "METHOD /path" to a handler(req, url) that returns [status, body]
   const routes = new Map(Object.entries({
@@ -132,32 +120,11 @@ export function createRoutes(ctx, deps) {
       const ok = await deps.notifier.test();
       return ok ? [200, { ok: true }] : [500, { error: 'Windows did not accept the notification.' }];
     },
-    // Start with Windows and what closing the window does, null where they don't apply.
-    'GET /api/settings': async () => [200, await settings()],
+    // Settings: Start with Windows, closing the window, new versions, the game's folder (settings.mjs).
+    'GET /api/settings': async () => [200, await appSettings.get()],
     'POST /api/settings': async (req) => {
-      const b = await readBody(req);
-      if (typeof b.startWithWindows === 'boolean') {
-        if (!deps.autostart) return [400, { error: 'Only the RumbleTracker.exe version can start with Windows.' }];
-        if (!(await deps.autostart.set(b.startWithWindows))) return [500, { error: 'Windows did not accept the change.' }];
-      }
-      if (typeof b.checkUpdates === 'boolean') {
-        await ctx.user.setAppSetting('checkUpdates', b.checkUpdates);
-        ctx.appUpdate.check();
-      }
-      if (b.gameFolder !== undefined) {
-        try {
-          await setGameFolder(ctx, b.gameFolder);
-        } catch (e) {
-          return [400, { error: e.message }];
-        }
-        deps.gameData?.check({ retry: true }); // the game there may be another version than the data's
-      }
-      if (b.closeWindow !== undefined) {
-        if (!ctx.standalone) return [400, { error: 'Closing the window only matters in the RumbleTracker.exe version.' }];
-        if (!Object.hasOwn(CLOSE_CHOICES, b.closeWindow)) return [400, { error: 'That is not a choice for closing the window.' }];
-        await ctx.user.setAppSetting('closeWindow', b.closeWindow);
-      }
-      return [200, { ok: true, ...(await settings()) }];
+      const r = await appSettings.change(await readBody(req));
+      return r.error ? [r.status, { error: r.error }] : [200, { ok: true, ...r.view }];
     },
     // The open-folder buttons in Settings: shows the tracker's own folder or the game's in Explorer.
     'POST /api/open-folder': async (req) => {
