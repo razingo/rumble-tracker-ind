@@ -75,10 +75,10 @@ export const STEPS = [
   { name: 'Army boards', needs: ['Index of the game files', 'Minis'], script: 'army_boards.mjs',
     args: ['work:guid_index.json', '--write'], reads: ['factions.mjs', ...TABLES], makes: ['minis.json'], startsFrom: ['Minis'] },
   // (Events names reward minis by the keys Minis may add)
-  { name: 'Events', needs: ['Minis'], script: 'build_events.mjs', reads: ['event_icon_sprites.json', ...TABLES],
+  { name: 'Events', needs: ['Minis'], script: 'build_events.mjs', reads: ['event_icon_sprites.json', ...TABLES, 'transforms.mjs'],
     makes: ['events.json', 'work:event_reward_sprites.json'] },
   { name: 'Store', needs: [], script: 'build_store.mjs', reads: TABLES, makes: ['store.json', 'work:store_sprites.json'] },
-  { name: 'PvP', needs: ['Index of the game files'], script: 'build_pvp.mjs', reads: TABLES,
+  { name: 'PvP', needs: ['Index of the game files'], script: 'build_pvp.mjs', reads: [...TABLES, 'transforms.mjs'],
     makes: ['pvp.json', 'work:pvp_sprites.json', 'work:pvp_reward_sprites.json'] },
   { name: 'Event icons', needs: ['Python'], script: 'extract_event_icons.py', reads: ['event_icon_sprites.json'], does: 'eventIcons' },
   { name: 'Event rewards', needs: ['Python', 'Events'], images: ['rewards', 'event_reward_sprites.json', '96'] },

@@ -8,6 +8,7 @@ import { esc, fmt, plural, when, dayOnly, span, ago } from './lib/format.js';
 import { seasonAt, rankOf, nextRank, setAt, record, streak, matchesWithMods, modifierStats, withModifiers, vpValues,
   winRateSeries, pvpView, seasonName, seasonSpan, roadProgress, endRewards } from './lib/pvp-season.js';
 import { redraw, refocus } from './redraw.js';
+import { rewardLine } from './lib/reward-text.js';
 
 // The modifiers chosen to filter the win rate, kept between visits.
 let chosenMods = store.get('pvpMods', []);
@@ -33,11 +34,11 @@ const pvpSetAt = (t) => setAt(PVP, t);
 const pvpFrame = (rank) => (rank?.frame ? imageUrl('pvp', rank.frame) : '');
 const modifierIcon = (m) => (m.icon ? `<img src="${imageUrl('pvp', m.icon)}" alt="">` : '');
 
+/** A reward, named and counted as on every tab (lib/reward-text.js). */
 function pvpReward(r) {
-  const amount = r.amount != null && r.amount !== 1 ? `${fmt(r.amount)}× ` : r.amount === 1 && r.kind === 'currency' ? '1× ' : '';
   const icon = r.icon ? `<img src="${imageUrl('rewards', r.icon)}" alt="">` : '';
   const options = r.options ? ` <small class="muted">(pick from ${r.options})</small>` : '';
-  return `<span class="pvp-reward">${icon}<span>${esc(amount)}${esc(r.label)}${options}</span></span>`;
+  return `<span class="pvp-reward">${icon}<span>${esc(rewardLine(r))}${options}</span></span>`;
 }
 
 /** A season chart's frame: full width, dates under the ends. */

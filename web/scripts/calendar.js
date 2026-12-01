@@ -10,6 +10,7 @@ import { ticketsFor, eventName, isFreeGift, DAILY_RESET_WORDS } from './lib/game
 import { offerTome, tomePicture, offerTitle, timedOffers, offerGroups, offerTimerWords } from './lib/shop.js';
 import { esc, fmt, plural, when, dayOnly, dayWithYear, longDay, timeOnly, span, ago } from './lib/format.js';
 import { rewardKey, rewardPlanner } from './lib/reward-tree.js';
+import { rewardLine, underPicture } from './lib/reward-text.js';
 import { goalFor } from './lib/reward-goal.js';
 import { rotationAt, rotationName } from './lib/schedule.js';
 import { redraw } from './redraw.js';
@@ -176,12 +177,8 @@ function rewardLook() {
   const look = lookFor({ bonus: coinBonusPercent(state?.incomeBonuses, EVENTS), ownedAvatars: state?.ownedAvatars });
   return {
     ...look,
-    amountText: (r) => {
-      if (r.mini || r.kind === 'mini') return `x${r.amount || 1}`;
-      if (r.amount) return `+${fmt(look.coins(r))}`;
-      if (r.choices) return `Pick 1 of ${r.choices}`;
-      return r.kind === 'tome' ? 'x1' : esc(r.label);
-    },
+    // (how many, under the picture, as every tab writes it: lib/reward-text.js; coins with the account's bonus)
+    amountText: (r) => esc(underPicture(r, r.amount ? look.coins(r) : r.amount)),
   };
 }
 
@@ -224,10 +221,10 @@ function treePath(ev, plan, look) {
     : `Cheapest way to get all ${plan.targets.length} picks`;
   const item = (r0) => {
     const r = look.shown(r0);
-    const amount = r.mini ? ` x${r.amount || 1}` : r.amount ? ` +${fmt(look.coins(r))}` : '';
     const swapped = r.swappedFrom ? ` <small class="muted">(owned ${esc(r.swappedFrom)})</small>` : '';
     return `<li class="${plan.picked.has(rewardKey(r0)) ? 'pick'
-      : ''}">${rewardImg(r, ev)}<span>${esc(r.label)}${amount}${swapped}</span><b>${fmt(r0.cost || 0)}</b></li>`;
+      : ''}">${rewardImg(r, ev)}<span>${esc(rewardLine(r, r.amount ? look.coins(r) : undefined))}${swapped}</span><b>${
+        fmt(r0.cost || 0)}</b></li>`;
   };
   return `<div class="tree-path">
     <div><b>${title}: ${fmt(plan.cost)} tickets</b>
