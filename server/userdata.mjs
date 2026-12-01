@@ -106,6 +106,8 @@ const DEVICE_FILE = 'device.json';
 // a change of what it restored.
 const CHANGES_FILE = 'changes.json';
 const isDevice = (v) => isRecord(v) && typeof v.id === 'string' && !!v.id;
+// The files whose saving doesn't change what the page shows (see save)
+export const UNSEEN = new Set(['drafts', 'sentLog']);
 
 /**
  * Loads every file (missing ones start empty) and brings data of an older version up to date. `schema` and `steps`
@@ -130,11 +132,17 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
     plans: await read('plans', {}),
     sentLog: { sent: {}, log: [], pending: [], ...notified },
     notifyBaseline: !notified, // first run: record what is already due without notifying
-    /** Saves one file, and notes what changed in it. Writes to the same file are queued. */
+    /**
+     * Saves one file, and notes what changed in it. Writes to the same file are queued. Once it is saved, the page is
+     * told that what it shows changed (the revision moves), so no change can forget to: but not for the army being
+     * edited, saved as it is typed, which a redraw would take from under the player's hands, nor for the notifications
+     * sent, which the page doesn't show.
+     */
     async save(key) {
       const noted = changes?.tracks(key) && changes.note(key, u[key]);
       await writeJson(path.join(dir, FILES[key]), u[key]);
       if (noted) await writeJson(path.join(dir, CHANGES_FILE), changes.log);
+      if (!UNSEEN.has(key)) ctx.bump?.();
     },
 
     // What the player enters. Each keeps of what it is given what the rules keep (rules.mjs), and saves its file:
