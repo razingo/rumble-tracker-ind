@@ -6,6 +6,7 @@ import { tidySlots, fixedSlot as fixedOf, slotLocked as lockedOf, bottomSlotOpti
 import { upgradeStep, newMiniName, talentsOf, armyTalent, xpToMax as xpLeft, remainingToTop } from './lib/game-rules.js';
 import { factionsOf } from './lib/mini-filter.js';
 import { legendaryProjection } from './lib/planning.js';
+import { levelParts } from './lib/mini-panel.js';
 
 export const rarityName = (r) => RULES.rarities[r]?.name ?? `Rarity ${r}`;
 export const rarityColor = (r) => `var(--rarity-${r})`;
@@ -51,13 +52,14 @@ export const bottomSlotOptions = (u) => bottomOf(miniOf(u));
 /** A unit's army slots as they hold by the rule. */
 export const armyOf = (u) => tidySlots(u.army, miniOf(u), RULES.armySlots);
 export const hasBoost = (u) => isLeader(u) && armyOf(u)[RULES.armySlots.boostSlot].boost;
-// A leader occupies its Leader slot, so that slot's bonus is part of its level.
-export const leaderSlotBonus = (u) => (isLeader(u) ? RULES.armySlots.tiers[armyOf(u)[RULES.armySlots.leaderSlot].tier]?.bonus || 0 : 0);
+/** A unit's level and its parts (lib/mini-panel.js): a leader's own Leader slot's bonus is part of its level. */
+export const levelOf = (u) => levelParts(u, miniOf(u), RULES);
+export const leaderSlotBonus = (u) => levelOf(u).leaderBonus;
 /**
  * A mini's level as the tracker shows it wherever it shows one owned mini: the save's level, and for a leader its
  * Leader slot's bonus. (In an army a mini plays at the level of its slot: levelInSlot.)
  */
-export const totalLevel = (u) => u.level + leaderSlotBonus(u);
+export const totalLevel = (u) => levelOf(u).total;
 
 /**
  * The leaders' army slots towards Diamond: { leaders, slots, diamonds, goldReady (Gold, a step from Diamond),
