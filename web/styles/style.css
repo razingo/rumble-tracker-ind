@@ -1134,6 +1134,10 @@ p.picker-list { padding: 12px; }
 .talent input { width: 18px; height: 18px; margin-top: 12px; }
 .talent-owned { width: 18px; margin-top: 10px; color: var(--accent); font-weight: 700; text-align: center; }
 .talent.picked { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+/* A mini not owned: its talents to read, nothing to tick, and its picture greyed as on its card */
+.talent.not-owned { grid-template-columns: 44px 1fr; }
+.drawer-head.not-owned > img { filter: grayscale(.85); opacity: .7; }
+.tag-pill.not-owned-tag { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); font-weight: 700; }
 .trait { margin-bottom: 10px; display: flex; gap: 10px; align-items: flex-start; }
 .trait b { display: block; }
 /* Trait and tag icons are light on transparent, so they sit on a dark badge. */
