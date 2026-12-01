@@ -3,6 +3,7 @@
 // runs inside it.
 import { buildBackup, listDailyBackups, readDailyBackup, backupFileName } from '../backup.mjs';
 import { NOTIFY_TYPES } from '../notifications/notify.mjs';
+import { awayAccount } from '../notifications/runner.mjs';
 import { ISSUES_REPO, diagnostics } from '../report.mjs';
 import { buildState, liveState, resolveAccount, dataStale } from '../state.mjs';
 import { createHandlers, armoryFile } from './handlers.mjs';
@@ -113,7 +114,7 @@ export function createRoutes(ctx, deps) {
     'GET /api/notifications': async () => {
       const { notifySettings, sentLog } = ctx.user;
       return [200, { settings: notifySettings, types: NOTIFY_TYPES, log: sentLog.log.slice(-20).reverse(),
-        pending: sentLog.pending.length, playing: await deps.gameRunning() }];
+        pending: sentLog.pending.length, playing: await deps.gameRunning(), away: awayAccount(ctx, notifySettings) }];
     },
     'POST /api/notifications': async (req) => {
       const { settings } = await readBody(req);
