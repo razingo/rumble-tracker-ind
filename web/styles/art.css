@@ -115,7 +115,6 @@ body {
 .card .flag.boost .boost-bolt { width: 11px; height: 11px; flex: none; }
 .card .flag-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .card .level { top: -6px; right: 0; z-index: 3; }
-.card.missing { filter: grayscale(.85) drop-shadow(0 3px 0 rgb(0 0 0 / 45%)); opacity: .55; }
 
 .frame-alliance  { --frame: url("/static/ui/frame-alliance.webp"); }
 .frame-horde     { --frame: url("/static/ui/frame-horde.webp"); }
@@ -127,6 +126,13 @@ body {
 
 /* Leaders get a soft gold halo, as in the game's leader list. */
 .card.leader { filter: drop-shadow(0 0 5px rgb(255 205 90 / 45%)) drop-shadow(0 3px 0 rgb(0 0 0 / 45%)); }
+/* A mini not owned is grey, a leader too (after the halo, which it would lose to), also when pointed at: it lifts with
+   a soft glow, and its "Not owned" stays clear to read. */
+.card.missing, .card.missing.leader { filter: grayscale(.85) drop-shadow(0 3px 0 rgb(0 0 0 / 45%)); opacity: .7; }
+.card.missing:hover, .card.missing.leader:hover, .card.missing:focus-visible {
+  filter: grayscale(.85) drop-shadow(0 0 6px rgb(255 214 120 / 40%)) drop-shadow(0 8px 12px rgb(0 0 0 / 35%));
+}
+.card.missing .not-owned { color: var(--ink); font-weight: 700; }
 
 /* Army board, as the leader's faction "lunchbox" */
 .army-wrap {

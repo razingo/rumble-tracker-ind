@@ -203,7 +203,9 @@ button { cursor: pointer; }
 .message-dialog { width: min(440px, calc(100vw - 32px)); }
 .message-body p { margin: 0 0 8px; line-height: 1.45; }
 .message-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
-.button.danger { background: var(--warn); }
+/* Danger is red, not a near-gold orange: Delete, Uninstall everything */
+.button.danger { background: linear-gradient(180deg, #ff7a63, #d8412e 55%, #9e2a1b); border-color: #5a160c; color: #fff;
+  text-shadow: 0 1px 0 rgb(0 0 0 / 45%); }
 
 /* Tabs */
 .tabs { display: flex; gap: 4px; }
@@ -854,11 +856,16 @@ button { cursor: pointer; }
 .report-details summary { cursor: pointer; font-weight: 700; font-size: 13px; }
 .report-details pre { margin: 6px 0; padding: 8px 10px; max-height: 200px; overflow: auto; white-space: pre-wrap;
   word-break: break-word; font-size: 11.5px; line-height: 1.4; border-radius: 8px; background: rgb(0 0 0 / 25%); }
-.report-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+/* A dialog's buttons sit at the bottom right, the main one last, as in every confirm */
+.report-actions, .dialog-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+.report-actions .dialog-message { margin-right: auto; }
 
 /* Settings dialog */
+/* Dialogs wear the panels' steel frame (art.css), on their own navy */
 .dialog { width: min(620px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; scrollbar-width: thin;
-  border: 1px solid var(--line); border-radius: 14px; background: var(--panel-2); color: var(--ink); box-shadow: var(--shadow); }
+  border: 3px solid #56608a; border-top-color: #7782ad; border-bottom-color: #353c5c; border-radius: 16px;
+  background: var(--panel-2); color: var(--ink);
+  box-shadow: inset 0 0 0 2px #1d2036, 0 3px 0 rgb(0 0 0 / 50%), 0 16px 40px rgb(0 0 0 / 55%); }
 .dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .dialog-form { padding: 16px 20px 20px; display: grid; gap: 14px; }
 .dialog-head h2 { margin: 0; }
@@ -913,6 +920,8 @@ p.picker-list { padding: 12px; }
 .dialog-card.danger h3 { color: var(--warn); border-bottom-color: rgb(255 154 98 / 35%); }
 /* (as long as it is: the dialog scrolls, and the list holds the last 20) */
 .notify-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+/* the time in a column of its own, so a long line wraps under its own text */
+.notify-log li { display: grid; grid-template-columns: 112px 1fr; gap: 0 8px; align-items: baseline; }
 
 /* The note about the game data, and the page's foot */
 .site-foot { max-width: 1280px; margin: 8px auto 24px; padding: 0 20px; font-size: 11.5px; color: var(--muted); text-align: center; }
