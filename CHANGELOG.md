@@ -3,6 +3,13 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.7.4
+
+- The Army board is smaller, with its hints and help in a column beside it, so the board and the lists of minis fit
+  on the screen together more often.
+- While you drag a mini, the page scrolls when you near the top or bottom edge of the window, so a mini low in the
+  lists can be dragged up onto the board.
+
 ## 0.7.3
 
 - Fixed: a talent ticked in a mini's side panel could untick itself on screen, and ticking a second one then lost the
