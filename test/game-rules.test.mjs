@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { slotEvent, ticketsFor, currencyInfo, upgradeStep, balanceByRole, newMiniName, isFreeGift, lastDailyReset,
-  DAILY_RESET_HOUR, DAILY_RESET_WORDS, xpBefore, xpToMax, starsBefore, rarityNumbers,
+  DAILY_RESET_HOUR, xpBefore, xpToMax, starsBefore, rarityNumbers,
   remainingToTop, resetToday } from '../web/scripts/lib/game-rules.js';
 import { DAY, HOUR } from '../web/scripts/lib/constants.js';
 import { dueNotifications, defaultSettings } from '../server/notifications/notify.mjs';
@@ -119,14 +119,9 @@ test('a mini is ready to upgrade with enough stars, Arc Energy and, where one is
   assert.equal(newMiniName('0123456789abcdef'), 'New mini 01234567');
 });
 
-test('the free gift is told by its offer\'s name, and the daily offers reset at one hour', () => {
+test('the free gift is told by its offer\'s name', () => {
   for (const name of ['FreeGift_TomeStoreOffer', 'FreeGift_GridResetStoreOffer']) assert.equal(isFreeGift(name), true);
   for (const name of ['Daily_Coins', 'FreeGiftish', 'Special_FreeGift_X', '', undefined, null]) assert.equal(isFreeGift(name), false);
-  assert.equal(DAILY_RESET_WORDS, `${DAILY_RESET_HOUR}:00 UTC`);
-  const at = (h, m = 0) => Date.UTC(2026, 4, 10, h, m);
-  assert.equal(lastDailyReset(at(DAILY_RESET_HOUR)), at(DAILY_RESET_HOUR), 'at the hour itself');
-  assert.equal(lastDailyReset(at(DAILY_RESET_HOUR, 1)), at(DAILY_RESET_HOUR));
-  assert.equal(lastDailyReset(at(DAILY_RESET_HOUR) - 1), at(DAILY_RESET_HOUR) - DAY, 'the day before\'s, until the hour comes');
 });
 
 // The notifications, for one account with a reward goal in each of two events of slot A
@@ -144,7 +139,7 @@ test('the ticket notifications count only the tickets of the event that runs, as
   const currencies = [{ id: A, balance: 40 }, { id: C, balance: 7 }];
   const told = due({ currencies });
   assert.deepEqual(told.filter((n) => n.type === 'planAffordable').map((n) => n.body),
-    ['You have 40 tickets, enough for the avatar (costs 30).'], 'a goal in an event that does not run is not told of');
+    ['You have 40 tickets, enough for the avatar in Arthas Reforged (costs 30).'], 'a goal in an event that does not run is not told of');
   assert.match(told.find((n) => n.type === 'eventEnding').body, /^You still have 40 tickets to spend\.$/);
   // every goal the notification tells of is one the page's rule gives the tickets for, and the other way round
   for (const ev of events.events) {
@@ -206,7 +201,11 @@ test('the upgrade curve: XP from level to level, and stars and costs from rarity
   assert.deepEqual(remainingToTop({ rarity: 0, stars: 0, synthetic: true }, curve), { arcEnergy: 0, stars: 0, cores: {} });
 });
 
-test('the daily reset is today\'s, so written in the player\'s time it is right in summer and in winter', () => {
+test('the daily reset: the last one before now, and today\'s, written in the player\'s time right all year', () => {
+  const at = (h, m = 0) => Date.UTC(2026, 4, 10, h, m);
+  assert.equal(lastDailyReset(at(DAILY_RESET_HOUR)), at(DAILY_RESET_HOUR), 'at the hour itself');
+  assert.equal(lastDailyReset(at(DAILY_RESET_HOUR, 1)), at(DAILY_RESET_HOUR));
+  assert.equal(lastDailyReset(at(DAILY_RESET_HOUR) - 1), at(DAILY_RESET_HOUR) - DAY, 'the day before\'s, until the hour comes');
   // (summer: daylight saving moves the local hour, which a fixed January date would get wrong)
   assert.equal(resetToday(Date.UTC(2026, 6, 1, 3)), Date.UTC(2026, 6, 1, DAILY_RESET_HOUR));
   assert.equal(resetToday(Date.UTC(2026, 0, 15, 23)), Date.UTC(2026, 0, 15, DAILY_RESET_HOUR));

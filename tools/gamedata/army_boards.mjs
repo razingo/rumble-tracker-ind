@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { readBundle, bundleFiles } from './unityfs.mjs';
 import { jsonObjectAt } from './game_objects.mjs';
 import { FACTIONS } from './factions.mjs';
+import { matchBoards } from './board-match.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.RUMBLE_GAMEDATA || join(HERE, '..', '..', 'gamedata'); // the game data being built
@@ -51,15 +52,17 @@ const list = Object.values(boards).sort((a, b) => a.board.localeCompare(b.board)
 for (const x of list) console.log(x.board.padEnd(30), '| fixed', [...x.families, ...x.fixedTraits].join(','),
   '| options', x.options.join(', '));
 
-// compare with minis.json (a leader's board is found by its name: the mini's key and the board's name share it)
+// compare with minis.json (a leader's board is found by its name: board-match.mjs). A leader whose board isn't clear
+// keeps the slots minis.json has, rather than another leader's.
 const minis = JSON.parse(readFileSync(MINIS, 'utf8'));
-const norm = (s) => String(s).toLowerCase().replace(/[^a-z]/g, '');
+const leaders = minis.minis.filter((x) => x.category === 'Leader');
+const match = matchBoards(leaders, list);
+for (const m of match.none) console.log('no board for', m.name);
+for (const m of match.shared) console.log(`WARNING: ${m.name} shares a board with another leader; its slots are kept`);
 let changed = 0;
-for (const m of minis.minis.filter((x) => x.category === 'Leader')) {
-  const key = norm(m.slug || m.name);
-  const x = list.find((b) => { const k = norm(b.board.replace(/^Player_|_ArmyBoard$/g, ''));
-    return key.includes(k) || k.includes(key.slice(0, 5)); });
-  if (!x) { console.log('no board for', m.name); continue; }
+for (const m of leaders) {
+  const x = match.boards.get(m);
+  if (!x) continue;
   // some boards only fix the two family slots; keep the third top slot we already had for those
   const fixed = [...x.families, ...x.fixedTraits];
   if (fixed.length === 2 && m.fixedArmySlots?.[2]) fixed.push(m.fixedArmySlots[2]);

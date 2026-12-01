@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { fakePage } from './helpers.mjs';
+import { fakePage, until } from './helpers.mjs';
 
 const SCRIPTS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'web', 'scripts');
 await fakePage('<!doctype html><body><div id="status"></div></body>', 'http://localhost:8765/#collection');
@@ -14,7 +14,8 @@ globalThis.fetch = async (url) => {
   asked.push(String(url));
   return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
 };
-const tick = () => new Promise((done) => { setTimeout(done, 20); });
+// (anything a module started while loading has asked by the time the work queued now is done)
+const tick = () => new Promise((done) => { setImmediate(done); });
 
 const modules = readdirSync(SCRIPTS).filter((name) => name.endsWith('.js') && name !== 'start.js').sort();
 
@@ -31,8 +32,7 @@ test('each of the page\'s modules loads by itself and starts nothing', async () 
 
 test('the page is started by start.js alone, which asks the tracker for its tables first', async () => {
   await import(pathToFileURL(path.join(SCRIPTS, 'start.js')).href);
-  await tick();
   // (this page has none of the real page's elements, so the start does not get far: it has begun, and says so)
+  await until(() => /The page could not start/.test(document.getElementById('status').textContent));
   assert.ok(asked.length > 0, 'the start asked for something');
-  assert.match(document.getElementById('status').textContent, /The page could not start/);
 });
