@@ -68,8 +68,8 @@ export function slotChoices(slots, i, mini, layout) {
 
 // A mini in a leader's army: whether it fits a slot, and the level it plays at there.
 
-// What a damage type is called as a slot type
-const DAMAGE_TAGS = { AOE: 'AoE', Squad: 'Squad', OneTarget: 'One-Target' };
+// What a damage type (minis.json's, as tools/gamedata/transforms.mjs names them) is called as a slot type
+export const DAMAGE_TAGS = { AOE: 'AoE', Squad: 'Squad', OneTarget: 'One-Target' };
 
 /** What a slot type can match of a mini: its factions, roles, traits, damage type and, for a spell, Spell. */
 export function miniTags(m) {

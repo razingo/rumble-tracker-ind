@@ -3,6 +3,12 @@
 // text, and the highest level a mini can play at. The table builders (build_minis.mjs, build_rules.mjs) call these,
 // and the tests hand them small made-up game objects (they read no file).
 
+/**
+ * A damage type as the tracker names it (minis.json's damageType), by the game's name of its BalanceType. The page
+ * turns these into slot types (web/scripts/lib/army-slots.js): a test holds the two lists together.
+ */
+export const DAMAGE_TYPES = { Squad: 'Squad', AOE: 'AOE', AoE: 'AOE', OneTarget: 'OneTarget', Single: 'OneTarget' };
+
 // Game rich text to plain text: a line break stays one, <sprite ...> and every other tag go (the word a sprite stands
 // for follows it), and spaces are tidied.
 export const plainText = (s) => (s == null ? null : String(s).replace(/<br\s*\/?>/gi, '\n').replace(/<sprite[^>]*>/gi, '')
