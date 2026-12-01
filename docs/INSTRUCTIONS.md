@@ -152,7 +152,9 @@ days).
 the tracker works them out from changes in honor and Victory Points. Matches played while it isn't running still
 count once it sees the change. A result is marked *estimated* when a change fits more than one combination of wins and
 losses. When no combination explains a change, it is listed as *unexplained* under **Honor this season**, where you
-can mark it as a *Win* or a *Loss* yourself (*Undo* takes that back).
+can mark it as a *Win* or a *Loss* yourself (*Undo* takes that back). Until you play your first match of a new
+season, your save still holds last season's numbers: the record and the matches are then last season's, with its
+name on them.
 
 **Win rate** shows your record while each modifier was active. Click modifiers to see only the matches played while
 all of them were active, and *Show all* to clear the choice; the record and the chart follow.
@@ -161,6 +163,9 @@ Victory Road gets two panels. One shows your Victory Points and the next reward:
 win more. The other, at the bottom, lists every reward and the points it needs. Victory Road resets when the season
 ends, so claim its rewards in the game before then. **Season-end rewards** shows what your current rank pays when
 the season ends, and what the next rank would pay.
+
+**Past seasons** lists every earlier season the tracker saw, with its wins and losses, your rank at the end and the
+Victory Points you reached. Click one to see its honor, matches and win rate, and *Back to this season* to close it.
 
 ## Progress
 
