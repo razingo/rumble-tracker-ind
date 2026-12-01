@@ -10,6 +10,7 @@ import { ticketsFor, eventName, isFreeGift, DAILY_RESET_WORDS } from './lib/game
 import { offerTome, tomePicture, offerTitle, timedOffers, offerGroups, offerTimerWords } from './lib/shop.js';
 import { esc, fmt, plural, when, dayOnly, dayWithYear, longDay, timeOnly, span, ago } from './lib/format.js';
 import { rewardKey, rewardPlanner } from './lib/reward-tree.js';
+import { goalFor } from './lib/reward-goal.js';
 import { rotationAt, rotationName } from './lib/schedule.js';
 import { redraw } from './redraw.js';
 
@@ -198,7 +199,7 @@ function treeTotals(ev, rewards) {
 /** The goal button: a notification once the ticket balance reaches the path's cost. */
 function goalButton(ev, plan) {
   const goal = state?.plans?.[ev.id];
-  if (goal && goal.cost === plan.cost) {
+  if (goalFor(goal, plan)) { // (the rewards picked now: reward-goal.js)
     return `<button class="chip small-chip tree-goal" data-tree-goal="clear"
       title="You'll get a notification when you have ${fmt(goal.cost)} tickets">🔔 Goal set · remove</button>`;
   }
@@ -465,7 +466,7 @@ function pickReward(el, multi) {
 /** Sets or clears the reward goal of the open tree. */
 async function setGoal(button) {
   const plan = button.dataset.treeGoal === 'set'
-    ? { cost: Number(button.dataset.treeCost), label: button.dataset.treeLabel } : null;
+    ? { cost: Number(button.dataset.treeCost), label: button.dataset.treeLabel, picks: view.picks } : null;
   try {
     await save('/api/plans', { account: state.account, eventId: view.tree, plan });
   } catch (err) {

@@ -74,10 +74,15 @@ export function cleanSlots(slots, layout = null) {
   }));
 }
 
-/** A reward goal: what it costs, what it is called and when it was set. Null when it is none. */
+/**
+ * A reward goal: what it costs, what it is called, the rewards picked (their keys in the reward tree, "row-col"; an
+ * older goal has none) and when it was set. Null when it is none. When a goal is over: web/scripts/lib/reward-goal.js.
+ */
 export function cleanPlan(plan) {
   if (!isRecord(plan) || !Number.isInteger(plan.cost) || plan.cost <= 0) return null;
+  const picks = Array.isArray(plan.picks) ? plan.picks.filter((k) => typeof k === 'string' && /^\d{1,3}-\d{1,3}$/.test(k)) : null;
   return { cost: plan.cost, label: String(plan.label || 'your picks').slice(0, LIMITS.goalLabel),
+    ...(picks ? { picks: [...new Set(picks)].slice(0, LIMITS.goalPicks) } : {}),
     ...(typeof plan.set === 'string' ? { set: plan.set } : {}) };
 }
 
