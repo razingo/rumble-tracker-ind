@@ -299,7 +299,7 @@ function eventCard(r, now) {
     <img src="${eventIcon(ev)}" alt="">
     <div class="cal-name">${esc(ev.name || ev.id)}</div>
     <div class="time-highlight">${status}</div>
-    <div class="cal-dates">${dates}</div>
+    <div class="cal-dates">${dates.split(' – ').map((x) => `<span class="nowrap">${esc(x)}</span>`).join(' – ')}</div>
     ${live || tickets != null || ev.rewards ? `<div class="cal-badges">
       ${live ? '<span class="cal-badge" title="Your game lists this event as running">Running in your game</span>' : ''}
       ${tickets != null ? `<span class="cal-badge tickets" title="As last saved by the game">${fmt(tickets)} tickets</span>` : ''}

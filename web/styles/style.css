@@ -609,6 +609,7 @@ button { cursor: pointer; }
   letter-spacing: .1px; color: #fff3d8; text-shadow: 0 1px 0 rgb(0 0 0 / 60%); }
 .time-highlight { font-weight: 800; color: var(--gold-1); }
 .cal-dates { color: var(--muted); font-size: 12.5px; }
+.nowrap { white-space: nowrap; }
 .cal-badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
 .cal-badge { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; color: var(--good);
   background: rgb(111 220 140 / 14%); border: 1px solid rgb(111 220 140 / 35%); }
@@ -683,7 +684,7 @@ button { cursor: pointer; }
   background: linear-gradient(90deg, color-mix(in srgb, var(--event-color) 30%, transparent), rgb(10 12 26 / 45%) 60%);
   border: 1px solid color-mix(in srgb, var(--event-color) 55%, transparent);
 }
-.card-label { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.card-label { font-size: 12px; color: var(--muted); } /* (as a stat card's label) */
 .rotation-now { display: flex; align-items: center; gap: 8px; font-family: var(--text);
   font-size: 19px; color: #fff3d8; text-shadow: 0 1px 0 rgb(0 0 0 / 60%); }
 .rotation-now b { font-weight: 800; }
@@ -785,7 +786,7 @@ button { cursor: pointer; }
 .tree-goal { margin-left: 8px; }
 
 .cal-rules ul { list-style: none; margin: 0; padding: 0; display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 6px 18px; }
+  grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); gap: 6px 18px; }
 .cal-rules li { display: grid; grid-template-columns: 26px 170px 1fr; gap: 8px; align-items: center; font-size: 13px;
   padding: 4px 0; border-top: 1px solid rgb(255 220 160 / 10%); }
 .cal-rules li img { width: 26px; height: 26px; object-fit: contain; }
@@ -800,11 +801,13 @@ button { cursor: pointer; }
 .progress-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .progress-table th { text-align: left; font-size: 11.5px; color: var(--muted); font-weight: 700; padding: 4px 8px; }
 .progress-table td { padding: 6px 8px; border-top: 1px solid rgb(255 220 160 / 10%); }
+.progress-table .num { text-align: right; } /* (numbers line up by their digits) */
 .progress-table tr.slowest td { color: var(--gold-1); font-weight: 800; }
 .progress-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }
 .chart { width: 100%; height: auto; }
 .chart .axis { stroke: rgb(255 255 255 / 18%); stroke-width: 1; }
 .chart .tick { fill: var(--muted); font-size: 10px; }
+.progress-charts .chart .tick { font-size: 15px; } /* (a chart 560 wide drawn about 380) */
 .progress-bar:hover rect:first-child { filter: brightness(1.25); }
 
 /* Report a problem */
@@ -1064,8 +1067,8 @@ p.picker-list { padding: 12px; }
 /* Recent changes, a compact list with the latest first */
 .recent { margin-bottom: 12px; padding-top: 10px; padding-bottom: 10px; }
 .recent h2 { margin: 0 0 6px; }
-.events { list-style: none; margin: 0; padding: 0 4px 0 0; max-height: 128px; overflow: auto; }
-.events li { display: flex; gap: 14px; align-items: baseline; padding: 4px 0; border-top: 1px solid var(--line); }
+.events { list-style: none; margin: 0; padding: 0 4px 0 0; max-height: calc(5 * (1.45em + 9px) - 1px); overflow: auto; }
+.events li { display: flex; gap: 14px; align-items: baseline; padding: 4px 0; border-top: 1px solid var(--line); line-height: 1.45; }
 .events li:first-child { border-top: 0; }
 .events time { flex: none; width: 150px; color: var(--muted); font-size: 11.5px; }
 
@@ -1124,8 +1127,7 @@ p.picker-list { padding: 12px; }
 .pvp-page { max-width: 1280px; margin: 0 auto; padding: 20px; display: grid; gap: 16px; }
 .pvp-page > .panel { margin: 0; }
 .pvp-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
-.pvp-card { display: grid; gap: 6px; align-content: start; background: var(--panel); border: 1px solid var(--line);
-  border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow); }
+.pvp-card { display: grid; gap: 6px; align-content: start; padding: 12px 14px; } /* (framed as the panels: art.css) */
 .pvp-big { font-family: var(--text); font-size: 22px; font-weight: 800; color: #fff3d8; }
 .pvp-big small { font-size: 13px; font-weight: 600; }
 .pvp-rank { grid-template-columns: auto 1fr; gap: 14px; align-items: center; }
@@ -1152,7 +1154,7 @@ p.picker-list { padding: 12px; }
 .pvp-stat-sum { margin: 10px 0 4px; }
 .pvp-mod.big img { width: 52px; height: 52px; }
 .pvp-next { display: grid; gap: 6px; margin-top: 12px; }
-.pvp-next-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.pvp-next-row { display: grid; grid-template-columns: 52px repeat(3, minmax(160px, 220px)); align-items: center; gap: 4px 16px; }
 .pvp-next-row > .small { min-width: 52px; }
 .pvp-chart .floor { stroke: rgb(255 220 160 / 14%); stroke-dasharray: 3 4; }
 .pvp-chart circle.win { fill: var(--good); }
@@ -1162,6 +1164,10 @@ p.picker-list { padding: 12px; }
 .pvp-matches { margin-top: 10px; max-height: calc(28px + 8 * 33px); overflow-y: auto; }
 .pvp-matches th { position: sticky; top: 0; background: var(--panel); z-index: 1; }
 .pvp-matches td { height: 33px; white-space: nowrap; }
+.pvp-past-row { cursor: pointer; }
+.pvp-past-row:hover td, .pvp-past-row:focus-visible td { background: rgb(255 220 160 / 7%); }
+.pvp-past-row .season-name { color: var(--gold-1); font-weight: 800; }
+.pvp-past-row[aria-pressed="true"] .season-name::after { content: " ▾"; }
 .pvp-road { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 14px; }
 .pvp-step { display: flex; align-items: center; gap: 10px; padding: 4px 8px; border-radius: 8px; opacity: .65; }
 .pvp-step.got { opacity: 1; background: color-mix(in srgb, var(--good) 14%, transparent); }
@@ -1173,7 +1179,7 @@ p.picker-list { padding: 12px; }
 .tab:hover { filter: brightness(1.1); }
 
 /* Panels and stat cards are rounded; their wood look is in art.css */
-.panel, .stat-card { border-radius: 16px; }
+.panel, .stat-card, .pvp-card { border-radius: 16px; }
 
 h2, .pool-head h2, .army-title, .drawer-head h2 {
   font-family: var(--display);

@@ -197,10 +197,10 @@ function matchTable(log) {
     return `<td class="${cls}">${esc(pvpResult(e))}${note}</td>`;
   };
   const signed = (n) => `${n > 0 ? '+' : ''}${fmt(n)}`;
-  const rows = recent.map((e) => `<tr><td>${esc(ago(e.t))}</td>${result(e)}<td>${signed(e.dh)} →
-    ${fmt(e.honor)}</td><td>${signed(e.dv)} → ${fmt(e.vp)}</td></tr>`);
+  const rows = recent.map((e) => `<tr><td>${esc(ago(e.t))}</td>${result(e)}<td class="num">${signed(e.dh)} →
+    ${fmt(e.honor)}</td><td class="num">${signed(e.dv)} → ${fmt(e.vp)}</td></tr>`);
   return `<div class="pvp-matches"><table class="progress-table">
-    <thead><tr><th>When</th><th>Result</th><th>Honor</th><th>Victory Points</th></tr></thead>
+    <thead><tr><th>When</th><th>Result</th><th class="num">Honor</th><th class="num">Victory Points</th></tr></thead>
     <tbody>${rows.join('')}</tbody>
   </table></div>`;
 }
@@ -257,21 +257,23 @@ function pastSeasonsPanel(mine, now) {
   const row = (s) => {
     const g = gameSeason(s), on = s === open;
     const dates = g ? `${dayOnly(g.start)} – ${dayOnly(g.end)}` : `${dayOnly(s.from)} – ${dayOnly(s.to)}`;
-    return `<tr><td><button class="chip" data-pvp-past="${on ? '' : esc(s.season)}" aria-pressed="${on}">${esc(seasonName(PVP,
-      s.season))}</button>${s.unexplained ? ` <span class="flag warn">${s.unexplained} unexplained</span>` : ''}</td>
-      <td>${esc(dates)}</td><td>${fmt(s.wins)} – ${fmt(s.losses)} · ${percent(s.wins, s.losses)}</td>
-      <td>${esc(pvpRankOf(s.honor).name)}</td><td>${fmt(s.vp)}</td></tr>`;
+    // (the whole row opens its season, or closes it when it is the one open)
+    return `<tr class="pvp-past-row" data-pvp-past="${on ? '' : esc(s.season)}" role="button" tabindex="0" aria-pressed="${on}"
+      title="${on ? 'Close this season' : 'Open this season\'s matches'}"><td><span class="season-name">${esc(seasonName(PVP,
+      s.season))}</span>${s.unexplained ? ` <span class="flag warn">${s.unexplained} unexplained</span>` : ''}</td>
+      <td>${esc(dates)}</td><td class="num">${fmt(s.wins)}–${fmt(s.losses)} · ${percent(s.wins, s.losses)}</td>
+      <td>${esc(pvpRankOf(s.honor).name)}</td><td class="num">${fmt(s.vp)}</td></tr>`;
   };
   const shown = open ? { log: past.log, label: seasonName(PVP, open.season), span: seasonSpan(gameSeason(open), past.log, now) } : null;
   return `<section class="panel">
     <div class="section-head"><h2>Past seasons</h2><span class="muted small">The seasons the tracker saw. Open one to see
-      its matches.</span></div>
+      its matches.</span>${shown ? ' <button class="chip" data-pvp-past="">Back to this season</button>' : ''}</div>
     <div class="pvp-matches"><table class="progress-table">
-      <thead><tr><th>Season</th><th>Dates</th><th>Wins – losses</th><th>Rank at the end</th><th>Victory Points</th></tr></thead>
+      <thead><tr><th>Season</th><th>Dates</th><th class="num">Wins–losses</th><th>Rank at the end</th><th class="num">Victory Points</th>
+      </tr></thead>
       <tbody>${rows.map(row).join('')}</tbody>
     </table></div>
-    ${shown ? `<p><button class="chip" data-pvp-past="">Back to this season</button></p>
-      ${historyPanel(shown)}${winRatePanel(shown)}` : ''}
+    ${shown ? historyPanel(shown) + winRatePanel(shown) : ''}
   </section>`;
 }
 
@@ -350,6 +352,13 @@ function pvpWinRateChart(series, span) {
 }
 
 export function bindPvp() {
+  // A past season's row opens with Enter or Space too, as a button does.
+  $('#tab-pvp').addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('tr[data-pvp-past]')) {
+      e.preventDefault();
+      e.target.click();
+    }
+  });
   // Win or Loss for an unexplained change; Undo sends an empty result, which clears it.
   $('#tab-pvp').addEventListener('click', async (e) => {
     // the win rate's modifier filter

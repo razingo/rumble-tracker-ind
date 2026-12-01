@@ -21,8 +21,8 @@ body {
 .topbar .tag { background: rgb(30 18 8 / 55%); border-color: rgb(0 0 0 / 40%); color: #e9d6b4; }
 .topbar .status, .topbar label { color: #f3e3c4; text-shadow: 0 1px 0 rgb(0 0 0 / 60%); }
 
-/* Panels, a wooden board in a steel frame like the game's info panels */
-.panel, .stat-card {
+/* Panels, a wooden board in a steel frame like the game's info panels (the PvP tab's cards too) */
+.panel, .stat-card, .pvp-card {
   background:
     linear-gradient(180deg, rgb(24 18 14 / 62%), rgb(18 14 12 / 74%)),
     url("/static/ui/wood.webp") center / 520px auto repeat,
@@ -36,7 +36,7 @@ body {
     0 3px 0 rgb(0 0 0 / 50%),
     0 12px 26px rgb(0 0 0 / 40%);
 }
-.stat-card { border-top: 3px solid #7782ad; }
+.stat-card, .pvp-card { border-top: 3px solid #7782ad; }
 /* Section divider: an engraved line fading at both ends, under section headings or their header rows.
    Not used on toolbars or the army title banner. */
 :root {

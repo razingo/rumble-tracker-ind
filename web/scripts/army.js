@@ -104,7 +104,7 @@ function armyToolbar(d) {
     ${a.id === d.id ? 'selected' : ''}>${esc(a.name)}${a.tags?.length ? ` · ${esc(a.tags.join(', '))}` : ''}</option>`).join('');
   return `<div class="army-toolbar panel">
     <label>Saved armies <select id="armySaved"><option value="">(unsaved)</option>${options}</select></label>
-    ${nameField({ id: 'armyName' }, builder.nameText, d.id ? `Rename "${d.name}"` : 'Name this army')}
+    ${nameField({ id: 'armyName' }, builder.nameText, d.id ? 'Rename army' : 'Name this army')}
     <button class="button" data-army-action="save">${d.id ? 'Save' : 'Save as new'}</button>
     ${d.id ? '<button class="chip" data-army-action="saveas">Save as copy</button>' : ''}
     <button class="chip" data-army-action="new">New</button>
@@ -115,7 +115,7 @@ function armyToolbar(d) {
         suggestions: tagsInUse() })}
     </div>
     <span class="code-box">
-      <input id="armyCode" class="mono" placeholder="Paste an army code" aria-label="Army code"
+      <input id="armyCode" placeholder="Paste an army code" aria-label="Army code"
         value="${esc(builder.codeText || '')}">
       <button class="chip" data-army-action="import">Import code</button>
       <button class="chip" data-army-action="export">Copy code</button>
