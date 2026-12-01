@@ -3,6 +3,26 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.7.6
+
+- Fixed: a mini the tracker's game data doesn't have yet can no longer break the Army or the G.R.I.D. tab. It shows
+  under Needs your input and is named by what the game calls it.
+- Fixed: the update was not offered when the release had no checksum file, and a failed download said little. The
+  update now installs either way, and every failure says what happened in plain words: no connection, a download that
+  stopped, a full disk, a damaged file.
+- Fixed: a held notification is checked again before it goes out, and one that is no longer true is dropped.
+- No more raw errors: whatever goes wrong inside the tracker, a folder move included, is said plainly, with the detail
+  kept in the problem list. No HTTP numbers are shown.
+- Leaders you don't own are greyed out like the other minis you don't own.
+- Dialogs wear the same steel frame as the panels, the dangerous ones are red, and their buttons sit at the right with
+  the main one last.
+- The first-start page wears the app's frame, its links look like buttons, and its progress bar moves without
+  reloading the page.
+- Words: the first question says "Use this folder" and "Quit", combined notification titles read as sentences, and
+  the message for taken ports and for a PvP win rate with no matches is clearer.
+- Groundwork: tests for the G.R.I.D., rotation and event notifications, for a talent tick that can't be saved, and
+  for the first-start page; page tests close their page when they finish.
+
 ## 0.7.5
 
 - Fixed: a notification held for quiet hours (or while you play) went out as it was worded when it was found, so in
