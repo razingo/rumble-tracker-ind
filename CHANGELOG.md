@@ -3,6 +3,20 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.6.36
+
+- Fixed: after a week or more with the PC off, Progress said no Arc Energy was earned and showed "no income yet". The
+  pace now counts the time away too, from the game's lifetime totals. A pace that isn't known yet says so.
+- The Collection's "to all legendary" tile now takes off what you already have, as Progress's "Still needed" does.
+- Fixed: after a game patch that changes how the shop or PvP is saved, the G.R.I.D., running events and PvP stopped
+  updating without a word. Now a part of the save that can't be read three scans in a row shows under Report a
+  problem, and a part is taken whole or not at all.
+- Copy code names the minis it had to leave out (ones your game data doesn't know yet) instead of quietly making a
+  shorter army. Import code keeps the minis it knows and says how many it couldn't read.
+- Fixed: importing an Armory file counted minis left out of armies it skipped as already there or over the limit.
+- Groundwork inside the tracker: the player's data files are one table the launcher and the tracker both read, and a
+  backup made on uninstall is built the same way as any other. Nothing on disk changes.
+
 ## 0.6.35
 
 - Fixed: after a download of an update failed, a newer version found while the tracker kept running showed the old
