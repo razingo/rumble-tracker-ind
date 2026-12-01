@@ -69,7 +69,11 @@ export function createErrorLog() {
   };
 }
 
-/** The report's diagnostics block (plain text, cleaned). */
+/**
+ * The report's details, cleaned: { about, errors }. `about` is the tracker, the game and the system, in lines;
+ * `errors` the errors noted, oldest first, each one whole (it can run over several lines). The page shortens them
+ * to fit a link (web/scripts/lib/issue-report.js).
+ */
 export function diagnostics({ appVersion, gameBuild, data, accounts, errors, page }) {
   const lines = [
     `App version: ${appVersion || 'unknown'}`,
@@ -81,7 +85,7 @@ export function diagnostics({ appVersion, gameBuild, data, accounts, errors, pag
     ...(page ? [`Page: ${clean(page).slice(0, 200)}`] : []),
     '',
     errors.length ? `Recent errors (${errors.length}):` : 'Recent errors: none',
-    ...errors.map((e) => `- [${e.source}] ${e.message}${e.count > 1 ? ` (x${e.count}, last ${e.last})` : ''} (${e.first})`),
   ];
-  return lines.map(clean).join('\n');
+  return { about: lines.map(clean).join('\n'),
+    errors: errors.map((e) => clean(`- [${e.source}] ${e.message}${e.count > 1 ? ` (x${e.count}, last ${e.last})` : ''} (${e.first})`)) };
 }

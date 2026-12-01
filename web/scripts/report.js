@@ -4,6 +4,7 @@
 import { $, getJson, post, showMessage, copyText, openExternal, state, ui } from './core.js';
 import { ENTER_STAYS } from './dialogs.js';
 import { esc, plural } from './lib/format.js';
+import { issueText, issueUrl as makeUrl, detailsText } from './lib/issue-report.js';
 
 (() => {
   let sent = 0;
@@ -21,7 +22,6 @@ import { esc, plural } from './lib/format.js';
 })();
 
 const REPORT = { data: null, title: '', what: '', steps: '', include: true, screenshot: false };
-const MAX_URL = 7500; // GitHub rejects longer URLs
 
 export function renderReportBadge() {
   const b = document.getElementById('reportButton');
@@ -31,35 +31,9 @@ export function renderReportBadge() {
   b.title = n ? `${plural(n, 'error')} noted since the tracker started` : '';
 }
 
-function reportText() {
-  const d = REPORT.data;
-  const body = [
-    '### What happened', REPORT.what.trim() || '_(not described)_', '',
-    ...(REPORT.steps.trim() ? ['### How to make it happen', REPORT.steps.trim(), ''] : []),
-    ...(REPORT.screenshot ? ['### Screenshot', '_(paste it here with Ctrl+V)_', ''] : []),
-    ...(REPORT.include && d ? ['### Details (added by the tracker)', '```', d.diagnostics, '```'] : []),
-  ].join('\n');
-  return { title: REPORT.title.trim() || 'Problem report', body };
-}
-
-/** The GitHub new-issue URL, leaving out the oldest errors when it would be longer than MAX_URL. */
-function issueUrl() {
-  const repo = REPORT.data?.repo;
-  const make = (title, body) =>
-    `https://github.com/${repo}/issues/new?labels=bug&title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
-  let { title, body } = reportText();
-  let url = make(title, body);
-  while (url.length > MAX_URL) {
-    const lines = body.split('\n');
-    const firstError = lines.findIndex((l) => l.startsWith('- ['));
-    if (firstError >= 0) {
-      lines.splice(firstError, 1, ...(lines.includes('- (older errors left out)') ? [] : ['- (older errors left out)']));
-      body = lines.join('\n');
-    } else body = `${body.slice(0, Math.floor(body.length * 0.8))}\n…(shortened)`;
-    url = make(title, body);
-  }
-  return url;
-}
+// (the issue's text and link, shortened to fit: lib/issue-report.js)
+const reportText = () => issueText(REPORT, REPORT.data?.details);
+const issueUrl = () => makeUrl(REPORT.data?.repo, REPORT, REPORT.data?.details);
 
 function renderReportDialog(msg = '') {
   const dlg = $('#reportDialog');
@@ -79,7 +53,7 @@ function renderReportDialog(msg = '') {
       Add the details below (helps a lot)</label>
     <details class="report-details"${d?.errors ? ' open' : ''}><summary>Details that would be added${d
       ? ` · ${d.errors ? `${plural(d.errors, 'recent error')}` : 'no errors noted'}` : ''}</summary>
-      <pre>${d ? esc(d.diagnostics) : 'Loading…'}</pre>
+      <pre>${d ? esc(detailsText(d.details)) : 'Loading…'}</pre>
       <p class="muted small">Versions, game-data status and recent errors, with names, account IDs and other personal details
         removed. Your collection is never included.</p>
     </details>
