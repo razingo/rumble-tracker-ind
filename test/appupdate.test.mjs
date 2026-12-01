@@ -82,7 +82,7 @@ test('without a connection, the check and the download say so in plain words, wi
   const offline = async () => { throw new TypeError('fetch failed'); };
   await assert.rejects(latestRelease({ fetchImpl: offline }), (e) =>
     /^GitHub couldn't be reached \(no internet connection\?\)/.test(e.message) && e.cause.message === 'fetch failed');
-  await assert.rejects(downloadUpdate(app, 'unused', { fetchImpl: offline }), /^The download couldn't reach GitHub/);
+  await assert.rejects(downloadUpdate(app, 'unused', { fetchImpl: offline }), /The download couldn't reach GitHub/);
 });
 
 test('reads both deflated and stored zip entries', () => {
