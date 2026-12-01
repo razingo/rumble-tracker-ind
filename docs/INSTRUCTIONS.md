@@ -73,9 +73,9 @@ Two things need you now and then:
 ![The Army tab](screenshots/army.webp)
 
 Build an army of a leader and six minis from your collection, and see each mini at the level it would play at in its
-slot. Click a leader or a mini in the lists below the board, or drag it onto a slot. Drag a mini from one slot to
-another to swap them; click it on the board, or drag it back to the lists, to take it out. Search the lists, filter
-them by type, faction and trait, and sort them.
+slot. Pick the leader first, then click a mini in the lists below the board, or drag it onto a slot. Drag a mini
+from one slot to another to swap them; click it on the board, or drag it back to the lists, to take it out. Search the
+lists, filter them by type, faction and trait, and sort them.
 
 Each slot shows the mini's level, its talent and the slot's type, from the leader's army slots (see
 [Collection](#collection)); click the talent to choose another. The **Boost** slot gives the mini there full XP level.
