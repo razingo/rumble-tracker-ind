@@ -85,7 +85,8 @@ Save the army with *Save as new* (*Save* once it has been saved) or *Save as cop
 board with *Clear army* and remove a saved army with *Delete*. Give it a description and tags such as "pvp" or
 "event". *Copy code* gives the game's army code to paste into Warcraft Rumble, and *Import code* loads one, for
 example from a friend or a guide. An imported army may hold minis you don't own: they are listed under the board
-and have no level. The army you're editing is kept automatically, even if you close the window.
+and have no level. A mini your game data doesn't know yet (after a patch, before the tracker has read the game
+again) can't go into a code: *Copy code* says which it left out, and *Import code* says how many it couldn't read. The army you're editing is kept automatically, even if you close the window.
 
 A slot with a question mark holds a mini the tracker's game data doesn't list yet, as can happen with an army from a
 backup or an Armory file made after a game patch the tracker has not read. It stays in the army when you save, and
@@ -171,7 +172,8 @@ own still needs to reach legendary and, at your current pace, when you'd be done
 level over time.
 
 History starts the day you first run the tracker. Daily income comes from the game's own lifetime totals, so days you
-play without the tracker still count. Rates appear after 12 hours, charts after two days.
+play without the tracker still count, and so does a week with your PC off. Rates appear after 12 hours, charts after
+two days.
 
 ## Settings
 
