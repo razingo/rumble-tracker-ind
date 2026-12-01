@@ -9,6 +9,7 @@ import { save } from './data.js';
 import { confirmDialog, alertDialog } from './dialogs.js';
 import { iconImage, openDrawer } from './drawer.js';
 import { armyTotals, nameToSave, moveRefused, boardAfter } from './lib/army.js';
+import { edgeSpeed } from './lib/edge-scroll.js';
 import { esc, plural } from './lib/format.js';
 import { newId } from './lib/ids.js';
 import { LIMITS, withTag, tagKey } from './lib/limits.js';
@@ -220,11 +221,13 @@ export function renderArmy() {
             <button class="chip danger" data-army-action="clear" title="Remove the leader and all minis">Clear army</button>
           </div>
         </div>
-        <div class="army-board">${stats.slots.map((s, i) => armySlot(i, s, leader)).join('')}</div>
-        <div class="army-help">${armyNotes(stats, leader)}
-          <div class="small muted">Drag or click cards to add them, drag between slots to swap, or drag back down to remove.
-          A mini's level in a slot is its XP level + rarity + talents, plus the slot's tier bonus if it matches the slot
-          type (Wildcard matches all). A Boost slot counts as XP level ${RULES.maxXpLevel}.</div></div>
+        <div class="army-body">
+          <div class="army-board">${stats.slots.map((s, i) => armySlot(i, s, leader)).join('')}</div>
+          <div class="army-help">${armyNotes(stats, leader)}
+            <div class="small muted">Drag or click cards to add them, drag between slots to swap, or drag back down to
+            remove. A mini's level in a slot is its XP level + rarity + talents, plus the slot's tier bonus if it matches
+            the slot type (Wildcard matches all). A Boost slot counts as XP level ${RULES.maxXpLevel}.</div></div>
+        </div>
       </div>
       <div class="army-pools" data-army-drop-remove>
         <section class="panel pool" id="pool-leaders"></section>
@@ -438,6 +441,12 @@ function bindDragAndDrop(page) {
   };
   // (the same rule as a click: lib/army.js)
   const canDrop = (i) => { const m = dropMove(i); return !!m && !moveRefused(board(), m); };
+  // While dragging, the page scrolls when the pointer nears the top or bottom of the window (lib/edge-scroll.js), so a
+  // mini low in the lists can be taken up to the board. The browser repeats dragover many times a second while a drag
+  // goes on, even with the pointer still, anywhere in the window: each one scrolls a step.
+  const scrollStep = (e) => window.scrollBy(0, edgeSpeed(e.clientY, window.innerHeight));
+  const startScrolling = () => document.addEventListener('dragover', scrollStep);
+  const stopScrolling = () => document.removeEventListener('dragover', scrollStep);
   page.addEventListener('dragstart', (e) => {
     const card = e.target.closest('[data-pool-slug]');
     const fromBoard = e.target.closest('[data-army-slot][draggable="true"]'); // (a slot with a mini in it)
@@ -448,8 +457,10 @@ function bindDragAndDrop(page) {
     e.dataTransfer.setData('text/plain', drag.slug || `slot:${drag.fromSlot}`);
     page.classList.add('dragging');
     for (const s of page.querySelectorAll('[data-army-drop-slot]')) s.classList.toggle('drop-ok', canDrop(Number(s.dataset.armyDropSlot)));
+    startScrolling();
   });
   page.addEventListener('dragend', () => {
+    stopScrolling();
     drag = null;
     page.classList.remove('dragging');
     for (const s of page.querySelectorAll('.drop-ok,.drop-hover')) s.classList.remove('drop-ok', 'drop-hover');
@@ -464,6 +475,7 @@ function bindDragAndDrop(page) {
     slot?.classList.add('drop-hover');
   });
   page.addEventListener('drop', (e) => {
+    stopScrolling();
     if (!drag) return;
     e.preventDefault();
     const slot = e.target.closest('[data-army-drop-slot]');
