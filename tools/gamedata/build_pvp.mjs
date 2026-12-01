@@ -8,7 +8,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bundleFiles, saveIdOf } from './unityfs.mjs';
-import { dataObjects, englishStrings } from './game_objects.mjs';
+import { dataObjects, englishStrings, CURRENCY_NAMES } from './game_objects.mjs';
+import { STAR_POINT_TOME, isStarPointTome, rewardName, rewardKind } from './transforms.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.RUMBLE_GAMEDATA || join(HERE, '..', '..', 'gamedata'); // the game data being built
@@ -52,7 +53,10 @@ const rewardSprites = new Set();
 function reward(g) {
   const r = objs[g];
   if (!r) return { label: pretty(index[g]?.name || g) };
-  const out = { label: (clean(str[r.m_rewardName]) || pretty(r.name)).replace(/!?\s*\+\d+$/, '').replace(/!$/, '') };
+  // (named as the event reward trees' are: transforms.mjs)
+  const currency = r.m_currencyType && r.m_currencyAmount && r.m_grantType !== 'ItemChoice' && r.m_grantType !== 'Tome';
+  const out = { label: isStarPointTome(r) ? STAR_POINT_TOME : rewardName({ text: clean(str[r.m_rewardName]),
+    fallback: pretty(r.name), currencyName: currency ? CURRENCY_NAMES[r.m_currencyType] : null }) };
   const tome = /(Modest|Major|Mega|Mythic)(?:StarPoint)?Tome(?:_(?!x\d)([A-Za-z]+))?/.exec(r.name || '');
   // "_x5" in the name = how many (the amount fields are the number of options for choices)
   const count = /_x(\d+)(?:_|$)/.exec(r.name || '');
@@ -72,7 +76,7 @@ function reward(g) {
     out.kind = 'currency';
     out.amount = r.m_currencyAmount;
     out.currency = saveIdOf(r.m_currencyType);
-  } else if (r.m_grantType) out.kind = r.m_grantType.toLowerCase();
+  } else if (r.m_grantType) out.kind = rewardKind(r.m_grantType);
   if (icon) { out.icon = icon; rewardSprites.add(icon); }
   return out;
 }

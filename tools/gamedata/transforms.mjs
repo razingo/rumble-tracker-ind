@@ -49,6 +49,29 @@ export function leaderAbility(raw) {
   return { name: 'Leader ability', description: full };
 }
 
+// Rewards: PvP's (build_pvp.mjs) and the event reward trees' (build_events.mjs) are the same kind of game object, and
+// the page shows them side by side, so both builders name them by these rules.
+
+/** The name of the one Star Point Tome the game hands out (its picture is the Modest tome's). */
+export const STAR_POINT_TOME = 'Modest Star Point Tome';
+// the game's function that makes a Star Point Tome on its server
+const STAR_POINT_TOME_FN = '615b1b1247b78f04bb580b056fd54a21';
+
+/** Whether game reward `g` is a Star Point Tome: one the game's server makes, or one named so. */
+export const isStarPointTome = (g) => /StarPointTome/.test(g?.name || '') || (g?.type === 'RewardSet'
+  && (g.m_rewardConfigs || []).length > 0 && g.m_rewardConfigs.every((c) => c.m_rewardGenerationFunction === STAR_POINT_TOME_FN));
+
+/**
+ * A reward's name as the tracker shows it: a currency reward's is its currency's (the game's own text is sometimes a
+ * generic one: a Rare Core read "Arc Energy"); else the game's text (`text`, else `fallback`) without a trailing "!"
+ * or "+N" (the amount is shown apart).
+ */
+export const rewardName = ({ text, fallback, currencyName }) => currencyName
+  || String(text || fallback || '').replace(/!?\s*\+\d+$/, '').replace(/!+$/, '').trim();
+
+/** A reward's kind from the game's grant type: 'choice' for a pick of items, else the type in lower case. */
+export const rewardKind = (grantType) => (grantType === 'ItemChoice' ? 'choice' : grantType ? grantType.toLowerCase() : undefined);
+
 /**
  * The highest level a mini can play at: the top XP level, the levels the top rarity gives, the most talent slots and
  * the best army slot's bonus, together. `rules` has maxXpLevel, talentSlotsByRarity and armySlots.tiers;

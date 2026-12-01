@@ -2,7 +2,8 @@
 // with small made-up game objects: talent order, a leader ability's name and text, the highest level.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { plainText, orderTalents, leaderAbility, topLevel } from '../tools/gamedata/transforms.mjs';
+import { plainText, orderTalents, leaderAbility, topLevel, rewardName, rewardKind, isStarPointTome, STAR_POINT_TOME }
+  from '../tools/gamedata/transforms.mjs';
 
 test('the game\'s rich text becomes plain text', () => {
   assert.equal(plainText('Deals <b>40</b> damage.<br>Then  <sprite name="Stun">Stuns.'), 'Deals 40 damage.\nThen Stuns.');
@@ -42,4 +43,18 @@ test('the highest level: XP level, the top rarity\'s levels, the most talents an
   const rules = { maxXpLevel: 20, talentSlotsByRarity: [0, 1, 2, 3, 3], armySlots: { tiers: [{ bonus: 0 }, { bonus: 4 }] } };
   assert.equal(topLevel(rules, 4), 31);
   assert.equal(topLevel(rules, undefined), 27, 'a top rarity that gives no levels');
+});
+
+test('a reward is named alike by both builders: the game\'s text, cleaned, or its currency\'s name', () => {
+  assert.equal(rewardName({ text: 'Troop Choice!', fallback: 'x' }), 'Troop Choice');
+  assert.equal(rewardName({ text: 'Gold! +500' }), 'Gold');
+  assert.equal(rewardName({ text: null, fallback: 'Leader Choice!' }), 'Leader Choice');
+  assert.equal(rewardName({ text: 'Arc Energy', currencyName: 'Rare Core' }), 'Rare Core', 'a generic text is the currency\'s');
+  assert.equal(isStarPointTome({ name: 'PVP_ModestStarPointTome' }), true);
+  assert.equal(isStarPointTome({ type: 'RewardSet', name: 'x',
+    m_rewardConfigs: [{ m_rewardGenerationFunction: '615b1b1247b78f04bb580b056fd54a21' }] }), true);
+  assert.equal(isStarPointTome({ type: 'RewardSet', name: 'x', m_rewardConfigs: [{ m_rewardGenerationFunction: 'other' }] }), false);
+  assert.equal(isStarPointTome({ type: 'RewardSet', name: 'x', m_rewardConfigs: [] }), false, 'an empty set is no tome');
+  assert.equal(STAR_POINT_TOME, 'Modest Star Point Tome');
+  assert.deepEqual([rewardKind('ItemChoice'), rewardKind('Avatar'), rewardKind(undefined)], ['choice', 'avatar', undefined]);
 });

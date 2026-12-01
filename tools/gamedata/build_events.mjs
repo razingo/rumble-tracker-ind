@@ -11,6 +11,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bundleFiles, saveIdOf } from './unityfs.mjs';
 import { dataObjects, englishStrings, COINS, CURRENCY_NAMES } from './game_objects.mjs';
+import { STAR_POINT_TOME, isStarPointTome, rewardName, rewardKind } from './transforms.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.RUMBLE_GAMEDATA || join(HERE, '..', '..', 'gamedata'); // the game data being built
@@ -110,14 +111,19 @@ events.sort((a, b) => a.id.localeCompare(b.id));
 const sprites = new Set();
 const UNIT_SLUGS = JSON.parse(readFileSync(join(DATA, 'unit_ids.json'), 'utf8')).units || {};
 const spriteOf = (ref) => (ref ? String(ref).split(',')[1] || null : null);
+const tomeOf = (g) => /^EventReward_(Modest|Major|Mega|Mythic)(\w*?)Tome/.exec(g?.name || '');
 function rewardOf(r) {
   const g = objs[r?.m_grantedReward];
   const pos = /Row([A-Z])_Col(\d+)/.exec(r?.name || '');
   if (!g || !pos) return null;
   const out = { row: pos[1].charCodeAt(0) - 65, col: Number(pos[2]), cost: objs[r.m_currencyCost]?.m_value ?? null };
-  out.label = clean(str[g.m_rewardName]) || g.name.replace(/^EventReward_/, '');
+  // (named as PvP's rewards are: transforms.mjs)
+  const currency = !tomeOf(g) && g.m_grantType !== 'Mini' && g.m_currencyType && g.m_currencyAmount
+    && g.m_grantType !== 'ItemChoice';
+  out.label = rewardName({ text: clean(str[g.m_rewardName]), fallback: g.name.replace(/^EventReward_/, ''),
+    currencyName: currency ? CURRENCY_NAMES[g.m_currencyType] : null });
   let icon = spriteOf(g.m_sprite);
-  const tome = /^EventReward_(Modest|Major|Mega|Mythic)(\w*?)Tome/.exec(g.name || '');
+  const tome = tomeOf(g);
   // a reward's own sprite wins; tomes without one get the matching tome icon (a tome of no faction is the game's
   // "Generic" one, but for the Modest size, whose picture it calls "Star")
   if (tome && !icon) {
@@ -143,21 +149,18 @@ function rewardOf(r) {
   else if (g.m_grantType === 'ItemChoice') out.choices = g.m_numberOfSelections || null;
   // RewardSet = a choice the server generates (e.g. a Star Tome): one option per config
   if (g.type === 'RewardSet') {
-    // StarPointTome_ServerGeneration: the game hands out one Star Point Tome (shown as x1), not a choice
-    const STAR_POINT_TOME = '615b1b1247b78f04bb580b056fd54a21';
-    if ((g.m_rewardConfigs || []).every((c) => c.m_rewardGenerationFunction === STAR_POINT_TOME)) {
-      out.label = 'Star Point Tome'; out.kind = 'tome'; }
+    // StarPointTome_ServerGeneration: the game hands out one Star Point Tome, not a choice
+    if (isStarPointTome(g)) {
+      out.label = STAR_POINT_TOME; out.kind = 'tome'; }
     else out.choices = (g.m_rewardConfigs || []).length || null;
   }
   if (!tome && !out.unit && g.m_currencyType && g.m_currencyAmount && g.m_grantType !== 'ItemChoice') {
     out.amount = g.m_currencyAmount;
-    // the reward's own text is sometimes a generic string (a Rare Core read "Arc Energy"): name it by its currency
-    if (CURRENCY_NAMES[g.m_currencyType]) out.label = CURRENCY_NAMES[g.m_currencyType];
     if (g.m_currencyType === COINS) out.coins = true; // raised by coin income bonuses
   }
   delete out.unit;
   if (g.m_grantType === 'Tome' || tome || out.kind === 'tome') out.kind = 'tome';
-  else if (g.m_grantType) out.kind = g.m_grantType.toLowerCase();
+  else if (g.m_grantType) out.kind = rewardKind(g.m_grantType);
   else if (g.m_currencyType) out.kind = 'currency';
   if (icon) { out.icon = icon; sprites.add(icon); }
   return out;
@@ -236,7 +239,8 @@ for (const ev of events) {
     if (fb) {
       const icon = spriteOf(fb.m_sprite);
       if (icon) sprites.add(icon);
-      x.r.fallback = { label: CURRENCY_NAMES[fb.m_currencyType] || clean(str[fb.m_rewardName]) || fb.name,
+      x.r.fallback = { label: rewardName({ text: clean(str[fb.m_rewardName]), fallback: fb.name,
+        currencyName: CURRENCY_NAMES[fb.m_currencyType] }),
         amount: fb.m_currencyAmount || null, coins: fb.m_currencyType === COINS || undefined, icon: icon || undefined };
     }
   }
