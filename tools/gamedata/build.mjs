@@ -64,8 +64,10 @@ const FRAME_SIZE = '1024'; // the slot backgrounds the card frames are cut from
 export const STEPS = [
   { name: 'Python', needs: [], does: 'python' },
   { name: 'Index of the game files', needs: [], script: 'build_guid_index.mjs', reads: READER, makes: ['work:guid_index.json'] },
-  { name: 'Rules', needs: [], script: 'build_rules.mjs', reads: TABLES, seeds: ['rules.json'], makes: ['rules.json'] },
-  { name: 'Minis', needs: [], script: 'build_minis.mjs', reads: ['factions.mjs', 'family_pair_sprites.json', ...TABLES],
+  { name: 'Rules', needs: [], script: 'build_rules.mjs', reads: [...TABLES, 'transforms.mjs'], seeds: ['rules.json'],
+    makes: ['rules.json'] },
+  { name: 'Minis', needs: [], script: 'build_minis.mjs',
+    reads: ['factions.mjs', 'family_pair_sprites.json', ...TABLES, 'transforms.mjs'],
     seeds: ['minis.json', 'unit_ids.json', 'army_code_minis.json'],
     makes: ['minis.json', 'unit_ids.json', 'army_code_minis.json', 'work:mini_art_sprites.json', 'work:mini_icons_sprites.json',
       'work:mini_talents_sprites.json'],
