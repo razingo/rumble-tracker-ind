@@ -1,7 +1,7 @@
 // Sends due notifications every 30 seconds. notify.mjs decides what is due and the platform shows it. Each notification
 // is sent once. Quiet hours hold them until the quiet hours end, and the kinds the player doesn't want while playing
 // are held until the game has closed: both wait in the log's `pending` (the newest HELD_MAX of them).
-import { combined, dueNotifications, inQuietHours } from './notify.mjs';
+import { combined, dueNotifications, fresh, inQuietHours } from './notify.mjs';
 import { platform } from '../platform/index.mjs';
 import { accountView } from '../account-view.mjs';
 import { accountLabel } from '../userdata.mjs';
@@ -55,8 +55,10 @@ export function createNotifier(ctx, { gameRunning, toast = platform.showNotifica
       await save();
       return;
     }
-    // What waits and what is new, the oldest first. In quiet hours all of it waits.
-    const queue = [...log.pending, ...due];
+    // What waits and what is new, the oldest first, as each is to be sent now: one that waited past the time it was
+    // true for goes (an event that has ended), and a countdown in a title is counted again (notify.mjs, fresh). In
+    // quiet hours all of it waits.
+    const queue = [...log.pending, ...due].map((n) => fresh(n, now)).filter(Boolean);
     if (quiet) {
       log.pending = queue.slice(-HELD_MAX);
       await save();
@@ -67,9 +69,13 @@ export function createNotifier(ctx, { gameRunning, toast = platform.showNotifica
     const wanted = (n) => !playing || !!settings.types[n.type]?.whenPlaying;
     const batch = queue.filter(wanted);
     const waiting = queue.filter((n) => !wanted(n)).slice(-HELD_MAX);
-    // (nothing to send and nothing new to keep: the log is as it was)
-    if (!batch.length && !due.length) return;
+    // (nothing to send, nothing new to keep and nothing dropped: the log is as it was)
+    const dropped = waiting.length !== log.pending.length;
     log.pending = waiting;
+    if (!batch.length && !due.length) {
+      if (dropped) await save();
+      return;
+    }
     // More than two of one kind are combined into one notification.
     const byType = new Map();
     for (const n of batch) (byType.get(n.type) || byType.set(n.type, []).get(n.type)).push(n);
