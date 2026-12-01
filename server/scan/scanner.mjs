@@ -5,6 +5,7 @@ import { parsePvp } from '../game/pvp.mjs';
 import { parseUnits, parseCurrencies, parseActiveEvents, parseIncomeBonuses, parseOwnedAvatars, parseStore,
   parseGameBuild, compareVersions, diffSnapshots } from '../game/model.mjs';
 import { accountLabel } from '../userdata.mjs';
+import { currencyInfo } from '../../web/scripts/lib/game-rules.js';
 
 const MAX_EVENTS = 500;
 // Reads can collide with the game saving; only failures that persist are reported.
@@ -72,7 +73,10 @@ export function createScanner(ctx, { readPrefs }) {
   function updateCollection(acc, cur, id, now, dirty) {
     const { rules } = ctx.tables;
     let changed = !acc.snapshot;
-    const events = acc.snapshot ? diffSnapshots(acc.snapshot, cur, rules, now) : [];
+    // (a currency change keeps the name it has now: tickets are named after the event using them, which changes)
+    const named = (e) => (e.type === 'currency' ? { ...e, name: currencyInfo(e.id, { events: ctx.tables.events, rules,
+      activeEvents: acc.activeEvents || [], now: Date.parse(now) }).name || undefined } : e);
+    const events = acc.snapshot ? diffSnapshots(acc.snapshot, cur, rules, now).map(named) : [];
     if (events.length) {
       acc.events = [...acc.events, ...events].slice(-MAX_EVENTS);
       acc.lastChange = now;

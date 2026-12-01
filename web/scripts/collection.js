@@ -5,6 +5,7 @@ import { iconImage } from './drawer.js';
 import { esc, fmt, ago } from './lib/format.js';
 import { passesFilter, shownFactions } from './lib/mini-filter.js';
 import { closestToLevel, closestToRarity } from './lib/planning.js';
+import { changeText } from './lib/change-text.js';
 import { redraw } from './redraw.js';
 import { traitPicker, bindTraitPicker } from './trait-picker.js';
 import { rarityName, rarityColor, miniOf, unitName, balance, currencyName, coreName, nextUpgrade, unitTalents,
@@ -348,19 +349,10 @@ export function renderGrid() {
   redraw(grid, () => { grid.innerHTML = html || '<p class="muted">No minis match these filters.</p>'; });
 }
 
+/** A change in words (lib/change-text.js); a currency's is named as it was when it happened. */
 function eventText(e) {
   const u = state.units.find((x) => x.id === e.id);
-  const who = u ? unitName(u) : null;
-  const cur = state.currencies.find((x) => x.id === e.id);
-  switch (e.type) {
-    case 'unit_new': return `${who} joined your collection`;
-    case 'unit_xp': return `${who} +${fmt(e.gained)} XP${e.to.level !== e.from.level ? ` → XP level ${e.to.level}` : ''}`;
-    case 'unit_rarity': return `${who} upgraded to ${rarityName(e.to)}`;
-    case 'unit_talent': return `${who} unlocked a talent (${e.to} total)`;
-    case 'unit_stars': return `${who} stars ${e.from} → ${e.to}`;
-    case 'currency': return `${cur?.name || `Currency ${e.id.slice(0, 8)}`} ${e.delta > 0 ? '+' : ''}${fmt(e.delta)} (now ${fmt(e.to)})`;
-    default: return e.type;
-  }
+  return changeText(e, { who: u ? unitName(u) : null, rarityName });
 }
 
 export function renderEvents() {
