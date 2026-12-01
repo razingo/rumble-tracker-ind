@@ -12,6 +12,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bundleFiles, saveIdOf } from './unityfs.mjs';
 import { dataObjects } from './game_objects.mjs';
+import { topLevel } from './transforms.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.RUMBLE_GAMEDATA || join(HERE, '..', '..', 'gamedata'); // the game data being built
@@ -54,8 +55,7 @@ rules.talentSlotsByRarity = rarities.map((r) => r.m_numUnlockedTalentSlots || 0)
 rules.talentCostCoins = need(int(one('StoreSettings')?.m_defaultTalentCost), "A talent's price");
 rules.armySlots.diamondValorCost = need(one('ArmyManagerSettings')?.m_valorUpgradeCurrencyCost, "A Diamond slot's cost");
 // the highest level a mini can play at: XP level, rarity, talents and the best army slot together
-rules.maxLevel = rules.maxXpLevel + (rarities.at(-1).m_numBonusLevels || 0) + Math.max(...rules.talentSlotsByRarity)
-  + rules.armySlots.tiers.at(-1).bonus;
+rules.maxLevel = topLevel(rules, rarities.at(-1).m_numBonusLevels); // (transforms.mjs)
 
 writeFileSync(OUT, JSON.stringify(rules, null, 2) + '\n');
 console.log(`rules: ${xp.length} XP levels, ${rules.rarityUpgrade.length} upgrades, talent ${rules.talentCostCoins}, `

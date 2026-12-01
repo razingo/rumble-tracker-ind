@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { bundleFiles, saveIdOf, guidOfSaveId } from './unityfs.mjs';
 import { dataObjects, englishStrings, slugOf } from './game_objects.mjs';
 import { FACTIONS } from './factions.mjs';
+import { plainText, orderTalents, leaderAbility as abilityOf } from './transforms.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.RUMBLE_GAMEDATA || join(HERE, '..', '..', 'gamedata'); // the game data being built
@@ -36,13 +37,8 @@ log(`${files.length} bundles, ${Object.keys(objs).length} objects, ${Object.keys
 
 function log(...a) { console.log(...a); }
 const sprite = (ref) => (ref ? String(ref).split(',')[1] || null : null);
-// game rich text -> plain text: <sprite ... name="Stun"> becomes nothing (the word follows), tags dropped
-const text = (id) => {
-  const s = str[id];
-  if (s == null) return null;
-  return s.replace(/<br\s*\/?>/gi, '\n').replace(/<sprite[^>]*>/gi, '').replace(/<[^>]+>/g, '').replace(/[ \t]+/g,
-    ' ').replace(/ *\n */g, '\n').trim();
-};
+// game rich text -> plain text (transforms.mjs)
+const text = (id) => plainText(str[id]);
 const shortName = (o, suffix) => (o?.name || '').replace(new RegExp(`_?${suffix}$`), '');
 // a Family object's faction as the tracker names it (the object is named Family<faction>), or nothing
 const factionOf = (f) => FACTIONS[(f?.name || '').replace(/^Family/, '')];
@@ -169,13 +165,12 @@ for (const [saveId, slug] of Object.entries(unitIds)) {
   });
   const talentObjs = (m.m_availableTalents || []).map((g) => objs[g]).filter(Boolean);
   const order = talentOrder[slug];
-  const talents = [];
-  talentObjs.forEach((t, gi) => {
+  // (in the tracker's order, which saved picks and armies name talents by: transforms.mjs)
+  const talents = orderTalents(talentObjs, order, (t) => {
     const icon = sprite(t.m_equipStatueIcon);
     const file = icon ? icon.toLowerCase() : null;
     if (file) sprites.talents.set(file, icon);
-    talents[order && Number.isInteger(order[gi]) ? order[gi] : gi] = { name: text(t.m_name) || t.name,
-      description: text(t.m_description) || '', icon: file ? `talents/${file}.webp` : null };
+    return { name: text(t.m_name) || t.name, description: text(t.m_description) || '', icon: file ? `talents/${file}.webp` : null };
   });
   // units/spells: the square Indicator_X_Pose; leaders: the face square of their tall Portrait_Leader_X banner (their
   // Indicator is cropped round)
@@ -184,18 +179,9 @@ for (const [saveId, slug] of Object.entries(unitIds)) {
     const who = /^Portrait_Leader_(\w+)/.exec(portrait)?.[1];
     sprites.art.set(slug, m.m_isLeader && who ? { sprite: portrait, squareTop: LEADER_FACE[who] ?? 0.10, zoomOut: 1.3 } : portrait);
   }
-  // leader ability: "<b>Name</b><br>description"
-  let leaderAbility;
-  if (m.m_abilityDescriptionRef && str[m.m_abilityDescriptionRef]) {
-    const raw = str[m.m_abilityDescriptionRef];
-    const mm = /<b>(.*?)<\/b>/i.exec(raw);
-    const full = text(m.m_abilityDescriptionRef);
-    leaderAbility = mm ? { name: mm[1].replace(/<[^>]+>/g, '').trim(),
-      description: full.replace(mm[1].replace(/<[^>]+>/g, '').trim(), '').trim() }
-      : /\n/.test(full)
-      ? { name: full.split('\n')[0].trim(), description: full.slice(full.indexOf('\n')).trim() }
-      : { name: 'Leader ability', description: full };
-  }
+  // leader ability: "<b>Name</b><br>description" (transforms.mjs)
+  const leaderAbility = m.m_abilityDescriptionRef && str[m.m_abilityDescriptionRef] ? abilityOf(str[m.m_abilityDescriptionRef])
+    : undefined;
   const entry = {
     slug,
     name: text(m.m_collectionNameRef) || prev.name || slug,
