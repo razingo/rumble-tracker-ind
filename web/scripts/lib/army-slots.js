@@ -8,6 +8,8 @@
 // row, take the types the leader's board offers (armySlotUpgrades), each once, never Wildcard. Only the layout's Boost
 // slot can be a Boost slot.
 
+import { factionsOf } from './mini-filter.js';
+
 const SLOT_TYPE = 40; // characters in a slot's type
 // Earlier names of a slot type
 const SLOT_ALIASES = { 'Siege Damage': 'Siege', 'Siege Specialist': 'Siege' };
@@ -62,4 +64,47 @@ export function slotChoices(slots, i, mini, layout) {
   // the bottom row's types are each taken once: what another bottom slot has is not offered, but a slot keeps its own
   const taken = new Set(slots.filter((s, k) => k >= 4 && k !== i && s.type).map((s) => s.type));
   return { kind: 'choose', options: bottom.filter((o) => !taken.has(o) || o === slots[i]?.type), blank: true };
+}
+
+// A mini in a leader's army: whether it fits a slot, and the level it plays at there.
+
+// What a damage type is called as a slot type
+const DAMAGE_TAGS = { AOE: 'AoE', Squad: 'Squad', OneTarget: 'One-Target' };
+
+/** What a slot type can match of a mini: its factions, roles, traits, damage type and, for a spell, Spell. */
+export function miniTags(m) {
+  const tags = new Set([...factionsOf(m), ...String(m.role).split(','), ...m.traits.map((t) => t.name)]);
+  if (m.category === 'Spell') tags.add('Spell');
+  if (DAMAGE_TAGS[m.damageType]) tags.add(DAMAGE_TAGS[m.damageType]);
+  // (a Siege slot is matched by the traits the game once named it after)
+  if (Object.entries(SLOT_ALIASES).some(([old, now]) => now === 'Siege' && tags.has(old))) tags.add('Siege');
+  return tags;
+}
+
+/** Whether a mini fits a slot type: a Wildcard slot fits any, an empty one none. */
+export function slotMatches(type, m) {
+  if (!type || !m) return false;
+  if (type === 'Wildcard') return true;
+  return miniTags(m).has(type);
+}
+
+/**
+ * The level a unit plays at in slot `i` of a leader's army: { level, match, bonus, boosted, xpMax }. `slot` is that
+ * slot as tidySlots gives it, `leaderId` the leader's unit id, `mini` the unit's mini, `rules` rules.json. A unit in
+ * a slot that fits it gets the slot's tier bonus (the leader's own slot fits the leader alone); the Boost slot plays
+ * it at the top XP level; the level is XP level, rarity, talents and bonus, at most the game's top level. A unit the
+ * account doesn't have (or one every player owns, with no levels in the save) has no level.
+ */
+export function levelInSlot(u, i, { slot, leaderId, mini, rules }) {
+  if (!u || u.synthetic) return { level: null, match: false, bonus: 0, boosted: false, xpMax: false };
+  const A = rules.armySlots;
+  const match = i === A.leaderSlot ? u.id === leaderId : slotMatches(slot.type, mini);
+  const xp = slot.boost ? Math.max(u.xpLevel, rules.maxXpLevel) : u.xpLevel;
+  const bonus = match ? A.tiers[slot.tier]?.bonus || 0 : 0;
+  return {
+    level: Math.min(rules.maxLevel, xp + u.rarity + u.talents + bonus),
+    match, bonus,
+    boosted: slot.boost && u.xpLevel < rules.maxXpLevel,
+    xpMax: xp >= rules.maxXpLevel,
+  };
 }

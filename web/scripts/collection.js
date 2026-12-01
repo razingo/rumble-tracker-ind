@@ -7,8 +7,8 @@ import { passesFilter, shownFactions } from './lib/mini-filter.js';
 import { closestToLevel, closestToRarity } from './lib/planning.js';
 import { redraw } from './redraw.js';
 import { traitPicker, bindTraitPicker } from './trait-picker.js';
-import { rarityName, rarityColor, miniOf, unitName, balance, currencyName, coreName, nextUpgrade,
-  talentSlots, effectivePicks, isLeader, armyOf, hasBoost, totalLevel, armyTotals, remainingToLegendary, familiesOf } from './units.js';
+import { rarityName, rarityColor, miniOf, unitName, balance, currencyName, coreName, nextUpgrade, unitTalents,
+  talentSlots, isLeader, armyOf, hasBoost, totalLevel, armyTotals, remainingToLegendary, familiesOf } from './units.js';
 
 // The earlier tracker, whose data this one uses, saved these without the tab's name.
 for (const key of ['filters', 'show', 'sort', 'planExpanded']) {
@@ -47,7 +47,8 @@ export function renderSummary() {
   const identified = units.filter((u) => u.slug).length;
   const ready = units.filter((u) => nextUpgrade(u)?.ready).length;
   const openSlots = units.reduce((n, u) => n + Math.max(0, talentSlots(u) - u.talents), 0);
-  const picksMissing = units.filter((u) => u.talents > effectivePicks(u).length).length;
+  // (too few ticked, or too many: lib/game-rules.js, as the card and the side panel say)
+  const picksMissing = units.filter((u) => unitTalents(u).toTick).length;
   const toLeg = { arcEnergy: 0, cores: {} };
   for (const u of units) {
     const r = remainingToLegendary(u);
@@ -286,7 +287,7 @@ function cardForUnit(u) {
   const flags = [];
   if (up?.ready) flags.push('<span class="flag good upgrade" title="Upgrade ready">UPG</span>');
   if (u.talents < slots) flags.push('<span class="flag good">Talent slot open</span>');
-  if (effectivePicks(u).length < u.talents) flags.push('<span class="flag warn">Tick talents</span>');
+  if (unitTalents(u).toTick) flags.push('<span class="flag warn">Tick talents</span>');
   if (isLeader(u) && armyOf(u).some((s) => s.type === 'Wildcard')) flags.push(`<span
     class="flag wild">${iconImage(TAG_ICONS.Wildcard, 'Wildcard')}Wildcard</span>`);
   if (hasBoost(u)) flags.push('<span class="flag boost" title="Its army has a Boost slot, so that mini plays at XP '

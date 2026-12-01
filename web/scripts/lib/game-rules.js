@@ -93,3 +93,43 @@ export function lastDailyReset(now) {
   const t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), DAILY_RESET_HOUR);
   return t > now ? t - DAY : t;
 }
+
+// Talents
+
+/** Talents a mini has when the game data doesn't list it yet (a mini a patch added): as most minis do. */
+export const TALENTS_IF_UNKNOWN = 3;
+
+/**
+ * A unit's talents: { slots, owned, total, all, picks, toTick }. `slots` is how many its rarity allows, `owned` how
+ * many the game says were bought, `total` how many the mini has, `all` whether every one is owned (they then all count
+ * as ticked), `picks` the talents that count as ticked (in order), and `toTick` whether the player is to tick some:
+ * 'fewer' when fewer are ticked than owned, 'more' when more are (a tick is wrong, as after restoring an older
+ * backup), else null. `mini` is the unit's mini, or null when the game data doesn't list it.
+ */
+export function talentsOf(u, mini, rules) {
+  const total = mini ? mini.talents.length : TALENTS_IF_UNKNOWN;
+  const slots = u.synthetic ? 0 : rules.talentSlotsByRarity?.[u.rarity] ?? 0;
+  const owned = u.talents;
+  const all = total > 0 && owned >= total;
+  const picks = all ? [...Array(total).keys()] : (u.talentPicks || []);
+  const toTick = picks.length < owned ? 'fewer' : picks.length > owned ? 'more' : null;
+  return { slots, owned, total, all, picks, toTick };
+}
+
+/**
+ * Whether a talent's box may be ticked or unticked in the side panel: not for a mini the account doesn't have, not
+ * when every talent is owned (they are all ticked), not before one is bought, and an unticked one only while fewer
+ * are ticked than owned.
+ */
+export const talentTickable = (t, i) => t.owned > 0 && !t.all && (t.picks.includes(i) || t.picks.length < t.owned);
+
+/**
+ * The talent a mini uses in an army: the army's choice (it may be chosen on purpose, to plan with), else the first
+ * one ticked, else the first. Null for a mini without talents.
+ */
+export function armyTalent(army, mini, picks) {
+  if (!mini?.talents.length) return null;
+  const chosen = army.talents?.[mini.slug];
+  if (Number.isInteger(chosen) && chosen >= 0 && chosen < mini.talents.length) return chosen;
+  return (picks ? picks[0] : null) ?? 0;
+}

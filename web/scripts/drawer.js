@@ -5,9 +5,10 @@ import { save } from './data.js';
 import { alertDialog } from './dialogs.js';
 import { esc, fmt, plural } from './lib/format.js';
 import { slotChoices } from './lib/army-slots.js';
+import { talentTickable } from './lib/game-rules.js';
 import { redraw } from './redraw.js';
 import { rarityName, rarityColor, miniOf, unitName, balance, currencyName, coreName, nextUpgrade, talentSlots,
-  allTalentsOwned, effectivePicks, xpToMax, isLeader, armyOf,
+  unitTalents, xpToMax, isLeader, armyOf,
   leaderSlotBonus, totalLevel, armyTotals, familiesOf } from './units.js';
 
 // The item shown in the side panel ({ kind: 'unit', id } or { kind: 'mini', slug }) and the level its stats preview.
@@ -116,22 +117,24 @@ function upgradeSection(u, up) {
 
 /** The mini's talents, with the ones the player picked ticked. */
 function talentsSection(u, m) {
-  const picks = new Set(u ? effectivePicks(u) : []);
-  const owned = u ? u.talents : 0;
-  const auto = u && allTalentsOwned(u);
+  // (which count as ticked, and whether some are to be ticked: lib/game-rules.js, as the card and the summary say)
+  const mine = u ? unitTalents(u) : null;
+  const picks = new Set(mine ? mine.picks : []);
+  const owned = mine ? mine.owned : 0;
+  const auto = !!mine?.all;
   let note = '';
   if (!u) note = '<div class="note">You don\'t own this mini (or it isn\'t identified yet).</div>';
   else if (auto) note = '<div class="note">You own every talent for this mini, so they\'re all ticked automatically.</div>';
   else if (owned === 0) {
     note = `<div class="note">No talents bought yet.
       ${talentSlots(u) ? 'A slot is open, and talents appear in the G.R.I.D.' : 'Upgrade to Uncommon to unlock the first slot.'}</div>`;
-  } else if (picks.size !== owned) {
+  } else if (mine.toTick) {
     note = `<div class="note warn">The game says you bought ${plural(owned, 'talent')} for this mini.
       Tick which ${owned === 1 ? 'one' : 'ones'}.</div>`;
   }
   return `<h3>Talents</h3>${note}` + m.talents.map((t, i) => {
     const checked = picks.has(i);
-    const disabled = !u || auto || owned === 0 || (!checked && picks.size >= owned);
+    const disabled = !mine || !talentTickable(mine, i);
     return `<label class="talent ${checked ? 'picked' : ''}">
       <input type="checkbox" data-drawer-talent="${i}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}>
       <img src="/static/${t.icon}" alt="">
