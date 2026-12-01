@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { readFile, readdir } from 'node:fs/promises';
-import { cleanArmy, cleanDraft, cleanPicks, cleanSlots, cleanPlan, cleanAccountName, isSlug, correctFiles } from '../server/rules.mjs';
+import { cleanArmy, cleanDraft, cleanPicks, cleanSlots, cleanPlan, cleanAccountName, isSlug, minisLeftOut,
+  correctFiles } from '../server/rules.mjs';
 import { buildBackup } from '../server/backup.mjs';
 import { flushWrites } from '../server/store.mjs';
 import { LIMITS } from '../web/scripts/lib/limits.js';
@@ -29,16 +30,20 @@ test('an army is kept as six minis under a leader, with text and tags within the
   const made = cleanArmy(null);
   assert.deepEqual({ ...made, id: '' }, { id: '', name: 'Army', leader: null, minis: EMPTY, talents: {}, description: '', tags: [] });
   assert.ok(made.id && made.id !== cleanArmy(null).id);
-  assert.equal(cleanArmy({}, null, { keepEmptyId: true }).id, null, 'the army being edited may have none yet');
+  assert.equal(cleanArmy({}, { keepEmptyId: true }).id, null, 'the army being edited may have none yet');
 });
 
-test('a save keeps only minis the game data knows, and a restore or a load keeps any mini', () => {
-  const known = new Set(['footmen', 'tirion-fordring']);
+test('an army may name any mini by its key, whether the game data here lists it or not', () => {
   const a = army({ minis: ['footmen', 'a-mini-from-a-later-patch', null, null, null, null], talents: { footmen: 2,
     'a-mini-from-a-later-patch': 0 } });
-  assert.deepEqual(cleanArmy(a, known).minis, ['footmen', null, null, null, null, null]);
-  assert.deepEqual(cleanArmy(a, known).talents, { footmen: 2 });
-  assert.deepEqual(cleanArmy(a), a, 'without the game data to ask, the mini stays');
+  assert.deepEqual(cleanArmy(a), a, 'the mini stays: the game data may not have caught up with it');
+  assert.equal(minisLeftOut(a), 0);
+  // what is no key is left out, and counted where the player is to be told (an Armory file changed by hand)
+  const odd = { leader: 'Not A Key', minis: ['footmen', 'Also Bad', 7, '', null, 'harpies', 'a-seventh-is-not-counted'] };
+  assert.deepEqual([cleanArmy(odd).leader, cleanArmy(odd).minis], [null, ['footmen', null, null, null, null, 'harpies']]);
+  assert.equal(minisLeftOut(odd), 3);
+  assert.equal(minisLeftOut(null), 0);
+  assert.equal(minisLeftOut({ minis: 'text' }), 0);
   assert.equal(isSlug('a-mini-from-a-later-patch'), true);
   for (const no of ['', 'Has Capitals', '-starts-with-a-hyphen', 'x'.repeat(61), 7, null]) assert.equal(isSlug(no), false, String(no));
 });

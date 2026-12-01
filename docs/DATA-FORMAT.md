@@ -25,11 +25,12 @@ At start the tracker compares the number with the one it knows (`SCHEMA` in `ser
 A restored backup goes through the same steps, from the version it names.
 
 What an entry may hold (a saved army's six minis, the length of a name, a talent from 0 to 2) is said in one place,
-`server/rules.mjs`, and asked whichever way the entry comes in: saved from the page, restored from a backup, or read
-from a file at start. An entry that is not as the rules keep it is put right, not dropped. Two things are left as
-they are on a restore and at start: a part of an entry the rules don't know (a newer tracker added it), and a mini
-this PC's game data doesn't list (the backup may be newer than the game data). Such a mini also stays when the army
-that has it is saved again from the page; a save takes no mini the game data doesn't list that the army did not have.
+`server/rules.mjs`, and asked whichever way the entry comes in: saved from the page, restored from a backup, imported
+from an Armory file, or read from a file at start. An entry that is not as the rules keep it is put right, not
+dropped. A part of an entry the rules don't know (a newer tracker added it) is left as it is on a restore and at
+start. An army may name any mini by its key, whether this PC's game data lists the mini or not, whichever way the
+army comes in: a backup or an Armory file may be from a PC whose game has a newer patch. Only a name that is no
+mini's key at all is left out, and an Armory import says how many it left out.
 
 To change what a file holds: raise `SCHEMA`, add a step, and describe the change here. A step has to leave alone data
 that already has the change.
