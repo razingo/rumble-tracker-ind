@@ -194,3 +194,25 @@ test('logs the G.R.I.D. when its refresh time or items change', () => {
   assert.equal(logGrid(h, 'a', grid('t2', ['x', 'z']), 'now'), true);
   assert.equal(h.a.length, 3);
 });
+
+test('a shop or PvP part that can\'t be read changes nothing, and is reported once it keeps failing', async (t) => {
+  const { ctx, cleanup } = await testContext();
+  t.after(cleanup); // (also when the test fails)
+  // (bytes that are no message the game writes, as after a patch that changed how the shop is saved)
+  const broken = Buffer.from([0xff, 0xff, 0xff]);
+  let next = save();
+  const { scan } = createScanner(ctx, { readPrefs: async () => next });
+  await scan();
+  const before = JSON.stringify(ctx.accounts.get(ACC).activeEvents ?? null);
+  next = { [ACC]: { ...save()[ACC], store: broken, pvp: broken } };
+  await scan();
+  assert.equal(ctx.scan.lastError, null, 'once may be the game saving just then');
+  assert.equal(JSON.stringify(ctx.accounts.get(ACC).activeEvents ?? null), before, 'nothing of a part that failed is taken');
+  for (let i = 1; i < FAILS_BEFORE_ERROR; i++) await scan();
+  assert.match(ctx.scan.lastError, /Could not read (the shop|PvP) of /);
+  assert.deepEqual(ctx.errorLog.list().map((e) => e.source).sort(), ['reading PvP', 'reading the shop']);
+  // read again: the problem is gone
+  next = save();
+  await scan();
+  assert.equal(ctx.scan.lastError, null);
+});

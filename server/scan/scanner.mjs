@@ -15,12 +15,14 @@ const stateShape = (v) => isRecord(v) && Array.isArray(v.events)
 
 /** readPrefs(): { [account]: { units, currencies, store, profile, commerce, pvp: Buffer } } (platform/index.mjs). */
 export function createScanner(ctx, { readPrefs }) {
-  const failures = new Map(); // 'read', 'save', an account id or 'update <id>' -> consecutive failures
+  // 'read', 'save', an account id (its collection), 'shop <id>', 'pvp <id>' or 'update <id>' -> consecutive failures
+  const failures = new Map();
   const unsaved = new Set(); // user-data files changed in memory that are still to be written
   const unsavedStates = new Set(); // accounts whose state/<id>.json is still to be written
   const status = ctx.scan;
   const sourceOf = (key) => (key === 'read' ? 'reading the save' : key === 'save' ? 'saving the history'
-    : key.startsWith('update ') ? 'updating an account' : 'decoding the save');
+    : key.startsWith('update ') ? 'updating an account' : key.startsWith('shop ') ? 'reading the shop'
+    : key.startsWith('pvp ') ? 'reading PvP' : 'decoding the save');
 
   // logMessage omits user-given names, for problem reports and tracker.log
   function noteFailure(key, message, logMessage = message) {
@@ -81,8 +83,35 @@ export function createScanner(ctx, { readPrefs }) {
     return changed;
   }
 
-  /** Running events, avatars and the shop. Returns whether any changed. */
-  function updateStore(acc, id, entries, now, dirty) {
+  /**
+   * A part of an account's save beyond its collection (the shop, PvP): `read()` reads all of it, `apply(part)` takes it
+   * over and returns whether that changed the account. A part that can't be read changes nothing and keeps what
+   * the account had until the next scan (it may have been caught while the game was saving); one that can't be read
+   * scan after scan, as after a game patch, is reported, as the collection is.
+   */
+  function applyPart(key, what, id, read, apply) {
+    let part;
+    try {
+      part = read();
+    } catch (e) {
+      noteFailure(`${key} ${id}`, `Could not read ${what} of ${accountLabel(ctx, id)}: ${e.message}`,
+        `Could not read ${what} of an account: ${e.message}`);
+      return false;
+    }
+    noteSuccess(`${key} ${id}`);
+    return apply(part);
+  }
+
+  /** Running events, avatars, income bonuses and the shop, read whole. */
+  const readStore = (entries) => ({
+    events: entries.store ? parseActiveEvents(entries.store) : null,
+    avatars: entries.profile ? parseOwnedAvatars(entries.profile) : null,
+    shop: parseStore(entries.store),
+    bonuses: entries.store ? parseIncomeBonuses(entries.store) : null,
+  });
+
+  /** Takes over what readStore read. Returns whether any of it changed. */
+  function updateStore(acc, id, part, now, dirty) {
     let changed = false;
     // empty: what a value the account doesn't have yet counts as
     const replace = (key, value, empty = []) => {
@@ -91,28 +120,18 @@ export function createScanner(ctx, { readPrefs }) {
       changed = true;
       return true;
     };
-    if (entries.store && replace('activeEvents', parseActiveEvents(entries.store))) acc.activeEventsAt = now;
-    if (entries.profile) replace('ownedAvatars', parseOwnedAvatars(entries.profile));
-    const shop = parseStore(entries.store);
-    if (shop && replace('shop', shop, null) && ctx.user.recordGrid(id, shop.grid, now)) dirty.add('gridHistory');
-    if (entries.store) replace('incomeBonuses', parseIncomeBonuses(entries.store));
+    if (part.events && replace('activeEvents', part.events)) acc.activeEventsAt = now;
+    if (part.avatars) replace('ownedAvatars', part.avatars);
+    if (part.shop && replace('shop', part.shop, null) && ctx.user.recordGrid(id, part.shop.grid, now)) dirty.add('gridHistory');
+    if (part.bonuses) replace('incomeBonuses', part.bonuses);
     return changed;
   }
 
-  function updatePvp(acc, id, entries, now, dirty) {
-    if (!ctx.user.recordPvp(id, acc, parsePvp(entries.pvp), now, ctx.tables.pvp?.victoryPoints)) return false;
+  function updatePvp(acc, id, reading, now, dirty) {
+    if (!ctx.user.recordPvp(id, acc, reading, now, ctx.tables.pvp?.victoryPoints)) return false;
     dirty.add('pvpHistory');
     return true;
   }
-
-  /** A value caught while the game was saving keeps the previous one until the next scan. */
-  const unlessMidSave = (update) => {
-    try {
-      return update();
-    } catch {
-      return false;
-    }
-  };
 
   /** Applies one account's entries. Returns whether its state changed. */
   async function scanAccount(id, entries, now, dirty) {
@@ -120,8 +139,8 @@ export function createScanner(ctx, { readPrefs }) {
     if (!cur) return false;
     const acc = await account(id, dirty);
     let changed = updateCollection(acc, cur, id, now, dirty);
-    if (unlessMidSave(() => updateStore(acc, id, entries, now, dirty))) changed = true;
-    if (unlessMidSave(() => updatePvp(acc, id, entries, now, dirty))) changed = true;
+    if (applyPart('shop', 'the shop', id, () => readStore(entries), (part) => updateStore(acc, id, part, now, dirty))) changed = true;
+    if (applyPart('pvp', 'PvP', id, () => parsePvp(entries.pvp), (reading) => updatePvp(acc, id, reading, now, dirty))) changed = true;
     // (a file that could not be written, as on a full disk, is written at the next scan, changed or not)
     if (changed || unsavedStates.has(id)) {
       unsavedStates.add(id);
