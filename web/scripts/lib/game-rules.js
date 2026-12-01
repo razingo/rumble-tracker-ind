@@ -133,3 +133,42 @@ export function armyTalent(army, mini, picks) {
   if (Number.isInteger(chosen) && chosen >= 0 && chosen < mini.talents.length) return chosen;
   return (picks ? picks[0] : null) ?? 0;
 }
+
+// The upgrade curve: XP from level to level, and stars, Arc Energy and cores from rarity to rarity (rules.json)
+
+/** The XP it takes to reach an XP level from level 1. */
+export function xpBefore(rules, xpLevel) {
+  let total = 0;
+  for (let l = 1; l < xpLevel; l++) total += rules.xpToNext[l] || 0;
+  return total;
+}
+
+/** The XP a unit still needs to reach the top XP level (0 when it is there). */
+export function xpToMax(u, rules) {
+  if (u.xpLevel >= rules.maxXpLevel) return 0;
+  let total = Math.max(0, u.xpNeeded - u.xp);
+  for (let l = u.xpLevel + 1; l < rules.maxXpLevel; l++) total += rules.xpToNext[l] || 0;
+  return total;
+}
+
+/** The stars a unit has put in to reach a rarity from the first. */
+export const starsBefore = (rules, rarity) => (rules.rarityUpgrade || []).slice(0, rarity).reduce((s, x) => s + x.stars, 0);
+
+/** The rarities there are, by number from 0 (rules.json's rarities; five when it names none). */
+export const rarityNumbers = (rules) => [...Array(rules.rarities?.length || 5).keys()];
+
+/**
+ * What a unit still needs to reach the top rarity: { arcEnergy, stars, cores: { role: count } }. Nothing for one every
+ * player owns (it has no levels in the save).
+ */
+export function remainingToTop(u, rules) {
+  const out = { arcEnergy: 0, stars: 0, cores: {} };
+  if (u.synthetic) return out;
+  for (let r = u.rarity; r < rules.rarityUpgrade.length; r++) {
+    const s = rules.rarityUpgrade[r];
+    out.arcEnergy += s.arcEnergy;
+    out.stars += r === u.rarity ? Math.max(0, s.stars - u.stars) : s.stars;
+    if (s.core) out.cores[s.core] = (out.cores[s.core] || 0) + 1;
+  }
+  return out;
+}
