@@ -5,6 +5,7 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
+const playerFiles = require('./player-files.cjs');
 
 const FOLDER_NAME = 'RumbleTracker';
 
@@ -83,12 +84,9 @@ function dropEmpty(folders) {
   }
 }
 
-// A backup is one JSON file of this format (server/backup.mjs), with what the player entered and the history the save
-// can't give back. PROFILE is what it holds, each in a file of that name in the data folder; the server keeps them
-// under these names too (BACKUP_KEYS in server/userdata.mjs).
-const BACKUP_FORMAT = 'rumble-tracker-backup';
-const PROFILE = ['names', 'talents', 'army', 'armies', 'drafts', 'grid_history', 'pvp_history', 'notifications', 'plans',
-  'progress', 'settings'];
+// A backup of the data folder's own files (player-files.cjs), when the launcher takes a folder over or uninstalls.
+const { BACKUP_FORMAT, buildBackup } = playerFiles;
+const BACKED_UP = playerFiles.FILES.filter((f) => f.key);
 // What the tracker makes again by itself: in its folder, and in the data folder.
 const REMADE_HOME = ['app', 'webview2'];
 const REMADE_DATA = ['gamedata', 'gamedata-build', 'state', 'update'];
@@ -96,9 +94,9 @@ const REMADE_DATA = ['gamedata', 'gamedata-build', 'state', 'update'];
 /** The profile data in a data folder as a backup (server/backup.mjs), or null when there is none. */
 function profileBackup(data, now = new Date()) {
   const files = {};
-  for (const key of PROFILE) {
+  for (const { key, file } of BACKED_UP) {
     try {
-      const value = JSON.parse(fs.readFileSync(path.join(data, `${key}.json`), 'utf8'));
+      const value = JSON.parse(fs.readFileSync(path.join(data, file), 'utf8'));
       if (value && typeof value === 'object') files[key] = value;
     } catch {
       // not there, or not readable
@@ -108,12 +106,11 @@ function profileBackup(data, now = new Date()) {
   // the version of what the files hold (server/migrations.mjs): data without a note of it is version 1
   let schema = 1;
   try {
-    const noted = JSON.parse(fs.readFileSync(path.join(data, 'schema.json'), 'utf8')).schema;
-    if (Number.isInteger(noted) && noted >= 1) schema = noted;
+    schema = JSON.parse(fs.readFileSync(path.join(data, 'schema.json'), 'utf8')).schema;
   } catch {
     // no note
   }
-  return { format: BACKUP_FORMAT, version: 1, schema, created: now.toISOString(), data: files };
+  return buildBackup(files, now, schema);
 }
 
 const PRE_EXISTING = 'pre_existing';
@@ -592,6 +589,5 @@ async function locate({ now = () => new Date(), ...given }) {
 // What the launcher uses (FOLDER_NAME, locate), and what the server uses too (server/storage.mjs, backup.mjs,
 // userdata.mjs). The rest is reached through locate.
 module.exports = {
-  FOLDER_NAME, locate, homeIn, samePath, inside, notThere, dropEmpty, notWhole, holdsNote, cantWrite, PROFILE,
-  BACKUP_FORMAT,
+  FOLDER_NAME, locate, homeIn, samePath, inside, notThere, dropEmpty, notWhole, holdsNote, cantWrite,
 };

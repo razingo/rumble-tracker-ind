@@ -11,7 +11,7 @@ import { cleanSettings } from './notifications/notify.mjs';
 import { manualResult } from './game/pvp.mjs';
 import { cleanArmy, cleanDraft, cleanPicks, cleanSlots, cleanPlan, cleanAccountName, isSlug, correctFiles } from './rules.mjs';
 import { recordProgress, logGrid, recordPvp } from './scan/history.mjs';
-import folder from '../desktop/launcher/folder.cjs';
+import playerFiles from '../desktop/launcher/player-files.cjs';
 import { CLOSE_CHOICES } from '../web/scripts/lib/constants.js';
 import { newId } from '../web/scripts/lib/ids.js';
 import { LIMITS } from '../web/scripts/lib/limits.js';
@@ -20,32 +20,18 @@ import { LIMITS } from '../web/scripts/lib/limits.js';
 const tooManyArmies = () => Object.assign(new Error(`You can keep at most ${LIMITS.savedArmies} saved armies. Delete one `
   + 'first.'), { status: 400 });
 
-// property -> file name
-const FILES = {
-  names: 'names.json',              // { accounts: { id: name }, units: { unitId: slug } }
-  talents: 'talents.json',          // { [account]: { [unitId]: [talent index] } }
-  army: 'army.json',                // army slots: { [account]: { [unitId]: [{ type, tier, boost? } x7] } }
-  armies: 'armies.json',            // saved armies: { [account]: [{ id, name, leader, minis, talents, description, tags }] }
-  drafts: 'drafts.json',            // army being edited, per account (auto-saved by the page)
-  gridHistory: 'grid_history.json', // G.R.I.D.s seen: { [account]: [{ seen, refresh, items }] } (offer cooldowns)
-  pvpHistory: 'pvp_history.json',   // PvP readings and inferred matches: { [account]: [entry] } (game/pvp.mjs)
-  progress: 'progress.json',        // daily samples: { [account]: { first, days: [...] } }
-  notifySettings: 'notifications.json',
-  appSettings: 'settings.json',     // { closeWindow: 'ask' | 'tray' | 'quit' (the exe only), checkUpdates }
-  plans: 'plans.json',              // reward goals: { [account]: { [eventId]: { cost, label, set } } }
-  sentLog: 'notified.json',         // { sent: { key: time }, log, pending }; pending ones wait for quiet hours to end
-};
+// The data folder's files, by property (desktop/launcher/player-files.cjs; docs/DATA-FORMAT.md has what each holds)
+const FILES = Object.fromEntries(playerFiles.FILES.map((f) => [f.prop, f.file]));
 
 // The files that tell of the player and their game accounts, which are the same wherever the tracker runs. The others
-// (drafts, the settings, the notifications sent) belong to this install: they tell of this PC and this window.
-// Backups hold both. docs/DATA-FORMAT.md has the list with the reasons.
-export const PLAYER_FILES = ['names', 'talents', 'army', 'armies', 'plans', 'pvpHistory', 'gridHistory', 'progress'];
+// (drafts, the settings, the notifications sent) belong to this install. Backups hold both.
+export const PLAYER_FILES = playerFiles.FILES.filter((f) => f.player).map((f) => f.prop);
 
 // Backup key to property. Backups hold everything the player entered and the history the save can't give back; the
 // scan snapshots in state/ are left out, as the next scan rebuilds them.
-// The keys are the launcher's list of what a backup holds (PROFILE); most are the property's name too.
-const OTHER_NAME = { grid_history: 'gridHistory', pvp_history: 'pvpHistory', notifications: 'notifySettings', settings: 'appSettings' };
-export const BACKUP_KEYS = Object.fromEntries(folder.PROFILE.map((key) => [key, OTHER_NAME[key] || key]));
+export const BACKUP_KEYS = Object.fromEntries(playerFiles.FILES.filter((f) => f.key).map((f) => [f.key, f.prop]));
+/** What a restore calls each part of a backup, by backup key. */
+export const BACKUP_LABELS = Object.fromEntries(playerFiles.FILES.filter((f) => f.key).map((f) => [f.key, f.label]));
 
 // (a part that is not there is filled in when read; one that is something else makes the file a damaged one)
 const parts = (kinds) => (v) => isRecord(v) && Object.entries(kinds).every(([k, ok]) => v[k] === undefined || ok(v[k]));
