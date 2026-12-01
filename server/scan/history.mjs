@@ -3,6 +3,7 @@
 import { localDay } from '../../web/scripts/lib/format.js';
 import { pvpReading } from '../game/pvp.mjs';
 import { newId } from '../../web/scripts/lib/ids.js';
+import { starsBefore, rarityNumbers } from '../../web/scripts/lib/game-rules.js';
 
 const PROGRESS_DAYS = 400;
 const GRID_HISTORY_MAX = 400;
@@ -14,7 +15,6 @@ const MAX_PVP_LOG = 2000; // PvP readings per account (about a season of play)
  * Income is derived from lifetime totals, so gaps in tracking don't affect it.
  */
 export function recordProgress(progress, account, snap, now, rules) {
-  const starsBefore = (r) => (rules.rarityUpgrade || []).slice(0, r).reduce((s, x) => s + x.stars, 0);
   const u = snap.units;
   const point = {
     day: localDay(now),
@@ -22,8 +22,8 @@ export function recordProgress(progress, account, snap, now, rules) {
     cur: Object.fromEntries(snap.currencies.map((c) => [c.id, [c.balance, c.lifetime]])),
     lv: u.reduce((s, x) => s + x.level, 0),
     xp: u.reduce((s, x) => s + x.xpLevel, 0),
-    stars: u.reduce((s, x) => s + starsBefore(x.rarity) + x.stars, 0), // all stars invested
-    rar: [0, 1, 2, 3, 4].map((r) => u.filter((x) => x.rarity === r).length),
+    stars: u.reduce((s, x) => s + starsBefore(rules, x.rarity) + x.stars, 0), // all stars invested (lib/game-rules.js)
+    rar: rarityNumbers(rules).map((r) => u.filter((x) => x.rarity === r).length),
     n: u.length,
   };
   const p = (progress[account] ??= { first: point, days: [] });

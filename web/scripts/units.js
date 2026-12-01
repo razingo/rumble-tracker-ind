@@ -3,7 +3,7 @@
 import { RULES, BY_SLUG, state } from './core.js';
 import { tidySlots, fixedSlot as fixedOf, slotLocked as lockedOf, bottomSlotOptions as bottomOf, slotMatches,
   levelInSlot as levelIn } from './lib/army-slots.js';
-import { upgradeStep, newMiniName, talentsOf, armyTalent } from './lib/game-rules.js';
+import { upgradeStep, newMiniName, talentsOf, armyTalent, xpToMax as xpLeft, remainingToTop } from './lib/game-rules.js';
 import { factionsOf } from './lib/mini-filter.js';
 
 export const rarityName = (r) => RULES.rarities[r]?.name ?? `Rarity ${r}`;
@@ -40,12 +40,8 @@ export const unitTalents = (u) => talentsOf(u, miniOf(u), RULES);
 export const talentSlots = (u) => unitTalents(u).slots;
 export const allTalentsOwned = (u) => unitTalents(u).all;
 export const effectivePicks = (u) => unitTalents(u).picks;
-export function xpToMax(u) {
-  if (u.xpLevel >= RULES.maxXpLevel) return 0;
-  let total = Math.max(0, u.xpNeeded - u.xp);
-  for (let l = u.xpLevel + 1; l < RULES.maxXpLevel; l++) total += RULES.xpToNext[l] || 0;
-  return total;
-}
+/** The XP a unit still needs to reach the top XP level (lib/game-rules.js). */
+export const xpToMax = (u) => xpLeft(u, RULES);
 export const isLeader = (u) => !u.synthetic && miniOf(u)?.category === 'Leader';
 // A leader's army slots (the rule is lib/army-slots.js, which the tracker keeps them by too)
 export const fixedSlot = (u, i) => fixedOf(miniOf(u), i);
@@ -77,17 +73,8 @@ export function armyTotals(units) {
   return t;
 }
 
-export function remainingToLegendary(u) {
-  const out = { arcEnergy: 0, stars: 0, cores: {} };
-  if (u.synthetic) return out;
-  for (let r = u.rarity; r < RULES.rarityUpgrade.length; r++) {
-    const s = RULES.rarityUpgrade[r];
-    out.arcEnergy += s.arcEnergy;
-    out.stars += r === u.rarity ? Math.max(0, s.stars - u.stars) : s.stars;
-    if (s.core) out.cores[s.core] = (out.cores[s.core] || 0) + 1;
-  }
-  return out;
-}
+/** What a unit still needs to reach the top rarity (lib/game-rules.js). */
+export const remainingToLegendary = (u) => remainingToTop(u, RULES);
 
 // Which minis fit a slot type, and the level a unit plays at in a slot (lib/army-slots.js)
 export { slotMatches };

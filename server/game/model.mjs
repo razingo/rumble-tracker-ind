@@ -1,5 +1,6 @@
 // Decodes save records into units, currencies and shop data, and detects changes between scans.
 import { parseMessage, fieldsOf, findField, numberOf, readId, textOf } from '../../web/scripts/lib/protobuf.js';
+import { xpBefore } from '../../web/scripts/lib/game-rules.js';
 
 /**
  * Unit record fields:
@@ -164,11 +165,8 @@ export function parseOwnedAvatars(buf) {
   return [...ids];
 }
 
-function xpTotal(rules, xpLevel, xp) {
-  let total = 0;
-  for (let l = 1; l < xpLevel; l++) total += rules.xpToNext[l] || 0;
-  return total + xp;
-}
+/** The XP a unit has had in all (the upgrade curve: lib/game-rules.js). */
+const xpTotal = (rules, xpLevel, xp) => xpBefore(rules, xpLevel) + xp;
 
 export function diffSnapshots(prev, cur, rules, t) {
   const events = [];

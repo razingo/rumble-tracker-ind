@@ -140,3 +140,18 @@ test('the free gift and the daily reset are told of by the shared rules', () => 
     [`daily:${new Date(reset).toISOString().slice(0, 10)}`]);
   assert.deepEqual(due({}, { at: reset + 4 * HOUR }).filter((n) => n.type === 'dailyReset'), [], 'too long ago to announce');
 });
+
+test('the upgrade curve: XP from level to level, and stars and costs from rarity to rarity', async () => {
+  const { xpBefore, xpToMax, starsBefore, rarityNumbers, remainingToTop } = await import('../web/scripts/lib/game-rules.js');
+  const curve = { xpToNext: { 1: 10, 2: 20, 3: 40 }, maxXpLevel: 4,
+    rarities: [{}, {}, {}], rarityUpgrade: [{ stars: 5, arcEnergy: 100 }, { stars: 10, arcEnergy: 300, core: 'epicCore' }] };
+  assert.deepEqual([1, 2, 3, 4].map((l) => xpBefore(curve, l)), [0, 10, 30, 70]);
+  assert.equal(xpToMax({ xpLevel: 1, xp: 4, xpNeeded: 10 }, curve), 6 + 20 + 40);
+  assert.equal(xpToMax({ xpLevel: 4, xp: 0, xpNeeded: 0 }, curve), 0);
+  assert.deepEqual([0, 1, 2].map((r) => starsBefore(curve, r)), [0, 5, 15]);
+  assert.deepEqual(rarityNumbers(curve), [0, 1, 2]);
+  assert.deepEqual(rarityNumbers({}), [0, 1, 2, 3, 4], 'five when the rules name none');
+  assert.deepEqual(remainingToTop({ rarity: 0, stars: 3 }, curve), { arcEnergy: 400, stars: 12, cores: { epicCore: 1 } });
+  assert.deepEqual(remainingToTop({ rarity: 2, stars: 0 }, curve), { arcEnergy: 0, stars: 0, cores: {} });
+  assert.deepEqual(remainingToTop({ rarity: 0, stars: 0, synthetic: true }, curve), { arcEnergy: 0, stars: 0, cores: {} });
+});
