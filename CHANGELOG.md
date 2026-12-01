@@ -3,6 +3,14 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.6.34
+
+- The Collection now also flags a mini with more talents ticked than it owns (as after restoring an older backup),
+  not only one with too few.
+- Groundwork inside the tracker: a mini's level in an army slot, a unit's talents, the upgrade curve and the risky
+  steps of reading the game data (like the talents' order) are each worked out in one place, with tests. After the
+  update the tracker reads two of the game's tables (rules and minis) again once; nothing else looks different.
+
 ## 0.6.33
 
 - Fixed: a leader whose army slots held a tier past the game's last (as a restored backup could) showed no slots in its
