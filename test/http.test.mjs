@@ -1,7 +1,6 @@
 // The HTTP server and API handlers, through real requests to a server on a free port.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import net from 'node:net';
 import path from 'node:path';
 import { readFile, mkdir, rm } from 'node:fs/promises';
 import { createHttpServer } from '../server/http/server.mjs';
@@ -10,7 +9,7 @@ import { addArmory, armoryFile } from '../server/http/handlers.mjs';
 import { cleanArmy } from '../server/rules.mjs';
 import { flushWrites } from '../server/store.mjs';
 import { cleanAppSettings } from '../server/userdata.mjs';
-import { testContext, hexId, RULES } from './helpers.mjs';
+import { testContext, hexId, RULES, freePort, until, scratchDir } from './helpers.mjs';
 import look from '../desktop/look.cjs';
 import picker from '../desktop/picker.cjs';
 import { createTrackerUpdate } from '../server/update/tracker-update.mjs';
@@ -21,12 +20,6 @@ const calls = { quit: [], checks: 0, autostart: false };
 // what GitHub answers the update checks with (a version, or an error), and the clock they are made by
 const github = { version: '1.0.0', error: null, now: Date.now() };
 
-const freePort = () => new Promise((resolve) => {
-  const s = net.createServer().listen(0, '127.0.0.1', () => {
-    const { port } = s.address();
-    s.close(() => resolve(port));
-  });
-});
 const api = async (method, p, body, headers = {}) => {
   const r = await fetch(`${base}${p}`, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}),
     ...headers }, body: body ? JSON.stringify(body) : undefined });
@@ -283,11 +276,12 @@ test('turns the check for new versions off and on', async () => {
   assert.equal((await api('GET', '/api/settings')).body.checkUpdates, true);
   assert.equal((await api('POST', '/api/settings', { checkUpdates: false })).body.checkUpdates, false);
   assert.equal(ctx.user.appSettings.checkUpdates, false);
-  await new Promise((r) => setTimeout(r, 10));
+  // (the check is not awaited by the request, so it is waited for)
+  await until(async () => (await api('GET', '/api/state')).body.update === null);
   assert.equal((await api('GET', '/api/state')).body.update, null, 'a check follows at once, which forgets the version found');
   const before = calls.checks;
   assert.equal((await api('POST', '/api/settings', { checkUpdates: true })).body.checkUpdates, true);
-  await new Promise((r) => setTimeout(r, 10));
+  await until(() => calls.checks === before + 1);
   assert.equal(calls.checks, before + 1, 'and GitHub is asked again');
   github.version = '1.0.0';
   await ctx.appUpdate.check();
@@ -361,9 +355,9 @@ test("the exe's window is shown on request, and the tracker uninstalls", async (
 
 test("the tracker's folder: a move from Settings is noted, then the tracker restarts; a folder is opened only by its kind", async () => {
   const { host } = await import('../server/host.mjs');
-  const { mkdtemp, writeFile } = await import('node:fs/promises');
-  const { tmpdir } = await import('node:os');
-  const dir = await mkdtemp(path.join(tmpdir(), 'rt-http-storage-'));
+  const { writeFile } = await import('node:fs/promises');
+  const scratch = scratchDir('rt-http-storage-');
+  const dir = scratch.dir;
   const storage = { folder: path.join(dir, 'now', 'RumbleTracker'), note: path.join(dir, 'roaming', 'location.json') };
   await mkdir(path.join(storage.folder, 'data'), { recursive: true });
   await mkdir(path.dirname(storage.note), { recursive: true });
@@ -394,7 +388,7 @@ test("the tracker's folder: a move from Settings is noted, then the tracker rest
   } finally {
     ctx.gameData = reading;
     host.attach({ options: {} });
-    await rm(dir, { recursive: true, force: true });
+    scratch.cleanup();
   }
 });
 
@@ -460,10 +454,10 @@ test('a restore that brings settings does what a change in Settings does', async
   const before = calls.checks;
   const restore = async (data) => api('POST', '/api/restore', { backup: { format: 'rumble-tracker-backup', version: 1, data } });
   await restore({ names: { accounts: {}, units: {} } });
-  await new Promise((r) => setTimeout(r, 10));
   assert.equal(calls.checks, before, 'no settings: no check');
   await restore({ settings: { closeWindow: 'ask', checkUpdates: true } });
-  await new Promise((r) => setTimeout(r, 10));
+  // (the check is not awaited by the request; a stray one from the first restore would make this one too many)
+  await until(() => calls.checks >= before + 1);
   assert.equal(calls.checks, before + 1, 'a check, which also forgets a version found when they are turned off');
 });
 

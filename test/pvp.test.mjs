@@ -1,3 +1,4 @@
+// Reading PvP from the save and telling the matches played between two readings (server/game/pvp.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parsePvp, inferMatches, pvpReading, manualResult, matchRecord } from '../server/game/pvp.mjs';

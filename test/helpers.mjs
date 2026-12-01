@@ -1,13 +1,40 @@
 // Shared test helpers: hand-built save values (written with lib/protobuf.js), and a tracker context in a temporary
 // folder with small made-up game tables (tests don't need the real game data).
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { mkdtempSync, realpathSync, mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
 import { createContext } from '../server/context.mjs';
 import { createTables } from '../server/tables.mjs';
 import { loadUserData } from '../server/userdata.mjs';
 import { int, embedded, fixed64 } from '../web/scripts/lib/protobuf.js';
+
+/** The app's desktop folder, and whether the tests run on Windows (the PowerShell tests are skipped elsewhere). */
+export const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'desktop');
+export const windows = process.platform === 'win32';
+
+/** A port nothing listens on. */
+export const freePort = () => new Promise((resolve) => {
+  const s = net.createServer().listen(0, '127.0.0.1', () => {
+    const { port } = s.address();
+    s.close(() => resolve(port));
+  });
+});
+
+/**
+ * Waits for something done in the background: asks `fn` every `every` ms until it is true, at most `tries` times.
+ * Resolves to its last answer; the test's own assertion then says what was not done.
+ */
+export async function until(fn, { tries = 100, every = 10 } = {}) {
+  let ok = await fn();
+  for (let i = 1; i < tries && !ok; i++) {
+    await new Promise((r) => setTimeout(r, every));
+    ok = await fn();
+  }
+  return ok;
+}
 
 export const id = (fn, a, b) => embedded(fn, fixed64(1, a), fixed64(2, b));
 export const hexId = (a, b) => a.toString(16).padStart(16, '0') + b.toString(16).padStart(16, '0');

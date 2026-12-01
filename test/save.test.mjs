@@ -1,3 +1,5 @@
+// Reading the game's save: the protobuf reader (web/scripts/lib/protobuf.js), units, currencies and builds
+// (server/game/model.mjs), and the registry export (server/platform/windows/prefs.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readVarint, parseMessage, varint, int, embedded, string, fixed64, double } from '../web/scripts/lib/protobuf.js';

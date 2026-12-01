@@ -6,13 +6,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import launcher from '../desktop/launcher/folder.cjs';
 import { homeIn, noteMove } from '../server/storage.mjs';
 import { restoreBackup, writeDailyBackup, listDailyBackups } from '../server/backup.mjs';
-import { scratchDir } from './helpers.mjs';
-
-const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'desktop');
+import { scratchDir, DESKTOP } from './helpers.mjs';
 
 /** A temporary folder that stands for the disk: `roaming` and `local` in it are the two places Windows gives. */
 function scratch() {

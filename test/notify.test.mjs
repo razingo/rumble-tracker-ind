@@ -1,3 +1,5 @@
+// Which notifications are due and what they say (server/notifications/notify.mjs), their settings and quiet hours,
+// and the first run of the notifier (server/notifications/runner.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dueNotifications, defaultSettings, cleanSettings, inQuietHours, combined } from '../server/notifications/notify.mjs';
@@ -68,7 +70,7 @@ test('several of a type become one notification that names the first three', () 
 });
 
 test('an upgrade notification says which mini it is about', () => {
-  const rules = { rarityUpgrade: { 0: { stars: 5, arcEnergy: 10 } }, currencyIds: { arcEnergy: 'arc' },
+  const rules = { rarityUpgrade: [{ stars: 5, arcEnergy: 10 }], currencyIds: { arcEnergy: 'arc' },
     rarities: [{ name: 'Common' }, { name: 'Rare' }] };
   const accounts = [{ id: 'a', label: 'Main', currencies: [{ id: 'arc', balance: 20 }],
     units: [{ id: 'u', slug: 'drake', name: 'Drake', rarity: 0, stars: 5 }] }];

@@ -3,8 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cooldownLimits, specialSlugs, gridCooldowns, progressPoints, enoughHistory, lifetimeOf, rateOf, dailyDeltas,
   legendaryProjection, slowestRow, closestToLevel, closestToRarity, MIN_SPAN } from '../web/scripts/lib/planning.js';
-
-const DAY = 86400000, HOUR = 3600000;
+import { DAY, HOUR } from '../web/scripts/lib/constants.js';
 
 test('a mini the G.R.I.D. offered is held back until enough others of its kind were offered', () => {
   assert.deepEqual(cooldownLimits({}), { mini: 12, leader: 16, special: 20 }, 'the usual limits');

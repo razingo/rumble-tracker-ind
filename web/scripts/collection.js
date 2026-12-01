@@ -3,13 +3,13 @@
 import { $, store, RULES, MINIS, TAG_ICONS, FAMILIES, state } from './core.js';
 import { iconImage } from './drawer.js';
 import { esc, fmt, ago } from './lib/format.js';
-import { passesFilter, shownFactions } from './lib/mini-filter.js';
+import { passesFilter, shownFactions, factionsOf } from './lib/mini-filter.js';
 import { closestToLevel, closestToRarity } from './lib/planning.js';
 import { changeText } from './lib/change-text.js';
 import { redraw } from './redraw.js';
 import { traitPicker, bindTraitPicker } from './trait-picker.js';
 import { rarityName, rarityColor, miniOf, unitName, balance, currencyName, coreName, nextUpgrade, unitTalents,
-  talentSlots, isLeader, armyOf, hasBoost, totalLevel, diamondSlots, legendaryOutlook, familiesOf } from './units.js';
+  talentSlots, isLeader, armyOf, hasBoost, totalLevel, diamondSlots, legendaryOutlook } from './units.js';
 
 // The earlier tracker, whose data this one uses, saved these without the tab's name.
 for (const key of ['filters', 'show', 'sort', 'planExpanded']) {
@@ -243,7 +243,7 @@ export function renderFilters() {
   const famChips = FAMILIES
     .map((fam) => `<button class="chip" aria-pressed="${f.families.includes(fam)}"
       data-filter-family="${fam}">${iconImage(TAG_ICONS[fam], fam)}${fam}<small>${count('families',
-      (m) => !!m && familiesOf(m).includes(fam))}</small></button>`)
+      (m) => !!m && factionsOf(m).includes(fam))}</small></button>`)
     .join('');
 
   const traits = allTraits();
@@ -274,7 +274,7 @@ const frameCls = (m) => `frame-${String(m?.family || 'neutral').toLowerCase()}`;
 const plainCard = (m, open, note, cls = '') => `<button class="card${cls} ${frameCls(m)}" ${open}>
     <img class="art" src="/static/${m.art}" alt="" loading="lazy">
     <div class="name">${esc(m.name)}</div>
-    <div class="meta">${esc(m.category)} · ${esc(familiesOf(m).join(' + '))}</div>
+    <div class="meta">${esc(m.category)} · ${esc(factionsOf(m).join(' + '))}</div>
     <div class="small">${note}</div>
   </button>`;
 

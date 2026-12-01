@@ -5,12 +5,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import start from '../desktop/launcher/start.cjs';
 import { TASKLIST } from '../server/platform/windows/system.mjs';
-import { scratchDir } from './helpers.mjs';
+import { scratchDir, freePort } from './helpers.mjs';
 
 const REPO = 'someone/a-tracker';
 /** A server on a port of its own that answers every request with `answer(req, res)`. Resolves to { port, close }. */
@@ -27,13 +26,6 @@ const tracker = (repo = REPO, seen = []) => serve((req, res) => {
   res.end(JSON.stringify({ repo }));
 });
 const otherProgram = () => serve((req, res) => res.end('<html>hello</html>'));
-/** A port nothing listens on. */
-const freePort = () => new Promise((resolve) => {
-  const s = net.createServer().listen(0, '127.0.0.1', () => {
-    const { port } = s.address();
-    s.close(() => resolve(port));
-  });
-});
 const scratch = () => scratchDir('rt-start-');
 
 test('a port is told apart: this tracker, another program, or free', async () => {

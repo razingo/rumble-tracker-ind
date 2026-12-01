@@ -5,8 +5,7 @@ import assert from 'node:assert/strict';
 import { createLifecycle, loadTables, SCANS_AFTER_EXIT, STOP_WITHIN } from '../server/lifecycle.mjs';
 import { createNotifier, HELD_MAX, REMEMBERED_DAYS } from '../server/notifications/runner.mjs';
 import { defaultSettings } from '../server/notifications/notify.mjs';
-
-const DAY = 86400000, HOUR = 3600000;
+import { DAY, HOUR } from '../web/scripts/lib/constants.js';
 
 /** A tracker to play a day with: what it did is in `did`, in order. `game` is what the watch says (null: not known). */
 function tracker({ game = null, damaged = false, backup = async () => 'C:\\data\\backups\\today.json', flush = async () => {} } = {}) {

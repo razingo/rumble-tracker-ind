@@ -1,3 +1,4 @@
+// The player's data as one export (server/playerdata.mjs), and which files in a backup are the player's.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SCHEMA } from '../server/migrations.mjs';

@@ -14,11 +14,12 @@ import { newId } from './lib/ids.js';
 import { LIMITS, withTag, tagKey } from './lib/limits.js';
 import { redraw } from './redraw.js';
 import { bindTraitPicker } from './trait-picker.js';
-import { rarityColor, ownedUnit, miniOf, effectivePicks, armyOf, familiesOf, levelInSlot, talentIndex } from './units.js';
+import { rarityColor, ownedUnit, miniOf, effectivePicks, armyOf, levelInSlot, talentIndex } from './units.js';
+import { factionsOf } from './lib/mini-filter.js';
 
 // Faction pennant
 function familyFlag(m) {
-  const fams = familiesOf(m);
+  const fams = factionsOf(m);
   if (fams.length === 1) {
     return `<span class="family-flag family-${fams[0].toLowerCase()}"
       title="${esc(fams[0])}">${iconImage(TAG_ICONS[fams[0]], fams[0])}</span>`;
@@ -205,7 +206,7 @@ export function renderArmy() {
   // the tab is drawn anew: the lists stay where they were scrolled to, and the focus on the button it was on
   redraw(page, () => {
     page.innerHTML = `${armyToolbar(d)}
-      <div class="army-wrap panel board-${leader ? String(familiesOf(miniOf(leader))[0]).toLowerCase() : 'neutral'}">
+      <div class="army-wrap panel board-${leader ? String(factionsOf(miniOf(leader))[0]).toLowerCase() : 'neutral'}">
         <div class="army-head">
           <div class="army-stat" title="Average level"><span class="hex">⬢</span>${stats.avgLevel}</div>
           <h2 class="army-title">${leader ? `${esc(miniOf(leader).name)}'s army` : 'New army'}</h2>

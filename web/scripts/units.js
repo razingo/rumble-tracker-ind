@@ -1,9 +1,8 @@
 // Mini and army rules for the selected account: rarity upgrades, XP, talents and leader army slots, from rules.json and
 // minis.json. Without the DOM, so the tests can run them.
 import { RULES, BY_SLUG, state } from './core.js';
-import { tidySlots, slotMatches, levelInSlot as levelIn } from './lib/army-slots.js';
+import { tidySlots, levelInSlot as levelIn } from './lib/army-slots.js';
 import { upgradeStep, newMiniName, talentsOf, armyTalent, xpToMax as xpLeft, remainingToTop } from './lib/game-rules.js';
-import { factionsOf } from './lib/mini-filter.js';
 import { legendaryProjection } from './lib/planning.js';
 import { levelParts } from './lib/mini-panel.js';
 
@@ -86,9 +85,7 @@ export const legendaryOutlook = () => legendaryProjection({ units: state.units, 
   currencyIds: RULES.currencyIds, remaining: remainingToLegendary, balance });
 
 // Which minis fit a slot type, and the level a unit plays at in a slot (lib/army-slots.js)
-export { slotMatches };
 /** A mini's families: both of a dual-faction mini's (from the game data), else its one family. */
-export const familiesOf = factionsOf;
 
 /** The level unit u plays at in slot i of leader L's army. */
 export const levelInSlot = (u, L, i) => levelIn(u, i, { slot: armyOf(L)[i], leaderId: L.id, mini: miniOf(u), rules: RULES });

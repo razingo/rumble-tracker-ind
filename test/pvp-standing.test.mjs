@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { standing, roadProgress, endRewards, pvpView, seasonName, seasonSummaries, seasonSpan }
   from '../web/scripts/lib/pvp-season.js';
+import { DAY } from '../web/scripts/lib/constants.js';
 
-const DAY = 86400000;
 const now = Date.UTC(2026, 4, 10, 12);
 const iso = (t) => new Date(t).toISOString();
 const pvp = {

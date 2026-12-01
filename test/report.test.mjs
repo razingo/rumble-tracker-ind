@@ -1,3 +1,4 @@
+// Error reports and the error log (server/report.mjs): what is left out of them and how errors are worded.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { clean, createErrorLog, briefError } from '../server/report.mjs';
