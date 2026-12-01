@@ -187,9 +187,10 @@ function cardKeys(e) {
 
 async function copyCode(army, msg) {
   try {
-    const code = await encodeArmyCode(army);
+    const { code, note } = await encodeArmyCode(army);
     const copied = await copyText(code);
-    showMessage(msg, copied ? 'Code copied.' : code, copied ? 'good' : 'code');
+    // (what was left out is said, copied or not: the code is shown when it couldn't be copied)
+    showMessage(msg, copied ? `Code copied.${note ? ` ${note}` : ''}` : code, copied ? (note ? 'warn' : 'good') : 'code');
   } catch (err) {
     showMessage(msg, err.message, 'warn');
   }

@@ -286,8 +286,8 @@ async function importCode() {
   const text = ($('#armyCode')?.value || '').trim();
   builder.codeText = text;
   try {
-    const army = await decodeArmyCode(text);
-    builder.codeMsg = { ok: true, text: 'Army imported.' };
+    const { army, note } = await decodeArmyCode(text);
+    builder.codeMsg = { ok: true, text: `Army imported.${note ? ` ${note}` : ''}` };
     // a failed import keeps the text for correction
     builder.codeText = '';
     setDraft({ ...emptyDraft(), name: 'Imported army', ...army });
@@ -299,9 +299,10 @@ async function importCode() {
 
 async function exportCode() {
   try {
-    const code = await encodeArmyCode(builder.draft);
+    const { code, note } = await encodeArmyCode(builder.draft);
     builder.codeText = code;
-    builder.codeMsg = { ok: true, text: (await copyText(code)) ? 'Code copied.' : 'Code ready. Copy it from the box.' };
+    const said = (await copyText(code)) ? 'Code copied.' : 'Code ready. Copy it from the box.';
+    builder.codeMsg = { ok: !note, text: note ? `${said} ${note}` : said };
   } catch (err) {
     builder.codeMsg = { ok: false, text: err.message };
   }
