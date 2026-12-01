@@ -131,7 +131,7 @@ function notificationsSection() {
     ${notify.away ? `<p class="muted small text-warn">Nothing is sent for ${esc(notify.away.label)} until it is on this PC
       again. Pick another account, or all accounts, to get notifications now.</p>` : ''}
     <table class="notify-table${s.enabled ? '' : ' off'}">
-      <thead><tr><th></th><th title="When unticked, this waits until the game closes">Also while<br>playing</th></tr></thead>
+      <thead><tr><th></th><th title="Tick to get these while the game is running too">Also while<br>playing</th></tr></thead>
       <tbody>${notify.types.map(notificationRow).join('')}</tbody>
     </table>
     <p class="muted small">Types left unticked under "Also while playing" wait while you play and arrive once the game

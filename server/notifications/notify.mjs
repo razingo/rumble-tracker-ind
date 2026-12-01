@@ -18,19 +18,19 @@ const GRACE = 3 * HOUR; // older occurrences (tracker not running) are not annou
  */
 export const NOTIFY_TYPES = [
   { id: 'freeGift', label: 'Free gift ready', on: true, whenPlaying: false, several: 'free gifts are ready' },
-  { id: 'dailyReset', label: 'Daily shop offers reset', on: false, whenPlaying: false, several: 'daily shop resets' },
-  { id: 'gridRefresh', label: 'New G.R.I.D.', on: true, whenPlaying: false, several: 'new G.R.I.D.s' },
+  { id: 'dailyReset', label: 'Daily shop offers reset', on: false, whenPlaying: false, several: 'daily shop offers have reset' },
+  { id: 'gridRefresh', label: 'New G.R.I.D.', on: true, whenPlaying: false, several: 'new G.R.I.D.s are in' },
   { id: 'eventStart', label: 'An event starts', on: true, whenPlaying: true, several: 'events have started' },
   { id: 'eventEnding', label: 'An event ends soon', on: true, whenPlaying: true, hoursBefore: 3, several: 'events end soon' },
   { id: 'rotation', label: 'Dungeon faction, dungeon or raid/siege changes', on: false, whenPlaying: false,
-    several: 'dungeon and raid changes' },
+    several: 'dungeon, raid or siege rotations have changed' },
   { id: 'upgradeReady', label: 'A mini is ready to upgrade', on: true, whenPlaying: false, several: 'minis are ready to upgrade' },
   { id: 'planAffordable', label: 'Enough tickets for a reward goal', on: true, whenPlaying: true,
     several: 'reward goals have enough tickets' },
   { id: 'pvpSeasonEnd', label: 'The PvP season ends soon', on: true, whenPlaying: true, hoursBefore: 48,
     several: 'PvP seasons end soon' },
-  { id: 'pvpModifiers', label: 'PvP modifiers change', on: false, whenPlaying: false, several: 'PvP modifier changes' },
-  { id: 'appUpdate', label: 'A new tracker version is available', on: true, whenPlaying: true, several: 'tracker updates' },
+  { id: 'pvpModifiers', label: 'PvP modifiers change', on: false, whenPlaying: false, several: 'PvP modifier sets have changed' },
+  { id: 'appUpdate', label: 'A new tracker version is available', on: true, whenPlaying: true, several: 'tracker updates are available' },
 ];
 
 const NAMED = 3; // a combined notification names this many, then says how many more
@@ -98,7 +98,7 @@ const nextReset = (now) => lastDailyReset(now) + DAY;
 function appUpdate(c, add) {
   if (c.newVersion) {
     add('appUpdate', `app-version-${c.newVersion}`, 'Tracker update available',
-      `${APP_NAME} ${c.newVersion} is available. Open the tracker to get it.`);
+      `${APP_NAME} ${c.newVersion} is available. Open the tracker to get it.`, c.newVersion);
   }
 }
 
@@ -123,7 +123,7 @@ function gridRefresh(c, add) {
 /** The shop's daily offers have reset. */
 function dailyReset(c, add) {
   const t = lastDailyReset(c.now);
-  if (c.now - t < GRACE) add('dailyReset', `daily:${new Date(t).toISOString().slice(0, 10)}`, 'Daily offers reset',
+  if (c.now - t < GRACE) add('dailyReset', `daily:${new Date(t).toISOString().slice(0, 10)}`, 'Daily shop offers reset',
     'New daily offers are in the shop.', undefined, { until: t + DAY });
 }
 
@@ -144,7 +144,7 @@ function events(c, add) {
       told.add(`end:${name}`);
       const left = Math.max(0, ...c.accounts.map((a) => tickets(c, a, r.ev)));
       add('eventEnding', `evEnd:${r.ev.id}:${r.end}`, `${name} ends in {left}`,
-        left > 0 ? `You still have ${plural(left, 'ticket')} to spend.` : `It ends ${when(r.end)}.`, name,
+        left > 0 ? `You still have ${plural(left, 'ticket')} to spend.` : `It ends on ${when(r.end)}.`, name,
         { until: r.end, ends: r.end });
     }
   }

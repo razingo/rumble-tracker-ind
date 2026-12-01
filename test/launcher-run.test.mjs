@@ -50,7 +50,7 @@ test('with every port taken, or not on Windows, the start stops before anything 
   const taken = starting({ findPort: async () => ({ running: false, port: null }) });
   assert.equal(await taken.go(), 'no port');
   assert.equal(taken.did.length, 2);
-  assert.match(taken.did[1], /^stop: Other programs use what the tracker needs to start\. Restart the PC/);
+  assert.match(taken.did[1], /^stop: Other programs are using every port the tracker can use \(8765-8766\)\. Restart the PC/);
   assert.match(portsTaken([9000]), /port 9000 \(set with PORT\)/, 'a port a developer set is named');
   const elsewhere = starting({ onWindows: false });
   assert.equal(await elsewhere.go(), 'not on Windows');

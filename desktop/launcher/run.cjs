@@ -13,7 +13,8 @@ const TRY_AGAIN = 'Start RumbleTracker.exe again. If it keeps happening, report 
 const portsTaken = (ports) => (ports.length === 1
   ? `Another program uses port ${ports[0]} (set with PORT), so the tracker can't start. Close that program or pick `
     + 'another port.'
-  : 'Other programs use what the tracker needs to start. Restart the PC, then start the tracker again.');
+  : `Other programs are using every port the tracker can use (${ports[0]}-${ports[ports.length - 1]}). Restart the PC, then `
+    + 'start the tracker again.');
 
 /**
  * What stops the tracker when it can't start: stop(message, { rollback }). It says why in a pop-up, then ends the

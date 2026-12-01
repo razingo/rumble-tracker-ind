@@ -27,16 +27,16 @@ body {
     linear-gradient(180deg, rgb(24 18 14 / 62%), rgb(18 14 12 / 74%)),
     url("/static/ui/wood.webp") center / 520px auto repeat,
     #3b2a1d;
-  border: 3px solid #56608a;
-  border-top-color: #7782ad;
-  border-bottom-color: #353c5c;
+  border: 3px solid var(--steel);
+  border-top-color: var(--steel-high);
+  border-bottom-color: var(--steel-low);
   box-shadow:
-    inset 0 0 0 2px #1d2036,
+    inset 0 0 0 2px var(--steel-in),
     inset 0 3px 10px rgb(0 0 0 / 45%),
     0 3px 0 rgb(0 0 0 / 50%),
     0 12px 26px rgb(0 0 0 / 40%);
 }
-.stat-card, .pvp-card { border-top: 3px solid #7782ad; }
+.stat-card, .pvp-card { border-top: 3px solid var(--steel-high); }
 /* Section divider: an engraved line fading at both ends, under section headings or their header rows.
    Not used on toolbars or the army title banner. */
 :root {
@@ -53,7 +53,7 @@ body {
 .note { background: rgb(14 12 22 / 60%); border-color: rgb(255 220 160 / 15%); }
 
 /* currency pills, dark glass on wood */
-.currency { background: linear-gradient(180deg, rgb(30 34 60 / 92%), rgb(16 18 36 / 92%)); border-color: #56608a; }
+.currency { background: linear-gradient(180deg, rgb(30 34 60 / 92%), rgb(16 18 36 / 92%)); border-color: var(--steel); }
 
 /* Collection cards, in the game's faction card frames */
 .card {

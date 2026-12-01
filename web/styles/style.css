@@ -577,7 +577,7 @@ button { cursor: pointer; }
 .armory-card .armory-tags:not(:has(.tag-chip)):not(:hover, :focus-within) {
   border-color: transparent; background: transparent; box-shadow: none;
   /* (a dashed line under it says it can be typed in) */
-  border-bottom: 1px dashed var(--line); border-radius: 0;
+  border-bottom: 1px dashed rgb(255 220 160 / 28%); border-radius: 0;
 }
 .armory-desc {
   width: 100%;
@@ -768,7 +768,7 @@ button { cursor: pointer; }
 .tree-tag { position: absolute; bottom: -6px; right: -10px; font-size: 10px; font-weight: 800; padding: 0 5px;
   border-radius: 999px; line-height: 16px; }
 .tree-tag.owned { background: var(--good); color: #0d2414; }
-.tree-tag.maybe { background: #56608a; color: #fff; min-width: 16px; text-align: center; }
+.tree-tag.maybe { background: var(--steel); color: #fff; min-width: 16px; text-align: center; }
 /* (a line high even when empty, so the prices of a row sit on one line whether or not a reward says how many) */
 .tree-amt { min-height: 1.1em; font-weight: 800; font-size: 12.5px; line-height: 1.1; max-width: 100%; overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 0 rgb(0 0 0 / 70%); }
@@ -863,9 +863,9 @@ button { cursor: pointer; }
 /* Settings dialog */
 /* Dialogs wear the panels' steel frame (art.css), on their own navy */
 .dialog { width: min(620px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; scrollbar-width: thin;
-  border: 3px solid #56608a; border-top-color: #7782ad; border-bottom-color: #353c5c; border-radius: 16px;
-  background: var(--panel-2); color: var(--ink);
-  box-shadow: inset 0 0 0 2px #1d2036, 0 3px 0 rgb(0 0 0 / 50%), 0 16px 40px rgb(0 0 0 / 55%); }
+  border: 3px solid var(--steel); border-top-color: var(--steel-high); border-bottom-color: var(--steel-low);
+  border-radius: 16px; background: var(--panel-2); color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--steel-in), 0 3px 0 rgb(0 0 0 / 50%), 0 16px 40px rgb(0 0 0 / 55%); }
 .dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .dialog-form { padding: 16px 20px 20px; display: grid; gap: 14px; }
 .dialog-head h2 { margin: 0; }
