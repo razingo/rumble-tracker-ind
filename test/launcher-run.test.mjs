@@ -27,6 +27,7 @@ function starting(change = {}) {
     startServer: async () => { did.push('start server'); return null; },
     started: () => { did.push('started'); },
     stop: (message, options = {}) => { did.push(`stop${options.rollback ? ' (roll back)' : ''}: ${message}`); },
+    say: (line) => did.push(`log: ${line}`),
     ...change,
   };
   return { did, go: () => runStart(steps) };
@@ -48,8 +49,9 @@ test('a tracker that already runs is asked for its window, and nothing else is d
 test('with every port taken, or not on Windows, the start stops before anything is touched, with no roll back', async () => {
   const taken = starting({ findPort: async () => ({ running: false, port: null }) });
   assert.equal(await taken.go(), 'no port');
-  assert.deepEqual(taken.did, ['wait for old', 'stop: Ports 8765-8766 are all in use by other programs, so the tracker can\'t start.']);
-  assert.equal(portsTaken([9000]), 'Port 9000 (set with PORT) is already in use, so the tracker can\'t start.');
+  assert.equal(taken.did.length, 2);
+  assert.match(taken.did[1], /^stop: Other programs use what the tracker needs to start\. Restart the PC/);
+  assert.match(portsTaken([9000]), /port 9000 \(set with PORT\)/, 'a port a developer set is named');
   const elsewhere = starting({ onWindows: false });
   assert.equal(await elsewhere.go(), 'not on Windows');
   assert.deepEqual(elsewhere.did, ['stop: Rumble Collection Tracker runs on Windows only.']);
@@ -72,8 +74,9 @@ test('no folder (Cancel at the first question): the start ends quietly, before t
 test('the program\'s files or the server failing stops the start, and asks for a roll back', async () => {
   const unpack = starting({ unpack: () => { throw new Error('The program file is damaged (server/main.mjs).'); } });
   assert.equal(await unpack.go(), 'unpack failed');
-  assert.equal(unpack.did.at(-1),
-    'stop (roll back): Could not unpack the tracker\'s files: The program file is damaged (server/main.mjs).');
+  assert.deepEqual(unpack.did.slice(-2).map((x) => x.split(':')[0]), ['log', 'stop (roll back)']);
+  assert.match(unpack.did.at(-2), /The program file is damaged \(server\/main\.mjs\)/, 'the detail goes to the log');
+  assert.match(unpack.did.at(-1), /couldn't unpack its files\. Download RumbleTracker\.exe again/);
   const server = starting({ startServer: async () => { server.did.push('start server'); return 'The tracker could not start: boom'; } });
   assert.equal(await server.go(), 'server failed');
   assert.deepEqual(server.did.slice(-2), ['start server', 'stop (roll back): The tracker could not start: boom']);

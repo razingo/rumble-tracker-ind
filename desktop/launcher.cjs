@@ -37,7 +37,7 @@ const { keepWindow } = require('./launcher/window.cjs');
 // The log:
 const { createLog } = require('./launcher/log.cjs');
 // The order of a start, and stopping (with a roll back after a failed update) when it fails:
-const { runStart, createStop } = require('./launcher/run.cjs');
+const { runStart, createStop, portsTaken, TRY_AGAIN } = require('./launcher/run.cjs');
 
 const TITLE = 'Rumble Collection Tracker';
 // First free port from 8765 to 8784; PORT forces one port, RUMBLE_FIRST_PORT moves the range (for testing).
@@ -342,7 +342,10 @@ function handOverOnPortRace() {
       return;
     }
     const again = await findPort();
-    if (!again.running) return fatal(`Port ${PORT} is already in use, so the tracker can't start.`);
+    if (!again.running) {
+      console.log(`Port ${PORT} was taken while the tracker started`);
+      return fatal(portsTaken(PORTS));
+    }
     usePort(again.port);
     await handOver();
   });
@@ -355,7 +358,11 @@ function handOverOnPortRace() {
  */
 async function startServer(app) {
   const load = createRequire(path.join(app.dir, 'launcher-helper.cjs'))(path.join(app.dir, 'import.cjs'));
-  const why = (e) => `The tracker could not start: ${e?.message || e}`;
+  // (what went wrong goes to the log; the pop-up says what to do)
+  const why = (e) => {
+    console.log(`The server failed to load: ${e?.stack || e}`);
+    return `The tracker could not start. ${TRY_AGAIN}`;
+  };
   try {
     host = (await load(pathToFileURL(path.join(app.dir, 'server', 'host.mjs')).href)).host;
   } catch (e) {
@@ -373,12 +380,13 @@ async function startServer(app) {
   let failed = null;
   load(pathToFileURL(path.join(app.dir, 'server', 'main.mjs')).href).catch((e) => { failed = why(e); });
   const answered = await waitForServer();
-  return failed || (answered ? null : `The tracker started but its page at ${PAGE} doesn't answer. See ${LOG}.`);
+  if (!failed && !answered) console.log(`The page at ${PAGE} did not answer within 20 s`);
+  return failed || (answered ? null : `The tracker started but its window couldn't load. ${TRY_AGAIN}`);
 }
 
 /** The start, in the order launcher/run.cjs keeps. */
 const main = () => runStart({
-  onWindows: process.platform === 'win32', title: TITLE, ports: PORTS, stop: fatal,
+  onWindows: process.platform === 'win32', title: TITLE, ports: PORTS, stop: fatal, say: (line) => console.log(line),
   waitForOld: async () => { if (afterUpdate || restartOf) await waitForExit(afterUpdate?.pid || restartOf); },
   findPort, usePort, handOver,
   takeLock: takeStartLock,
@@ -430,4 +438,7 @@ function integrate() {
   });
 }
 
-main().catch((e) => fatal(`The tracker could not start: ${e && e.stack || e}`));
+main().catch((e) => {
+  console.log(`Start failed: ${e?.stack || e}`);
+  fatal(`The tracker could not start. ${TRY_AGAIN}`);
+});

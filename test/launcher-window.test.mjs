@@ -94,13 +94,16 @@ test('a window program that stops while the tracker is stopping is left stopped'
   assert.deepEqual(heard, []);
 });
 
-test('a window program that can\'t be started is reported, with the reason', () => {
+test('a window program that can\'t be started is reported, with the reason in the log', () => {
   const { window, started, heard, said } = kept();
   window.open(true);
   started[0].child.emit('error', new Error('spawn powershell.exe ENOENT'));
-  assert.deepEqual(heard, [['cantStart', 'The tracker\'s window and tray icon could not start: spawn powershell.exe ENOENT']]);
+  assert.equal(heard.length, 1);
+  assert.equal(heard[0][0], 'cantStart');
+  assert.match(heard[0][1], /window and tray icon could not start\. Restart the PC/);
+  assert.match(said[0], /spawn powershell\.exe ENOENT/);
   window.show();
-  assert.match(said[0], /isn't running/);
+  assert.match(said[1], /isn't running/);
 });
 
 test('stops far apart are each started again, however many: only quick ones in a row give up', () => {

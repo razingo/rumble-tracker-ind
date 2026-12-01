@@ -117,7 +117,7 @@ export function pvpView(pvp, mine, now) {
   const { season, mySeason, stale } = standing(pvp, mine, now);
   const current = !!(season && mySeason && mySeason.id === season.id);
   // (a season the game data doesn't name, while the save is newer than the game data, is the one played now)
-  const label = !mine || current ? null : mySeason ? mySeason.name : 'This season (not in the game data yet)';
+  const label = !mine || current ? null : mySeason ? mySeason.name : 'This season (it isn\'t in the tracker\'s game data yet)';
   return { season, mySeason, stale, current, label };
 }
 

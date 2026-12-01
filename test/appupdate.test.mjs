@@ -74,7 +74,8 @@ test('the latest release comes from GitHub, with its checksums when it lists the
   const elsewhere = [{ name: 'SHA256SUMS.txt', browser_download_url: 'https://example.com/SHA256SUMS.txt' }];
   assert.deepEqual(await latestRelease({ fetchImpl: github(elsewhere) }), { version: '0.4.0', app: null });
   await assert.rejects(latestRelease({ fetchImpl: github(listed, 'nightly') }), /no version number/);
-  await assert.rejects(latestRelease({ fetchImpl: async () => new Response('', { status: 403 }) }), /GitHub answered 403/);
+  await assert.rejects(latestRelease({ fetchImpl: async () => new Response('', { status: 403 }) }),
+    /GitHub couldn't be reached just now \(it answered 403\)/);
 });
 
 test('reads both deflated and stored zip entries', () => {
@@ -92,10 +93,11 @@ test('writes the download only when both checksums match', async (t) => {
   assert.equal(path.basename(file), 'RumbleTracker-0.4.0.exe');
   assert.deepEqual(await readFile(file), exe);
   await assert.rejects(downloadUpdate({ ...app, zipSha256: sha(Buffer.from('x')) }, target,
-    { fetchImpl: serve(zipBuf) }), /does not match its checksum/);
+    { fetchImpl: serve(zipBuf) }), /was damaged, so it was not installed/);
   await assert.rejects(downloadUpdate({ ...app, exeSha256: sha(Buffer.from('x')) }, target,
-    { fetchImpl: serve(zipBuf) }), /program in the download/);
-  await assert.rejects(downloadUpdate(app, target, { fetchImpl: serve(zipBuf, 404) }), /download failed \(HTTP 404\)/);
+    { fetchImpl: serve(zipBuf) }), /was damaged/);
+  await assert.rejects(downloadUpdate(app, target, { fetchImpl: serve(zipBuf, 404) }),
+    /download failed \(GitHub answered 404\)\. Try again/);
   // A failed download leaves the earlier one alone.
   assert.deepEqual(await readdir(target), ['RumbleTracker-0.4.0.exe']);
 });
@@ -117,6 +119,6 @@ test('download progress is reported while the zip streams in', async () => {
   const seen = [];
   const fetchImpl = async () => ({ ok: true, status: 200, headers: new Headers({ 'content-length': '250' }), body });
   // The bytes aren't a valid zip, so progress comes first and then the checksum check fails.
-  await assert.rejects(downloadUpdate(app, 'unused', { fetchImpl, onProgress: (d, t) => seen.push([d, t]) }), /checksum/);
+  await assert.rejects(downloadUpdate(app, 'unused', { fetchImpl, onProgress: (d, t) => seen.push([d, t]) }), /damaged/);
   assert.deepEqual(seen, [[100, 250], [250, 250]]);
 });

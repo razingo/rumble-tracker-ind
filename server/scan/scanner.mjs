@@ -10,6 +10,8 @@ import { currencyInfo } from '../../web/scripts/lib/game-rules.js';
 const MAX_EVENTS = 500;
 // Reads can collide with the game saving; only failures that persist are reported.
 export const FAILS_BEFORE_ERROR = 3;
+// What the status bar adds to a failure it reports, whose detail is in Report a problem
+const DETAILS = 'If it keeps happening, use Report a problem: it has the details.';
 // What state/<id>.json holds: the changes seen, and the last snapshot once there is one.
 const stateShape = (v) => isRecord(v) && Array.isArray(v.events)
   && (v.snapshot == null || (isRecord(v.snapshot) && Array.isArray(v.snapshot.units) && Array.isArray(v.snapshot.currencies)));
@@ -23,9 +25,10 @@ export function createScanner(ctx, { readPrefs }) {
   const status = ctx.scan;
   const sourceOf = (key) => (key === 'read' ? 'reading the save' : key === 'save' ? 'saving the history'
     : key.startsWith('update ') ? 'updating an account' : key.startsWith('shop ') ? 'reading the shop'
-    : key.startsWith('pvp ') ? 'reading PvP' : 'decoding the save');
+    : key.startsWith('pvp ') ? 'reading PvP' : 'reading an account\'s save');
 
-  // logMessage omits user-given names, for problem reports and tracker.log
+  // The status bar says what failed plainly (`message`); logMessage has the detail and omits user-given names, for
+  // problem reports and tracker.log.
   function noteFailure(key, message, logMessage = message) {
     const n = (failures.get(key) || 0) + 1;
     failures.set(key, n);
@@ -64,7 +67,7 @@ export function createScanner(ctx, { readPrefs }) {
       return collection;
     } catch (e) {
       // keep the last snapshot and try again next time
-      noteFailure(id, `Could not read the save of ${accountLabel(ctx, id)}: ${e.message}`,
+      noteFailure(id, `Couldn't read ${accountLabel(ctx, id)}'s save. ${DETAILS}`,
         `Could not read an account's save: ${e.message}`);
       return null;
     }
@@ -99,7 +102,7 @@ export function createScanner(ctx, { readPrefs }) {
     try {
       part = read();
     } catch (e) {
-      noteFailure(`${key} ${id}`, `Could not read ${what} of ${accountLabel(ctx, id)}: ${e.message}`,
+      noteFailure(`${key} ${id}`, `Couldn't read ${what} of ${accountLabel(ctx, id)}. ${DETAILS}`,
         `Could not read ${what} of an account: ${e.message}`);
       return false;
     }
@@ -195,7 +198,7 @@ export function createScanner(ctx, { readPrefs }) {
         } catch (e) {
           // (one account's trouble does not stop the others, nor the tracker's start)
           if (e.changed) changed = true;
-          noteFailure(`update ${id}`, `Could not update ${accountLabel(ctx, id)}: ${e.message}`,
+          noteFailure(`update ${id}`, `Couldn't update ${accountLabel(ctx, id)}. ${DETAILS}`,
             `Could not update an account: ${e.message}`);
         }
       }
@@ -208,7 +211,7 @@ export function createScanner(ctx, { readPrefs }) {
         }
         noteSuccess('save');
       } catch (e) {
-        noteFailure('save', `Could not save the history: ${e.message}`);
+        noteFailure('save', `Couldn't save the history. ${DETAILS}`, `Could not save the history: ${e.message}`);
       }
       // A new G.R.I.D. comes with a changed shop, so its history needs no check of its own.
       if (changed || dirty.has('progress') || dirty.has('pvpHistory')) ctx.bump();

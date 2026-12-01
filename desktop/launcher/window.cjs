@@ -44,7 +44,8 @@ function keepWindow({ start, on, quitting, say = console.log, now = Date.now }) 
     // Without the window program there's no window or tray icon, so the tracker says so and stops.
     child.on('error', (e) => {
       program = null;
-      on.cantStart(`The tracker's window and tray icon could not start: ${e.message}`);
+      say(`Window: the program could not start (${e.message})`);
+      on.cantStart('The tracker\'s window and tray icon could not start. Restart the PC, then start the tracker again.');
     });
     child.on('exit', (code) => {
       program = null;

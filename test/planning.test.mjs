@@ -75,7 +75,7 @@ test('a rate is told from the last days of the history, and only with enough of 
     ARC)).length, 30);
 });
 
-test('when every owned mini could be legendary: what is left, what a day brings, and how long that takes', () => {
+test('when every owned mini could be Legendary: what is left, what a day brings, and how long that takes', () => {
   const units = [{ id: 'a', need: { arcEnergy: 1000, stars: 20, cores: { rareCore: 1 } } },
     { id: 'b', need: { arcEnergy: 500, stars: 0, cores: { rareCore: 1, epicCore: 1 } } },
     { id: 'c', synthetic: true, need: { arcEnergy: 9999, stars: 99, cores: {} } }];
