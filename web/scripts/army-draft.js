@@ -5,6 +5,7 @@
 // The waiting and the sending are handed in (createArmyDraft), so the tests run it without a page or a tracker.
 import { BY_SLUG, post, state } from './core.js';
 import { SECOND } from './lib/constants.js';
+import { isLeaderMini } from './lib/game-rules.js';
 import { ownedUnit } from './units.js';
 
 export const SAVE_AFTER = 400; // ms without a change before the draft is saved
@@ -126,6 +127,6 @@ export const builder = {
  * stand-in with the slots every such leader has. Nothing for an empty leader slot.
  */
 export const boardLeader = (slug) => ownedUnit(slug)
-  || (BY_SLUG.get(slug)?.category === 'Leader' ? { id: null, slug, army: null, unowned: true } : null);
+  || (isLeaderMini(BY_SLUG.get(slug)) ? { id: null, slug, army: null, unowned: true } : null);
 /** The draft's leader, as boardLeader gives it. */
 export const draftLeader = () => boardLeader(builder.draft.leader);

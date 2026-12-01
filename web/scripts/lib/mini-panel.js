@@ -1,6 +1,7 @@
 // What a mini's side panel says of an owned unit, apart from drawing it (web/scripts/drawer.js draws it): the parts of
 // its level, and the note over its talents. The level as shown is the one every tab shows (totalLevel in units.js).
 import { tidySlots } from './army-slots.js';
+import { isLeaderMini } from './game-rules.js';
 
 /**
  * A unit's level and what makes it up: { total, xpLevel, rarity, talents, leaderBonus, leaderTier }. A leader plays in
@@ -9,7 +10,7 @@ import { tidySlots } from './army-slots.js';
  * `rules` rules.json.
  */
 export function levelParts(u, m, rules) {
-  const leader = !u.synthetic && m?.category === 'Leader';
+  const leader = !u.synthetic && isLeaderMini(m);
   const A = rules.armySlots;
   const tier = leader ? A.tiers[tidySlots(u.army, m, A)[A.leaderSlot].tier] : null;
   const leaderBonus = tier?.bonus || 0;

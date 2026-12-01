@@ -142,14 +142,13 @@ test('the launcher\'s pop-ups build, the question of the folder with the tracker
     for (const name of ['Games', 'Apps', '$RECYCLE.BIN']) mkdirSync(path.join(dir, name));
     writeFileSync(path.join(dir, 'notes.txt'), 'x');
     const env = { RT_TITLE: 'Test', RT_HEAD: 'Where should the tracker keep its files?', RT_TEXT: 'One folder.', RT_CHECK: '1' };
-    // the picker opens at the folder filled in, and lists its folders without files and Windows' own
-    assert.equal(await run({ ...env, RT_KIND: 'ask', RT_FOLDER: dir }, 'popup.ps1'), `built 2 folders in ${dir}`);
-    // a folder that is not there: the disks
-    const nowhere = await run({ ...env, RT_KIND: 'ask', RT_FOLDER: path.join(dir, 'no', 'such') }, 'popup.ps1');
-    assert.match(nowhere, /^built [1-9]\d* folders in $/);
-    // one that is not there yet, in a folder that is: that folder
+    // (how a folder is listed, Windows' own and files left out, is pickers.test.mjs's: here, where the picker opens)
+    // a folder that is not there yet, in a folder that is: that folder
     assert.equal(await run({ ...env, RT_KIND: 'ask', RT_FOLDER: path.join(dir, 'RumbleTracker') }, 'popup.ps1'),
       `built 2 folders in ${dir}`);
+    // a folder that is not there, nor the one it would be in: the disks
+    const nowhere = await run({ ...env, RT_KIND: 'ask', RT_FOLDER: path.join(dir, 'no', 'such') }, 'popup.ps1');
+    assert.match(nowhere, /^built [1-9]\d* folders in $/);
     assert.equal(await run({ ...env, RT_KIND: 'message', RT_BUTTONS: 'Yes|No' }, 'popup.ps1'), 'built');
     assert.equal(await run({ ...env, RT_KIND: 'wait' }, 'popup.ps1'), 'built');
     // (Windows' own folder picker is left to the plain pop-up the launcher falls back on)

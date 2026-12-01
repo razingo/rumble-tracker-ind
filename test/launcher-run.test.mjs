@@ -102,9 +102,12 @@ function stopping({ afterUpdate = { pid: 41, port: 8765 }, previous = true, rest
 test('a new version that fails right after an update is rolled back: the previous one starts, told why', async () => {
   const s = stopping();
   await s.stop('The tracker could not start: boom', { rollback: true });
-  assert.deepEqual(s.did, ['log: Stopped: The tracker could not start: boom', 'reason: The tracker could not start: boom',
-    'restore --after-update=77:8765 --restored', 'log: App update: the new version failed to start; the previous version was restored',
-    'exit 1'], 'no pop-up: the previous version says what happened once it runs');
+  // (what each step is, with the log lines by their start: their words may change)
+  const steps = s.did.map((x) => (x.startsWith('log: App update:') ? 'log: App update' : x));
+  assert.deepEqual(steps, ['log: Stopped: The tracker could not start: boom', 'reason: The tracker could not start: boom',
+    'restore --after-update=77:8765 --restored', 'log: App update', 'exit 1'],
+  'no pop-up: the previous version says what happened once it runs');
+  assert.match(s.did[3], /previous version was restored/);
   // the reason can't be left: the previous version is put back all the same
   const noReason = stopping({ reasonFails: true });
   await noReason.stop('boom', { rollback: true });
@@ -127,7 +130,7 @@ test('no roll back without an update, without a previous exe, or when it is not 
 test('a previous version that can\'t be put back: the reason is taken back, and the player is told', async () => {
   const s = stopping({ restoreFails: true });
   await s.stop('boom', { rollback: true });
-  assert.deepEqual(s.did, ['log: Stopped: boom', 'reason: boom',
-    'log: App update: could not restore the previous version: the old exe is in use', 'forget reason',
-    'pop-up "The tracker stopped": boom', 'exit 1']);
+  assert.deepEqual(s.did.map((x) => (x.startsWith('log: App update:') ? 'log: App update' : x)), ['log: Stopped: boom',
+    'reason: boom', 'log: App update', 'forget reason', 'pop-up "The tracker stopped": boom', 'exit 1']);
+  assert.match(s.did[2], /could not restore the previous version: the old exe is in use/, 'with why, in the log');
 });

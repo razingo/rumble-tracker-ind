@@ -297,7 +297,7 @@ async function importCode() {
   try {
     const { army, note } = await decodeArmyCode(text);
     builder.codeMsg = { ok: true, text: `Army imported.${note ? ` ${note}` : ''}` };
-    // a failed import keeps the text for correction
+    // (the box empties once the army is in; a failed import keeps the text, set above, for correction)
     builder.codeText = '';
     setDraft({ ...emptyDraft(), name: 'Imported army', ...army });
   } catch (err) {

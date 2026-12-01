@@ -89,8 +89,10 @@ export const cleanAppSettings = (s) => ({
   checkUpdates: s?.checkUpdates !== false, // whether GitHub is asked for the latest version (update/tracker-update.mjs)
 });
 
+/** A short form of an account's ID, where it isn't named (reports keep no names). */
+const shortAccount = (id) => `…${String(id).slice(16, 24)}`;
 /** The name the user gave an account, else a short form of its ID. */
-export const accountLabel = (ctx, id) => ctx.user.names.accounts[id] || `Account …${id.slice(16, 24)}`;
+export const accountLabel = (ctx, id) => ctx.user.names.accounts[id] || `Account ${shortAccount(id)}`;
 
 /** What the rulebook is told of the game for correcting the files: the army slot layout, when the tables are there. */
 const layoutOf = (ctx) => ({ armySlots: ctx.tables?.rules?.armySlots || null });
@@ -299,7 +301,7 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
     for (const [prop, account, entries] of dropped) {
       const what = entries == null ? 'That part was left out; the other accounts in the file are as they were.'
         : `${entries === 1 ? 'One entry of its list was' : `${entries} entries of its list were`} left out; the rest is as it was.`;
-      ctx.errorLog.add('data file', `${FILES[prop]} held something else than the tracker keeps for account …${account.slice(16, 24)}. `
+      ctx.errorLog.add('data file', `${FILES[prop]} held something else than the tracker keeps for account ${shortAccount(account)}. `
         + `${what}${kept[prop] ? ` The file as it was is kept as ${path.basename(kept[prop])}.` : ''}`);
     }
     return [...new Set(dropped.map(([prop]) => prop))];
@@ -308,7 +310,7 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
   const reportCorrected = (corrected, kept = {}) => {
     for (const [prop, account, entries] of corrected) {
       const one = entries === 1;
-      const whose = account == null ? '' : ` for account …${account.slice(16, 24)}`;
+      const whose = account == null ? '' : ` for account ${shortAccount(account)}`;
       ctx.errorLog.add('data file', `${FILES[prop]} held ${one ? 'an entry' : `${entries} entries`}${whose} that ${one ? 'was' : 'were'} `
         + `not as the tracker keeps ${one ? 'it' : 'them'}. ${one ? 'It was' : 'They were'} put right, or left out where nothing `
         + `could be kept.${kept[prop] ? ` The file as it was is kept as ${path.basename(kept[prop])}.` : ''}`);

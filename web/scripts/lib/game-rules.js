@@ -99,6 +99,9 @@ export function lastDailyReset(now) {
   return t > now ? t - DAY : t;
 }
 
+/** Whether a mini (from minis.json, or null) is a leader. */
+export const isLeaderMini = (m) => m?.category === 'Leader';
+
 // Talents
 
 /** Talents a mini has when the game data doesn't list it yet (a mini a patch added): as most minis do. */

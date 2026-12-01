@@ -19,6 +19,7 @@ export const APP_FILES = [
   ['desktop/integration.ps1', []],
   ['desktop/uninstall.ps1', []],
   ['desktop/launcher/folder.cjs', []], // the launcher's part that the server uses too (server/storage.mjs)
+  ['desktop/launcher/log.cjs', []], // how a user name is left out of a line, which the problem report does too
   ['desktop/launcher/player-files.cjs', []], // the table of the player's files, the launcher's and the server's
   ['desktop/look.cjs', []], // the look, which the server writes the page's style sheet from
   ['desktop/picker.cjs', []], // the folder pickers' rules, which the server lists folders by

@@ -105,9 +105,11 @@ test('a rename Windows refuses for a moment is tried again, and any other failur
       if (refused-- > 0) throw Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' });
       return rename(from, to);
     });
-    update.renameWhenFree(s.at('from'), s.at('to'));
+    const waited = [];
+    update.renameWhenFree(s.at('from'), s.at('to'), (ms) => waited.push(ms));
     assert.equal(s.read('to', 'a.txt'), 'x');
     assert.equal(refused, -1, 'two refusals, then it went through');
+    assert.deepEqual(waited, [250, 250], 'a pause before each try again');
     let tries = 0;
     t.mock.method(fs, 'renameSync', () => {
       tries++;
