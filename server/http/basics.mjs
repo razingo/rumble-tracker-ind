@@ -1,0 +1,93 @@
+// What the tracker's server answers whatever it is showing: the page once the game data is there (server.mjs), and
+// the loading pages while the game data is read for the first time (../gamedata.mjs). Both are served on the same
+// address, one after the other, and both go through here first:
+//   - only the tracker's own page may ask (../guard.mjs)
+//   - the look (the style sheet written from desktop/look.cjs) and the fonts
+//   - in the exe, "show your window": the exe was started again, or a notification was clicked
+// Also here: how a file and an answer in JSON are sent, with the headers every answer has.
+import { readFile, stat } from 'node:fs/promises';
+import path from 'node:path';
+import { createGuard } from '../guard.mjs';
+import { host } from '../host.mjs';
+import look from '../../desktop/look.cjs';
+
+export const TYPES = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
+};
+
+// The content security policy allows only the page's own scripts (no inline scripts, handlers or eval), and
+// connections and images only to this server. Inline style attributes are allowed, as the page sets colors with them.
+export const SECURITY_HEADERS = {
+  'content-security-policy': [
+    "default-src 'self'", "script-src 'self'", "connect-src 'self'", "img-src 'self' data:",
+    "style-src 'self' 'unsafe-inline'", "font-src 'self'",
+    "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
+  ].join('; '),
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+  'cross-origin-opener-policy': 'same-origin',
+  'cross-origin-resource-policy': 'same-origin',
+};
+
+/** Answers with JSON (`body` as an object or already serialized) and any extra headers. */
+export function send(res, status, body, headers = {}) {
+  res.writeHead(status, { ...SECURITY_HEADERS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store',
+    ...headers });
+  res.end(typeof body === 'string' ? body : JSON.stringify(body));
+}
+
+/**
+ * Sends a file. Its size and the time it was last changed go along as its tag; a window that already has the file
+ * with that tag asks with it, and is told the file is the same (304) without it being read or sent again.
+ */
+export async function serveFile(req, res, base, rel) {
+  const file = path.resolve(base, `.${rel}`);
+  if (!file.startsWith(base + path.sep)) return send(res, 403, { error: 'That file is outside the tracker\'s folders.' });
+  try {
+    const { size, mtimeMs } = await stat(file);
+    const etag = `"${size.toString(36)}-${Math.round(mtimeMs).toString(36)}"`;
+    const head = { ...SECURITY_HEADERS, 'content-type': TYPES[path.extname(file)] || 'application/octet-stream',
+      'cache-control': 'no-cache', etag };
+    if (req.headers['if-none-match'] === etag) {
+      res.writeHead(304, head);
+      return res.end();
+    }
+    const body = await readFile(file);
+    res.writeHead(200, head);
+    res.end(body);
+  } catch {
+    send(res, 404, { error: 'The tracker has no such file.' });
+  }
+}
+
+/**
+ * Returns basics(req, res, p), which answers what every stage of the server answers and resolves to whether it did
+ * (`p` is the request's path). `showWindow` is what brings the exe's window to the front.
+ */
+export function createBasics(ctx, { showWindow = () => host.showWindow() } = {}) {
+  const refusal = createGuard(ctx.port);
+  return async function basics(req, res, p) {
+    const refused = refusal(req, p);
+    if (refused) {
+      send(res, 403, { error: refused });
+      return true;
+    }
+    if (req.method === 'GET' && p === '/styles/look.css') {
+      res.writeHead(200, { ...SECURITY_HEADERS, 'content-type': TYPES['.css'], 'cache-control': 'no-cache' });
+      res.end(look.lookCss());
+      return true;
+    }
+    if (req.method === 'GET' && p.startsWith('/fonts/')) {
+      await serveFile(req, res, ctx.paths.PUBLIC, p);
+      return true;
+    }
+    if (req.method === 'POST' && p === '/api/show-window' && ctx.standalone) {
+      showWindow();
+      send(res, 200, { ok: true });
+      return true;
+    }
+    return false;
+  };
+}
