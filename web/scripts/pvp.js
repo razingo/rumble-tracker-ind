@@ -11,7 +11,8 @@ import { seasonAt, rankOf, nextRank, setAt, record, streak, matchesWithMods, mod
 import { redraw, refocus } from './redraw.js';
 import { rewardLine } from './lib/reward-text.js';
 
-// The modifiers chosen to filter the win rate, kept between visits.
+// The modifiers chosen to filter this season's win rate, kept between visits. An open past season has its own, kept
+// with it (past.mods) and gone when it closes.
 let chosenMods = store.get('pvpMods', []);
 
 // The row of the match that was just marked, as { selector } for its first button, until the tab is drawn again.
@@ -213,19 +214,22 @@ function historyPanel({ log, span, label }) {
   </section>`;
 }
 
-/** The record while each modifier was active; chosen modifiers narrow the chart to matches played with all of them. */
-function winRatePanel({ log, span }) {
+/**
+ * The record while each modifier was active; chosen modifiers narrow the chart to matches played with all of them.
+ * `picks` are the modifiers chosen in this panel, and `scope` says whose they are: 'now' (this season) or 'past'.
+ */
+function winRatePanel({ log, span }, picks = chosenMods, scope = 'now') {
   const matches = matchesWithMods(PVP, log);
   const byMod = modifierStats(matches);
   const ids = Object.keys(byMod).sort((x, y) => (byMod[y].wins + byMod[y].losses) - (byMod[x].wins + byMod[x].losses));
   if (!ids.length) return '<section class="panel"><div class="section-head"><h2>Win rate</h2></div><p class="muted '
     + 'small">This fills in as the tracker sees your matches.</p></section>';
-  const chosen = chosenMods.filter((id) => byMod[id]);
+  const chosen = picks.filter((id) => byMod[id]);
   const shown = withModifiers(matches, chosen);
   const wins = shown.reduce((n, m) => n + m.wins, 0), losses = shown.reduce((n, m) => n + m.losses, 0);
   const chip = (id) => {
     const m = PVP.modifiers[id] || { name: id }, st = byMod[id], on = chosen.includes(id);
-    return `<button class="pvp-stat${on ? ' on' : ''}" data-pvp-modifier="${esc(id)}" aria-pressed="${on}"
+    return `<button class="pvp-stat${on ? ' on' : ''}" data-pvp-modifier="${esc(id)}" data-pvp-scope="${scope}" aria-pressed="${on}"
       title="${esc(m.description || '')}">
       ${modifierIcon(m)}<span><b>${esc(m.name)}</b><br><span class="small">${fmt(st.wins)}–${fmt(st.losses)} ·
         ${percent(st.wins, st.losses)}</span></span></button>`;
@@ -236,7 +240,8 @@ function winRatePanel({ log, span }) {
       while all of them were active</span></div>
     <div class="pvp-stats">${ids.map(chip).join('')}</div>
     <div class="pvp-stat-sum">${label}: <b>${fmt(wins)}–${fmt(losses)}</b> · ${percent(wins, losses)}
-      ${chosen.length ? ' <button class="chip" data-pvp-modifier-clear title="Clear the picked modifiers">Show all</button>' : ''}</div>
+      ${chosen.length ? ` <button class="chip" data-pvp-modifier-clear data-pvp-scope="${scope}"
+        title="Clear the picked modifiers">Show all</button>` : ''}</div>
     ${pvpWinRateChart(winRateSeries(shown), span)}
   </section>`;
 }
@@ -276,7 +281,7 @@ function pastSeasonsPanel(mine, now) {
       </tr></thead>
       <tbody>${rows.map(row).join('')}</tbody>
     </table></div>
-    ${shown ? historyPanel(shown) + winRatePanel(shown) : ''}
+    ${shown ? historyPanel(shown) + winRatePanel(shown, past.mods || [], 'past') : ''}
   </section>`;
 }
 
@@ -366,12 +371,18 @@ export function bindPvp() {
   $('#tab-pvp').addEventListener('click', async (e) => {
     // the win rate's modifier filter
     const mod = e.target.closest('[data-pvp-modifier]');
-    if (mod || e.target.closest('[data-pvp-modifier-clear]')) {
+    const clear = e.target.closest('[data-pvp-modifier-clear]');
+    if (mod || clear) {
       const id = mod?.dataset.pvpModifier;
-      const cur = new Set(chosenMods || []);
+      const ofPast = (mod || clear).dataset.pvpScope === 'past' && past;
+      const cur = new Set(ofPast ? past.mods || [] : chosenMods);
       if (!id) cur.clear(); else if (cur.has(id)) cur.delete(id); else cur.add(id);
-      chosenMods = [...cur];
-      store.set('pvpMods', chosenMods);
+      // (a past season's picks stay with it; only this season's are kept for the next visit)
+      if (ofPast) past.mods = [...cur];
+      else {
+        chosenMods = [...cur];
+        store.set('pvpMods', chosenMods);
+      }
       renderPvp();
       return;
     }

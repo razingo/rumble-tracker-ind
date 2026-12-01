@@ -71,6 +71,8 @@ export async function refresh({ fresh = false } = {}) {
     // The game data was read again, so reload the tables before anything is drawn.
     const dataVersion = s.dataStatus?.dataVersion || null;
     if (state && dataVersion !== state.dataStatus?.dataVersion) await reloadTables();
+    // (a newer request, as for another account picked meanwhile, has answered: this one is no longer what is shown)
+    if (mine !== asked) return;
     const changed = !state || s.rev !== state.rev || s.account !== state.account;
     setState(s);
     ui.account = s.account;
