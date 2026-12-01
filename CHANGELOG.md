@@ -3,6 +3,14 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.6.32
+
+- Fixed: two steps of reading the game data that draw some of the same pictures (event rewards and PvP rewards, for
+  one) no longer run at the same time, so one can't write a picture while the other writes it too.
+- Groundwork inside the tracker: whether the game runs, the PvP tab's season rules, the release build and the order
+  in which the tracker starts (with going back to the previous version after an update that fails to start) each
+  became a part with tests. Nothing looks different.
+
 ## 0.6.31
 
 - A notification of a kind you don't want while playing now waits and comes once Warcraft Rumble has closed. Before,
