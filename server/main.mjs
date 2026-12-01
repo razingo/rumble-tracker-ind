@@ -13,8 +13,7 @@ import { readJson, flushWrites } from './store.mjs';
 import { platform } from './platform/index.mjs';
 import { createScanner } from './scan/scanner.mjs';
 import { createGameData } from './gamedata.mjs';
-import { createUpdateChecker } from './update/checker.mjs';
-import { createUpdater } from './update/updater.mjs';
+import { createTrackerUpdate } from './update/tracker-update.mjs';
 import { cleanUpdates } from './update/appupdate.mjs';
 import { createNotifier } from './notifications/runner.mjs';
 import { writeDailyBackup } from './backup.mjs';
@@ -81,8 +80,8 @@ const notify = () => notifier.tick().catch((e) => {
   console.log(`Notifications: ${e.message}`);
   ctx.errorLog.add('notifications', e.message);
 });
-const checkForUpdate = createUpdateChecker(ctx, { onNews: notify });
-const startUpdate = createUpdater(ctx, { shutdown });
+ctx.appUpdate = createTrackerUpdate(ctx, { onNews: notify, shutdown });
+const checkForUpdate = () => ctx.appUpdate.check();
 cleanUpdates(ctx.paths.UPDATE); // a download the launcher already copied into place
 
 // Start with Windows, in the exe only. The Run key always names the exe that is running.
@@ -113,7 +112,7 @@ setInterval(() => gameData.check(), GAME_DATA_CHECK_MS);
 // asked and saved the answer before the window closed (web/scripts/closing.js); without an answer it stays in the tray.
 if (STANDALONE) host.onWindowClosed(() => { if (ctx.user.appSettings.closeWindow === 'quit') shutdown('Window closed'); });
 
-const server = createHttpServer(ctx, { shutdown, startUpdate, checkForUpdate, notifier, gameRunning, autostart, gameData });
+const server = createHttpServer(ctx, { shutdown, notifier, gameRunning, autostart, gameData });
 server.listen(ctx.port, '127.0.0.1', () => {
   console.log(`Rumble Collection Tracker running at http://localhost:${ctx.port}`);
   console.log(`Data folder: ${ctx.paths.DATA}`);

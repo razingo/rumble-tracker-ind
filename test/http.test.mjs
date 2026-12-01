@@ -13,10 +13,13 @@ import { cleanAppSettings } from '../server/userdata.mjs';
 import { testContext, hexId, RULES } from './helpers.mjs';
 import look from '../desktop/look.cjs';
 import picker from '../desktop/picker.cjs';
+import { createTrackerUpdate } from '../server/update/tracker-update.mjs';
 
 const ACC = hexId(1, 1), UNIT = hexId(0xa, 0xb), OTHER = hexId(0xc, 0xd);
 let ctx, cleanup, server, base;
-const calls = { quit: [], update: 0, checks: 0, autostart: false };
+const calls = { quit: [], checks: 0, autostart: false };
+// what GitHub answers the update checks with (a version, or an error), and the clock they are made by
+const github = { version: '1.0.0', error: null, now: Date.now() };
 
 const freePort = () => new Promise((resolve) => {
   const s = net.createServer().listen(0, '127.0.0.1', () => {
@@ -35,15 +38,15 @@ before(async () => {
   ctx.port = await freePort();
   ctx.accounts.set(ACC, { snapshot: { units: [{ id: UNIT, level: 1 }], currencies: [] }, events: [] });
   ctx.user.pvpHistory[ACC] = [{ id: 'P1', t: 'T1', season: 's', honor: 5, vp: 50, dh: 5, dv: 50, unexplained: true }];
+  ctx.appUpdate = createTrackerUpdate(ctx, { now: () => github.now, latest: async () => {
+    calls.checks++;
+    if (github.error) throw new Error(github.error);
+    return { version: github.version, app: null };
+  } });
   server = createHttpServer(ctx, {
     // (what the tracker does after its answer is done at once here, so no test waits for it)
     afterAnswer: (fn) => fn(),
     shutdown: (reason) => calls.quit.push(reason),
-    startUpdate: async () => {
-      calls.update++;
-      return [200, { ok: true }];
-    },
-    checkForUpdate: () => { calls.checks++; },
     notifier: { test: async () => true },
     gameRunning: async () => false,
     autostart: { get: async () => calls.autostart, set: async (on) => {
@@ -264,29 +267,37 @@ test('saves what closing the window does', async () => {
 });
 
 test('turns the check for new versions off and on', async () => {
+  github.version = '9.9.9';
+  await ctx.appUpdate.check();
+  assert.equal((await api('GET', '/api/state')).body.update.version, '9.9.9');
   assert.equal((await api('GET', '/api/settings')).body.checkUpdates, true);
   assert.equal((await api('POST', '/api/settings', { checkUpdates: false })).body.checkUpdates, false);
   assert.equal(ctx.user.appSettings.checkUpdates, false);
-  assert.equal(calls.checks, 1, 'a check follows at once, which clears a version found before');
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal((await api('GET', '/api/state')).body.update, null, 'a check follows at once, which forgets the version found');
+  const before = calls.checks;
   assert.equal((await api('POST', '/api/settings', { checkUpdates: true })).body.checkUpdates, true);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(calls.checks, before + 1, 'and GitHub is asked again');
+  github.version = '1.0.0';
+  await ctx.appUpdate.check();
 });
 
 test('the page asks for a check when its window comes into view, at most every few minutes', async () => {
   const before = calls.checks;
-  ctx.appUpdate.lastCheck = null;
+  github.now += 10 * 60000;
   assert.equal((await api('POST', '/api/update/check', {})).status, 200);
   assert.equal(calls.checks, before + 1);
-  ctx.appUpdate.lastCheck = new Date().toISOString(); // (the real check writes this down)
   await api('POST', '/api/update/check', {});
   assert.equal(calls.checks, before + 1, 'not again so soon');
-  ctx.appUpdate.lastCheck = new Date(Date.now() - 10 * 60000).toISOString();
-  ctx.appUpdate.checkError = 'GitHub answered 503.';
+  github.now += 10 * 60000;
+  github.error = 'GitHub answered 503.';
   await api('POST', '/api/update/check', {});
   assert.equal(calls.checks, before + 2);
   const s = (await api('GET', '/api/settings')).body;
-  assert.equal(s.lastUpdateCheck, ctx.appUpdate.lastCheck);
+  assert.equal(s.lastUpdateCheck, new Date(github.now).toISOString());
   assert.equal(s.updateCheckError, 'GitHub answered 503.');
-  ctx.appUpdate.checkError = null;
+  github.error = null;
 });
 
 test('running from source, there are no routes that act on the exe', async () => {
@@ -302,12 +313,13 @@ test('running from source, there are no routes that act on the exe', async () =>
 });
 
 test('quit, update and Later in the exe', async () => {
-  await api('POST', '/api/update', {});
-  assert.equal(calls.update, 1);
-  ctx.appUpdate.newVersion = '9.9.9';
+  assert.equal((await api('POST', '/api/update', {})).status, 409, 'nothing to install yet');
+  github.version = '9.9.9';
+  await ctx.appUpdate.check();
   await api('POST', '/api/update/later', {});
   assert.equal((await api('GET', '/api/state')).body.update.later, true);
-  ctx.appUpdate.newVersion = null;
+  github.version = '1.0.0';
+  await ctx.appUpdate.check();
   assert.equal((await api('POST', '/api/quit', {})).status, 200);
   assert.deepEqual(calls.quit, ['Quit from the page']);
 });

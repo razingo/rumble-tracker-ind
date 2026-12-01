@@ -16,7 +16,6 @@ import { platform } from '../platform/index.mjs';
 import { MINUTE, MB, CLOSE_CHOICES } from '../../web/scripts/lib/constants.js';
 import { localDay } from '../../web/scripts/lib/format.js';
 
-const CHECK_AGAIN_MS = 5 * MINUTE; // a check for a new version asked for by the page, at the soonest
 
 async function readBody(req, limit = 64 * 1024) {
   let size = 0;
@@ -52,7 +51,7 @@ const rateLimit = (n, ms) => ({
 });
 
 /**
- * deps: { shutdown(reason), startUpdate(), checkForUpdate(), notifier: { test }, gameRunning(),
+ * deps: { shutdown(reason), notifier: { test }, gameRunning(),
  *   autostart: { get(), set(on) } | null, gameData: { check(), gameFolder() } }.
  * The ones a test leaves out are not used by what it tests.
  * Returns a Map of "METHOD /path" to handler(req, url).
@@ -73,7 +72,7 @@ export function createRoutes(ctx, deps) {
     closeWindow: ctx.standalone ? ctx.user.appSettings.closeWindow : null,
     checkUpdates: ctx.user.appSettings.checkUpdates,
     // when a newer version was last looked for, and why that failed if it did
-    lastUpdateCheck: ctx.appUpdate.lastCheck, updateCheckError: ctx.appUpdate.checkError,
+    ...ctx.appUpdate.settingsView(),
     // the game's folder given by hand ('' when none), and the one in use ('' when the game is not found)
     gameFolder: await givenGameFolder(ctx),
     gameFolderUsed: await deps.gameData?.gameFolder() || '',
@@ -143,7 +142,7 @@ export function createRoutes(ctx, deps) {
       }
       if (typeof b.checkUpdates === 'boolean') {
         await ctx.user.setAppSetting('checkUpdates', b.checkUpdates);
-        deps.checkForUpdate?.();
+        ctx.appUpdate.check();
       }
       if (b.gameFolder !== undefined) {
         try {
@@ -213,14 +212,12 @@ export function createRoutes(ctx, deps) {
     // The page asks for this when its window comes into view, so a tracker that sat in the tray for hours learns of
     // a new version when someone looks at it. Not more often than every few minutes.
     'POST /api/update/check': async () => {
-      const last = Date.parse(ctx.appUpdate.lastCheck || '') || 0;
-      if (Date.now() - last > CHECK_AGAIN_MS) await deps.checkForUpdate?.();
+      await ctx.appUpdate.checkIfDue();
       return [200, { ok: true }];
     },
     // Later in the update pop-up hides it until the tracker restarts.
     'POST /api/update/later': async () => {
-      ctx.appUpdate.later = ctx.appUpdate.newVersion;
-      ctx.bump();
+      ctx.appUpdate.later();
       return [200, { ok: true }];
     },
   }));
@@ -234,7 +231,7 @@ export function createRoutes(ctx, deps) {
       afterAnswer(() => deps.shutdown('Quit from the page'));
       return [200, { ok: true }];
     });
-    routes.set('POST /api/update', async () => deps.startUpdate());
+    routes.set('POST /api/update', async () => ctx.appUpdate.start());
     // The tracker's folder in Settings: the move is noted, then the tracker restarts and moves its files
     routes.set('POST /api/storage', async (req) => {
       const { folder } = await readBody(req);
