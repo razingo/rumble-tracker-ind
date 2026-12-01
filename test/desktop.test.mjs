@@ -1,17 +1,16 @@
 // The exe's PowerShell scripts, on Windows only. The window program loads WebView2 (npm run fetch-webview2 puts it in
 // desktop/webview2/), compiles its helpers (once, when given a place to keep them), starts its tray icon and reports
-// whether the game runs, uninstalling removes what it should, and the integration script compiles.
+// whether the game runs, uninstalling removes what it should, and the integration script's helpers compile.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, execFile } from 'node:child_process';
-import { readFileSync, existsSync, mkdtempSync, rmSync, mkdirSync, writeFileSync, realpathSync } from 'node:fs';
-import os from 'node:os';
+import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { POWERSHELL } from '../server/platform/windows/system.mjs';
 import look from '../desktop/look.cjs';
 import picker from '../desktop/picker.cjs';
 import talk from '../desktop/talk.cjs';
-import { DESKTOP, windows } from './helpers.mjs';
+import { DESKTOP, windows, scratchDir, until } from './helpers.mjs';
 
 const { lookForScripts } = look;
 
@@ -29,10 +28,10 @@ const run = (env, script = 'window.ps1') => new Promise((resolve, reject) => {
 test("the window builds with WebView2 and keeps its compiled helpers, and says why it can't without WebView2", {
   skip: !windows && 'Windows only', timeout: 60000 }, async () => {
   assert.ok(existsSync(path.join(LIB, 'WebView2Loader.dll')), 'the WebView2 libraries are missing: npm run fetch-webview2');
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'rt-helpers-'));
+  const scratch = scratchDir('rt-helpers-');
   try {
     const env = { RT_TITLE: 'Test', RT_EXE: process.execPath, RT_PARENT: String(process.pid), RT_CHECK: '1', RT_LIB: LIB,
-      RT_CACHE: path.join(dir, 'window-helpers.dll') };
+      RT_CACHE: scratch.at('window-helpers.dll') };
     assert.equal((await run(env)).trim(), 'built');
     assert.ok(existsSync(env.RT_CACHE), 'compiled into RT_CACHE');
     // loaded from there the next time, here without the libraries
@@ -40,7 +39,7 @@ test("the window builds with WebView2 and keeps its compiled helpers, and says w
     assert.match(without, /^webview: /);
     assert.match(without, /help built/, 'the window saying how to install WebView2');
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    scratch.cleanup();
   }
 });
 
@@ -57,7 +56,7 @@ test('the tray icon reports ready, then the game state', { skip: !windows && 'Wi
   child.stdout.on('data', (c) => { out += c; });
   child.stderr.on('data', (c) => { err += c; });
   try {
-    for (let i = 0; i < 400 && !/game [01]/.test(out); i++) await new Promise((r) => setTimeout(r, 100));
+    await until(() => /game [01]/.test(out), { tries: 2000, every: 20 });
     assert.deepEqual(out.split(/\r?\n/).filter(Boolean), ['ready', 'game 0'], `stderr: ${err}`);
     assert.equal(err.replace(/^#< CLIXML\s*/, '').trim(), '', 'no errors (the shutdown hook compiled)');
   } finally {
@@ -67,11 +66,7 @@ test('the tray icon reports ready, then the game state', { skip: !windows && 'Wi
 
 test("uninstalling removes the data, the program files and the zip's files, and nothing else", {
   skip: !windows && 'Windows only', timeout: 60000 }, async () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'rt-uninstall-'));
-  const file = (rel) => {
-    mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
-    writeFileSync(path.join(dir, rel), 'x');
-  };
+  const { dir, file, cleanup } = scratchDir('rt-uninstall-');
   try {
     for (const f of ['appdata/RumbleTracker/location.json', 'local/RumbleTracker/window/left.txt',
       'picked/RumbleTracker/data/names.json',
@@ -102,17 +97,18 @@ test("uninstalling removes the data, the program files and the zip's files, and 
     assert.ok(!existsSync(path.join(dir, 'other', 'RumbleTracker.exe')) && existsSync(path.join(dir, 'other', 'mine.txt')));
     assert.ok(existsSync(path.join(dir, 'custom', 'names.json')), 'only a folder named RumbleTracker is removed whole');
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    cleanup();
   }
 });
 
-test('integration script compiles, and keeps its compiled helpers', { skip: !windows && 'Windows only', timeout: 60000 }, async () => {
+test('the integration script\'s helpers compile, and are kept where it is told', {
+  skip: !windows && 'Windows only', timeout: 60000 }, async () => {
   // Only the helpers, as running the rest would create a shortcut and register a link type.
   const script = readFileSync(path.join(DESKTOP, 'integration.ps1'), 'utf8');
   const cut = script.indexOf('\n$exe = $env:RT_EXE');
   assert.ok(cut > 0, 'the script has changed: where its helpers end is not found');
   const helpersOnly = `${script.slice(0, cut)}\n[RtIntegration].Assembly.Location; 'compiled'`;
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'rt-helpers-'));
+  const { at, cleanup } = scratchDir('rt-helpers-');
   const run = (env) => new Promise((resolve, reject) => {
     execFile(POWERSHELL, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded(helpersOnly)],
       { windowsHide: true, env: { ...process.env, ...env } }, (e, stdout, stderr) => (e ? reject(new Error(stderr || e.message))
@@ -120,7 +116,7 @@ test('integration script compiles, and keeps its compiled helpers', { skip: !win
   });
   try {
     // (a folder with brackets in its name, which Add-Type can't write to by itself)
-    const cache = path.join(dir, 'a [b]', 'integration-helpers.dll');
+    const cache = at('a [b]', 'integration-helpers.dll');
     mkdirSync(path.dirname(cache));
     assert.match(await run({ RT_CACHE: '' }), /compiled/, 'without a place to keep them');
     assert.match(await run({ RT_CACHE: cache }), /compiled/);
@@ -128,7 +124,7 @@ test('integration script compiles, and keeps its compiled helpers', { skip: !win
     // (by the file's name: Windows may spell the temporary folder another way; helpers compiled in memory have no file)
     assert.ok((await run({ RT_CACHE: cache })).includes(path.basename(cache)), 'loaded from there the next time');
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    cleanup();
   }
 });
 
@@ -140,8 +136,8 @@ test('the integration script fits on a command line', () => {
 
 test('the launcher\'s pop-ups build, the question of the folder with the tracker\'s own folder picker', {
   skip: !windows && 'Windows only', timeout: 60000 }, async () => {
-  // (by its full name: where the temporary folder is given in Windows' short form, the pop-up names the long one)
-  const dir = realpathSync.native(mkdtempSync(path.join(os.tmpdir(), 'rt-popup-')));
+  // (named in full: where the temporary folder is given in Windows' short form, the pop-up names the long one)
+  const { dir, cleanup } = scratchDir('rt-popup-');
   try {
     for (const name of ['Games', 'Apps', '$RECYCLE.BIN']) mkdirSync(path.join(dir, name));
     writeFileSync(path.join(dir, 'notes.txt'), 'x');
@@ -159,6 +155,6 @@ test('the launcher\'s pop-ups build, the question of the folder with the tracker
     // (Windows' own folder picker is left to the plain pop-up the launcher falls back on)
     assert.doesNotMatch(readFileSync(path.join(DESKTOP, 'popup.ps1'), 'utf8'), /FolderBrowserDialog/);
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    cleanup();
   }
 });

@@ -2,14 +2,13 @@
 // the read in the background after a game patch or a tracker update.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import net from 'node:net';
 import path from 'node:path';
 import { mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { givenGameFolder, setGameFolder, isGameFolder } from '../server/game/folder.mjs';
 import { createGameData } from '../server/gamedata.mjs';
 import { findGame } from '../tools/gamedata/build.mjs';
 import { esc } from '../web/scripts/lib/format.js';
-import { testContext, fakeGame } from './helpers.mjs';
+import { testContext, fakeGame, freePort, until } from './helpers.mjs';
 
 test('keeps a game folder given by hand, and refuses one that is not the game', async () => {
   const { ctx, dir, cleanup } = await testContext();
@@ -130,9 +129,7 @@ test('the first start shows a loading page, which asks for the game folder when 
   const { ctx, dir, cleanup } = await testContext();
   try {
     await rm(ctx.paths.STATIC, { recursive: true }); // no game data yet
-    ctx.port = await new Promise((resolve) => {
-      const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); });
-    });
+    ctx.port = await freePort();
     const builder = fakeBuilder(null);
     builder.findGame = (given) => given || null;
     const read = builder.buildGameData;
@@ -150,10 +147,7 @@ test('the first start shows a loading page, which asks for the game folder when 
     const give = (folder, headers = {}) => fetch(`${base}/game-folder`, { method: 'POST', redirect: 'manual',
       headers: { 'content-type': 'application/x-www-form-urlencoded', ...headers }, body: new URLSearchParams({ dir: folder }) });
     let html = '';
-    for (let i = 0; i < 100 && !html.includes('was not found'); i++) {
-      await new Promise((r) => setTimeout(r, 20));
-      html = await page().catch(() => '');
-    }
+    await until(async () => (html = await page().catch(() => '')).includes('was not found'), { every: 20 });
     assert.match(html, /Warcraft Rumble was not found on this PC/);
     assert.match(html, /action="\/game-folder"/, 'the page asks for the folder');
     // a folder that is not the game's is refused, with the reason on the page
@@ -224,14 +218,18 @@ test('a check without the game fails as a read does, and a retry asked for durin
     const due = slow.stepsDue;
     slow.stepsDue = (...a) => { looked++; return due(...a); };
     const read = slow.buildGameData;
-    slow.buildGameData = async (o) => { await new Promise((r) => setTimeout(r, 30)); return read(o); };
+    // the read waits for the test, so the retry surely comes while the check runs
+    let started, release;
+    const building = new Promise((r) => { started = r; });
+    const gate = new Promise((r) => { release = r; });
+    slow.buildGameData = async (o) => { started(); await gate; return read(o); };
     const second = await createGameData(ctx, { builder: slow });
     const running = second.check();
-    await new Promise((r) => setTimeout(r, 5));
+    await building;
     second.check({ retry: true });
+    release();
     await running;
-    await new Promise((r) => setTimeout(r, 20));
-    await second.check();
+    await second.check(); // (joins the check that follows)
     assert.ok(looked >= 2, 'the game was looked at again after the running check');
     assert.equal(slow.builds, 1, 'and nothing more was due');
   } finally {

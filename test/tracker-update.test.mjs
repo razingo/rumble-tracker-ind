@@ -10,11 +10,12 @@ import { testContext, until } from './helpers.mjs';
 const app = { version: '9.9.9', zip: 'RumbleTracker-9.9.9-win-x64.zip', zipSha256: 'a'.repeat(64), exeSha256: 'b'.repeat(64) };
 
 // An update that GitHub answers with `found` (a release, or an error to throw); the download is handed in too.
-const tracker = (ctx, { found = { version: '9.9.9', app }, ...more } = {}) => {
+// With `gate` (a promise), GitHub answers only once it is resolved.
+const tracker = (ctx, { found = { version: '9.9.9', app }, gate, ...more } = {}) => {
   const calls = { latest: 0 };
   const update = createTrackerUpdate(ctx, { applyDelay: 0, ...more, latest: async () => {
     calls.latest++;
-    await new Promise((r) => setTimeout(r, 30));
+    await gate;
     if (found instanceof Error) throw found;
     return typeof found === 'function' ? found() : found;
   } });
@@ -92,9 +93,12 @@ test('Later hides the pop-up for the version found until the tracker restarts', 
 test('checks for a new version run one at a time and announce a newer one once', async (t) => {
   const { ctx, cleanup } = await testContext();
   t.after(cleanup); // (also when the test fails)
-  let news = 0, found = { version: '9.9.9', app };
-  const { update, calls } = tracker(ctx, { found: () => found, onNews: () => news++ });
-  await Promise.all([update.check(), update.check(), update.check()]);
+  let news = 0, found = { version: '9.9.9', app }, release;
+  const gate = new Promise((r) => { release = r; }); // the first check lasts until all three were asked for
+  const { update, calls } = tracker(ctx, { found: () => found, onNews: () => news++, gate });
+  const checks = [update.check(), update.check(), update.check()];
+  release();
+  await Promise.all(checks);
   assert.equal(calls.latest, 1);
   assert.equal(update.newVersion, '9.9.9');
   assert.equal(news, 1);

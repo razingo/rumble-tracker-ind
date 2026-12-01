@@ -5,14 +5,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateRawSync, crc32 } from 'node:zlib';
 import { WEBVIEW2_LIBS, APP_FILES, builderFiles, ZIP_FILES, versionInfo, markAsGui, zip } from '../tools/release-parts.mjs';
 import { TAR } from '../server/platform/windows/system.mjs';
 import { EXE_NAME } from '../web/scripts/lib/constants.js';
-import { windows } from './helpers.mjs';
+import { windows, scratchDir } from './helpers.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -65,17 +64,17 @@ test('the zip writer makes a zip that reads back as what went in', () => {
 });
 
 test('Windows reads the zip the writer makes', { skip: !windows && 'Windows only' }, () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rt-zip-'));
+  const { dir, at, read, cleanup } = scratchDir('rt-zip-');
   try {
-    const file = path.join(dir, 'made.zip');
+    const file = at('made.zip');
     fs.writeFileSync(file, zip([['Top/a.txt', Buffer.from('alpha')], ['Top/Inner/b.bin', Buffer.from([1, 2, 3])]]));
     const listed = execFileSync(TAR, ['-tf', file], { encoding: 'utf8' }).trim().split(/\r?\n/);
     assert.deepEqual(listed, ['Top/a.txt', 'Top/Inner/b.bin']);
     execFileSync(TAR, ['-xf', file, '-C', dir]);
-    assert.equal(fs.readFileSync(path.join(dir, 'Top', 'a.txt'), 'utf8'), 'alpha');
-    assert.deepEqual([...fs.readFileSync(path.join(dir, 'Top', 'Inner', 'b.bin'))], [1, 2, 3]);
+    assert.equal(read('Top', 'a.txt'), 'alpha');
+    assert.deepEqual([...fs.readFileSync(at('Top', 'Inner', 'b.bin'))], [1, 2, 3]);
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    cleanup();
   }
 });
 
