@@ -8,7 +8,7 @@ import { $, copyText, RULES, BY_SLUG, TAG_ICONS, FAMILY_PAIRS, state } from './c
 import { save } from './data.js';
 import { confirmDialog, alertDialog } from './dialogs.js';
 import { iconImage, openDrawer } from './drawer.js';
-import { slotFromPool, withMiniIn, armyTotals, nameToSave } from './lib/army.js';
+import { armyTotals, nameToSave, moveRefused, boardAfter } from './lib/army.js';
 import { esc } from './lib/format.js';
 import { newId } from './lib/ids.js';
 import { LIMITS, withTag, tagKey } from './lib/limits.js';
@@ -227,51 +227,26 @@ export function renderArmy() {
 
 const POOLS = ['leaders', 'units'];
 
-// Placing minis
-function placeLeader(slug) {
-  builder.draft.leader = slug;
-  saveDraftLocal();
+// Placing minis: click and drag both make a move on the board (lib/army.js), which says whether it may be made and
+// what the board becomes; the army being edited takes the new board (army-draft.js).
+const board = () => ({ leader: builder.draft.leader, minis: builder.draft.minis });
+function move(m) {
+  const refused = moveRefused(board(), m);
+  if (refused) builder.codeMsg = { ok: false, text: refused };
+  else armyDraft.set({ ...builder.draft, ...boardAfter(board(), m) });
   renderArmy();
 }
+const placeLeader = (slug) => move({ setLeader: slug });
 
-/** Places a mini in slot i (1-6), swapping if it is already on the board. */
-function placeMini(slug, i) {
-  builder.draft.minis = withMiniIn(builder.draft.minis, slug, i);
-  saveDraftLocal();
-  renderArmy();
-}
-
-/** Adds a pool card. A leader replaces the leader; a mini takes the best empty slot. */
+/** Adds a pool card. A leader replaces the leader; a mini takes the best empty slot, or comes off the board. */
 export function addFromPool(slug, kind) {
-  const d = builder.draft;
   if (kind === 'leaders') return placeLeader(slug);
   // Matching slot first, then Wildcard, then any empty slot (lib/army.js).
   const m = miniOf(ownedUnit(slug));
-  const to = slotFromPool(d.minis, slug, matchingSlots(m), matchingSlots(m, true));
-  if (to.clear) {
-    d.minis[to.clear - 1] = null;
-    saveDraftLocal();
-    return renderArmy();
-  }
-  if (to.full) {
-    builder.codeMsg = { ok: false, text: 'The army is full. Drag a mini onto a slot to replace it.' };
-    return renderArmy();
-  }
-  placeMini(slug, to.place);
+  return move({ fromPool: slug, fits: matchingSlots(m), wild: matchingSlots(m, true) });
 }
 
-function swapSlots(a, b) {
-  const d = builder.draft;
-  [d.minis[a - 1], d.minis[b - 1]] = [d.minis[b - 1], d.minis[a - 1]];
-  saveDraftLocal();
-  renderArmy();
-}
-
-function removeSlot(i) {
-  builder.draft.minis[i - 1] = null;
-  saveDraftLocal();
-  renderArmy();
-}
+const removeSlot = (i) => move({ takeOff: i });
 
 // Talent pop-up
 function talentPopup(i, u) {
@@ -409,9 +384,7 @@ function boardClick(t) {
     const i = Number(t.dataset.armySlot);
     if (!draftSlug(i)) return;
     if (i > 0) return removeSlot(i);
-    builder.draft.leader = null;
-    saveDraftLocal();
-    renderArmy();
+    move({ takeOffLeader: true });
   } else if (t.dataset.armyAction) {
     runArmyAction(t.dataset.armyAction);
   }
@@ -447,12 +420,15 @@ function bindTyping(page) {
 /** Dragging minis from the pools onto the board, between slots, or off the board. */
 function bindDragAndDrop(page) {
   let drag = null; // { slug, kind: 'leaders'|'units' } or { fromSlot }
-  const canDrop = (i) => {
-    if (!drag) return false;
-    if (drag.fromSlot != null) return i > 0 && i !== drag.fromSlot;
-    if (drag.kind === 'leaders') return i === 0;
-    return i > 0 && !!draftLeader();
+  /** The move dropping what is dragged on slot i would make, or null where it can't be dropped. */
+  const dropMove = (i) => {
+    if (!drag) return null;
+    if (drag.fromSlot != null) return { swap: [drag.fromSlot, i] };
+    if (drag.kind === 'leaders') return i === 0 ? { setLeader: drag.slug } : null;
+    return { place: drag.slug, slot: i };
   };
+  // (the same rule as a click: lib/army.js)
+  const canDrop = (i) => { const m = dropMove(i); return !!m && !moveRefused(board(), m); };
   page.addEventListener('dragstart', (e) => {
     const card = e.target.closest('[data-pool-slug]');
     const fromBoard = e.target.closest('[data-army-slot][draggable="true"]'); // (a slot with a mini in it)
@@ -485,10 +461,10 @@ function bindDragAndDrop(page) {
     const d = drag;
     drag = null;
     if (slot) {
-      const i = Number(slot.dataset.armyDropSlot);
-      if (d.fromSlot != null) swapSlots(d.fromSlot, i);
-      else if (d.kind === 'leaders') placeLeader(d.slug);
-      else placeMini(d.slug, i);
+      drag = d;
+      const m = dropMove(Number(slot.dataset.armyDropSlot));
+      drag = null;
+      if (m) move(m);
     } else if (d.fromSlot != null) removeSlot(d.fromSlot);
   });
 }

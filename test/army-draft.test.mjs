@@ -173,3 +173,35 @@ test('an army\'s totals count the minis it holds, and its name when saved is the
   assert.equal(name({ typed: undefined, leaderName: null }), 'Army 3');
   assert.equal(name({ typed: ' ', replacing: true, draftName: 'Kept name' }), 'Kept name', 'saved over itself, it keeps its name');
 });
+
+test('a move on the board: what it does, and when it is refused, the same for a click and a drag', async () => {
+  const { moveRefused, boardAfter, NO_LEADER, ARMY_FULL } = await import('../web/scripts/lib/army.js');
+  const empty = { leader: null, minis: [null, null, null, null, null, null] };
+  const led = { leader: 'tirion', minis: ['a', null, 'c', null, null, null] };
+  // a leader may always be set, and taken off
+  assert.deepEqual(boardAfter(empty, { setLeader: 'jaina' }), { ...empty, leader: 'jaina' });
+  assert.deepEqual(boardAfter(led, { takeOffLeader: true }).leader, null);
+  // with no leader, a mini goes nowhere, whether picked in the pool or dropped on a slot
+  for (const m of [{ place: 'x', slot: 2 }, { fromPool: 'x', fits: [], wild: [] }]) {
+    assert.equal(moveRefused(empty, m), NO_LEADER, JSON.stringify(m));
+    assert.equal(boardAfter(empty, m), empty, 'the board stays as it was');
+  }
+  // with a leader: picked in the pool, a mini takes a matching slot, then any empty one
+  assert.deepEqual(boardAfter(led, { fromPool: 'x', fits: [4], wild: [] }).minis, ['a', null, 'c', 'x', null, null]);
+  assert.deepEqual(boardAfter(led, { fromPool: 'x', fits: [], wild: [] }).minis, ['a', 'x', 'c', null, null, null]);
+  // one on the board already comes off when picked again (no leader needed for that)
+  assert.deepEqual(boardAfter({ ...led, leader: null }, { fromPool: 'c', fits: [], wild: [] }).minis, ['a', null, null, null, null, null]);
+  // dropped on a slot: it goes there, and one already on the board changes places
+  assert.deepEqual(boardAfter(led, { place: 'x', slot: 1 }).minis, ['x', null, 'c', null, null, null]);
+  assert.deepEqual(boardAfter(led, { place: 'c', slot: 1 }).minis, ['c', null, 'a', null, null, null]);
+  assert.equal(moveRefused(led, { place: 'x', slot: 0 }), 'Not a slot for a mini.');
+  // a full board takes no more from the pool
+  const full = { leader: 'tirion', minis: ['a', 'b', 'c', 'd', 'e', 'f'] };
+  assert.equal(moveRefused(full, { fromPool: 'x', fits: [1], wild: [] }), ARMY_FULL);
+  // slots change places, and a slot is emptied
+  assert.deepEqual(boardAfter(led, { swap: [1, 3] }).minis, ['c', null, 'a', null, null, null]);
+  assert.ok(moveRefused(led, { swap: [1, 1] }) && moveRefused(led, { swap: [0, 2] }));
+  assert.deepEqual(boardAfter(led, { takeOff: 3 }).minis, ['a', null, null, null, null, null]);
+  // the board handed in is left as it was
+  assert.deepEqual(led, { leader: 'tirion', minis: ['a', null, 'c', null, null, null] });
+});
