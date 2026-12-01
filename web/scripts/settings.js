@@ -149,8 +149,8 @@ function notificationsSection() {
 
 /** The latest notifications sent, and whether Windows took them. */
 function recentSection() {
-  const item = (n) => `<li><span class="muted small">${esc(dateTime(n.t))}</span> <b>${esc(n.title)}</b> <span
-    class="small">${esc(n.body)}</span>${n.delivered ? '' : ' <span class="text-warn small">(not delivered)</span>'}</li>`;
+  const item = (n) => `<li><span class="muted small">${esc(dateTime(n.t))}</span><span><b>${esc(n.title)}</b> <span
+    class="small">${esc(n.body)}</span>${n.delivered ? '' : ' <span class="text-warn small">(not delivered)</span>'}</span></li>`;
   return `${notify.log.length
     ? `<ul class="notify-log">${notify.log.map(item).join('')}</ul>` : '<p class="muted small">Nothing sent yet.</p>'}`;
 }

@@ -18,8 +18,8 @@ const show = (u, more = {}) => {
 };
 
 test('a new version offers Download now; without checksums or from source, GitHub Releases', () => {
-  assert.match(show(update()), /Version 9\.9\.9 is available .* Download now Later/);
-  assert.match(show(update({ auto: false })), /Download it from GitHub Releases, or build it.* Open GitHub Releases/);
+  assert.match(show(update()), /Version 9\.9\.9 is available .*Later *Download now/);
+  assert.match(show(update({ auto: false })), /Download it from GitHub Releases, or build it.*Open GitHub Releases/);
 });
 
 test('downloading shows the progress and no buttons; Later doesn\'t hide it', () => {
@@ -37,7 +37,7 @@ test('restarting stays shown, also while the tracker is briefly gone', () => {
 
 test('a failed update says why and offers GitHub Releases; Later hides it', () => {
   assert.match(show(update({ state: 'failed', error: 'The download was damaged.' })),
-    /The update didn't work: The download was damaged\. .* Open GitHub Releases Later/);
+    /The update didn't work: The download was damaged\. .* Later *Open GitHub Releases/);
   assert.equal(show(update({ state: 'failed', later: true })), null);
   assert.equal(show(null), null, 'no new version: nothing shown');
 });

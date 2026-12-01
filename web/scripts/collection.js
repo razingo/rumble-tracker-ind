@@ -363,11 +363,10 @@ function cardForMissing(m) {
   return `<button class="card missing ${frameCls(m)}${isLeaderMini(m) ? ' leader' : ''}" data-mini-open="${m.slug}"
     title="${esc(note)}">
     <img class="art" src="/static/${m.art}" alt="" loading="lazy">
-    <div class="level">–<small>level</small></div>
     <div class="name">${esc(m.name)}</div>
     <div class="meta">${esc(m.category)} · ${esc(factionsOf(m).join(' + '))}</div>
     <div class="bar"><span style="width:0%"></span></div>
-    <div class="small">${esc(note)}</div>
+    <div class="small not-owned">${esc(note)}</div>
     <div class="bar stars"><span style="width:0%"></span></div>
     <div class="small">${m.talents?.length ? `${plural(m.talents.length, 'talent')} to unlock` : 'No talents'}</div>
   </button>`;

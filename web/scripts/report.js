@@ -63,13 +63,13 @@ function renderReportDialog(msg = '') {
     : 'For a screenshot, press <b>Win+Shift+S</b>, select an area, then paste it into the issue on GitHub with <b>Ctrl+V</b>.'}</p>
     </div>
     <div class="report-actions">
-      <button type="button" class="button" data-report-open ${d ? '' : 'disabled'}
-        title="Open a filled-in issue in your browser">Open on GitHub</button>
-      <button type="button" class="chip" data-report-copy ${d ? '' : 'disabled'}
-        title="Copy the report to send it another way">Copy report</button>
+      <span class="dialog-message small">${esc(msg)}</span>
       ${d?.errors ? '<button type="button" class="chip" data-report-clear title="Forget the errors noted so '
         + 'far">Clear errors</button>' : ''}
-      <span class="dialog-message small">${esc(msg)}</span>
+      <button type="button" class="chip" data-report-copy ${d ? '' : 'disabled'}
+        title="Copy the report to send it another way">Copy report</button>
+      <button type="button" class="button" data-report-open ${d ? '' : 'disabled'}
+        title="Open a filled-in issue in your browser">Open on GitHub</button>
     </div>
   </form>`;
 }

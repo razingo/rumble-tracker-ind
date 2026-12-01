@@ -66,9 +66,9 @@ export function renderUpdate() {
       body = `${u.state === 'failed' ? `<p class="text-warn">The update didn't work: ${esc(u.error || 'unknown error')}</p>` : ''}
         <p>${u.auto ? 'The tracker can download and install it now, then restart. Your data is kept.'
           : 'Download it from GitHub Releases, or build it; your data is kept.'}</p>
-        <div class="dialog-actions"><button class="button" data-update-now>${u.auto && u.state !== 'failed'
-          ? 'Download now' : 'Open GitHub Releases'}</button>
-          <button class="chip" data-update-later title="Hide this until the tracker starts again">Later</button></div>`;
+        <div class="dialog-actions dialog-foot"><button class="chip" data-update-later
+          title="Hide this until the tracker starts again">Later</button><button class="button" data-update-now>${u.auto
+          && u.state !== 'failed' ? 'Download now' : 'Open GitHub Releases'}</button></div>`;
     }
     dlg.innerHTML = `<div class="dialog-form">${head}<div class="dialog-card">${body}</div></div>`;
   }
