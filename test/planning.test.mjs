@@ -18,9 +18,14 @@ test('a mini the G.R.I.D. offered is held back until enough others of its kind w
     { seen: 'd4', items: [{ slug: 'drake', mini: 'id-drake' }, { mini: 'id-unknown' }] }];
   assert.deepEqual([...specialSlugs(history, store)], ['rag'], 'the special leaders the grids seen name');
   const held = gridCooldowns(history, store, isLeader);
-  // minis, newest grid first: drake (0 others since), footman (1), gnoll and harpy together (2: over the limit of 2)
+  // minis, newest grid first: drake (0 others since); footman (2: drake and the mini the game data doesn't have yet,
+  // which counts though it has no name, so footman is back); gnoll and harpy (more)
   assert.deepEqual(held.get('drake'), { place: 0, limit: 2, lastSeen: 'd4', leader: false });
-  assert.deepEqual(held.get('footman'), { place: 1, limit: 2, lastSeen: 'd3', leader: false }, 'counted where it was last offered');
+  assert.equal(held.has('footman'), false, 'a new mini offered since counts toward it');
+  assert.equal(held.has('id:id-unknown'), false, 'a mini without a name has no cooldown of its own to show');
+  // without the new mini, footman would still be held, counted where it was last offered
+  const named = history.map((g) => ({ ...g, items: g.items.filter((x) => x.slug) }));
+  assert.deepEqual(gridCooldowns(named, store, isLeader).get('footman'), { place: 1, limit: 2, lastSeen: 'd3', leader: false });
   assert.equal(held.has('gnoll') || held.has('harpy'), false, 'two others came since');
   // leaders: thrall (0), jaina (1: at the limit of 1, so back), rag (2 others, but special: limit 3)
   assert.deepEqual(held.get('thrall'), { place: 0, limit: 1, lastSeen: 'd3', leader: true });

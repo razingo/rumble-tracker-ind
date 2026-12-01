@@ -29,17 +29,21 @@ export function gridCooldowns(history, store, isLeader) {
   const out = new Map();
   const seen = new Set();
   const counters = { mini: 0, leader: 0 };
+  // (a mini the game data doesn't have yet, offered after a patch, has no slug but counts for the others all the same,
+  // by its ID; it has no cooldown of its own to show until it is named)
+  const key = (x) => x.slug || (x.mini ? `id:${x.mini}` : null);
   for (const g of [...(history || [])].reverse()) {
-    const fresh = g.items.filter((x) => x.slug && !seen.has(x.slug));
+    const fresh = g.items.filter((x) => key(x) && !seen.has(key(x)));
     for (const x of fresh) {
-      seen.add(x.slug);
+      seen.add(key(x));
+      if (!x.slug) continue;
       const leader = isLeader(x.slug);
       const kind = leader ? 'leader' : 'mini';
       const limit = special.has(x.slug) ? limits.special : leader ? limits.leader : limits.mini;
       const place = counters[kind];
       if (place < limit) out.set(x.slug, { place, limit, lastSeen: g.seen, leader });
     }
-    for (const x of fresh) counters[isLeader(x.slug) ? 'leader' : 'mini']++;
+    for (const x of fresh) counters[x.slug && isLeader(x.slug) ? 'leader' : 'mini']++;
   }
   return out;
 }
