@@ -99,6 +99,8 @@ function cooldownPanel(cooldowns, history) {
 function historyItem(x) {
   const m = x.slug && BY_SLUG.get(x.slug);
   if (m) return `<img src="/static/${m.art}" alt="" title="${esc(m.name)}">`;
+  // (a mini the game data doesn't have yet: as on the board)
+  if (x.mini) return `<span class="history-xp" title="${esc(newMiniName(x.mini))} isn't in the tracker's game data yet">?</span>`;
   const boost = STORE.xpBoosts[x.xpBoost];
   return boost?.icon
     ? `<img class="history-xp-image" src="${imageUrl('store', boost.icon)}" alt="" title="${esc(boost.name)}">`
