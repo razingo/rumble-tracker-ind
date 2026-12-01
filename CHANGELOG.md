@@ -3,6 +3,19 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.6.35
+
+- Fixed: after a download of an update failed, a newer version found while the tracker kept running showed the old
+  error and sent you to GitHub. It can now be downloaded with *Download now*.
+- Fixed: the account list counted one mini fewer than the Collection (the one every player owns). An account named
+  something starting with "Account …" now shows its name in the name box.
+- Fixed: a reward goal never ended, so a monthly event such as the Darkmoon Faire showed last month's goal as set and
+  could notify about it again. A goal now lasts for the run of the event it was set in. "Goal set" shows only for the
+  rewards you picked, not for others that cost the same (goals set before this version match by cost until they end).
+- A problem report too long for a link now leaves out the oldest errors whole, instead of leaving parts of them behind.
+- Groundwork inside the tracker: the update, an account as the page and notifications show it, and the tracker's
+  settings are each one part with tests. A change of several settings is kept whole or not at all.
+
 ## 0.6.34
 
 - The Collection now also flags a mini with more talents ticked than it owns (as after restoring an older backup),
