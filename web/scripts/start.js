@@ -3,4 +3,8 @@
 import { boot } from './app.js';
 import { $ } from './core.js';
 
-boot().catch((e) => { $('#status').textContent = `The page could not start. ${e.message}`; });
+// (what went wrong goes to the tracker's problem list, as any script error does: report.js listens for them)
+boot().catch((e) => {
+  $('#status').textContent = 'The page could not start. Close the window and start RumbleTracker.exe again.';
+  window.dispatchEvent(new ErrorEvent('error', { message: e?.message || String(e), error: e }));
+});

@@ -44,14 +44,14 @@ export async function noteMove(storage, picked) {
   const made = notThere(home);
   try {
     const problem = cantWrite(home);
-    if (problem) throw new Error(problem);
+    if (problem) throw Object.assign(new Error(problem), { forPlayer: true });
     // the files are copied before the old ones go, so they need their room there, on the same disk too
     const gb = (bytes) => (bytes / 2 ** 30).toFixed(1);
     const needed = await bytesIn(storage.folder);
     const free = await statfs(home).then((s) => s.bavail * s.bsize, () => null);
     if (free != null && needed > free) {
-      throw new Error(`The files need ${gb(needed)} GB, and only ${gb(free)} GB is free there. Pick a folder on a drive with `
-        + 'more room.');
+      throw Object.assign(new Error(`The files need ${gb(needed)} GB, and only ${gb(free)} GB is free there. Pick a folder `
+        + 'on a drive with more room.'), { forPlayer: true });
     }
     // (what an earlier move left to remove stays in the note)
     // (a note that can't be read lists nothing; the launcher looks at what a note lists before it removes anything)
@@ -63,7 +63,10 @@ export async function noteMove(storage, picked) {
     await rename(`${storage.note}.tmp`, storage.note);
   } catch (e) {
     dropEmpty(made); // they do not stay
-    throw e;
+    // (the reasons above are said as they are; anything else, as a file that couldn't be read, plainly, with why kept)
+    if (e.forPlayer) throw e;
+    throw Object.assign(new Error('The move couldn\'t be set up. Close other programs and try again, or pick another '
+      + 'folder.'), { cause: e });
   }
   return home;
 }

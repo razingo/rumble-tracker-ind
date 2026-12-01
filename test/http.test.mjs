@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { armoryFile } from '../server/http/handlers.mjs';
+import { FAILED } from '../server/http/server.mjs';
 import { flushWrites } from '../server/store.mjs';
 import { RULES, hexId } from './helpers.mjs';
 import { startTracker, ACC, UNIT, OTHER } from './tracker-server.mjs';
@@ -50,6 +51,16 @@ test('the page, game data and refused requests', async () => {
     assert.equal(r.status, 400, body);
   }
   assert.equal(ctx.errorLog.list().length, 0); // none of these is a server error
+});
+
+test('a save that fails in the tracker is said plainly to the page; what happened goes to the problem list', async (t) => {
+  const why = 'EPERM: operation not permitted, rename \'names.json.tmp\'';
+  t.mock.method(ctx.user, 'setAccountName', async () => { throw new Error(why); });
+  const r = await api('POST', '/api/name', { kind: 'account', id: ACC, value: 'X' });
+  assert.equal(r.status, 500);
+  assert.equal(r.body.error, FAILED);
+  assert.ok(ctx.errorLog.list().some((e) => e.message.includes(why)));
+  ctx.errorLog.clear();
 });
 
 test('saves account names and unit assignments', async () => {
