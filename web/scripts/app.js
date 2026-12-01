@@ -154,7 +154,7 @@ function renderAccounts() {
   if (options !== accountsShown) sel.innerHTML = accountsShown = options;
   const current = state.accounts.find((a) => a.id === state.account);
   const input = $('#accountLabel');
-  if (document.activeElement !== input) input.value = current && !current.label.startsWith('Account …') ? current.label : '';
+  if (document.activeElement !== input) input.value = current?.name || '';
 }
 
 function bindHeader() {

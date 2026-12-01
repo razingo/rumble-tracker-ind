@@ -103,9 +103,9 @@ export const cleanAppSettings = (s) => ({
 /** The name the user gave an account, else a short form of its ID. */
 export const accountLabel = (ctx, id) => ctx.user.names.accounts[id] || `Account …${id.slice(16, 24)}`;
 
-/** The mini a unit ID stands for: the user's assignment, else the game data's, else null. */
 /** What the rulebook is told of the game for correcting the files: the army slot layout, when the tables are there. */
 const layoutOf = (ctx) => ({ armySlots: ctx.tables?.rules?.armySlots || null });
+/** The mini a unit ID stands for: the user's assignment, else the game data's, else null. */
 export const unitSlug = (ctx, id) => ctx.user.names.units[id] || ctx.tables.builtinUnits[id] || null;
 
 // The note of the version of what the files hold: { schema } (migrations.mjs).

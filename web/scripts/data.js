@@ -2,7 +2,7 @@
 // the player made, after which the page is brought up to date. One place for it, so that every tab saves the same way:
 // save(), and the page then shows what the tracker kept. It knows nothing of the tabs or of the page's elements: what
 // is drawn hears of new state through onState().
-import { getJson, post, RULES, ALWAYS_OWNED, state, setTables, setState, resetTableCaches, ui } from './core.js';
+import { getJson, post, state, setTables, setState, resetTableCaches, ui } from './core.js';
 import { SECOND, MINUTE, SCAN_MS } from './lib/constants.js';
 
 /** Loads the game tables every tab uses: the rules and the minis. */
@@ -71,12 +71,6 @@ export async function refresh({ fresh = false } = {}) {
     // The game data was read again, so reload the tables before anything is drawn.
     const dataVersion = s.dataStatus?.dataVersion || null;
     if (state && dataVersion !== state.dataStatus?.dataVersion) await reloadTables();
-    for (const m of ALWAYS_OWNED) {
-      if (s.account && !s.units.some((u) => u.slug === m.slug)) {
-        s.units.push({ id: `always-${m.slug}`, slug: m.slug, synthetic: true, level: 0, xp: 0, xpNeeded: 0,
-          xpLevel: RULES.maxXpLevel, bonus: 0, talents: 0, rarity: 0, stars: 0, talentPicks: [] });
-      }
-    }
     const changed = !state || s.rev !== state.rev || s.account !== state.account;
     setState(s);
     ui.account = s.account;

@@ -147,13 +147,6 @@ test('game data that was read again has the tables loaded again before the state
   assert.equal(tablesReloaded, 1, 'the tabs are told to let go of the tables they keep');
 });
 
-test('minis every player owns are in the collection though the save does not list them', async () => {
-  tracker.minis = [{ slug: 'footmen', name: 'Footmen' }, { slug: 'kobold-miner', name: 'Kobold Miner', alwaysOwned: true }];
-  await loadTables();
-  await refresh();
-  assert.deepEqual(state.units.map((u) => [u.slug, !!u.synthetic]), [['footmen', false], ['kobold-miner', true]]);
-});
-
 test('a tracker of another version than the page is told of, and its state is not taken over', async () => {
   await refresh();
   heard.length = 0;

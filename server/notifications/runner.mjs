@@ -3,7 +3,7 @@
 // are held until the game has closed: both wait in the log's `pending` (the newest HELD_MAX of them).
 import { combined, dueNotifications, inQuietHours } from './notify.mjs';
 import { platform } from '../platform/index.mjs';
-import { accountLabel, unitSlug } from '../userdata.mjs';
+import { accountView } from '../account-view.mjs';
 import { DAY } from '../../web/scripts/lib/constants.js';
 
 export const HELD_MAX = 20; // the notifications that wait at most: older ones give way
@@ -27,14 +27,9 @@ export function createNotifier(ctx, { gameRunning, toast = platform.showNotifica
     if (!settings.enabled) return;
     const now = clock();
     const quiet = inQuietHours(settings.quiet, new Date(now));
-    const nameOf = new Map(ctx.tables.minis.map((m) => [m.slug, m.name]));
     const list = [...ctx.accounts.entries()]
       .filter(([id, acc]) => acc.snapshot && (!settings.account || id === settings.account))
-      .map(([id, acc]) => ({
-        id, label: accountLabel(ctx, id), shop: acc.shop, currencies: acc.snapshot.currencies, pvp: acc.pvp || null,
-        activeEvents: acc.activeEvents || [],
-        units: acc.snapshot.units.map((x) => ({ ...x, slug: unitSlug(ctx, x.id), name: nameOf.get(unitSlug(ctx, x.id)) })),
-      }));
+      .map(([id]) => accountView(ctx, id)); // (as the page shows it)
     const due = dueNotifications({
       now, accounts: list, events: ctx.tables.events, store: ctx.tables.store, rules: ctx.tables.rules,
       pvp: ctx.tables.pvp, plans: u().plans, settings,

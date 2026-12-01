@@ -97,7 +97,6 @@ export function openExternal(url) {
 export let RULES, MINIS, BY_SLUG, TAG_ICONS;
 export let FAMILIES = []; // the factions minis are filed under, in the order their filters are shown
 export let FAMILY_PAIRS = []; // faction pairs with a combined icon (icons/fam), such as 'AllianceHorde'
-export let ALWAYS_OWNED = []; // minis every player owns, which the save doesn't list
 export let state = null; // the server's state for the selected account (/api/state)
 
 /** rules.json and minis.json. */
@@ -108,7 +107,6 @@ export function setTables(rules, minisFile) {
   TAG_ICONS = { Wildcard: 'icons/Wildcard.png', Leader: 'icons/Leader.png', ...(minisFile.tagIcons || {}) };
   FAMILIES = minisFile.families || [];
   FAMILY_PAIRS = minisFile.familyPairs || [];
-  ALWAYS_OWNED = MINIS.filter((m) => m.alwaysOwned);
   BY_SLUG = new Map(MINIS.map((m) => [m.slug, m]));
 }
 export const setState = (s) => { state = s; };
