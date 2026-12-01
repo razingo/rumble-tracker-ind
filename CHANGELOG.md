@@ -3,6 +3,24 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.7.2
+
+- New: a restore can be undone. Just before a restore the tracker keeps what you had, so the message after it offers
+  Undo restore, and Backup → Undo the last restore does the same later, even after the tracker was closed.
+- The side panel's army slots fit: the leader's slot has its own row, slot types show their full name, the tier
+  buttons sit on one line, and the Boost is a small ⚡ beside the type, so every slot is as tall as the others.
+- Fixed: with more talents ticked than the game says were bought, the side panel said to tick more. It says to
+  untick now, and a tick can be taken off even when the game says none were bought.
+- Fixed: a slot type that couldn't be saved stayed picked in the side panel. It goes back to the saved one.
+- A third polish round: the army's hints and help sit in one box, Rewards on an event card looks like a button, the
+  reward path's buttons stay on its title line, Grids seen is larger and in two columns, the pools' sort sits by the
+  search, "(optional)" in Report a problem stays beside its question, and a cleared Armory name comes back.
+- Clearer words: the goal notification names its event, start-up and update errors say what to do next, the status
+  bar no longer shows save-reading jargon, and more buttons have tooltips. The guide describes reward goals as they
+  work since 0.7.1.
+- Groundwork: a leader's army board in the game data is matched by a tested rule that can't give one leader
+  another's slots, and new page tests cover the Calendar's goals, the G.R.I.D.'s history and the side panel.
+
 ## 0.7.1
 
 - Fixed: a reward goal vanished from view once its reward tree was closed, and picking other rewards replaced it
