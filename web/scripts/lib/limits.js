@@ -7,6 +7,7 @@ export const LIMITS = {
   tagsPerArmy: 20,
   savedArmies: 50,
   goalLabel: 120,
+  goalPicks: 50, // rewards picked for one goal
 };
 
 /** A tag as stored: trimmed, single spaces, at most LIMITS.tag characters. */

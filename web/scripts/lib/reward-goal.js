@@ -1,0 +1,36 @@
+// A reward goal: "notify me when I have enough tickets" for rewards picked in an event's reward tree. A goal belongs to
+// one run of its event, the one it was set in (or the next, when it was set before the event began), and is over once
+// that run ends: events such as the Darkmoon Faire come back under the same name. The Calendar, the notifications and
+// the server, which drops goals that are over, all ask this.
+import { occurrences } from './schedule.js';
+import { DAY } from './constants.js';
+
+const LOOK_AHEAD = 400 * DAY; // (an event comes back within a year)
+
+/**
+ * The run of `ev` a goal belongs to: { start, end }, or null when the event has none left. A goal saved before goals
+ * named their run (no `set`) belongs to the run going on now, or the next.
+ */
+export function goalRun(goal, ev, now) {
+  const from = Date.parse(goal?.set || '') || now;
+  return occurrences(ev, from, from + LOOK_AHEAD)[0] || null;
+}
+
+/** Whether a goal's run is over. A goal of an event the game data doesn't list is kept: nothing says it ended. */
+export const goalOver = (goal, ev, now) => (ev ? (goalRun(goal, ev, now)?.end ?? -Infinity) <= now : false);
+
+/**
+ * Whether `goal` is the goal for `plan`, the rewards picked now (rewardPlan in calendar.js): the same picks, in any
+ * order. A goal saved before goals kept their picks is matched by what it costs.
+ */
+export function goalFor(goal, plan) {
+  if (!goal || !plan) return false;
+  if (!Array.isArray(goal.picks)) return goal.cost === plan.cost;
+  return goal.picks.length === plan.picked.size && goal.picks.every((k) => plan.picked.has(k));
+}
+
+/** An account's goals ({ [eventId]: goal }) without those that are over. `events` is events.json's list. */
+export function liveGoals(goals, events, now) {
+  const byId = new Map((events || []).map((e) => [e.id, e]));
+  return Object.fromEntries(Object.entries(goals || {}).filter(([id, goal]) => !goalOver(goal, byId.get(id), now)));
+}

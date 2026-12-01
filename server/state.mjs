@@ -3,6 +3,7 @@ import { currencyInfo as gameCurrencyInfo } from '../web/scripts/lib/game-rules.
 import { compareVersions } from './game/model.mjs';
 import { unitSlug } from './userdata.mjs';
 import { accountView } from './account-view.mjs';
+import { liveGoals } from '../web/scripts/lib/reward-goal.js';
 
 /** The requested account if the tracker knows it, else the first one, or null when there is none yet. */
 export function resolveAccount(ctx, requested) {
@@ -72,7 +73,7 @@ export function buildState(ctx, account) {
     activeEventsAt: acc?.activeEventsAt || null,
     incomeBonuses: acc?.incomeBonuses || [],
     ownedAvatars: acc?.ownedAvatars || [],
-    plans: (account && u.plans[account]) || {},
+    plans: account ? liveGoals(u.plans[account], t.events?.events, Date.now()) : {}, // (not those that are over)
     progress: (account && u.progress[account]) || null,
     // Game build of the tables vs. the build that wrote the save.
     dataStatus: {

@@ -3,6 +3,7 @@
 // account's game (its tickets, a mini ready to upgrade, the free gift) is asked of the rules the page asks too
 // (web/scripts/lib/game-rules.js), so a notification says what the page shows.
 import { occurrences, rotationAt, rotationName } from '../../web/scripts/lib/schedule.js';
+import { goalOver } from '../../web/scripts/lib/reward-goal.js';
 import { APP_NAME, DAY, HOUR } from '../../web/scripts/lib/constants.js';
 import { ticketsFor, upgradeStep, balanceByRole, newMiniName, isFreeGift,
   lastDailyReset } from '../../web/scripts/lib/game-rules.js';
@@ -193,7 +194,7 @@ function planAffordable(c, add) {
   for (const a of c.accounts) {
     for (const [evId, plan] of Object.entries(c.plans?.[a.id] || {})) {
       const ev = (c.events?.events || []).find((e) => e.id === evId);
-      if (!ev?.currency || !plan.cost || !occurrences(ev, c.now, c.now + 1).length) continue;
+      if (!ev?.currency || !plan.cost || !occurrences(ev, c.now, c.now + 1).length || goalOver(plan, ev, c.now)) continue;
       const have = tickets(c, a, ev);
       if (have >= plan.cost) add('planAffordable', `plan:${a.id}:${evId}:${plan.cost}`, `Enough tickets${c.who(a)}`,
         `You have ${fmt(have)} tickets, enough for ${plan.label} (${fmt(plan.cost)}).`, `${plan.label}${c.who(a)}`);

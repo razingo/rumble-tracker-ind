@@ -183,6 +183,17 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
       else delete mine[eventId];
       return u.save('plans');
     },
+    /** Drops the reward goals over(eventId, goal) says are over. */
+    dropPlans(over) {
+      let dropped = 0;
+      for (const mine of Object.values(u.plans)) {
+        for (const [eventId, goal] of Object.entries(mine)) if (over(eventId, goal)) {
+          delete mine[eventId];
+          dropped++;
+        }
+      }
+      return dropped ? u.save('plans') : null;
+    },
     setDraft(account, draft) {
       u.drafts[account] = cleanDraft(draft);
       return u.save('drafts');

@@ -14,11 +14,12 @@ import { platform } from './platform/index.mjs';
 import { createScanner } from './scan/scanner.mjs';
 import { createGameData } from './gamedata.mjs';
 import { createTrackerUpdate } from './update/tracker-update.mjs';
+import { goalOver } from '../web/scripts/lib/reward-goal.js';
 import { cleanUpdates } from './update/appupdate.mjs';
 import { createNotifier } from './notifications/runner.mjs';
 import { writeDailyBackup } from './backup.mjs';
 import { createHttpServer } from './http/server.mjs';
-import { DEFAULT_PORT, SECOND, MINUTE, DAY, SCAN_MS } from '../web/scripts/lib/constants.js';
+import { DEFAULT_PORT, SECOND, MINUTE, HOUR, DAY, SCAN_MS } from '../web/scripts/lib/constants.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const NOTIFY_MS = 30 * SECOND;
@@ -103,6 +104,10 @@ setInterval(autoBackup, BACKUP_MS);
 setInterval(life.scanTick, SCAN_MS);
 setInterval(notify, NOTIFY_MS);
 notify();
+// A reward goal ends with the run of its event it was set in (web/scripts/lib/reward-goal.js).
+const endGoals = () => ctx.user.dropPlans((id, goal) => goalOver(goal, ctx.tables.events?.events?.find((e) => e.id === id), Date.now()));
+endGoals();
+setInterval(endGoals, HOUR);
 checkForUpdate();
 setInterval(checkForUpdate, UPDATE_CHECK_MS);
 gameData.check();
