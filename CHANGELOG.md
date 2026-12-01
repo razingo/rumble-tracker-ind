@@ -3,6 +3,27 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.7.3
+
+- Fixed: a talent ticked in a mini's side panel could untick itself on screen, and ticking a second one then lost the
+  first. Since 0.6.33 a talent save didn't tell the page that something changed. Every save now does, from one place,
+  and a test checks each one.
+- Fixed: a "New minis" filter left pressed after that mini got its name (or on another account) hid every mini with no
+  pressed button in sight. A choice without a button now filters nothing, and a damaged stored filter no longer stops
+  the Collection from drawing.
+- Collection cards: Wildcard and Boost are small icons, so a leader's three flags fit; filter chips with nothing behind
+  them are dimmed.
+- Empty screens say what's empty: Progress writes "No coins earned in these 7 days" instead of a flat 0-to-1 chart and
+  marks no row "slowest" without a date, an idle ticket balance shows "–", and empty army slots say to pick a leader.
+- A fourth polish round: the update banner lines up with the panels, empty description and tag boxes on Armory cards
+  stay quiet until used, a reward tree's prices line up and its challenges sit close to their steps, the Backup menu
+  shows each backup's time, Settings' scrollbars are thin, and moving with the keyboard shows one gold ring.
+- Clearer words: errors from reading game data, the exe's update, the folder picker and Import backup say what to do,
+  with the detail in the log. After Undo restore the message reads "Restore undone" and offers Redo restore. More
+  buttons have tooltips, and the guide names the Rewards button.
+- Groundwork: tests for uninstalling (never without the backup it promised), the Armory's saves, the update pop-up and
+  the Collection's order; the server tests split by topic; rules written once instead of several times.
+
 ## 0.7.2
 
 - New: a restore can be undone. Just before a restore the tracker keeps what you had, so the message after it offers
