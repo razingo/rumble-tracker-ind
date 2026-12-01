@@ -3,6 +3,19 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.6.31
+
+- A notification of a kind you don't want while playing now waits and comes once Warcraft Rumble has closed. Before,
+  one that came due during a game was never sent.
+- Importing an Armory file keeps a mini the tracker's game data doesn't list yet (the file may be from a PC with a
+  newer game patch), as restoring a backup does. Saving an army keeps such a mini too. If an import has to leave a
+  name out, it says how many.
+- Starting the tracker a second time while it reads the game data for the first time brings its window forward.
+- Closing the window no longer asks the tracker for all its settings first, so "Ask me" can't be skipped on a busy
+  PC.
+- Groundwork inside the tracker: when the save is read, backups, stopping, the army being edited, closing the window
+  and the loading pages' server each became a part with tests. Nothing looks different.
+
 ## 0.6.30
 
 - Fixed: when two events share a ticket balance and both run, the notifications "Enough tickets for a reward goal"
