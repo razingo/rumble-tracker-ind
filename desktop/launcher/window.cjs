@@ -5,7 +5,7 @@
 // The program writes one line for each thing it reports, and is told on its input to open the window or bring it to
 // the front. The words of both are in desktop/talk.cjs (WINDOW), which the program is handed too.
 'use strict';
-const { WINDOW } = require('../talk.cjs');
+const { WINDOW, eachLine } = require('../talk.cjs');
 
 const MAX_RESTARTS = 3;
 
@@ -24,24 +24,16 @@ function keepWindow({ start, on, quitting, say = console.log }) {
   function open(show) {
     const child = start(show);
     program = child;
-    let buf = '';
     let err = '';
-    child.stdout.setEncoding('utf8');
-    child.stdout.on('data', (chunk) => {
-      buf += chunk;
-      let i;
-      while ((i = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, i).trim();
-        buf = buf.slice(i + 1);
-        if (line === WINDOW.closed) on.closed();
-        else if (line === WINDOW.quit) on.quit('Quit from the tray');
-        else if (line === WINDOW.shutdown) on.quit('Windows is signing out or shutting down');
-        // Whether the game runs, for the server (server/platform/windows/watch.mjs).
-        else if (line === WINDOW.gameOn || line === WINDOW.gameOff) on.game(line === WINDOW.gameOn);
-        // Without WebView2 the window program shows how to install it, and closing that stops the tracker.
-        else if (line === WINDOW.noWebviewClosed) on.quit('Closed the pop-up about installing WebView2');
-        else if (line.startsWith(WINDOW.noWebview)) say(`Window: WebView2 can't run (${line.slice(WINDOW.noWebview.length).trim()})`);
-      }
+    eachLine(child.stdout, (line) => {
+      if (line === WINDOW.closed) on.closed();
+      else if (line === WINDOW.quit) on.quit('Quit from the tray');
+      else if (line === WINDOW.shutdown) on.quit('Windows is signing out or shutting down');
+      // Whether the game runs, for the server (server/platform/windows/watch.mjs).
+      else if (line === WINDOW.gameOn || line === WINDOW.gameOff) on.game(line === WINDOW.gameOn);
+      // Without WebView2 the window program shows how to install it, and closing that stops the tracker.
+      else if (line === WINDOW.noWebviewClosed) on.quit('Closed the pop-up about installing WebView2');
+      else if (line.startsWith(WINDOW.noWebview)) say(`Window: WebView2 can't run (${line.slice(WINDOW.noWebview.length).trim()})`);
     });
     child.stdin.on('error', () => {}); // the window program has ended
     child.stderr.setEncoding('utf8');
