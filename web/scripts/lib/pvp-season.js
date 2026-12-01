@@ -81,3 +81,45 @@ export function winRateSeries(matches) {
     return { t: m.t, wins, losses, rate: wins / (wins + losses) };
   });
 }
+
+// What the PvP tab shows of an account's season
+
+/**
+ * Where an account stands in the season that runs: { season, mySeason, stale }. `mine` is the save's PvP numbers
+ * ({ season: the save's id of it, honor, vp }), or null. The save keeps the last season's honor and Victory Points
+ * until the account plays a match in the new one: they are `stale` then, and count as none.
+ */
+export function standing(pvp, mine, now) {
+  const season = seasonAt(pvp, now);
+  const mySeason = (mine && pvp.seasons.find((x) => x.saveId === mine.season)) || null;
+  return { season, mySeason, stale: !!(mine && season && mySeason && mySeason.id !== season.id) };
+}
+
+/**
+ * How far along a season's Victory Road an account is: { vp, next, pct, reached }. `vp` are its Victory Points this
+ * season (none when its numbers are stale), `next` the next reward's step (null when every reward is reached),
+ * `pct` how far it is from the step before to that one, and `reached` how many rewards it has.
+ */
+export function roadProgress(season, mine, stale) {
+  const vp = mine && !stale ? mine.vp : 0;
+  const road = season.victoryRoad;
+  const next = road.find((m) => m.vp > vp) || null;
+  const prevVp = [...road].reverse().find((m) => m.vp <= vp)?.vp ?? 0;
+  return { vp, next, pct: next ? Math.min(100, ((vp - prevVp) / (next.vp - prevVp)) * 100) : 100,
+    reached: road.filter((m) => m.vp <= vp).length };
+}
+
+/**
+ * The season-end rewards an account is in line for: { rank, row, lowest, target, targetRow, more }. `rank` is its
+ * rank (the first one when its numbers are stale or there are none) and `row` that rank's rewards, or null where the
+ * rank has none; `lowest` is the lowest rank that has any; `target` the next rank above its own that has some, with
+ * `targetRow` its rewards and `more` the honor still missing (null when its own honor is not known).
+ */
+export function endRewards(pvp, season, mine, stale) {
+  const known = !!mine && !stale;
+  const rank = known ? rankOf(pvp, mine.honor) : pvp.ranks[0];
+  const rowFor = (r) => season.endRewards.find((e) => e.rank === r.id && !e.top) || null;
+  const target = pvp.ranks.slice(pvp.ranks.indexOf(rank) + 1).find((r) => rowFor(r)) || null;
+  return { rank, row: rowFor(rank), lowest: pvp.ranks.find((r) => rowFor(r)) || null, target,
+    targetRow: target ? rowFor(target) : null, more: known && target ? target.from - mine.honor : null };
+}
