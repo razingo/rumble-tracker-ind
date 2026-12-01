@@ -3,7 +3,7 @@
 import { $, store, RULES, MINIS, TAG_ICONS, FAMILIES, state } from './core.js';
 import { iconImage } from './drawer.js';
 import { esc, fmt, ago } from './lib/format.js';
-import { passesFilter, shownFactions, factionsOf } from './lib/mini-filter.js';
+import { passesFilter, shownChoices, factionsOf } from './lib/mini-filter.js';
 import { closestToLevel, closestToRarity } from './lib/planning.js';
 import { changeText } from './lib/change-text.js';
 import { redraw } from './redraw.js';
@@ -16,12 +16,19 @@ for (const key of ['filters', 'show', 'sort', 'planExpanded']) {
   store.rename(key, `collection${key[0].toUpperCase()}${key.slice(1)}`);
 }
 
+/** The filters as kept between visits; a part that isn't what it should be (a damaged entry) is left out. */
+function storedFilters(kept) {
+  const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
+  return { types: list(kept?.types), families: list(kept?.families), traits: list(kept?.traits),
+    traitMode: kept?.traitMode === 'any' ? 'any' : 'all' };
+}
+
 // What the Collection shows, kept between visits.
 const view = {
   show: store.get('collectionShow', 'owned'),
   sort: store.get('collectionSort', 'level'),
   planExpanded: store.get('collectionPlanExpanded', false),
-  filters: { types: [], families: [], traits: [], traitMode: 'all', ...store.get('collectionFilters', {}) },
+  filters: storedFilters(store.get('collectionFilters', {})),
   traitPickerOpen: false,
   traitSearch: '',
 };
@@ -56,7 +63,8 @@ export function renderSummary() {
   const coresText = outlook.filter((r) => r.key !== 'arcEnergy' && r.left > 0)
     .map((r) => `${fmt(r.left)} ${coreName(r.key).replace(/ Upgrade Core$/, '')}`).join(', ') || 'none';
   $('#summary').innerHTML = [
-    ['Minis owned', `${units.length} / ${MINIS.length}`, `${identified} named`],
+    ['Minis owned', `${units.length} / ${MINIS.length}`, identified === units.length ? 'all in the tracker\'s game data'
+      : `${units.length - identified} not in the tracker's game data yet`],
     ['Upgrades ready now', ready, `enough stars, ${currencyName('arcEnergy')} and cores`],
     ['Open talent slots', openSlots, 'buy in the G.R.I.D.'],
     ['Talents to check', picksMissing, 'minis whose ticked talents don\'t match the game'],
@@ -145,7 +153,7 @@ function planRow(u, pct, label, togo, togoUnit, extra = '') {
 export function renderPlanner() {
   // The type and faction filters apply here; the trait filters only affect the grid.
   const pool = state.units.filter((u) => !u.synthetic && passes(miniOf(u), 'traits'));
-  const narrowed = view.filters.types.length + shownFamilies().length > 0;
+  const narrowed = shownTypes().length + shownFamilies().length > 0;
 
   // (lib/planning.js)
   const byXp = closestToLevel(pool, RULES.maxXpLevel, PLAN_SIZE);
@@ -191,7 +199,7 @@ export function renderPlanner() {
   });
 }
 
-const TYPES = [['Unit', 'Units'], ['Leader', 'Leaders'], ['Spell', 'Spells'], ['unknown', 'Not in game data yet']];
+const TYPES = [['Unit', 'Units'], ['Leader', 'Leaders'], ['Spell', 'Spells'], ['unknown', 'New minis']];
 
 export function allTraits() {
   const map = new Map();
@@ -200,7 +208,11 @@ export function allTraits() {
 }
 
 /** The factions the Collection is filtered by: the chosen ones that have a filter button. */
-const shownFamilies = () => shownFactions(view.filters.families, FAMILIES);
+const shownFamilies = () => shownChoices(view.filters.families, FAMILIES);
+/** The types that have a button: "Not in game data yet" only while the account has such a mini. */
+const offeredTypes = () => TYPES.map(([k]) => k).filter((k) => k !== 'unknown' || state.units.some((u) => !u.slug));
+/** The types the Collection is filtered by: the chosen ones that have a button (one that went filters nothing). */
+const shownTypes = () => shownChoices(view.filters.types, offeredTypes());
 /**
  * Whether a mini (null when unidentified) passes the filters (lib/mini-filter.js, which the Army tab's pools use
  * too). `skip` leaves out one group, for the filter counts. (A faction without a filter button, as on game data read
@@ -209,7 +221,7 @@ const shownFamilies = () => shownFactions(view.filters.families, FAMILIES);
 function passes(m, skip) {
   const f = view.filters;
   return passesFilter(m, { types: f.types, factions: f.families, traits: f.traits, traitMode: f.traitMode },
-    { offered: FAMILIES, skip: skip === 'families' ? 'factions' : skip });
+    { offered: FAMILIES, offeredTypes: offeredTypes(), skip: skip === 'families' ? 'factions' : skip });
 }
 
 /** The grid: owned units, plus the minis not owned when "Owned + not owned" is chosen. */
@@ -222,7 +234,7 @@ function gridPool() {
   return pool;
 }
 
-const filtersActive = () => view.filters.types.length + shownFamilies().length + view.filters.traits.length > 0;
+const filtersActive = () => shownTypes().length + shownFamilies().length + view.filters.traits.length > 0;
 
 function saveFilters() { store.set('collectionFilters', view.filters); }
 
@@ -236,16 +248,25 @@ export function renderFilters() {
   const pool = gridPool();
   const count = (group, test) => pool.filter(({ mini }) => passes(mini, group) && test(mini)).length;
 
+  const offered = offeredTypes();
+  // (a choice with nothing behind it is dimmed, but stays a button: pressed, it must still turn off)
+  const empty = (n) => (n ? '' : ' empty');
   const typeChips = TYPES
-    .filter(([k]) => k !== 'unknown' || state.units.some((u) => !u.slug))
-    .map(([k, label]) => `<button class="chip" aria-pressed="${f.types.includes(k)}"
-      data-filter-type="${k}">${label}<small>${count('types', (m) => (m ? m.category : 'unknown') === k)}</small></button>`)
+    .filter(([k]) => offered.includes(k))
+    .map(([k, label]) => {
+      const n = count('types', (m) => (m ? m.category : 'unknown') === k);
+      const tip = k === 'unknown' ? ' title="Minis that aren\'t in the tracker\'s game data yet"' : '';
+      return `<button class="chip${empty(n)}" aria-pressed="${f.types.includes(k)}" data-filter-type="${k}"${tip}>${
+        label}<small>${n}</small></button>`;
+    })
     .join('');
 
   const famChips = FAMILIES
-    .map((fam) => `<button class="chip" aria-pressed="${f.families.includes(fam)}"
-      data-filter-family="${fam}">${iconImage(TAG_ICONS[fam], fam)}${fam}<small>${count('families',
-      (m) => !!m && factionsOf(m).includes(fam))}</small></button>`)
+    .map((fam) => {
+      const n = count('families', (m) => !!m && factionsOf(m).includes(fam));
+      return `<button class="chip${empty(n)}" aria-pressed="${f.families.includes(fam)}" data-filter-family="${fam}">${
+        iconImage(TAG_ICONS[fam], fam)}${fam}<small>${n}</small></button>`;
+    })
     .join('');
 
   const traits = allTraits();
@@ -264,7 +285,8 @@ export function renderFilters() {
         <div class="chips">
           ${picker}
         </div>
-        <button class="chip clear-filters" data-filter-clear ${filtersActive() ? '' : 'disabled'}>✕ Clear filters</button>
+        <button class="chip clear-filters" data-filter-clear ${filtersActive() ? '' : 'disabled'}
+          title="Show every mini again">✕ Clear filters</button>
       </div>`;
   });
 }
@@ -293,11 +315,13 @@ function cardForUnit(u) {
   if (unitTalents(u).toTick) {
     flags.push('<span class="flag warn" title="The ticked talents don\'t match the game\'s count">Check talents</span>');
   }
+  // (on the card these two are their icons alone, so three flags fit: the word stays for screen readers)
   if (isLeader(u) && armyOf(u).some((s) => s.type === 'Wildcard')) flags.push(`<span
-    class="flag wild" title="This leader's army has a Wildcard slot">${iconImage(TAG_ICONS.Wildcard, 'Wildcard')}Wildcard</span>`);
+    class="flag wild" title="This leader's army has a Wildcard slot">${iconImage(TAG_ICONS.Wildcard, 'Wildcard')}<span
+    class="flag-word">Wildcard</span></span>`);
   if (hasBoost(u)) flags.push('<span class="flag boost" title="Its army has a Boost slot, so that mini plays at XP '
     + `level ${RULES.maxXpLevel}"><svg class="boost-bolt" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 0 2 9h5l-1.5 7L14 `
-    + '6.5H8.8z"/></svg>Boost</span>');
+    + '6.5H8.8z"/></svg><span class="flag-word">Boost</span></span>');
   const xpPct = u.xpLevel >= RULES.maxXpLevel ? 100 : Math.round((u.xp / Math.max(1, u.xpNeeded)) * 100);
   const starsTxt = up ? `${u.stars}/${up.stars} stars` : 'Max rarity';
   const starsPct = up ? Math.min(100, Math.round((u.stars / up.stars) * 100)) : 100;
@@ -329,7 +353,7 @@ function armyStrip(u) {
 }
 
 function cardForMissing(m) {
-  const note = `Not owned${state.units.some((u) => !u.slug) ? ', or not named yet (see Needs your input)' : ''}`;
+  const note = `Not owned${state.units.some((u) => !u.slug) ? ', or it\'s one of the minis under Needs your input' : ''}`;
   return plainCard(m, `data-mini-open="${m.slug}"`, note, ' missing');
 }
 

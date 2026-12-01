@@ -41,25 +41,27 @@ export const nameField = (attrs, value, placeholder = 'Name this army') =>
   `<input ${attributes(attrs)} value="${esc(value || '')}" maxlength="${LIMITS.armyName}"
     placeholder="${esc(placeholder)}" aria-label="Army name">`;
 
-export const descriptionField = (attrs, description) =>
+export const descriptionField = (attrs, description,
+  placeholder = 'Description (optional). When to use it, what it counters.') =>
   `<textarea ${attributes(attrs)} rows="1" maxlength="${LIMITS.description}"
-    placeholder="Description (optional). When to use it, what it counters."
+    placeholder="${esc(placeholder)}"
     aria-label="Army description">${esc(description || '')}</textarea>`;
 
 /**
  * Tag chips with remove buttons (`removeAttr` is the buttons' data attribute) and an input for new tags. With
  * `suggestions` it brings its own suggestion list; without, `listId` names one already on the page.
  */
-export function tagEditor(tags, { attrs, removeAttr, listId, suggestions }) {
+export function tagEditor(tags, { attrs, removeAttr, listId, suggestions, cls = '',
+  placeholder = 'Tags (optional). Press Enter after each.' }) {
   const chips = tags.map((t) => `<span class="tag-chip">${esc(t)}<button ${removeAttr}="${esc(t)}"
     aria-label="Remove tag ${esc(t)}">×</button></span>`).join('');
   const list = suggestions
     ? `<datalist id="${listId}">${suggestions.filter((t) => !tags.some((x) =>
       x.toLowerCase() === t.toLowerCase())).map((t) => `<option value="${esc(t)}">`).join('')}</datalist>`
     : '';
-  return `<div class="tag-editor" aria-label="Tags">${chips}
+  return `<div class="tag-editor${cls ? ` ${cls}` : ''}" aria-label="Tags">${chips}
     <input ${attributes(attrs)} list="${listId}" maxlength="${LIMITS.tag}"
-      placeholder="${tags.length ? 'Add a tag' : 'Tags (optional). Press Enter after each.'}">
+      placeholder="${esc(tags.length ? 'Add a tag' : placeholder)}">
     ${list}
   </div>`;
 }
@@ -131,7 +133,8 @@ function armySlot(i, s, leader) {
   const slot = leader ? armyOf(leader)[i] : { type: i === 0 ? 'Leader' : '', tier: 0, boost: false };
   const tier = RULES.armySlots.tiers[slot.tier];
   const { m, u, lv, ti, talent } = s;
-  const typeLabel = i === 0 ? 'Leader' : slot.type || (leader ? 'Type not set' : '–');
+  // (without a leader a slot has no type to name: its head stays empty, and the slot says to pick a leader)
+  const typeLabel = i === 0 ? 'Leader' : slot.type || (leader ? 'Type not set' : '');
   const typeIcon = TAG_ICONS[typeLabel];
   const noSynergy = u && i > 0 && leader && !lv.match;
   const cls = `army-slot tier-${slot.tier}${i === 0 ? ' army-slot-leader' : ''}${u ? '' : ' empty'}${noSynergy ? ' no-synergy' : ''}`;
@@ -150,8 +153,8 @@ function armySlot(i, s, leader) {
       talent.name).replace('class="icon"', 'class="icon talent-icon"')}</button>`
     : '';
   return `<div class="${cls}" data-army-drop-slot="${i}" style="--rarity-color:${u ? rarityColor(u.rarity) : 'var(--line)'}">
-    <div class="army-slot-head${typeIcon ? ' has-icon' : ''}" title="${esc(typeLabel)} · ${tier.name}${tier.bonus
-      ? `: +${plural(tier.bonus, 'level')} for a matching mini` : ''}${slot.boost ? ' · Boost' : ''}">
+    <div class="army-slot-head${typeIcon ? ' has-icon' : ''}" title="${typeLabel ? `${esc(typeLabel)} · ${tier.name}${tier.bonus
+      ? `: +${plural(tier.bonus, 'level')} for a matching mini` : ''}${slot.boost ? ' · Boost' : ''}` : 'Pick a leader first'}">
       ${typeIcon ? `<span class="medal">${iconImage(typeIcon, typeLabel)}</span>` : ''}<span
         class="army-slot-label">${esc(typeLabel)}</span>${slot.boost ? '<span class="boost-mark">⚡</span>' : ''}
     </div>

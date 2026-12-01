@@ -127,8 +127,9 @@ function renderTickets(now) {
     // Icon of the current or next event using these tickets.
     const icon = RULES.currencyIcons?.[id] ? `/static/${RULES.currencyIcons[id]}` : lead ? eventIcon(lead.ev) : null;
     // Between events the slot is idle; its old balance resets when the next event starts.
-    return `<div class="currency" title="${esc(name)}${idle ? ' · no event is using these tickets now' : ''}">
-      ${icon ? `<img class="currency-icon" src="${icon}" alt="">` : ''}<span>${esc(name)}</span>${idle ? '' : `<b>${fmt(balance)}</b>`}
+    // (an idle slot shows a dash where the balance goes, and fades)
+    return `<div class="currency${idle ? ' idle' : ''}" title="${esc(name)}${idle ? ' · no event is using these tickets now' : ''}">
+      ${icon ? `<img class="currency-icon" src="${icon}" alt="">` : ''}<span>${esc(name)}</span><b>${idle ? '–' : fmt(balance)}</b>
       ${next.length ? `<small class="muted">next: ${esc(next.join(', '))}</small>` : ''}</div>`;
   }).join('');
   return `<div class="currencies cal-tickets">${chips}</div>`;
@@ -204,7 +205,7 @@ function goalLine(ev) {
 function goalButton(ev, plan) {
   const goal = state?.plans?.[ev.id];
   if (goalFor(goal, plan)) { // (the rewards picked now: reward-goal.js; the goal line above has Remove)
-    return `<span class="chip small-chip" aria-pressed="true"
+    return `<span class="chip small-chip goal-set"
       title="You'll get a notification when you have ${fmt(goal.cost)} tickets">🔔 Goal set</span>`;
   }
   const label = plan.targets.length === 1 ? plan.targets[0].label : `${plan.targets.length} rewards`;

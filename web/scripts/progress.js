@@ -22,6 +22,8 @@ const dayFrame = (data, size, label) => ({ ...size, label, from: dayTime(data[0]
 
 function barChart(data, color, unit) {
   if (data.length < 2) return TOO_SHORT;
+  // (nothing earned: said in words, not drawn as an empty chart)
+  if (data.every((d) => !d.value)) return `<p class="muted small chart-empty">No ${esc(unit)} earned in these ${data.length} days.</p>`;
   const size = { W: 560, H: 160, pad: 50 }; // (room for its labels at the size the tab draws them)
   const { W, H, pad } = size;
   const bw = Math.max(4, (W - pad) / data.length - 3);
@@ -39,6 +41,7 @@ function barChart(data, color, unit) {
 
 function lineChart(data, color, unit) {
   if (data.length < 2) return TOO_SHORT;
+  if (data.every((d) => !d.value)) return `<p class="muted small chart-empty">No ${esc(unit)} yet.</p>`;
   const size = { W: 560, H: 160, pad: 56 };
   const { W, H, pad } = size;
   const vals = data.map((d) => d.value);
@@ -62,6 +65,13 @@ const whenText = (days) => (days === 0 ? 'done' : days == null ? 'not known yet'
   : days > 3650 ? '10+ years'
   : dayWithYear(Date.now() + days * DAY));
 
+/** Why there is no date: what still needed came in over the last 7 days, said as that row is had. */
+function noIncome(slowest, dated) {
+  if (!dated) return 'Nothing that is still needed came in over the last 7 days.';
+  return slowest.key === 'stars' ? 'No stars were put into minis in the last 7 days.'
+    : `No ${esc(slowest.label)} was earned in the last 7 days.`;
+}
+
 export function renderProgress() {
   const page = $('#tab-progress');
   if (!page || !state) return;
@@ -73,8 +83,10 @@ export function renderProgress() {
   const perDay = (v) => (v == null ? null : `${v >= 0 ? '+' : ''}${fmt(Math.round(v))}`);
   const proj = legendaryProjection();
   const slowest = slowestRow(proj);
+  // (which is slowest only means something when some row has a date to compare with)
+  const dated = proj.some((r) => r.left > 0 && r.days != null && isFinite(r.days));
   const levelsWeek = rateOf((p) => p.lv);
-  const row = (r) => `<tr${r === slowest ? ' class="slowest"' : ''}><td>${esc(r.label)}</td>
+  const row = (r) => `<tr${dated && r === slowest ? ' class="slowest"' : ''}><td>${esc(r.label)}</td>
     <td class="num">${fmt(Math.round(r.left))}</td><td class="num">${r.rate == null ? '–' : fmt(Math.round(r.rate))}</td>
     <td>${enough || r.left === 0 ? esc(whenText(r.days)) : '–'}</td></tr>`;
   const earned = (key, color) => barChart(dailyDeltas((p) => lifetimeOf(p, key)), color, currencyName(key));
@@ -97,8 +109,8 @@ export function renderProgress() {
       <h2>All minis Legendary</h2>
       ${slowest ? `<p class="progress-hero">${!enough || slowest.days == null ? '<b>Not enough history yet</b> for a date'
         : isFinite(slowest.days) ? `About <b>${esc(whenText(slowest.days))}</b> at the current pace`
-          : `<b>No date yet.</b> No ${esc(slowest.label)} was earned in the last 7 days.`}
-        <span class="muted small">· slowest: ${esc(slowest.label)}</span></p>` : '<p class="progress-hero"><b>Done.</b> '
+          : `<b>No date yet.</b> ${noIncome(slowest, dated)}`}
+        ${dated ? `<span class="muted small">· slowest: ${esc(slowest.label)}</span>` : ''}</p>` : '<p class="progress-hero"><b>Done.</b> '
           + 'Every owned mini is Legendary.</p>'}
       <table class="progress-table"><thead>
         <tr><th>Still needed</th><th class="num">Amount</th><th class="num">Income per day</th><th>Done by</th></tr></thead><tbody>

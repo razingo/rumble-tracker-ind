@@ -183,7 +183,7 @@ button { cursor: pointer; }
   gap: 2px;
   /* the top bar keeps its own items on one line */
   white-space: normal;
-  background: linear-gradient(180deg, #2a3050, #1f2440);
+  background: var(--panel-2);
   border: 2px solid var(--trim);
 }
 .backup-menu a, .backup-menu button { display: block; text-align: left; padding: 7px 10px; border-radius: 8px;
@@ -192,7 +192,8 @@ button { cursor: pointer; }
 .backup-menu p { margin: 4px 10px 6px; overflow-wrap: anywhere; }
 .backup-menu .backup-head { margin: 8px 10px 2px; padding-top: 8px; border-top: 1px solid var(--line);
   font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
-.backup-menu #backupList button { width: 100%; font-weight: 500; }
+.backup-menu #backupList button { width: 100%; font-weight: 500; display: flex; justify-content: space-between; gap: 8px; }
+.backup-menu #backupList button small { color: var(--muted); font-weight: 500; }
 .message-dialog { width: min(440px, calc(100vw - 32px)); }
 .message-body p { margin: 0 0 8px; line-height: 1.45; }
 .message-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
@@ -427,7 +428,7 @@ button { cursor: pointer; }
   border-radius: 12px;
   box-shadow: 0 10px 30px rgb(0 0 0 / 45%);
   padding: 8px;
-  background: linear-gradient(180deg, #2a3050, #1f2440);
+  background: var(--panel-2);
   border: 2px solid var(--trim);
 }
 .talent-popup-title { font-weight: 700; font-size: 13px; margin: 2px 4px 6px; }
@@ -462,6 +463,8 @@ button { cursor: pointer; }
 .pool-filters { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 10px; }
 .pool-filters-rows { flex-direction: column; align-items: stretch; gap: 6px; }
 .clear-filters:disabled { opacity: .45; cursor: default; }
+/* A filter choice with nothing behind it (pressed, it stays clear to see, so it can be turned off) */
+.chip.empty:not([aria-pressed="true"]) { opacity: .45; }
 .filter-row .clear-filters { margin-left: auto; }
 .trait-popup.with-counts { width: 320px; } /* fits the counts */
 /* Trait picker, floating under its button */
@@ -552,6 +555,11 @@ button { cursor: pointer; }
 .armory-mini .armory-talent { position: absolute; top: -2px; right: 0; width: 20px; height: 20px; border-radius: 4px; }
 .armory-mini.empty { aspect-ratio: 1; max-width: 54px; width: 100%; border: 2px dashed var(--line);
   border-radius: 50%; color: var(--muted); }
+/* On a card, an empty description or tag box stays quiet (no frame) until it is pointed at or typed in */
+.armory-card .armory-desc:placeholder-shown:not(:hover, :focus),
+.armory-card .armory-tags:not(:has(.tag-chip)):not(:hover, :focus-within) {
+  border-color: transparent; background: transparent; box-shadow: none;
+}
 .armory-desc {
   width: 100%;
   resize: none;
@@ -676,6 +684,10 @@ button { cursor: pointer; }
 
 .cal-tickets { margin: 0; }
 .cal-tickets .currency small { margin-left: 4px; font-size: 11px; }
+.cal-tickets .currency.idle { opacity: .7; }
+.cal-tickets .currency.idle b { color: var(--muted); }
+/* A chart with nothing to draw says so in a line, at about a chart's height */
+.chart-empty { min-height: 60px; display: flex; align-items: center; margin: 0; }
 /* (a button, so it looks like the other buttons, not like the tags beside it) */
 .tree-button { margin-left: auto; }
 
@@ -738,7 +750,8 @@ button { cursor: pointer; }
   border-radius: 999px; line-height: 16px; }
 .tree-tag.owned { background: var(--good); color: #0d2414; }
 .tree-tag.maybe { background: #56608a; color: #fff; min-width: 16px; text-align: center; }
-.tree-amt { font-weight: 800; font-size: 12.5px; line-height: 1.1; max-width: 100%; overflow: hidden;
+/* (a line high even when empty, so the prices of a row sit on one line whether or not a reward says how many) */
+.tree-amt { min-height: 1.1em; font-weight: 800; font-size: 12.5px; line-height: 1.1; max-width: 100%; overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 0 rgb(0 0 0 / 70%); }
 .tree-node:hover .tree-icon { border-color: var(--gold-1); }
 .tree-node:focus-visible { outline: 2px solid var(--gold-1); outline-offset: 2px; border-radius: 12px; }
@@ -766,6 +779,8 @@ button { cursor: pointer; }
 .challenge-list li { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; font-size: 13px;
   padding: 3px 0; border-top: 1px solid rgb(255 220 160 / 8%); }
 .challenge-list.pool { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); column-gap: 18px; }
+/* (a challenge's steps and tickets stay near its name, not across the whole panel) */
+.challenge-list:not(.pool) { max-width: 780px; }
 .challenge-list b { font-variant-numeric: tabular-nums; color: var(--gold-1); }
 .challenge-steps { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
 .challenge-steps span { font-size: 11px; padding: 0 6px; border-radius: 999px; background: rgb(255 255 255 / 7%);
@@ -825,7 +840,7 @@ button { cursor: pointer; }
 .report-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 
 /* Settings dialog */
-.dialog { width: min(620px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0;
+.dialog { width: min(620px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; scrollbar-width: thin;
   border: 1px solid var(--line); border-radius: 14px; background: var(--panel-2); color: var(--ink); box-shadow: var(--shadow); }
 .dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .dialog-form { padding: 16px 20px 20px; display: grid; gap: 14px; }
@@ -879,12 +894,16 @@ p.picker-list { padding: 12px; }
   border-bottom: 1px solid rgb(242 179 61 / 35%); }
 .dialog-card.danger { border-color: var(--warn); }
 .dialog-card.danger h3 { color: var(--warn); border-bottom-color: rgb(255 154 98 / 35%); }
-.notify-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 180px; overflow: auto; }
+.notify-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 180px; overflow: auto;
+  scrollbar-width: thin; }
 
 /* The note about the game data, and the page's foot */
 .site-foot { max-width: 1280px; margin: 8px auto 24px; padding: 0 20px; font-size: 11.5px; color: var(--muted); text-align: center; }
-.data-banner { max-width: 1280px; margin: 14px auto 0; padding: 10px 16px; border-radius: 10px;
-  background: rgb(255 154 98 / 14%); border: 1px solid rgb(255 154 98 / 50%); color: var(--ink); font-size: 13.5px; }
+/* (as wide as the panels under it: the page's column less its padding) */
+.data-banner { width: calc(100% - 40px); max-width: 1240px; margin: 14px auto 0; padding: 10px 16px; border-radius: 12px;
+  background: linear-gradient(180deg, rgb(255 154 98 / 16%), rgb(255 154 98 / 8%)), var(--panel);
+  border: 1px solid rgb(255 154 98 / 45%); border-top: 3px solid rgb(255 154 98 / 70%); color: var(--ink); font-size: 13.5px;
+  box-shadow: 0 3px 0 rgb(0 0 0 / 35%); }
 
 /* Shop offers, on the Calendar tab */
 .shop-card { display: grid; grid-template-columns: 56px 1fr; gap: 12px; align-items: center;
@@ -1228,6 +1247,10 @@ select, input, textarea, .tag-editor, .army-meta textarea, .armory-desc {
   box-shadow: inset 0 2px 4px rgb(0 0 0 / 45%);
 }
 select:focus, input:focus, textarea:focus { outline: 2px solid var(--gold-2); outline-offset: 1px; }
+/* Moving with the keyboard: one gold ring on every button, in place of the browser's own (the mouse shows none).
+   A card lifts as on hover, and its ring follows its frame (art.css). */
+:is(button, a, [role="button"], [role="menuitem"], summary):focus-visible { outline: 2px solid var(--gold-1); outline-offset: 2px; }
+.card:focus-visible { outline: none; }
 
 /* Currencies & summary */
 .currency b, .stat-card .stat-value, .army-stat, .card .level, .pool-level, .army-slot-foot b, .armory-mini b, .to-go {
