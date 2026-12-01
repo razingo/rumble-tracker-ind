@@ -57,7 +57,7 @@ const rateLimit = (n, ms) => ({
  * Returns a Map of "METHOD /path" to handler(req, url).
  */
 // What stops or restarts the tracker waits this long after its answer, so the answer reaches the page first.
-export const AFTER_ANSWER = 200; // ms
+const AFTER_ANSWER = 200; // ms
 
 export function createRoutes(ctx, deps) {
   // (`deps.afterAnswer(fn)` runs fn once the answer is on its way: after AFTER_ANSWER, unless a test hands in its own)

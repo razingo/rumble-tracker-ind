@@ -108,7 +108,7 @@ function shown(what, { changed } = {}) {
 const TAB_PAGES = { army: renderArmy, armory: renderArmory, calendar: renderCalendar, pvp: renderPvp, grid: renderGridTab,
   progress: renderProgress };
 
-export function setTab(tab) {
+function setTab(tab) {
   ui.tab = tab;
   store.set('tab', tab);
   if (location.hash.slice(1) !== tab) history.replaceState(null, '', `#${tab}`);

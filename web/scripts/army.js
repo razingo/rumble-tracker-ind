@@ -239,7 +239,7 @@ function move(m) {
 const placeLeader = (slug) => move({ setLeader: slug });
 
 /** Adds a pool card. A leader replaces the leader; a mini takes the best empty slot, or comes off the board. */
-export function addFromPool(slug, kind) {
+function addFromPool(slug, kind) {
   if (kind === 'leaders') return placeLeader(slug);
   // Matching slot first, then Wildcard, then any empty slot (lib/army.js).
   const m = miniOf(ownedUnit(slug));

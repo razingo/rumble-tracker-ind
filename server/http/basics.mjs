@@ -11,7 +11,7 @@ import { createGuard } from '../guard.mjs';
 import { host } from '../host.mjs';
 import look from '../../desktop/look.cjs';
 
-export const TYPES = {
+const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon',
   '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
@@ -19,7 +19,7 @@ export const TYPES = {
 
 // The content security policy allows only the page's own scripts (no inline scripts, handlers or eval), and
 // connections and images only to this server. Inline style attributes are allowed, as the page sets colors with them.
-export const SECURITY_HEADERS = {
+const SECURITY_HEADERS = {
   'content-security-policy': [
     "default-src 'self'", "script-src 'self'", "connect-src 'self'", "img-src 'self' data:",
     "style-src 'self' 'unsafe-inline'", "font-src 'self'",

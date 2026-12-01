@@ -8,7 +8,7 @@ import { DAY } from '../../web/scripts/lib/constants.js';
 
 export const HELD_MAX = 20; // the notifications that wait at most: older ones give way
 export const REMEMBERED_DAYS = 30; // how long a notification is remembered as sent
-export const LOG_MAX = 50; // the notifications the log shows
+const LOG_MAX = 50; // the notifications the log shows
 
 /** gameRunning(): Promise<boolean>; now(): the time in ms. Returns { tick, test }. */
 export function createNotifier(ctx, { gameRunning, toast = platform.showNotification, now: clock = Date.now }) {

@@ -137,12 +137,11 @@ export function createHandlers(ctx) {
     },
 
     /**
-     * The player's own result for an unexplained PvP change: { account, id, result: 'win' | 'loss' | null }. A page
-     * from before the entries had IDs names it by its time, `t`.
+     * The player's own result for an unexplained PvP change: { account, id, result: 'win' | 'loss' | null }.
      */
-    async pvpResult({ account, id, t, result }) {
-      if (!isId(account) || typeof (id ?? t) !== 'string') return STALE;
-      if (!(await u().setPvpResult(account, id == null ? { t } : { id }, result ?? null))) {
+    async pvpResult({ account, id, result }) {
+      if (!isId(account) || typeof id !== 'string') return STALE;
+      if (!(await u().setPvpResult(account, id, result ?? null))) {
         return [400, { error: 'Only changes marked as unexplained can be set by hand.' }];
       }
       return ok();

@@ -99,4 +99,4 @@ function createLog({ home = HOME_FOLDER, user = USER_NAME, now = () => new Date(
   return log;
 }
 
-module.exports = { createLog, withoutUserName, MAX_LOG, MAX_LINE };
+module.exports = { createLog, withoutUserName, MAX_LINE };

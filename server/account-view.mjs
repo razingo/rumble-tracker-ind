@@ -4,7 +4,7 @@
 import { accountLabel, unitSlug } from './userdata.mjs';
 
 /** The name the player gave an account ('' when none). */
-export const accountName = (ctx, id) => ctx.user.names.accounts[id] || '';
+const accountName = (ctx, id) => ctx.user.names.accounts[id] || '';
 
 /**
  * Account `id` (one ctx.accounts holds): { id, name, label, units, currencies, shop, pvp, activeEvents }. A unit has

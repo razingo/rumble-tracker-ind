@@ -214,10 +214,8 @@ test('marks an unexplained PvP change as a win or a loss', async () => {
   assert.equal((await api('POST', '/api/pvp/result', { account: ACC, id: 'nope', result: 'win' })).status, 400);
   assert.equal((await api('POST', '/api/pvp/result', { account: ACC, id: 'P1', result: null })).status, 200);
   assert.equal(ctx.user.pvpHistory[ACC][0].wins, undefined);
-  // a page that was open across an update still names the entry by its time
-  assert.equal((await api('POST', '/api/pvp/result', { account: ACC, t: 'T1', result: 'loss' })).status, 200);
-  assert.equal(ctx.user.pvpHistory[ACC][0].losses, 1);
-  assert.equal((await api('POST', '/api/pvp/result', { account: ACC, t: 'T1', result: null })).status, 200);
+  // (an entry is named by its ID only)
+  assert.equal((await api('POST', '/api/pvp/result', { account: ACC, t: 'T1', result: 'loss' })).status, 400);
   assert.equal((await api('POST', '/api/pvp/result', { account: ACC, result: 'win' })).status, 400);
 });
 

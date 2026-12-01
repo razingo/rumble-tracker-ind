@@ -3,7 +3,7 @@
 // where it happened). One error still too long on its own keeps its first line. The tracker sends the details as
 // { about, errors } (server/report.mjs, diagnostics), the errors oldest first.
 
-export const MAX_URL = 7500; // GitHub refuses longer links
+const MAX_URL = 7500; // GitHub refuses longer links
 const LEFT_OUT = (n) => `- (${n === 1 ? 'an older error' : `${n} older errors`} left out)`;
 
 /** The details as the report shows them. */
