@@ -19,12 +19,14 @@ export function levelParts(u, m, rules) {
 
 /**
  * The note over a mini's talents: 'notOwned' (no unit, or one not identified), 'all' (every talent owned: all count
- * as ticked), 'noneYet' (none bought, a slot open) or 'locked' (none bought, no slot yet), 'tick' (too few or too many
- * ticked), or null. `mine` is the unit's talents (talentsOf in game-rules.js), `slots` its talent slots.
+ * as ticked), 'untick' (more ticked than bought, as after restoring an older backup), 'noneYet' (none bought, a slot
+ * open) or 'locked' (none bought, no slot yet), 'tick' (fewer ticked than bought), or null. `mine` is the unit's
+ * talents (talentsOf in game-rules.js), `slots` its talent slots.
  */
 export function talentNote(u, mine, slots) {
   if (!u || !mine) return 'notOwned';
   if (mine.all) return 'all';
+  if (mine.toTick === 'more') return 'untick';
   if (mine.owned === 0) return slots ? 'noneYet' : 'locked';
   return mine.toTick ? 'tick' : null;
 }

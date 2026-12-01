@@ -43,16 +43,16 @@ function armyEditor(u, m) {
     const tierBtns = A.tiers.map((tt, k) => `<button class="tier-button" style="--type-color:${tt.color}"
       aria-pressed="${k === s.tier}" data-army-tier-slot="${i}" data-army-tier="${k}"
       title="${tt.name}${tt.bonus ? `: +${plural(tt.bonus, 'level')} for a matching mini` : ''}">${tt.name[0]}</button>`).join('');
+    // (a small toggle beside the type, so the Boost slot is as tall as the others)
     const boostCtl = i === A.boostSlot
-      ? `<button class="boost-button" aria-pressed="${s.boost}" data-army-boost="${i}"
-        title="The mini here plays at XP level ${RULES.maxXpLevel}">${s.boost ? '⚡ Boost' : '+ Boost'}</button>`
+      ? `<button class="boost-button" aria-pressed="${s.boost}" data-army-boost="${i}" aria-label="Boost"
+        title="Boost: the mini here plays at XP level ${RULES.maxXpLevel}">⚡</button>`
       : '';
     return `<div class="slot${isLeaderSlot ? ' leader-slot' : ''}${s.boost ? ' boosted' : ''}" style="--type-color:${t.color}">
-      ${typeCtl}
+      <div class="slot-head">${typeCtl}${boostCtl}</div>
       <div class="slot-tier">${t.name}${t.bonus ? ` · +${plural(t.bonus, 'level')}` : ''}${s.boost
         ? ` · XP level ${RULES.maxXpLevel}` : ''}</div>
       <div class="tier-btns">${tierBtns}</div>
-      ${boostCtl}
     </div>`;
   }).join('');
   const a = diamondSlots([u]);
@@ -72,6 +72,8 @@ async function saveArmy(u, slots) {
     await save('/api/army', { account: state.account, unitId: u.id, slots });
     if (panel.open) renderDrawer(); // (it may have been closed meanwhile)
   } catch (err) {
+    // (a type picked that wasn't kept goes back: the panel is drawn again from what is saved)
+    if (panel.open) renderDrawer();
     alertDialog(err.message, { title: 'Not saved' });
   }
 }
@@ -96,7 +98,8 @@ function progressSection(u) {
   const nextTalent = u.talents < slots
     ? ` · next costs ${RULES.talentCostCoins} ${currencyName('coins')} (have ${fmt(balance('coins'))})` : '';
   return `<h3>Progress</h3><dl class="key-values">
-    <dt>Level</dt><dd>${lv.total} = XP level ${lv.xpLevel} + ${lv.rarity} rarity + ${plural(lv.talents, 'talent')}${leaderSlot}</dd>
+    <dt>Level</dt><dd><b>${lv.total}</b> <span class="small muted">= XP level ${lv.xpLevel} + ${lv.rarity} rarity +
+      ${plural(lv.talents, 'talent')}${leaderSlot}</span></dd>
     <dt>XP</dt><dd>${u.xpLevel >= RULES.maxXpLevel ? 'Max XP level'
       : `${fmt(u.xp)} / ${fmt(u.xpNeeded)} · ${fmt(xpToMax(u))} XP to level ${RULES.maxXpLevel}`}</dd>
     <dt>Stars</dt><dd>${up ? `${u.stars} / ${up.stars}` : `${u.stars} (max rarity)`}</dd>
@@ -131,20 +134,25 @@ function talentsSection(u, m) {
     locked: '<div class="note">No talents bought yet. Upgrade to Uncommon to unlock the first slot.</div>',
     tick: `<div class="note warn">The game says you bought ${plural(owned, 'talent')} for this mini.
       Tick which ${owned === 1 ? 'one' : 'ones'}.</div>`,
+    untick: `<div class="note warn">The game says you bought ${plural(owned, 'talent')} for this mini, but more are
+      ticked. Untick the ones you didn't pick.</div>`,
   }[talentNote(u, mine, u ? talentSlots(u) : 0)] || '';
   return `<h3>Talents</h3>${note}` + m.talents.map((t, i) => {
     const checked = picks.has(i);
     const disabled = !mine || !talentTickable(mine, i);
+    // (all owned: a gold tick, not a greyed-out box that looks broken)
+    const box = mine?.all ? '<span class="talent-owned" title="Owned">✓</span>'
+      : `<input type="checkbox" data-drawer-talent="${i}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}>`;
     return `<label class="talent ${checked ? 'picked' : ''}">
-      <input type="checkbox" data-drawer-talent="${i}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}>
+      ${box}
       <img src="/static/${t.icon}" alt="">
       <div><b>${esc(t.name)}</b><div class="description small">${esc(t.description)}</div></div></label>`;
   }).join('');
 }
 
-/** A name and description, as used for traits (small text, with an icon) and the leader ability. */
+/** A name and description, as used for traits (with an icon) and the leader ability. */
 const traitRow = (name, description, icon = '') => `<div class="trait">${icon}<div><b>${esc(name)}</b>
-  <span class="description${icon ? ' small' : ''}">${esc(description)}</span></div></div>`;
+  <span class="description small">${esc(description)}</span></div></div>`;
 
 function statsSection(m, level) {
   return `<h3>Stats at level <span id="levelOutput">${level}</span></h3>
