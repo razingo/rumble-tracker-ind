@@ -14,6 +14,7 @@ import popup from '../desktop/launcher/popup.cjs';
 import { listFolders, makeFolder } from '../server/folders.mjs';
 import { parsePlaces } from '../server/platform/windows/places.mjs';
 import { POWERSHELL } from '../server/platform/windows/system.mjs';
+import { scratchDir } from './helpers.mjs';
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'desktop');
 const windows = process.platform === 'win32';
@@ -27,11 +28,7 @@ const launcherPicker = (folder, check, more = {}) => new Promise((resolve, rejec
     RT_KIND: 'ask', RT_TITLE: 'Test', RT_HEAD: 'Where?', RT_TEXT: 'One folder.', RT_FOLDER: folder, RT_CHECK: check, ...more } },
   (e, stdout, stderr) => (e ? reject(new Error(stderr || e.message)) : resolve(stdout.split('\n'))));
 });
-function scratch() {
-  // (by its full name: where the temporary folder is given in Windows' short form, the pop-up names the long one)
-  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'rt-pickers-')));
-  return { dir, at: (...rel) => path.join(dir, ...rel), cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
-}
+const scratch = () => scratchDir('rt-pickers-');
 
 test('the rules are plain values a script can be handed, and their words are filled in the same everywhere', () => {
   const given = JSON.parse(picker.pickerForScripts());

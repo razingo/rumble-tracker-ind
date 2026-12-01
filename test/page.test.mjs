@@ -8,6 +8,7 @@ import { fmt, esc, span, spanWords, ago, localDay, when, dayOnly, titleCase, plu
 import { seasonAt, rankOf, nextRank, setAt, record, streak, matchesWithMods, modifierStats, withModifiers,
   winRateSeries } from '../web/scripts/lib/pvp-season.js';
 import { setTables, setState, getJson, post, FAMILIES } from '../web/scripts/core.js';
+import { RULES } from './helpers.mjs';
 import { nextUpgrade, xpToMax, armyOf, totalLevel, armyTotals, remainingToLegendary, effectivePicks,
   unitName, gridRarityOf, familiesOf } from '../web/scripts/units.js';
 
@@ -75,15 +76,6 @@ test('counts PvP records, streaks and win rates by modifier', () => {
   assert.deepEqual(series.map((p) => p.rate), [1, 0.5, 2 / 3, 0.8]);
 });
 
-const RULES = {
-  rarities: [{ name: 'Common' }, { name: 'Rare' }, { name: 'Epic' }],
-  rarityUpgrade: [{ stars: 5, arcEnergy: 100 }, { stars: 10, arcEnergy: 300, core: 'epicCore' }],
-  talentSlotsByRarity: [1, 2, 3],
-  xpToNext: { 1: 10, 2: 20, 3: 40 }, maxXpLevel: 4,
-  currencyIds: { arcEnergy: 'arc', epicCore: 'core' },
-  armySlots: { count: 7, leaderSlot: 0, boostSlot: 6, diamondValorCost: 50,
-    tiers: [{ bonus: 0 }, { bonus: 1 }, { bonus: 2 }, { bonus: 3 }] },
-};
 const MINIS = { minis: [
   { slug: 'boss', name: 'Boss', category: 'Leader', talents: [{}, {}, {}],
     fixedArmySlots: ['Melee', 'Ranged', 'Wildcard'], armySlotUpgrades: ['Tank', 'Flying', 'Spell'] },

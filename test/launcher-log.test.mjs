@@ -6,14 +6,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createLog, withoutUserName, MAX_LINE } from '../desktop/launcher/log.cjs';
+import { scratchDir } from './helpers.mjs';
 
 const AT = '2026-11-30T12:00:00.000Z';
-function scratch() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rt-log-'));
-  const read = (name) => fs.readFileSync(path.join(dir, name), 'utf8');
-  return { dir, read, at: (...rel) => path.join(dir, ...rel), has: (name) => fs.existsSync(path.join(dir, name)),
-    cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
-}
+const scratch = () => scratchDir('rt-log-');
 const logOf = (more = {}) => createLog({ home: 'C:\\Users\\Jo Doe', user: 'Jo Doe', now: () => new Date(AT), ...more });
 const line = (text) => `${AT} ${text}\n`;
 

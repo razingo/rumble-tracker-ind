@@ -57,7 +57,12 @@ const rateLimit = (n, ms) => ({
  * The ones a test leaves out are not used by what it tests.
  * Returns a Map of "METHOD /path" to handler(req, url).
  */
+// What stops or restarts the tracker waits this long after its answer, so the answer reaches the page first.
+export const AFTER_ANSWER = 200; // ms
+
 export function createRoutes(ctx, deps) {
+  // (`deps.afterAnswer(fn)` runs fn once the answer is on its way: after AFTER_ANSWER, unless a test hands in its own)
+  const afterAnswer = deps.afterAnswer || ((fn) => setTimeout(fn, AFTER_ANSWER));
   const h = createHandlers(ctx);
   // at most 20 page error reports a minute
   const clientErrors = rateLimit(20, MINUTE);
@@ -226,7 +231,7 @@ export function createRoutes(ctx, deps) {
       return [200, { ok: true }];
     });
     routes.set('POST /api/quit', async () => {
-      setTimeout(() => deps.shutdown('Quit from the page'), 200);
+      afterAnswer(() => deps.shutdown('Quit from the page'));
       return [200, { ok: true }];
     });
     routes.set('POST /api/update', async () => deps.startUpdate());
@@ -241,12 +246,12 @@ export function createRoutes(ctx, deps) {
       } catch (e) {
         return [400, { error: e.message }];
       }
-      setTimeout(() => host.restart(), 200);
+      afterAnswer(() => host.restart());
       return [200, { ok: true, folder: home }];
     });
     // Uninstall in Settings: after the answer reaches the page, the tracker stops and removes itself
     routes.set('POST /api/uninstall', async () => {
-      setTimeout(() => host.uninstall(), 200);
+      afterAnswer(() => host.uninstall());
       return [200, { ok: true }];
     });
   }

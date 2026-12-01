@@ -11,29 +11,17 @@ import launcher from '../desktop/launcher/folder.cjs';
 import { homeIn, noteMove } from '../server/storage.mjs';
 import { BACKUP_KEYS } from '../server/userdata.mjs';
 import { restoreBackup, writeDailyBackup, listDailyBackups } from '../server/backup.mjs';
+import { scratchDir } from './helpers.mjs';
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'desktop');
 
 /** A temporary folder that stands for the disk: `roaming` and `local` in it are the two places Windows gives. */
 function scratch() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rt-storage-'));
-  const at = (...rel) => path.join(dir, ...rel);
-  const file = (rel, text = 'x') => {
-    fs.mkdirSync(path.dirname(at(rel)), { recursive: true });
-    fs.writeFileSync(at(rel), text);
-  };
-  const files = (rel = '', out = []) => {
-    for (const e of fs.readdirSync(at(rel), { withFileTypes: true })) {
-      if (e.isDirectory()) files(`${rel}${e.name}/`, out);
-      else out.push(rel + e.name);
-    }
-    return out.sort();
-  };
-  const noteFile = at('roaming', 'RumbleTracker', 'location.json');
-  return { dir, at, file, files, noteFile,
+  const s = scratchDir('rt-storage-');
+  const noteFile = s.at('roaming', 'RumbleTracker', 'location.json');
+  return { ...s, noteFile,
     note: () => JSON.parse(fs.readFileSync(noteFile, 'utf8')),
-    setNote: (note) => file('roaming/RumbleTracker/location.json', JSON.stringify(note)),
-    cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
+    setNote: (note) => s.file('roaming/RumbleTracker/location.json', JSON.stringify(note)) };
 }
 /** Runs `body` with a scratch folder that goes again afterwards. */
 async function inScratch(body) {

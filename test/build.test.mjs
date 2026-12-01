@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { scratchDir } from './helpers.mjs';
 import { STEPS, APART, sourcesOf, TABLE_FILES, stepVersions, buildGameData, BuildError,
   workWhole } from '../tools/gamedata/build.mjs';
 
@@ -65,14 +66,12 @@ test('every step is described whole: its files are there, and the steps it names
 // A game that is only its version and an empty folder of bundles, and stand-ins that write small files where the
 // real scripts would write tables and images.
 function scratch() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rt-build-'));
-  const at = (...rel) => path.join(dir, ...rel);
-  fs.mkdirSync(at('game', 'Data', 'StreamingAssets', 'Bundles'), { recursive: true });
-  fs.writeFileSync(at('game', '.build.info'), 'Branch!STRING:0|Active!DEC:1|Version!STRING:0\nus|1|1.2.3.4\n');
-  const files = (rel) => (fs.existsSync(at(rel)) ? fs.readdirSync(at(rel), { recursive: true, withFileTypes: true })
-    .filter((e) => e.isFile()).map((e) => path.relative(at(rel), path.join(e.parentPath, e.name)).split(path.sep).join('/')).sort() : []);
-  return { dir, at, files, stamp: () => JSON.parse(fs.readFileSync(at('out', 'gamedata.json'), 'utf8')),
-    cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
+  const s = scratchDir('rt-build-');
+  s.file('game/.build.info', 'Branch!STRING:0|Active!DEC:1|Version!STRING:0\nus|1|1.2.3.4\n');
+  fs.mkdirSync(s.at('game', 'Data', 'StreamingAssets', 'Bundles'), { recursive: true });
+  // (the files under a folder, by their path from it)
+  const files = (rel) => s.files(`${rel}/`).map((f) => f.slice(rel.length + 1));
+  return { ...s, files, stamp: () => JSON.parse(fs.readFileSync(s.at('out', 'gamedata.json'), 'utf8')) };
 }
 const TABLES = {
   'minis.json': { minis: [{ slug: 'footman', name: 'Footman', art: 'art/footman.webp' }] }, 'unit_ids.json': { units: { a: 'footman' } },

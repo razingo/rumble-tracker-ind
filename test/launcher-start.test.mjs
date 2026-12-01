@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import start from '../desktop/launcher/start.cjs';
 import { TASKLIST } from '../server/platform/windows/system.mjs';
+import { scratchDir } from './helpers.mjs';
 
 const REPO = 'someone/a-tracker';
 /** A server on a port of its own that answers every request with `answer(req, res)`. Resolves to { port, close }. */
@@ -33,10 +34,7 @@ const freePort = () => new Promise((resolve) => {
     s.close(() => resolve(port));
   });
 });
-function scratch() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rt-start-'));
-  return { dir, at: (...rel) => path.join(dir, ...rel), cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
-}
+const scratch = () => scratchDir('rt-start-');
 
 test('a port is told apart: this tracker, another program, or free', async () => {
   const [mine, theirs, web, free] = [await tracker(), await tracker('someone/else'), await otherProgram(), await freePort()];

@@ -6,11 +6,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { listFolders, makeFolder, FOLDER_NAME_MAX } from '../server/folders.mjs';
 import { platform } from '../server/platform/index.mjs';
+import { scratchDir } from './helpers.mjs';
 
-function scratch() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rt-folders-'));
-  return { dir, at: (...rel) => path.join(dir, ...rel), cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
-}
+const scratch = () => scratchDir('rt-folders-');
 const PLACES = [{ name: 'Documents', path: 'C:\\Users\\Jo\\Documents' }];
 const roots = { roots: async () => ['C:\\', 'D:\\'], places: async () => PLACES };
 

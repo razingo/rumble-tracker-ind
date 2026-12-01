@@ -3,6 +3,7 @@
 import os from 'node:os';
 import path from 'node:path';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { mkdtempSync, realpathSync, mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
 import { createContext } from '../server/context.mjs';
 import { createTables } from '../server/tables.mjs';
 import { loadUserData } from '../server/userdata.mjs';
@@ -22,13 +23,59 @@ export const currenciesValue = (list) => Buffer.concat(list.flatMap((c) =>
 export const pvpValue = ({ season = [1, 2], honor, vp }) => Buffer.concat([embedded(2, fixed64(1, season[0]),
   fixed64(2, season[1])), embedded(3, int(1, honor), int(2, honor)), embedded(4, int(1, vp))]);
 
+/**
+ * The made-up game rules (rules.json) every test uses: the server's tests through testContext, the page's through
+ * setTables. A field added to rules.json is added here once.
+ */
 export const RULES = {
-  rarities: [{ name: 'Common' }], rarityUpgrade: [{ stars: 5, arcEnergy: 10 }], xpToNext: { 1: 10, 2: 20 }, maxXpLevel: 10,
-  currencyIds: { gold: hexId(1, 2) },
-  armySlots: { count: 7, leaderSlot: 0, boostSlot: 6, tiers: [{ bonus: 0 }, { bonus: 1 }, { bonus: 2 }] },
+  rarities: [{ name: 'Common' }, { name: 'Rare' }, { name: 'Epic' }],
+  rarityUpgrade: [{ stars: 5, arcEnergy: 100 }, { stars: 10, arcEnergy: 300, core: 'epicCore' }],
+  talentSlotsByRarity: [1, 2, 3],
+  xpToNext: { 1: 10, 2: 20, 3: 40 }, maxXpLevel: 4,
+  currencyIds: { gold: hexId(1, 2), arcEnergy: 'arc', epicCore: 'core' },
+  armySlots: { count: 7, leaderSlot: 0, boostSlot: 6, diamondValorCost: 50,
+    tiers: [{ bonus: 0 }, { bonus: 1 }, { bonus: 2 }, { bonus: 3 }] },
 };
 const MINIS = [{ slug: 'kobold-miner', name: 'Kobold Miner' }, { slug: 'footmen', name: 'Footmen' }];
 const PVP = { victoryPoints: { base: 80, win: 2, loss: 1 } };
+
+/**
+ * A new temporary folder for a test: { dir, at(...rel), file(rel, text), read(...rel), has(...rel), files(rel),
+ * cleanup() }.
+ * `file` writes a file (and the folders it is in) and returns its path; `files` lists the files under `rel` (a
+ * folder, with its slash, or '' for all) by their path from the temporary folder, with / between folders, in order.
+ * The folder is named by its full name: where Windows gives the temporary folder in its short form, a program asked
+ * about a path names the long one.
+ */
+export function scratchDir(prefix = 'rt-test-') {
+  const dir = realpathSync.native(mkdtempSync(path.join(os.tmpdir(), prefix)));
+  const at = (...rel) => path.join(dir, ...rel);
+  const file = (rel, text = 'x') => {
+    mkdirSync(path.dirname(at(rel)), { recursive: true });
+    writeFileSync(at(rel), text);
+    return at(rel);
+  };
+  const files = (rel = '') => (existsSync(at(rel)) ? readdirSync(at(rel), { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile()).map((e) => path.relative(dir, path.join(e.parentPath, e.name)).split(path.sep).join('/')).sort() : []);
+  return { dir, at, file, files, read: (...rel) => readFileSync(at(...rel), 'utf8'), has: (...rel) => existsSync(at(...rel)),
+    cleanup: () => rmSync(dir, { recursive: true, force: true }) };
+}
+
+/**
+ * A page for the page's code to run in (jsdom's), made the global window and document as a browser has them, with
+ * what else of the window the page's modules use. Resolves to the window. (jsdom is loaded only by the tests that ask
+ * for a page.) jsdom has no layout: the window's scroll is stood in.
+ */
+export async function fakePage(html = '<!doctype html><body></body>', url = 'http://localhost:8765/') {
+  const { JSDOM } = await import('jsdom');
+  const { window } = new JSDOM(html, { url });
+  for (const name of ['window', 'document', 'location', 'history', 'navigator', 'localStorage', 'CSS', 'Event', 'KeyboardEvent']) {
+    Object.defineProperty(globalThis, name, { value: window[name], configurable: true, writable: true });
+  }
+  globalThis.addEventListener = window.addEventListener.bind(window);
+  window.scrollTo = (x, y) => { window.scrollX = x; window.scrollY = y; };
+  return window;
+}
 
 /** A folder that looks like the game's: it has the folder the game's files are in. */
 export async function fakeGame(dir) {
