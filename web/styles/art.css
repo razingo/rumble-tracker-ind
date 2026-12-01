@@ -46,7 +46,7 @@ body {
       transparent) left bottom / 100% 1px no-repeat;
 }
 .panel > h2:not(:only-child), .section-head, .planner-head { padding-bottom: 9px; background: var(--section-line); }
-.panel.grid-head > h2, .panel.armory-toolbar > h2 { padding-bottom: 0; background: none; }
+.panel.grid-head > h2, .panel.armory-toolbar > h2, .panel.armory-toolbar > .section-head { padding-bottom: 0; background: none; }
 .planner h3 { color: #ffe3a8; }
 .plan-row:hover { background: rgb(255 220 160 / 8%); }
 .events li { border-top-color: rgb(255 220 160 / 12%); }
