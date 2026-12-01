@@ -1,7 +1,7 @@
 // Where RumbleTracker.exe keeps its files: one folder named RumbleTracker, in the folder the user picked. The launcher
-// (desktop/launcher.cjs) asks for it on the first start, notes it, and passes the folder and the note's path on. A
-// move asked for in Settings is checked and noted here; the launcher moves the files at the next start, before
-// anything uses them, so the tracker restarts for it.
+// (desktop/launcher/folder.cjs, locate) asks for it on the first start, notes it, and passes the folder and the note's
+// path on. A move asked for in Settings is checked and noted here; the launcher moves the files at the next start,
+// before anything uses them, so the tracker restarts for it.
 import path from 'node:path';
 import { readdir, readFile, stat, statfs, writeFile, rename } from 'node:fs/promises';
 // What the launcher knows of the tracker's folder, which it has to know before the server's files are unpacked.
