@@ -4,9 +4,10 @@ import { $, RULES, BY_SLUG, TAG_ICONS, state } from './core.js';
 import { save } from './data.js';
 import { alertDialog } from './dialogs.js';
 import { esc, fmt, plural } from './lib/format.js';
+import { slotChoices } from './lib/army-slots.js';
 import { redraw } from './redraw.js';
 import { rarityName, rarityColor, miniOf, unitName, balance, currencyName, coreName, nextUpgrade, talentSlots,
-  allTalentsOwned, effectivePicks, xpToMax, isLeader, fixedSlot, slotLocked, bottomSlotOptions, armyOf,
+  allTalentsOwned, effectivePicks, xpToMax, isLeader, armyOf,
   leaderSlotBonus, totalLevel, armyTotals, familiesOf } from './units.js';
 
 // The item shown in the side panel ({ kind: 'unit', id } or { kind: 'mini', slug }) and the level its stats preview.
@@ -23,24 +24,19 @@ function statRows(m, level) {
 function armyEditor(u, m) {
   const A = RULES.armySlots;
   const slots = armyOf(u);
-  const bottom = bottomSlotOptions(u);
   const cells = slots.map((s, i) => {
     const t = A.tiers[s.tier];
-    const isLeaderSlot = i === A.leaderSlot;
-    const fixed3 = i === 3 ? fixedSlot(u, 3) : null;
-    // Slot 3 takes the fixed type or Wildcard; slots 4-6 take the board's types, each once at most.
-    const takenElsewhere = new Set(slots.filter((x, k) => k >= 4 && k !== i && x.type).map((x) => x.type));
-    const opts = fixed3 ? [fixed3, 'Wildcard']
-      : i === 3 ? ['Wildcard', ...bottom]
-        : bottom.filter((o) => !takenElsewhere.has(o) || o === s.type);
+    // what this slot may take (lib/army-slots.js)
+    const choice = slotChoices(slots, i, m, A);
+    const isLeaderSlot = choice.kind === 'leader';
     const typeCtl = isLeaderSlot
       ? `<div class="slot-type">${iconImage(TAG_ICONS.Leader, 'Leader')}Leader</div>`
-      : slotLocked(u, i)
+      : choice.kind === 'locked'
         ? `<div class="slot-type" title="Set by this leader">${iconImage(TAG_ICONS[s.type], s.type)}${esc(s.type)} <span
           class="lock" aria-label="Set by this leader">🔒</span></div>`
         : `<label class="slot-type">${s.type ? iconImage(TAG_ICONS[s.type], s.type) : ''}
-          <select data-army-type="${i}" aria-label="Slot ${i} type">${fixed3
-            ? '' : '<option value="">Type…</option>'}${opts.map((o) =>
+          <select data-army-type="${i}" aria-label="Slot ${i} type">${choice.blank
+            ? '<option value="">Type…</option>' : ''}${choice.options.map((o) =>
             `<option ${o === s.type ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
     const tierBtns = A.tiers.map((tt, k) => `<button class="tier-button" style="--type-color:${tt.color}"
       aria-pressed="${k === s.tier}" data-army-tier-slot="${i}" data-army-tier="${k}"

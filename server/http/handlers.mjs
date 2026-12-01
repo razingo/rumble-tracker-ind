@@ -3,6 +3,7 @@
 // are held to as well; here it is asked with the game data, so a save names only minis the game data knows.
 import { cleanArmy, cleanPicks, cleanPlan, minisLeftOut, isId } from '../rules.mjs';
 import { unitSlug } from '../userdata.mjs';
+import { tidySlots } from '../../web/scripts/lib/army-slots.js';
 import { LIMITS } from '../../web/scripts/lib/limits.js';
 import { APP_NAME } from '../../web/scripts/lib/constants.js';
 import { newId } from '../../web/scripts/lib/ids.js';
@@ -81,14 +82,11 @@ export function createHandlers(ctx) {
     /** A leader's army slots: { account, unitId, slots: [{ type, tier, boost? }] }. */
     async army({ account, unitId, slots }) {
       const A = ctx.tables.rules.armySlots;
-      const maxTier = A.tiers.length - 1;
       if (!isId(account) || !isId(unitId) || !Array.isArray(slots) || slots.length !== A.count) return STALE;
-      const clean = slots.map((s, i) => ({
-        type: i === A.leaderSlot ? 'Leader' : String(s?.type || '').slice(0, 40),
-        tier: Math.max(0, Math.min(maxTier, Number.isInteger(s?.tier) ? s.tier : 0)),
-        // Only the bottom-right slot can be a Boost slot.
-        ...(i === A.boostSlot && s?.boost === true ? { boost: true } : {}),
-      }));
+      // tidied by the rule the page draws them by (lib/army-slots.js): a slot that breaks it is put right, not refused
+      const slug = unitSlug(ctx, unitId);
+      const mini = slug ? ctx.tables.minis.find((m) => m.slug === slug) : null;
+      const clean = tidySlots(slots, mini, A).map(({ boost, ...s }) => (boost ? { ...s, boost } : s));
       return ok(u().setArmySlots(account, unitId, clean), { ok: true, slots: clean });
     },
 

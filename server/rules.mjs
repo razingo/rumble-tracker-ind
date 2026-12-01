@@ -61,12 +61,16 @@ export function cleanDraft(d) {
 /** The talents picked for a unit: each once, in order. */
 export const cleanPicks = (picks) => [...new Set((Array.isArray(picks) ? picks : []).filter(isTalent))].sort();
 
-/** A leader's army slots as they can be kept: a type, a tier, and whether it is a Boost slot. */
-export function cleanSlots(slots) {
-  return (Array.isArray(slots) ? slots : []).slice(0, MAX_SLOTS).map((s) => ({
+/**
+ * A leader's army slots as they can be kept: a type, a tier, and whether it is a Boost slot. Given the slot layout
+ * (rules.json's armySlots), only its Boost slot keeps Boost. (Which type each slot may hold needs the leader's game
+ * data: web/scripts/lib/army-slots.js.)
+ */
+export function cleanSlots(slots, layout = null) {
+  return (Array.isArray(slots) ? slots : []).slice(0, MAX_SLOTS).map((s, i) => ({
     type: String(s?.type || '').slice(0, SLOT_TYPE),
     tier: Math.max(0, Math.min(MAX_TIER, Number.isInteger(s?.tier) ? s.tier : 0)),
-    ...(s?.boost === true ? { boost: true } : {}),
+    ...(s?.boost === true && (!layout || i === layout.boostSlot) ? { boost: true } : {}),
   }));
 }
 
@@ -94,7 +98,7 @@ const putRight = (entry, cleaned) => ({ ...(isRecord(entry) ? entry : {}), ...cl
  * names } (each may be missing), by account where they are kept so. What is right is left exactly as it is.
  * Returns [[property, account (null for the names), the number of entries put right or left out]].
  */
-export function correctFiles(files) {
+export function correctFiles(files, { armySlots = null } = {}) {
   const corrected = [];
   const note = (prop, account, count) => { if (count) corrected.push([prop, account, count]); };
   /** Goes through an account's entries with `fix(entry)`, which returns the entry to keep, or undefined for none. */
@@ -137,7 +141,7 @@ export function correctFiles(files) {
   });
   each('army', (slots) => {
     if (!Array.isArray(slots)) return undefined;
-    const cleaned = cleanSlots(slots);
+    const cleaned = cleanSlots(slots, armySlots);
     return same(slots, cleaned) ? slots : cleaned;
   });
   each('plans', (plan) => {
