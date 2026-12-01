@@ -9,7 +9,7 @@ import { seasonAt, rankOf, nextRank, setAt, record, streak, matchesWithMods, mod
   winRateSeries } from '../web/scripts/lib/pvp-season.js';
 import { setTables, setState, getJson, post, FAMILIES } from '../web/scripts/core.js';
 import { RULES } from './helpers.mjs';
-import { nextUpgrade, xpToMax, armyOf, totalLevel, armyTotals, remainingToLegendary, effectivePicks,
+import { nextUpgrade, xpToMax, armyOf, totalLevel, diamondSlots, remainingToLegendary, effectivePicks,
   unitName, gridRarityOf, familiesOf } from '../web/scripts/units.js';
 
 test('schedules handle the n-th weekday of a month, fixed days and one-off events', () => {
@@ -115,7 +115,7 @@ test('leader army slots follow the fixed slots, bottom-row rules, Boost and leve
   assert.equal(slots[6].boost, true);
   assert.equal(totalLevel(leader), 12); // Leader slot at tier 2: +2
   assert.equal(totalLevel(unit({ level: 10 })), 10);
-  const t = armyTotals([leader, unit()]);
+  const t = diamondSlots([leader, unit()]);
   assert.deepEqual([t.leaders, t.slots, t.diamonds, t.goldReady], [1, 7, 3, 1]);
 });
 
