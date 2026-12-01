@@ -6,6 +6,7 @@ import { esc, fmt, ago } from './lib/format.js';
 import { passesFilter, shownChoices, factionsOf } from './lib/mini-filter.js';
 import { closestToLevel, closestToRarity } from './lib/planning.js';
 import { changeText } from './lib/change-text.js';
+import { sortUnits, collectionTotal, SORTS } from './lib/collection-order.js';
 import { redraw } from './redraw.js';
 import { traitPicker, bindTraitPicker } from './trait-picker.js';
 import { rarityName, rarityColor, miniOf, unitName, balance, currencyName, coreName, nextUpgrade, unitTalents,
@@ -26,7 +27,8 @@ function storedFilters(kept) {
 // What the Collection shows, kept between visits.
 const view = {
   show: store.get('collectionShow', 'owned'),
-  sort: store.get('collectionSort', 'level'),
+  // (a sort an older version kept, that the list doesn't offer, is by level: the list shows the one used)
+  sort: SORTS.includes(store.get('collectionSort', 'level')) ? store.get('collectionSort', 'level') : 'level',
   planExpanded: store.get('collectionPlanExpanded', false),
   filters: storedFilters(store.get('collectionFilters', {})),
   traitPickerOpen: false,
@@ -357,23 +359,15 @@ function cardForMissing(m) {
   return plainCard(m, `data-mini-open="${m.slug}"`, note, ' missing');
 }
 
-function sortUnits(list) {
-  const by = {
-    level: (a, b) => totalLevel(b) - totalLevel(a) || unitName(a).localeCompare(unitName(b)),
-    name: (a, b) => unitName(a).localeCompare(unitName(b)),
-    rarity: (a, b) => b.rarity - a.rarity || totalLevel(b) - totalLevel(a),
-    ready: (a, b) => (nextUpgrade(b)?.ready ? 1 : 0) - (nextUpgrade(a)?.ready ? 1 : 0) || totalLevel(b) - totalLevel(a),
-  }[view.sort];
-  return [...list].sort(by);
-}
+// (the order and the count: lib/collection-order.js)
+const unitFacts = { level: totalLevel, name: unitName, ready: (u) => !!nextUpgrade(u)?.ready };
 
 export function renderGrid() {
   const pool = gridPool().filter(({ mini }) => passes(mini));
-  const units = sortUnits(pool.filter((p) => p.unit).map((p) => p.unit));
+  const units = sortUnits(pool.filter((p) => p.unit).map((p) => p.unit), view.sort, unitFacts);
   const missing = pool.filter((p) => !p.unit).map((p) => p.mini).sort((a, b) => a.name.localeCompare(b.name));
   const html = units.map(cardForUnit).join('') + missing.map(cardForMissing).join('');
-  const total = state.units.length + (view.show === 'all' ? MINIS.length - new Set(state.units.map((u) =>
-    u.slug).filter(Boolean)).size : 0);
+  const total = collectionTotal(state.units, MINIS, view.show === 'all');
   $('#gridCount').textContent = filtersActive() ? `Showing ${units.length + missing.length} of ${total}` : `${total} minis`;
   const grid = $('#grid');
   redraw(grid, () => { grid.innerHTML = html || '<p class="muted">No minis match these filters.</p>'; });
