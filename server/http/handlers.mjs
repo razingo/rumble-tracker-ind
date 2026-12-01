@@ -1,7 +1,7 @@
 // API handlers that change the user's data. Each takes the parsed JSON body and returns [status, body]; error
 // messages are shown to the player as they are. What an entry may hold is in rules.mjs, which a restore and a load
 // are held to as well; here it is asked with the game data, so a save names only minis the game data knows.
-import { cleanArmy, cleanPicks, isId, isSlug } from '../rules.mjs';
+import { cleanArmy, cleanPicks, cleanPlan, minisLeftOut, isId } from '../rules.mjs';
 import { unitSlug } from '../userdata.mjs';
 import { LIMITS } from '../../web/scripts/lib/limits.js';
 import { APP_NAME } from '../../web/scripts/lib/constants.js';
@@ -23,14 +23,15 @@ export function armoryFile(armies, now = new Date()) {
  * (same name, leader, minis and talents) and ones beyond the limit. Returns { armies, added, duplicates, full }, or
  * null when `file` isn't an exported armory.
  */
-export function addArmory(saved, file, slugs) {
+export function addArmory(saved, file) {
   if (file?.format !== ARMORY_FORMAT || !Array.isArray(file.armies)) return null;
   const key = (a) => JSON.stringify([a.name, a.leader, a.minis, Object.entries(a.talents).sort()]);
   const have = new Set(saved.map(key));
   const armies = [...saved];
-  let added = 0, duplicates = 0, full = 0;
+  let added = 0, duplicates = 0, full = 0, leftOut = 0;
   for (const raw of file.armies.slice(0, 10 * LIMITS.savedArmies)) {
-    const army = cleanArmy({ ...raw, id: newId() }, slugs);
+    const army = cleanArmy({ ...raw, id: newId() });
+    leftOut += minisLeftOut(raw);
     if (have.has(key(army))) duplicates++;
     else if (armies.length >= LIMITS.savedArmies) full++;
     else {
@@ -39,7 +40,7 @@ export function addArmory(saved, file, slugs) {
       added++;
     }
   }
-  return { armies, added, duplicates, full };
+  return { armies, added, duplicates, full, leftOut };
 }
 
 export function createHandlers(ctx) {
@@ -51,19 +52,7 @@ export function createHandlers(ctx) {
     return [200, body];
   };
 
-  /**
-   * The minis a save may name: those the game data knows, and those the army has already (`had`: what is kept of it
-   * now, as a saved army and as the army being edited). An army restored from a backup can hold a mini from a game
-   * patch this PC's game data has not caught up with; the page can't add such a mini, but saving the army again, with
-   * another name or one more tag, is not to take it out.
-   */
-  const minisFor = (...had) => {
-    const carried = new Set(had.filter(Boolean).flatMap((a) => [a.leader, ...(Array.isArray(a.minis) ? a.minis : []),
-      ...Object.keys(a.talents || {})]).filter(isSlug));
-    return carried.size ? { has: (slug) => ctx.tables.slugs.has(slug) || carried.has(slug) } : ctx.tables.slugs;
-  };
-  /** An account's saved army of an ID, if there is one. */
-  const savedArmy = (account, id) => (typeof id === 'string' && id ? (u().armies[account] || []).find((a) => a.id === id) : null);
+
 
   return {
     /** Names an account or assigns a mini to a unit ID: { kind: 'account'|'unit', id, value }. */
@@ -106,17 +95,15 @@ export function createHandlers(ctx) {
     /** Sets or clears a reward goal: { account, eventId, plan: { cost, label } | null }. */
     async plan({ account, eventId, plan }) {
       if (!isId(account) || typeof eventId !== 'string' || eventId.length > 80) return STALE;
-      const clean = plan && Number.isInteger(plan.cost) && plan.cost > 0
-        ? { cost: plan.cost, label: String(plan.label || 'your picks').slice(0, LIMITS.goalLabel), set: new Date().toISOString() }
-        : null;
+      const goal = cleanPlan(plan); // (what a goal is: rules.mjs)
+      const clean = goal ? { ...goal, set: new Date().toISOString() } : null;
       return ok(u().setPlan(account, eventId, clean));
     },
 
     /** The army being edited: { account, draft }. No new revision, as the sending page already shows it. */
     async draft({ account, draft }) {
       if (!isId(account) || !draft || typeof draft !== 'object') return STALE;
-      const minis = minisFor(u().drafts[account], savedArmy(account, draft.id));
-      const clean = { ...cleanArmy(draft, minis, { keepEmptyId: true }), updated: new Date().toISOString() };
+      const clean = { ...cleanArmy(draft, { keepEmptyId: true }), updated: new Date().toISOString() };
       return ok(u().setDraft(account, clean), { ok: true }, false);
     },
 
@@ -125,14 +112,14 @@ export function createHandlers(ctx) {
       if (!isId(account) || !Array.isArray(armies)) return STALE;
       if (armies.length > LIMITS.savedArmies) return [400, {
         error: `You can keep at most ${LIMITS.savedArmies} saved armies. Delete one first.` }];
-      const clean = armies.map((a) => cleanArmy(a, minisFor(savedArmy(account, a?.id))));
+      const clean = armies.map((a) => cleanArmy(a));
       return ok(u().setArmies(account, clean), { ok: true, armies: clean });
     },
 
     /** Adds a saved army, or replaces the one with its ID: { account, army }. */
     async saveArmy({ account, army }) {
       if (!isId(account) || !army || typeof army !== 'object') return STALE;
-      const clean = cleanArmy(army, minisFor(savedArmy(account, army.id), u().drafts[account]));
+      const clean = cleanArmy(army);
       const list = u().armies[account] || [];
       if (!list.some((a) => a.id === clean.id) && list.length >= LIMITS.savedArmies) return [400, {
         error: `You can keep at most ${LIMITS.savedArmies} saved armies. Delete one first.` }];
@@ -148,9 +135,10 @@ export function createHandlers(ctx) {
     /** Adds the armies of an exported armory to an account's saved armies: { account, file }. */
     async importArmory({ account, file }) {
       if (!isId(account)) return STALE;
-      const r = addArmory(u().armies[account] || [], file, ctx.tables.slugs);
+      const r = addArmory(u().armies[account] || [], file);
       if (!r) return [400, { error: 'This file is not an Armory exported from the tracker.' }];
-      return ok(u().setArmies(account, r.armies), { ok: true, added: r.added, duplicates: r.duplicates, full: r.full });
+      return ok(u().setArmies(account, r.armies), { ok: true, added: r.added, duplicates: r.duplicates, full: r.full,
+        leftOut: r.leftOut });
     },
 
     /**

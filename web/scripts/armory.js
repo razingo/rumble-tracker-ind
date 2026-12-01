@@ -125,11 +125,13 @@ function searchInput(e) {
 const NOT_ARMORY = 'This file is not an Armory exported from the tracker.';
 
 /** What an import added, skipped and left out. */
-function importSummary({ added, duplicates, full }) {
+function importSummary({ added, duplicates, full, leftOut }) {
   return [
     added ? `Added ${plural(added, 'army', 'armies')}.` : 'No armies were added.',
     duplicates ? `${plural(duplicates, 'army was', 'armies were')} already in the Armory.` : '',
     full ? `${plural(full, 'army', 'armies')} didn't fit: the Armory holds at most ${LIMITS.savedArmies}.` : '',
+    leftOut ? `${plural(leftOut, 'mini was', 'minis were')} left out: the file names ${leftOut === 1 ? 'it' : 'them'} in a way that is `
+      + 'no mini\'s name.' : '',
   ].filter(Boolean).join(' ');
 }
 

@@ -124,7 +124,7 @@ test('talents, army slots, plans, drafts and saved armies are cleaned', async ()
   assert.equal(ctx.user.plans[ACC].ev, undefined);
   const rev = ctx.rev;
   assert.equal((await api('POST', '/api/draft', { account: ACC,
-    draft: { name: 'D', leader: 'kobold-miner', minis: ['footmen', 'bogus'] } })).status, 200);
+    draft: { name: 'D', leader: 'kobold-miner', minis: ['footmen', 'Not A Key'] } })).status, 200);
   assert.equal(ctx.rev, rev); // drafts don't bump the revision
   assert.deepEqual(ctx.user.drafts[ACC].minis.slice(0, 2), ['footmen', null]);
   const armies = (await api('POST', '/api/armies', { account: ACC, armies: [{ name: '', tags: ['a', 'A', ' b '] }] })).body.armies;
@@ -135,7 +135,7 @@ test('talents, army slots, plans, drafts and saved armies are cleaned', async ()
 test('saved armies are saved and deleted one by one', async () => {
   const other = 'f'.repeat(32);
   const save = (army) => api('POST', '/api/armies/save', { account: other, army });
-  const first = (await save({ name: 'One', leader: 'nope' })).body.army;
+  const first = (await save({ name: 'One', leader: 'No Such Key' })).body.army;
   assert.match(first.id, /^[0-9a-f-]{36}$/);
   assert.equal(first.leader, null);
   await save({ name: 'Two' });
@@ -155,8 +155,7 @@ test('saved armies are saved and deleted one by one', async () => {
 });
 
 test('army cleaning', () => {
-  const slugs = new Set(['a']);
-  assert.deepEqual(cleanArmy({ id: '', leader: 'x', minis: ['a'], talents: { a: 1, b: 2, c: 9 } }, slugs, { keepEmptyId: true }),
+  assert.deepEqual(cleanArmy({ id: '', leader: 'Bad Key', minis: ['a'], talents: { a: 1, 'B C': 2, c: 9 } }, { keepEmptyId: true }),
     { id: null, name: 'Army', leader: null, minis: ['a', null, null, null, null, null], talents: { a: 1 }, description: '', tags: [] });
 });
 
@@ -171,7 +170,7 @@ test('exports the Armory and imports it, skipping armies already there', async (
   assert.deepEqual(file.armies, [{ name: 'Rush', leader: 'kobold-miner', minis: ['footmen', null, null, null, null, null],
     talents: { footmen: 1 }, description: 'Fast', tags: ['pvp'] }]);
   let res = await api('POST', '/api/armory/import', { account: ACC, file });
-  assert.deepEqual(res.body, { ok: true, added: 0, duplicates: 1, full: 0 });
+  assert.deepEqual(res.body, { ok: true, added: 0, duplicates: 1, full: 0, leftOut: 0 });
   file.armies.push({ ...file.armies[0], name: 'Rush 2' });
   res = await api('POST', '/api/armory/import', { account: ACC, file });
   assert.deepEqual([res.body.added, res.body.duplicates], [1, 1]);
@@ -181,15 +180,23 @@ test('exports the Armory and imports it, skipping armies already there', async (
   assert.equal((await api('POST', '/api/armory/import', { account: ACC, file: { armies: [] } })).status, 400);
 });
 
-test('an imported Armory is cleaned and stops at the limit', () => {
-  const slugs = new Set(['a']);
-  const file = armoryFile(Array.from({ length: 60 }, (_, i) => ({ id: `s${i}`, name: `A${i}`, leader: 'x', minis: ['a'],
+test('an imported Armory is cleaned and stops at the limit, and says what it left out', () => {
+  const file = armoryFile(Array.from({ length: 60 }, (_, i) => ({ id: `s${i}`, name: `A${i}`, leader: 'tirion', minis: ['a'],
     talents: {}, description: '', tags: [] })));
-  const r = addArmory([], file, slugs);
-  assert.deepEqual([r.added, r.duplicates, r.full], [50, 0, 10]);
-  assert.equal(r.armies[0].leader, null);
+  const r = addArmory([], file);
+  assert.deepEqual([r.added, r.duplicates, r.full, r.leftOut], [50, 0, 10, 0]);
   assert.equal(new Set(r.armies.map((a) => a.id)).size, 50);
-  assert.equal(addArmory([], { format: 'other', armies: [] }, slugs), null);
+  assert.equal(addArmory([], { format: 'other', armies: [] }), null);
+  // a mini the game data here does not list is kept, as a restore keeps it: the file may be from a newer game patch
+  const newer = addArmory([], armoryFile([{ id: 'n', name: 'Newer', leader: 'a-leader-from-a-later-patch',
+    minis: ['a', 'a-mini-from-a-later-patch'], talents: { 'a-mini-from-a-later-patch': 2 }, description: '', tags: [] }]));
+  assert.deepEqual([newer.armies[0].leader, newer.armies[0].minis.slice(0, 2), newer.armies[0].talents, newer.leftOut],
+    ['a-leader-from-a-later-patch', ['a', 'a-mini-from-a-later-patch'], { 'a-mini-from-a-later-patch': 2 }, 0]);
+  // what is no mini's key at all (a file changed by hand) is left out, and counted
+  const edited = armoryFile([{ id: 'e', name: 'Edited', leader: 'Not A Key', minis: ['a', 'Also Bad', 7, '', null], talents: {},
+    description: '', tags: [] }]);
+  const cut = addArmory([], edited);
+  assert.deepEqual([cut.armies[0].leader, cut.armies[0].minis.slice(0, 3), cut.leftOut], [null, ['a', null, null], 3]);
 });
 
 test('marks an unexplained PvP change as a win or a loss', async () => {
@@ -397,37 +404,31 @@ test('the folders for the page\'s folder picker, and a new one', async () => {
   }
 });
 
-test('a save keeps a mini the game data does not know when the army had it, and takes no new one', async () => {
+test('an army keeps a mini the game data does not know, whichever way it comes in', async () => {
   const account = hexId(7, 7);
   const later = 'a-mini-from-a-later-patch';
-  // an army from a backup made after a game patch this tracker has not read
-  ctx.user.armies[account] = [{ id: 'r1', name: 'Restored', leader: 'kobold-miner', minis: ['footmen', later, null, null, null, null],
-    talents: { [later]: 1 }, description: '', tags: [] }];
-  const saved = () => ctx.user.armies[account].find((a) => a.id === 'r1');
+  // an army made where the game has a newer patch than this tracker has read
+  const army = { id: 'r1', name: 'Newer', leader: 'kobold-miner', minis: ['footmen', later, null, null, null, null],
+    talents: { [later]: 1 }, description: '', tags: [] };
+  const kept = (a) => [a.minis[1], a.talents];
+  const whole = [later, { [later]: 1 }];
   try {
-    // opened in the builder: the army being edited holds it too
-    const draft = { ...saved(), tags: ['pvp'] };
-    assert.equal((await api('POST', '/api/draft', { account, draft })).status, 200);
-    assert.deepEqual(ctx.user.drafts[account].minis, ['footmen', later, null, null, null, null]);
-    // saved again with another name: the mini and its talent stay
-    const again = await api('POST', '/api/armies/save', { account, army: { ...draft, name: 'Renamed' } });
-    assert.deepEqual([again.status, saved().name, saved().minis[1], saved().talents], [200, 'Renamed', later, { [later]: 1 }]);
-    // saved as a copy, under an ID of its own: the army being edited carries it
-    const copy = await api('POST', '/api/armies/save', { account, army: { ...draft, id: 'copy-1' } });
-    assert.equal(copy.body.army.minis[1], later);
-    // all of them at once, as an older page sends them
-    const all = await api('POST', '/api/armies', { account, armies: ctx.user.armies[account] });
-    assert.deepEqual(all.body.armies.map((a) => a.minis[1]), [later, later]);
-    // a mini nothing here had is not taken, as before
-    const made = await api('POST', '/api/armies/save', { account, army: { id: 'new-1', name: 'New', leader: 'kobold-miner',
-      minis: ['another-unknown-mini', 'footmen'], talents: { 'another-unknown-mini': 0 } } });
-    assert.deepEqual([made.body.army.minis.slice(0, 2), made.body.army.talents], [[null, 'footmen'], {}]);
-    // once it is taken out of the army, with its talent, a save can't put it back
-    const without = { ...draft, minis: ['footmen', null], talents: {} };
-    await api('POST', '/api/draft', { account, draft: without });
-    await api('POST', '/api/armies/save', { account, army: without });
-    const back = await api('POST', '/api/armies/save', { account, army: draft });
-    assert.deepEqual([back.body.army.minis[1], back.body.army.talents], [null, {}]);
+    // edited on the page
+    assert.equal((await api('POST', '/api/draft', { account, draft: army })).status, 200);
+    assert.deepEqual(kept(ctx.user.drafts[account]), whole);
+    // saved, as a new army (nothing here had the mini before)
+    const saved = await api('POST', '/api/armies/save', { account, army });
+    assert.deepEqual([saved.status, kept(saved.body.army)], [200, whole]);
+    // all armies at once, as an older page sends them
+    const all = await api('POST', '/api/armies', { account, armies: [army, { ...army, id: 'r2' }] });
+    assert.deepEqual(all.body.armies.map(kept), [whole, whole]);
+    // imported from an Armory file
+    const file = { format: 'rumble-tracker-armory', version: 1, armies: [{ ...army, name: 'From a friend' }] };
+    const imported = await api('POST', '/api/armory/import', { account, file });
+    assert.deepEqual([imported.body.added, imported.body.leftOut], [1, 0]);
+    assert.deepEqual(kept(ctx.user.armies[account].find((a) => a.name === 'From a friend')), whole);
+    // and the rulebook itself, which a restore and a load go by
+    assert.deepEqual(kept(cleanArmy(army)), whole);
   } finally {
     delete ctx.user.armies[account];
     delete ctx.user.drafts[account];

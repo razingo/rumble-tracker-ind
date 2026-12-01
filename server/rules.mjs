@@ -25,26 +25,37 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * A saved army: an ID, a name, a leader and six minis (each a mini or null), a talent for some of them, a
- * description and tags, each within its limit. `slugs` says which minis may be named (anything with has(key): the set
- * of minis the game data knows, at a save), and only those are kept; without it any mini's key is.
+ * description and tags, each within its limit.
+ * Which minis an army may name is decided here, once, for every way an army comes in (edited on the page, saved,
+ * restored from a backup, imported from an Armory file): any mini's key is kept, whether the game data on this PC
+ * lists the mini or not. An army made on a PC with a newer game patch can hold a mini this one has not caught up
+ * with; the page shows such a mini as unknown, and the army is whole again once the game data has it.
  */
-export function cleanArmy(a, slugs = null, { keepEmptyId = false } = {}) {
-  const okSlug = slugs ? (s) => typeof s === 'string' && slugs.has(s) : isSlug;
+export function cleanArmy(a, { keepEmptyId = false } = {}) {
   const minis = Array.isArray(a?.minis) ? a.minis : []; // (a text is no list of minis, though it has places too)
   return {
     id: String(a?.id || '').slice(0, 40) || (keepEmptyId ? null : newId()),
     name: String(a?.name || 'Army').trim().slice(0, LIMITS.armyName) || 'Army',
-    leader: okSlug(a?.leader) ? a.leader : null,
-    minis: Array.from({ length: ARMY_MINIS }, (_, i) => (okSlug(minis[i]) ? minis[i] : null)),
-    talents: Object.fromEntries(Object.entries(isRecord(a?.talents) ? a.talents : {}).filter(([k, v]) => okSlug(k) && isTalent(v))),
+    leader: isSlug(a?.leader) ? a.leader : null,
+    minis: Array.from({ length: ARMY_MINIS }, (_, i) => (isSlug(minis[i]) ? minis[i] : null)),
+    talents: Object.fromEntries(Object.entries(isRecord(a?.talents) ? a.talents : {}).filter(([k, v]) => isSlug(k) && isTalent(v))),
     description: String(a?.description || '').slice(0, LIMITS.description),
     tags: cleanTags(a?.tags),
   };
 }
 
+/**
+ * How many of the minis an army names (its leader and its six) cleanArmy leaves out, as their names are no mini's
+ * key: what a careless edit of a file leaves, not what the tracker writes.
+ */
+export function minisLeftOut(a) {
+  const named = [a?.leader, ...(Array.isArray(a?.minis) ? a.minis.slice(0, ARMY_MINIS) : [])].filter((x) => x != null && x !== '');
+  return named.filter((x) => !isSlug(x)).length;
+}
+
 /** The army being edited: a saved army that may have no ID yet, and when it was last changed. */
-export function cleanDraft(d, slugs = null) {
-  return { ...cleanArmy(d, slugs, { keepEmptyId: true }), ...(typeof d?.updated === 'string' ? { updated: d.updated } : {}) };
+export function cleanDraft(d) {
+  return { ...cleanArmy(d, { keepEmptyId: true }), ...(typeof d?.updated === 'string' ? { updated: d.updated } : {}) };
 }
 
 /** The talents picked for a unit: each once, in order. */
