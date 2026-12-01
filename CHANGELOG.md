@@ -3,6 +3,15 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.6.33
+
+- Fixed: a leader whose army slots held a tier past the game's last (as a restored backup could) showed no slots in its
+  side panel. Such a tier now reads as the last one.
+- On the Army tab, a mini clicked in the lists goes onto the board once a leader is picked, as dragging one already
+  did; before that, "Pick a leader first" says why nothing happens.
+- Groundwork inside the tracker: a leader's army slots, filtering minis, the moves on the army board and the limit of
+  50 saved armies are each decided in one place, with tests. Nothing else looks different.
+
 ## 0.6.32
 
 - Fixed: two steps of reading the game data that draw some of the same pictures (event rewards and PvP rewards, for
