@@ -9,6 +9,7 @@
 // A build goes into a folder beside the data and replaces it at the end, so a failed one leaves the data as it was.
 import http from 'node:http';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { rm, cp, stat } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -69,25 +70,39 @@ export async function createGameData(ctx, { builder, showWindow } = {}) {
     const page = { done: 0, total: 0, label: '', error: null, noGame: false, folderError: '' };
     let game = await findGame();
     let retryNow = () => {}; // cuts the wait before the next try short
-    const steps = () => (page.total
-      ? `${page.done} of ${page.total} steps done${page.label ? ` · now: ${esc(page.label)}` : ''}` : 'Starting');
-    // What every page here has around it; the one with the bar loads itself again each second. They look like the
-    // tracker's page (web/styles/style.css): its fonts, served from its folder, and its colors, buttons and fields.
-    const frame = (inner, again = false) => `<!doctype html><html lang="en"><head><meta charset="utf-8">${again
-      ? '<meta http-equiv="refresh" content="1">' : ''}
+    const stepsText = () => (page.total
+      ? `${page.done} of ${page.total} steps done${page.label ? ` · now: ${page.label}` : ''}` : 'Starting');
+    const steps = () => esc(stepsText());
+    // What the page shows now, apart from its progress: when it changes, the page loads itself again
+    const kind = () => (page.error ? `error ${page.noGame ? 'no game' : ''}` : 'reading');
+    // What every page here has around it. They look like the tracker's page (web/styles/style.css): its fonts, served
+    // from its folder, and its colors, buttons and fields, in a panel with the steel frame the tracker's panels have.
+    // The page with the bar asks for its progress each second and changes the bar and the line under it (FOLLOW),
+    // and loads itself again when something else changed (an error, or the game not found).
+    const frame = (inner, follow = false) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <title>${APP_NAME}</title><link rel="stylesheet" href="/fonts/fonts.css">
 <link rel="stylesheet" href="/styles/look.css"></head>
-<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:var(--back);color:var(--ink);
-  font:600 15px/1.5 var(--text)">
-<main style="width:min(560px,90vw);padding:24px;text-align:center"><h1 style="${DISPLAY};color:var(--gold-1);font-size:26px;
-  letter-spacing:.3px">${APP_NAME}</h1>
-${inner}</main></body></html>`;
+<body data-state="${kind()}" style="margin:0;min-height:100vh;display:grid;place-items:center;background:var(--back);
+  color:var(--ink);font:600 15px/1.5 var(--text)">
+<main style="width:min(560px,90vw);padding:24px 28px;text-align:center;box-sizing:border-box;background:var(--panel-2);
+  border:3px solid #56608a;border-top-color:#7782ad;border-bottom-color:#353c5c;border-radius:16px;
+  box-shadow:inset 0 0 0 2px #1d2036,0 3px 0 rgb(0 0 0 / 50%),0 16px 40px rgb(0 0 0 / 55%)"><h1 style="${DISPLAY};
+  color:var(--gold-1);font-size:26px;letter-spacing:.3px;margin:0 0 12px">${APP_NAME}</h1>
+${inner}</main>${follow ? `<script>${FOLLOW}</script>` : ''}</body></html>`;
+    // (the page's one script: fixed text, so the page's policy allows it by its hash and no other)
+    const FOLLOW = `(function(){var then=document.body.getAttribute('data-state');function look(){
+fetch('/first-start.json',{cache:'no-store'}).then(function(r){return r.json()}).then(function(s){
+if(s.state!==then){location.reload();return}
+document.getElementById('bar').style.width=Math.max(s.pct,3)+'%';document.getElementById('steps').textContent=s.steps;
+setTimeout(look,1000)}).catch(function(){location.reload()})}setTimeout(look,1000)})();`;
+    const FOLLOW_HASH = `sha256-${createHash('sha256').update(FOLLOW).digest('base64')}`;
     const DISPLAY = 'font-family:var(--display);font-weight:400';
     const GOLD = 'linear-gradient(180deg,var(--gold-1),var(--gold-2) 55%,var(--gold-3))';
     const BUTTON = `${DISPLAY};font-size:var(--size-button);padding:6px 16px;border:2px solid var(--gold-edge);
   border-radius:10px;color:var(--on-gold);background:${GOLD};text-shadow:0 1px 0 rgb(255 240 200 / 70%);cursor:pointer;
   box-shadow:inset 0 2px 0 rgb(255 255 255 / 45%),0 3px 0 rgb(0 0 0 / 45%)`;
-    const LINK = 'color:var(--ink)';
+    const LINK = 'display:inline-block;padding:5px 14px;border:2px solid var(--line);border-radius:999px;'
+      + 'background:var(--chip);color:var(--ink);text-decoration:none;font-size:14px';
     /**
      * The folders of this PC as a page of links, to find the game's folder without typing it: a click opens a folder,
      * and the button gives the open one as the game's (no script runs on these pages, so it is all links and a form).
@@ -131,12 +146,13 @@ ${page.folderError ? `<p style="color:var(--warn)">${esc(page.folderError)}</p>`
       return frame(`${page.error ? `<p>${esc(page.error)}</p>${ask || '<p style="opacity:.7">Trying again every 15 seconds.</p>'}`
     : `<p>Reading the game data from your Warcraft Rumble install…</p>
 <div style="height:16px;border-radius:8px;background:var(--field);border:1px solid var(--field-line);overflow:hidden">
-<div style="height:100%;width:${pct}%;border-radius:8px;background:${GOLD}"></div></div>
-<p style="opacity:.8">${steps()}</p>
+<div id="bar" style="height:100%;width:max(${pct}%,3%);border-radius:8px;background:${GOLD};transition:width .8s"></div></div>
+<p id="steps" style="opacity:.8">${steps()}</p>
 <p style="opacity:.6;font-size:13px">This is only needed the first time and takes about a minute.</p>`}`, !page.noGame);
     };
     const PAGE = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
-      'content-security-policy': "default-src 'none'; style-src 'unsafe-inline' 'self'; font-src 'self'; form-action 'self'" };
+      'content-security-policy': `default-src 'none'; style-src 'unsafe-inline' 'self'; font-src 'self'; form-action 'self'; `
+        + `script-src '${FOLLOW_HASH}'; connect-src 'self'` };
     // What every stage of the tracker's server answers comes first (http/basics.mjs): only this page's own address
     // may ask (a form of another site carries another Origin), the look and the fonts these pages use too, and
     // "show your window" when the exe is started a second time while the game data is read.
@@ -175,6 +191,12 @@ ${page.folderError ? `<p style="color:var(--warn)">${esc(page.folderError)}</p>`
           res.writeHead(500);
           res.end();
         });
+        return;
+      }
+      // the progress, for the page with the bar (FOLLOW)
+      if (p === '/first-start.json') {
+        res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+        res.end(JSON.stringify({ state: kind(), pct: page.total ? Math.round(page.done / page.total * 100) : 0, steps: stepsText() }));
         return;
       }
       if (p === '/api/report') { // answers the launcher's "is it running" check

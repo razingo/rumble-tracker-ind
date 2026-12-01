@@ -150,6 +150,12 @@ test('the first start shows a loading page, which asks for the game folder when 
     await until(async () => (html = await page().catch(() => '')).includes('was not found'), { every: 20 });
     assert.match(html, /Warcraft Rumble was not found on this PC/);
     assert.match(html, /action="\/game-folder"/, 'the page asks for the folder');
+    // (this page has a form to type in: it doesn't follow the progress, or reload by itself)
+    assert.doesNotMatch(html, /<script|http-equiv="refresh"/);
+    const progress = await fetch(`${base}/first-start.json`);
+    assert.match((await progress.json()).state, /^error/, 'the progress says what the page shows');
+    assert.match((await fetch(base)).headers.get('content-security-policy') || '',
+      /script-src 'sha256-[\w+/=]+'; connect-src 'self'/, 'a script is allowed by its hash only');
     // a folder that is not the game's is refused, with the reason on the page
     assert.equal((await give(dir)).status, 303);
     assert.match(await page(), /is not the game(&#39;|')s folder/);
