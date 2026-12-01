@@ -8,7 +8,7 @@ import { closestToLevel, closestToRarity } from './lib/planning.js';
 import { redraw } from './redraw.js';
 import { traitPicker, bindTraitPicker } from './trait-picker.js';
 import { rarityName, rarityColor, miniOf, unitName, balance, currencyName, coreName, nextUpgrade, unitTalents,
-  talentSlots, isLeader, armyOf, hasBoost, totalLevel, armyTotals, legendaryOutlook, familiesOf } from './units.js';
+  talentSlots, isLeader, armyOf, hasBoost, totalLevel, diamondSlots, legendaryOutlook, familiesOf } from './units.js';
 
 // The earlier tracker, whose data this one uses, saved these without the tab's name.
 for (const key of ['filters', 'show', 'sort', 'planExpanded']) {
@@ -61,7 +61,7 @@ export function renderSummary() {
     ['Talents to tick', picksMissing, 'minis with unrecorded talents'],
     [`${currencyName('arcEnergy')} to all legendary`, fmt(arcLeft), `after what you have · upgrade cores: ${coresText}`],
     ...(() => {
-      const a = armyTotals(units);
+      const a = diamondSlots(units);
       if (!a.leaders) return [];
       return [[`${currencyName('valor')} for Diamond slots`, fmt(a.goldReady * a.cost),
         `${a.goldReady} Gold slot${a.goldReady === 1

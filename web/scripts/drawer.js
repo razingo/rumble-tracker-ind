@@ -9,7 +9,7 @@ import { talentTickable } from './lib/game-rules.js';
 import { redraw } from './redraw.js';
 import { rarityName, rarityColor, miniOf, unitName, balance, currencyName, coreName, nextUpgrade, talentSlots,
   unitTalents, xpToMax, isLeader, armyOf,
-  leaderSlotBonus, totalLevel, armyTotals, familiesOf } from './units.js';
+  leaderSlotBonus, totalLevel, diamondSlots, familiesOf } from './units.js';
 
 // The item shown in the side panel ({ kind: 'unit', id } or { kind: 'mini', slug }) and the level its stats preview.
 export const panel = { open: null, previewLevel: null };
@@ -54,7 +54,7 @@ function armyEditor(u, m) {
       ${boostCtl}
     </div>`;
   }).join('');
-  const a = armyTotals([u]);
+  const a = diamondSlots([u]);
   return `<h3>Army slots</h3>
     <div class="army-grid">${cells}</div>
     <div class="small">${m.fixedArmySlots ? 'Top row fixed for this leader (the third can become Wildcard). '

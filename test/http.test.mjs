@@ -202,6 +202,10 @@ test('an imported Armory is cleaned and stops at the limit, and says what it lef
     description: '', tags: [] }]);
   const cut = addArmory([], edited);
   assert.deepEqual([cut.armies[0].leader, cut.armies[0].minis.slice(0, 3), cut.leftOut], [null, ['a', null, null], 3]);
+  // an army not added (already there, or past the limit) has nothing left out to tell of
+  assert.equal(addArmory(cut.armies, edited).leftOut, 0);
+  const full = addArmory([], file).armies;
+  assert.deepEqual([addArmory(full, edited).full, addArmory(full, edited).leftOut], [1, 0]);
 });
 
 test('marks an unexplained PvP change as a win or a loss', async () => {
@@ -445,4 +449,15 @@ test('an army keeps a mini the game data does not know, whichever way it comes i
     delete ctx.user.armies[account];
     delete ctx.user.drafts[account];
   }
+});
+
+test('a restore that brings settings does what a change in Settings does', async () => {
+  const before = calls.checks;
+  const restore = async (data) => api('POST', '/api/restore', { backup: { format: 'rumble-tracker-backup', version: 1, data } });
+  await restore({ names: { accounts: {}, units: {} } });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(calls.checks, before, 'no settings: no check');
+  await restore({ settings: { closeWindow: 'ask', checkUpdates: true } });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(calls.checks, before + 1, 'a check, which also forgets a version found when they are turned off');
 });

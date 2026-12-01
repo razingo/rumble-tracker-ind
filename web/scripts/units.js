@@ -55,7 +55,11 @@ export const hasBoost = (u) => isLeader(u) && armyOf(u)[RULES.armySlots.boostSlo
 export const leaderSlotBonus = (u) => (isLeader(u) ? RULES.armySlots.tiers[armyOf(u)[RULES.armySlots.leaderSlot].tier]?.bonus || 0 : 0);
 export const totalLevel = (u) => u.level + leaderSlotBonus(u);
 
-export function armyTotals(units) {
+/**
+ * The leaders' army slots towards Diamond: { leaders, slots, diamonds, goldReady (Gold, a step from Diamond),
+ * notDiamond, cost (Valor for one step to Diamond) }. (An army's own totals: armyTotals in lib/army.js.)
+ */
+export function diamondSlots(units) {
   const A = RULES.armySlots;
   const diamond = A.tiers.length - 1;
   const t = { leaders: 0, slots: 0, diamonds: 0, goldReady: 0, notDiamond: 0, cost: A.diamondValorCost };

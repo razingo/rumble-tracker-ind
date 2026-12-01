@@ -3,6 +3,18 @@
 import { DAY } from './constants.js';
 
 /** The season running at time t, or null. */
+/**
+ * Victory Points for a loss and for wins (one value per win-streak band), from pvp.json's victoryPoints; the game's
+ * usual numbers where the game data names none.
+ */
+export function vpValues(rules) {
+  const base = rules?.base ?? 80;
+  const loss = Math.round(base * (rules?.loss ?? 1));
+  const wins = [...new Set((rules?.streak?.length ? rules.streak
+    : [{ x: 1 }]).map((b) => Math.round(base * (rules?.win ?? 2) * (b.x ?? 1))))];
+  return { loss, wins };
+}
+
 export const seasonAt = (pvp, t) => pvp.seasons.find((s) => Date.parse(s.start) <= t && t < Date.parse(s.end)) || null;
 
 /** The rank for an honor value. */

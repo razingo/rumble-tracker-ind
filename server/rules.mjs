@@ -3,10 +3,9 @@
 // page (http/handlers.mjs), restored from a backup, or read from a file at start (userdata.mjs).
 //
 // Each rule takes what is there and returns it as the tracker keeps it: text cut to its length, a list made the size
-// it has to be, what is not allowed left out. Nothing here asks the game data, with one exception: a save from the
-// page names only minis the game data knows, or that the army had already (cleanArmy with `slugs`). A restore and a
-// load keep a mini they don't know, as a backup can be newer than the game data on this PC and the mini would be
-// lost for good.
+// it has to be, what is not allowed left out. Nothing here asks the game data: a mini the game data on this PC doesn't
+// know yet is kept, whether saved from the page, restored or loaded, as a backup or an Armory file can be newer than
+// the game data and the mini would be lost for good.
 import { isRecord } from './store.mjs';
 import { LIMITS, cleanTags } from '../web/scripts/lib/limits.js';
 import { newId } from '../web/scripts/lib/ids.js';
