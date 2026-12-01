@@ -7,7 +7,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { STEPS, sourcesOf, TABLE_FILES, stepVersions, buildGameData, BuildError, workWhole } from '../tools/gamedata/build.mjs';
+import { STEPS, APART, sourcesOf, TABLE_FILES, stepVersions, buildGameData, BuildError,
+  workWhole } from '../tools/gamedata/build.mjs';
 
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'tools', 'gamedata');
 const names = STEPS.map((step) => step.name);
@@ -36,6 +37,17 @@ test('every step is described whole: its files are there, and the steps it names
     }
     for (const other of step.startsFrom || []) assert.ok(step.needs.includes(other), `${step.name} waits for what it starts from`);
   }
+  // image steps that write into one folder are kept apart, each way round: they may list the same picture
+  const folder = (name) => STEPS.find((step) => step.name === name).images[0];
+  assert.deepEqual(APART['Event rewards'], ['PvP rewards']);
+  for (const [name, others] of Object.entries(APART)) {
+    for (const other of others) {
+      assert.equal(folder(other), folder(name), `${name} and ${other} write into one folder`);
+      assert.ok(APART[other].includes(name), `${other} is kept apart from ${name} too`);
+    }
+  }
+  const sharing = STEPS.filter((step) => step.images && STEPS.some((o) => o !== step && o.images?.[0] === step.images[0]));
+  assert.deepEqual(Object.keys(APART).sort(), sharing.map((step) => step.name).sort(), 'and none that shares a folder is missed');
   // every step but setting up Python has a version, and a table step's files are what is hashed after it
   assert.deepEqual(Object.keys(stepVersions()).sort(), names.filter((name) => name !== 'Python').sort());
   assert.deepEqual(Object.keys(TABLE_FILES), STEPS.filter((step) => step.makes).map((step) => step.name));
@@ -140,6 +152,35 @@ test('a first read runs every step, and writes down what each made', async () =>
     assert.equal(JSON.parse(fs.readFileSync(s.at('out', 'minis.json'), 'utf8')).by, 'Army boards');
     assert.equal(workWhole(s.at('work')), true, 'the working folder is left whole for the next read');
     assert.ok(!fs.existsSync(s.at('work', 'frames')), 'what was only needed on the way is gone');
+  } finally {
+    s.cleanup();
+  }
+});
+
+test('two steps that write the same pictures never do so at once, and each is hashed with its files whole', async () => {
+  const s = scratch();
+  try {
+    // a stand-in that takes its time, and notes which folders are being written at any moment
+    const writing = new Map(), clashes = [];
+    const run = standIns();
+    const program = run.program;
+    run.program = async (command, args) => {
+      const to = path.basename(args[2]);
+      if (writing.get(to)) clashes.push(to);
+      writing.set(to, (writing.get(to) || 0) + 1);
+      // (the shared folder's steps are slow, so the second would start while the first still writes)
+      await new Promise((done) => { setTimeout(done, to === 'rewards' ? 150 : 1); });
+      const lines = await program(command, args);
+      writing.set(to, writing.get(to) - 1);
+      return lines;
+    };
+    await read(s, 'all', run);
+    assert.deepEqual(clashes, [], 'no folder was written into by two steps at once');
+    // each image step's note is the hash of its files as they are at the end
+    const first = s.stamp();
+    const again = await read(s, 'all', standIns());
+    assert.equal(again.steps.length, names.length);
+    assert.deepEqual(s.stamp().hashes, first.hashes, 'a second read of the same game notes the same');
   } finally {
     s.cleanup();
   }
