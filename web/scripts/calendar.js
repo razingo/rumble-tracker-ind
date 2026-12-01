@@ -5,7 +5,7 @@ import { STORE, loadStore } from './grid.js';
 import { SECOND, DAY } from './lib/constants.js';
 import { MONTH_NAMES, runsBetween as allRuns, eventsNow, ticketSlots as slotsShown, dailiesLeft, coinBonusPercent,
   rewardLook as lookFor, treeTotals as totalsOf, rewardPlan, nextPicks, timelineWindow, eventRows, monthSpans, barEdges,
-  ruleText, repeatGroups, ordinal } from './lib/calendar.js';
+  ruleText, repeatGroups, ordinal, runView } from './lib/calendar.js';
 import { ticketsFor, eventName, isFreeGift, DAILY_RESET_WORDS } from './lib/game-rules.js';
 import { offerTome, tomePicture, offerTitle, timedOffers, offerGroups, offerTimerWords } from './lib/shop.js';
 import { esc, fmt, plural, when, dayOnly, dayWithYear, longDay, timeOnly, span, ago } from './lib/format.js';
@@ -295,17 +295,14 @@ function renderRewardTree(ev) {
 // Rendering
 function eventCard(r, now) {
   const { ev } = r;
-  const running = r.start <= now && now < r.end;
-  const live = (running || r.unknown) && isLive(ev); // the save lists only current events
+  // (running, live in the save, and the words: lib/calendar.js, as the list it is in decides)
+  const { running, live, status, dates } = runView(r, now, state?.activeEvents, { span, when });
   const tickets = running ? ticketBalance(ev) : null;
-  const status = r.unknown
-    ? 'Running now'
-    : running ? `Ends in ${span(r.end - now)}` : `Starts in ${span(r.start - now)}`;
   return `<article class="cal-card" style="--event-color:var(--event-${esc(ev.family)}, var(--event-default))">
     <img src="${eventIcon(ev)}" alt="">
     <div class="cal-name">${esc(ev.name || ev.id)}</div>
     <div class="time-highlight">${status}</div>
-    <div class="cal-dates">${r.unknown ? 'Outside its usual dates' : `${when(r.start)} – ${when(r.end)}`}</div>
+    <div class="cal-dates">${dates}</div>
     ${live || tickets != null || ev.rewards ? `<div class="cal-badges">
       ${live ? '<span class="cal-badge" title="Your game lists this event as running">Running in your game</span>' : ''}
       ${tickets != null ? `<span class="cal-badge tickets" title="As last saved by the game">${fmt(tickets)} tickets</span>` : ''}

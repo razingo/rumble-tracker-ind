@@ -2,7 +2,7 @@
 // a time handed in: no page, no clock.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { runsBetween, eventsNow, ticketSlots, dailiesLeft, coinBonusPercent, rewardLook, treeTotals, rewardPlan, nextPicks,
+import { runsBetween, eventsNow, runView, ticketSlots, dailiesLeft, coinBonusPercent, rewardLook, treeTotals, rewardPlan, nextPicks,
   timelineWindow, eventRows, monthSpans, barEdges, ruleText, repeatGroups, ordinal } from '../web/scripts/lib/calendar.js';
 import { rewardPlanner, rewardKey } from '../web/scripts/lib/reward-tree.js';
 import { offerTome, tomePicture, offerTitle, timedOffers, offerGroups, offerTimerWords } from '../web/scripts/lib/shop.js';
@@ -186,4 +186,18 @@ test('the shop\'s timed offers: which are listed, in what groups, and what each 
   assert.equal(tomePicture('Modest Tome'), 'Shared_Tex_TomeModest_Star');
   assert.equal(tomePicture('A book'), null);
   assert.deepEqual([1, 4, 2].map((id) => offerTimerWords(store.offers[id].name)), ['Next free gift in', 'Ends in', 'Resets in']);
+});
+
+test('a card shows a run as the list decided it: one the game runs outside its dates is running, with its tickets', () => {
+  const words = { span: (ms) => `${ms / DAY}d`, when: (t) => `@${t}` };
+  const { running } = eventsNow(events, ['e5'], now);
+  const off = running.find((r) => r.unknown);
+  assert.deepEqual(runView(off, now, ['e5'], words), { running: true, live: true, status: 'Running now',
+    dates: 'Outside its usual dates' });
+  const on = running.find((r) => !r.unknown);
+  const v = runView(on, now, [], words);
+  assert.deepEqual([v.running, v.live, v.status.startsWith('Ends in')], [true, false, true]);
+  const later = eventsNow(events, [], now).upcoming[0];
+  assert.deepEqual([runView(later, now, [later.ev.saveId], words).running, runView(later, now, [later.ev.saveId], words).live],
+    [false, false], 'not running yet: not live, whatever the save lists');
 });
