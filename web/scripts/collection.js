@@ -3,6 +3,7 @@
 import { $, store, RULES, MINIS, TAG_ICONS, FAMILIES, state } from './core.js';
 import { iconImage } from './drawer.js';
 import { esc, fmt, ago } from './lib/format.js';
+import { passesFilter, shownFactions } from './lib/mini-filter.js';
 import { closestToLevel, closestToRarity } from './lib/planning.js';
 import { redraw } from './redraw.js';
 import { traitPicker, bindTraitPicker } from './trait-picker.js';
@@ -197,22 +198,16 @@ export function allTraits() {
 }
 
 /** The factions the Collection is filtered by: the chosen ones that have a filter button. */
-const shownFamilies = () => view.filters.families.filter((x) => FAMILIES.includes(x));
-/** Whether a mini (null when unidentified) passes the filters. `skip` leaves out one group, for the filter counts. */
+const shownFamilies = () => shownFactions(view.filters.families, FAMILIES);
+/**
+ * Whether a mini (null when unidentified) passes the filters (lib/mini-filter.js, which the Army tab's pools use
+ * too). `skip` leaves out one group, for the filter counts. (A faction without a filter button, as on game data read
+ * by an earlier version of the tracker, filters nothing.)
+ */
 function passes(m, skip) {
   const f = view.filters;
-  if (skip !== 'types' && f.types.length && !f.types.includes(m ? m.category : 'unknown')) return false;
-  // dual-faction leaders match either faction (a faction without a filter button, as on game data read by an
-  // earlier version of the tracker, filters nothing)
-  const fams = shownFamilies();
-  if (skip !== 'families' && fams.length && !(m && familiesOf(m).some((x) => fams.includes(x)))) return false;
-  if (skip !== 'traits' && f.traits.length) {
-    if (!m) return false;
-    const has = new Set(m.traits.map((t) => t.name));
-    const ok = f.traitMode === 'any' ? f.traits.some((t) => has.has(t)) : f.traits.every((t) => has.has(t));
-    if (!ok) return false;
-  }
-  return true;
+  return passesFilter(m, { types: f.types, factions: f.families, traits: f.traits, traitMode: f.traitMode },
+    { offered: FAMILIES, skip: skip === 'families' ? 'factions' : skip });
 }
 
 /** The grid: owned units, plus the minis not owned when "Owned + not owned" is chosen. */
