@@ -3,6 +3,20 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.6.37
+
+- New: **Past seasons** on the PvP tab lists every earlier season the tracker saw, with your wins and losses, rank at
+  the end and Victory Points. Open one to see its honor, matches and win rate. The tracker now keeps each season's
+  PvP readings instead of only the latest season's worth.
+- Fixed: until your first match of a new season, the PvP tab showed last season's record without saying so, and asked
+  you to mark an unexplained change "listed below" without listing it. The record and matches now carry their
+  season's name, and the change can be marked.
+- Fixed: the G.R.I.D. showed a leader's level without its Leader slot bonus, lower than on its Collection card.
+- Fixed: a talent tick that couldn't be saved stayed ticked in the side panel. It now goes back.
+- Fixed: an event the game runs outside its usual dates showed no tickets on its Calendar card.
+- Fixed: after its window program had stopped three times, however far apart, the tracker gave up on it and was left
+  without its tray icon. Only stops in quick succession make it give up now.
+
 ## 0.6.36
 
 - Fixed: after a week or more with the PC off, Progress said no Arc Energy was earned and showed "no income yet". The
