@@ -1,7 +1,8 @@
 // The API: one handler per "METHOD /path", each returning [status, body] and optionally extra headers. The routes
 // that act on the exe (quitting, updates, screenshots, showing the window, uninstalling) exist only when the server
 // runs inside it.
-import { buildBackup, listDailyBackups, readDailyBackup, backupFileName } from '../backup.mjs';
+import { buildBackup, listDailyBackups, readDailyBackup, backupFileName, beforeRestoreInfo, readBeforeRestore }
+  from '../backup.mjs';
 import { NOTIFY_TYPES } from '../notifications/notify.mjs';
 import { awayAccount } from '../notifications/runner.mjs';
 import { ISSUES_REPO, diagnostics } from '../report.mjs';
@@ -104,10 +105,13 @@ export function createRoutes(ctx, deps) {
       const season = url.searchParams.get('season');
       return [200, { log: ((account && ctx.user.pvpHistory[account]) || []).filter((e) => e.season === season) }];
     },
-    // The automatic backups, and restoring one of them.
-    'GET /api/backups': async () => [200, { backups: await listDailyBackups(ctx.paths.BACKUPS) }],
+    // The automatic backups and the copy from before the last restore, and restoring one of them ({ day } or
+    // { before: true }).
+    'GET /api/backups': async () => [200, { backups: await listDailyBackups(ctx.paths.BACKUPS),
+      beforeRestore: await beforeRestoreInfo(ctx.paths.BACKUPS) }],
     'POST /api/backups/restore': async (req) => {
-      const backup = await readDailyBackup(ctx.paths.BACKUPS, (await readBody(req)).day);
+      const { day, before } = await readBody(req);
+      const backup = before ? await readBeforeRestore(ctx.paths.BACKUPS) : await readDailyBackup(ctx.paths.BACKUPS, day);
       if (!backup) return [404, { error: 'That backup is not there any more.' }];
       return h.restore({ backup });
     },
@@ -128,7 +132,8 @@ export function createRoutes(ctx, deps) {
     },
     'POST /api/notifications/test': async () => {
       const ok = await deps.notifier.test();
-      return ok ? [200, { ok: true }] : [500, { error: 'Windows did not accept the notification.' }];
+      return ok ? [200, { ok: true }] : [500, { error: 'Windows did not accept the notification. Check that '
+        + 'notifications are on in Windows Settings → System → Notifications.' }];
     },
     // Settings: Start with Windows, closing the window, new versions, the game's folder (settings.mjs).
     'GET /api/settings': async () => [200, await appSettings.get()],

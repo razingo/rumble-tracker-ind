@@ -336,6 +336,29 @@ test('lists automatic backups and restores one by day', async () => {
   assert.equal((await api('POST', '/api/backups/restore', { day: '2020-01-01' })).status, 404);
 });
 
+test('a restore can be undone, and the undo too, even after the daily backup is written again', async () => {
+  const { writeDailyBackup } = await import('../server/backup.mjs');
+  ctx.user.names.accounts[ACC] = 'Old';
+  await writeDailyBackup(ctx.paths.BACKUPS, ctx.user.backupFiles(), { now: new Date(2026, 10, 18, 12) });
+  ctx.user.names.accounts[ACC] = 'Entered since';
+  assert.equal((await api('POST', '/api/backups/restore', { day: '2026-11-18' })).status, 200);
+  assert.equal(ctx.user.names.accounts[ACC], 'Old');
+  // (as when the tracker stops: today's backup now holds the restored data)
+  await writeDailyBackup(ctx.paths.BACKUPS, ctx.user.backupFiles(), { now: new Date(2026, 10, 18, 13) });
+  assert.ok((await api('GET', '/api/backups')).body.beforeRestore.created);
+  assert.equal((await api('POST', '/api/backups/restore', { before: true })).status, 200);
+  assert.equal(ctx.user.names.accounts[ACC], 'Entered since');
+  assert.equal((await api('POST', '/api/backups/restore', { before: true })).status, 200);
+  assert.equal(ctx.user.names.accounts[ACC], 'Old');
+});
+
+test('a file that is not a backup leaves the copy from before the last restore alone', async () => {
+  const { readBeforeRestore } = await import('../server/backup.mjs');
+  const before = JSON.stringify(await readBeforeRestore(ctx.paths.BACKUPS));
+  assert.equal((await api('POST', '/api/restore', { backup: { format: 'x' } })).status, 400);
+  assert.equal(JSON.stringify(await readBeforeRestore(ctx.paths.BACKUPS)), before);
+});
+
 test("the exe's window is shown on request, and the tracker uninstalls", async () => {
   const { host } = await import('../server/host.mjs');
   let shown = 0, uninstalled = 0;
