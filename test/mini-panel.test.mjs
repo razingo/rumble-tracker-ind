@@ -27,6 +27,7 @@ test('the note over the talents', () => {
   assert.equal(talentNote(unit(), t(0), 1), 'noneYet');
   assert.equal(talentNote(unit(), t(0), 0), 'locked');
   assert.equal(talentNote(unit(), t(2, { toTick: 'fewer' }), 3), 'tick');
-  assert.equal(talentNote(unit(), t(1, { toTick: 'more' }), 3), 'tick', 'too many ticked too');
+  assert.equal(talentNote(unit(), t(1, { toTick: 'more' }), 3), 'untick', 'too many ticked');
+  assert.equal(talentNote(unit(), t(0, { toTick: 'more' }), 1), 'untick', 'ticked when the game says none were bought');
   assert.equal(talentNote(unit(), t(2), 3), null);
 });

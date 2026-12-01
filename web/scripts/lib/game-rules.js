@@ -95,8 +95,7 @@ export const resetToday = (now) => {
 
 /** When the daily offers last reset, at or before `now` (ms). */
 export function lastDailyReset(now) {
-  const d = new Date(now);
-  const t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), DAILY_RESET_HOUR);
+  const t = resetToday(now);
   return t > now ? t - DAY : t;
 }
 
@@ -124,10 +123,10 @@ export function talentsOf(u, mini, rules) {
 
 /**
  * Whether a talent's box may be ticked or unticked in the side panel: not for a mini the account doesn't have, not
- * when every talent is owned (they are all ticked), not before one is bought, and an unticked one only while fewer
- * are ticked than owned.
+ * when every talent is owned (they are all ticked), and an unticked one only while fewer are ticked than owned. A
+ * ticked one can always be unticked, even when the game says none were bought (after restoring an older backup).
  */
-export const talentTickable = (t, i) => t.owned > 0 && !t.all && (t.picks.includes(i) || t.picks.length < t.owned);
+export const talentTickable = (t, i) => !t.all && (t.picks.includes(i) || t.picks.length < t.owned);
 
 /**
  * The talent a mini uses in an army: the army's choice (it may be chosen on purpose, to plan with), else the first
