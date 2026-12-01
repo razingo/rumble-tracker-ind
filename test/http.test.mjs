@@ -226,6 +226,7 @@ test('backup and restore', async () => {
   const res = await api('POST', '/api/restore', { backup });
   assert.equal(res.status, 200);
   assert.ok(res.body.restored.includes('pvp_history'));
+  assert.equal(res.body.labels.pvp_history, 'PvP history', 'with what the page calls each part');
   assert.equal(ctx.user.names.accounts[ACC], 'Main');
   assert.deepEqual(res.body.incomplete, []);
   assert.equal((await api('POST', '/api/restore', { backup: { format: 'x' } })).status, 400);

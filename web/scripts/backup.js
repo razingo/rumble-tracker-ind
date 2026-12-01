@@ -5,13 +5,6 @@ import { refresh } from './data.js';
 import { confirmDialog, alertDialog } from './dialogs.js';
 import { esc, dateTime, shortDay, localDay } from './lib/format.js';
 
-// What each part of a backup is called after a restore (the keys of BACKUP_KEYS in server/userdata.mjs)
-export const LABELS = {
-  names: 'names', talents: 'talents', army: 'army slots', armies: 'saved armies', drafts: 'the army being edited',
-  grid_history: 'G.R.I.D. history', pvp_history: 'PvP history',
-  notifications: 'notification settings', plans: 'reward goals', progress: 'progress history',
-  settings: 'the close-window and new-version settings',
-};
 
 /** Asks first, then restores a backup by calling restore(). `what` names it, as in "the backup from …". */
 async function restoreBackup(what, restore) {
@@ -22,7 +15,8 @@ async function restoreBackup(what, restore) {
     const r = await restore();
     armyDraft.forget(); // the draft comes from the restored data
     await refresh({ fresh: true });
-    const named = (keys) => keys.map((k) => LABELS[k] || k).join(', ');
+    // (each part named as the tracker calls it: desktop/launcher/player-files.cjs)
+    const named = (keys) => keys.map((k) => r.labels?.[k] || k).join(', ');
     const notes = [
       r.leftOut?.length ? `Left out, as they did not hold what the tracker keeps: ${named(r.leftOut)}.` : '',
       r.incomplete?.length ? `Restored only in part, as some of what they held was not what the tracker keeps: ${

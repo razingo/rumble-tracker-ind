@@ -2,7 +2,7 @@
 // messages are shown to the player as they are. What an entry may hold is in rules.mjs, which a restore and a load
 // are held to as well; here it is asked with the game data, so a save names only minis the game data knows.
 import { cleanArmy, cleanPlan, minisLeftOut, isId } from '../rules.mjs';
-import { unitSlug } from '../userdata.mjs';
+import { unitSlug, BACKUP_LABELS } from '../userdata.mjs';
 import { tidySlots } from '../../web/scripts/lib/army-slots.js';
 import { LIMITS } from '../../web/scripts/lib/limits.js';
 import { APP_NAME } from '../../web/scripts/lib/constants.js';
@@ -156,7 +156,8 @@ export function createHandlers(ctx) {
       const r = await u().restore(backup);
       if (!r) return [400, { error: `This file is not a ${APP_NAME} backup.` }];
       ctx.bump();
-      return [200, { ok: true, ...r, created: backup.created }];
+      // (what each part is called, for the page to say what was restored)
+      return [200, { ok: true, ...r, labels: BACKUP_LABELS, created: backup.created }];
     },
   };
 }

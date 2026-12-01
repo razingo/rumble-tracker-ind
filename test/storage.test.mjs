@@ -9,7 +9,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import launcher from '../desktop/launcher/folder.cjs';
 import { homeIn, noteMove } from '../server/storage.mjs';
-import { BACKUP_KEYS } from '../server/userdata.mjs';
 import { restoreBackup, writeDailyBackup, listDailyBackups } from '../server/backup.mjs';
 import { scratchDir } from './helpers.mjs';
 
@@ -264,8 +263,6 @@ test('a folder in use: a new tracker takes over the data found, one with data of
     s.file('roaming/RumbleTracker/names.json', '{"accounts":{"1":"Own"}}');
     return start(s, [`ok ${s.at('there')}`], { now: () => new Date(Date.UTC(2026, 10, day, 12)) });
   };
-  assert.deepEqual(launcher.PROFILE.slice().sort(), Object.keys(BACKUP_KEYS).sort(),
-    'what the launcher sets aside is what a backup holds');
   const home = s.at('there', 'RumbleTracker');
   // a new tracker: what the tracker makes again by itself goes, the data and the backups stay
   found();

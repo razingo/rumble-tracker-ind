@@ -1,20 +1,18 @@
 import { mkdir, writeFile, rename, readdir, rm, stat, readFile } from 'node:fs/promises';
 import path from 'node:path';
-import folder from '../desktop/launcher/folder.cjs';
+import playerFiles from '../desktop/launcher/player-files.cjs';
 import { localDay } from '../web/scripts/lib/format.js';
 import { SCHEMA } from './migrations.mjs';
 
 // A backup is one JSON file with everything the player entered and the history the save can't give back. The launcher
-// makes one too, of a folder it takes over, so the format's name is kept with its part.
-export const BACKUP_FORMAT = folder.BACKUP_FORMAT;
+// makes one too, of a folder it takes over or on uninstall, so both build it with desktop/launcher/player-files.cjs.
+export const BACKUP_FORMAT = playerFiles.BACKUP_FORMAT;
 
 /**
  * `files` maps each data file's name (without .json) to its contents. `schema` is the version of what the files hold
  * (migrations.mjs); `version` is that of the backup file itself.
  */
-export function buildBackup(files, now = new Date(), schema = SCHEMA) {
-  return { format: BACKUP_FORMAT, version: 1, schema, created: now.toISOString(), data: files };
-}
+export const buildBackup = (files, now = new Date(), schema = SCHEMA) => playerFiles.buildBackup(files, now, schema);
 
 /** Replaces an object's contents in place (other code holds references to it). */
 export function replaceContents(target, source) {
