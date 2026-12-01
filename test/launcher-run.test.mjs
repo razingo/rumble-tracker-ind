@@ -1,0 +1,130 @@
+// The order of a start, and what is done when one fails (desktop/launcher/run.cjs), with every step stood in for:
+// nothing is started, unpacked or put back.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import run from '../desktop/launcher/run.cjs';
+
+const { runStart, createStop, portsTaken } = run;
+
+/** A start with every step noting itself in `did`. `change` replaces steps for a case. */
+function starting(change = {}) {
+  const did = [];
+  const note = (what, value) => (...a) => {
+    did.push(a.length ? `${what} ${a.map((x) => JSON.stringify(x)).join(' ')}` : what);
+    return value;
+  };
+  const steps = {
+    onWindows: true, title: 'Rumble Collection Tracker', ports: [8765, 8766],
+    waitForOld: note('wait for old'),
+    findPort: async () => { did.push('find port'); return { running: false, port: 8766 }; },
+    usePort: note('use port'),
+    handOver: async () => { did.push('hand over'); },
+    takeLock: note('take lock', true),
+    whileLocked: note('while locked'),
+    locate: async () => { did.push('locate'); return true; },
+    openLog: note('open log'),
+    unpack: () => { did.push('unpack'); return { dir: 'C:\\app\\1.0.0-abc', index: { version: '1.0.0' } }; },
+    startServer: async () => { did.push('start server'); return null; },
+    started: () => { did.push('started'); },
+    stop: (message, options = {}) => { did.push(`stop${options.rollback ? ' (roll back)' : ''}: ${message}`); },
+    ...change,
+  };
+  return { did, go: () => runStart(steps) };
+}
+
+test('a start goes step by step, the window and the rest only once the server answers', async () => {
+  const s = starting();
+  assert.equal(await s.go(), 'running');
+  assert.deepEqual(s.did, ['wait for old', 'find port', 'use port 8766', 'take lock', 'locate', 'open log', 'unpack', 'start server',
+    'started']);
+});
+
+test('a tracker that already runs is asked for its window, and nothing else is done', async () => {
+  const s = starting({ findPort: async () => { s.did.push('find port'); return { running: true, port: 8767 }; } });
+  assert.equal(await s.go(), 'handed over');
+  assert.deepEqual(s.did, ['wait for old', 'find port', 'use port 8767', 'hand over']);
+});
+
+test('with every port taken, or not on Windows, the start stops before anything is touched, with no roll back', async () => {
+  const taken = starting({ findPort: async () => ({ running: false, port: null }) });
+  assert.equal(await taken.go(), 'no port');
+  assert.deepEqual(taken.did, ['wait for old', 'stop: Ports 8765-8766 are all in use by other programs, so the tracker can\'t start.']);
+  assert.equal(portsTaken([9000]), 'Port 9000 (set with PORT) is already in use, so the tracker can\'t start.');
+  const elsewhere = starting({ onWindows: false });
+  assert.equal(await elsewhere.go(), 'not on Windows');
+  assert.deepEqual(elsewhere.did, ['stop: Rumble Collection Tracker runs on Windows only.']);
+});
+
+test('another start under way: this one brings that one forward and ends, without its folder or its log', async () => {
+  const s = starting({ takeLock: () => { s.did.push('take lock'); return false; } });
+  assert.equal(await s.go(), 'another start');
+  assert.deepEqual(s.did.slice(-2), ['take lock', 'while locked']);
+  assert.ok(!s.did.includes('locate') && !s.did.includes('open log'));
+});
+
+test('no folder (Cancel at the first question): the start ends quietly, before the log and the program\'s files', async () => {
+  const s = starting({ locate: async () => { s.did.push('locate'); return false; } });
+  assert.equal(await s.go(), 'no folder');
+  assert.equal(s.did.at(-1), 'locate');
+  assert.ok(!s.did.some((x) => x.startsWith('stop')), 'locate says what there is to say itself');
+});
+
+test('the program\'s files or the server failing stops the start, and asks for a roll back', async () => {
+  const unpack = starting({ unpack: () => { throw new Error('The program file is damaged (server/main.mjs).'); } });
+  assert.equal(await unpack.go(), 'unpack failed');
+  assert.equal(unpack.did.at(-1),
+    'stop (roll back): Could not unpack the tracker\'s files: The program file is damaged (server/main.mjs).');
+  const server = starting({ startServer: async () => { server.did.push('start server'); return 'The tracker could not start: boom'; } });
+  assert.equal(await server.go(), 'server failed');
+  assert.deepEqual(server.did.slice(-2), ['start server', 'stop (roll back): The tracker could not start: boom']);
+  assert.ok(!server.did.includes('started'), 'no window for a tracker that did not start');
+});
+
+/** What stopping does, with what it does to the PC stood in for. */
+function stopping({ afterUpdate = { pid: 41, port: 8765 }, previous = true, restoreFails = false, reasonFails = false } = {}) {
+  const did = [];
+  const stop = createStop({
+    afterUpdate, pid: 77,
+    hasPrevious: () => previous,
+    restore: (args) => { if (restoreFails) throw new Error('the old exe is in use'); did.push(`restore ${args.join(' ')}`); },
+    leaveReason: (message) => { if (reasonFails) throw new Error('no temp folder'); did.push(`reason: ${message}`); },
+    forgetReason: () => did.push('forget reason'),
+    show: (head, text) => { did.push(`pop-up "${head}": ${text}`); return Promise.resolve(); },
+    exit: (code) => { did.push(`exit ${code}`); },
+    say: (line) => did.push(`log: ${line}`),
+  });
+  return { did, stop };
+}
+
+test('a new version that fails right after an update is rolled back: the previous one starts, told why', async () => {
+  const s = stopping();
+  await s.stop('The tracker could not start: boom', { rollback: true });
+  assert.deepEqual(s.did, ['log: Stopped: The tracker could not start: boom', 'reason: The tracker could not start: boom',
+    'restore --after-update=77:8765 --restored', 'log: App update: the new version failed to start; the previous version was restored',
+    'exit 1'], 'no pop-up: the previous version says what happened once it runs');
+  // the reason can't be left: the previous version is put back all the same
+  const noReason = stopping({ reasonFails: true });
+  await noReason.stop('boom', { rollback: true });
+  assert.ok(noReason.did.includes('restore --after-update=77:8765 --restored'));
+});
+
+test('no roll back without an update, without a previous exe, or when it is not the new version\'s fault', async () => {
+  const cases = [
+    [{ afterUpdate: null }, { rollback: true }], // a normal start: there is nothing to go back to
+    [{ previous: false }, { rollback: true }], // the previous exe is gone
+    [{}, {}], // a failure no version is to blame for (the ports are taken)
+  ];
+  for (const [given, options] of cases) {
+    const s = stopping(given);
+    await s.stop('It failed.', options);
+    assert.deepEqual(s.did, ['log: Stopped: It failed.', 'pop-up "The tracker stopped": It failed.', 'exit 1'], JSON.stringify(given));
+  }
+});
+
+test('a previous version that can\'t be put back: the reason is taken back, and the player is told', async () => {
+  const s = stopping({ restoreFails: true });
+  await s.stop('boom', { rollback: true });
+  assert.deepEqual(s.did, ['log: Stopped: boom', 'reason: boom',
+    'log: App update: could not restore the previous version: the old exe is in use', 'forget reason',
+    'pop-up "The tracker stopped": boom', 'exit 1']);
+});

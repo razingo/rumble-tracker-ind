@@ -1,0 +1,102 @@
+// The order of a start, and what is done when a start fails: a part of the launcher (desktop/launcher.cjs) that the
+// tests load by itself. Every step and everything a step does to the PC are handed in, so the tests play a start, a
+// tracker that already runs, and a new version that fails right after an app update, without starting anything.
+'use strict';
+
+/** Why no port could be had: `ports` are those the tracker may use. */
+const portsTaken = (ports) => (ports.length === 1
+  ? `Port ${ports[0]} (set with PORT) is already in use, so the tracker can't start.`
+  : `Ports ${ports[0]}-${ports[ports.length - 1]} are all in use by other programs, so the tracker can't start.`);
+
+/**
+ * What stops the tracker when it can't start: stop(message, { rollback }). It says why in a pop-up, then ends the
+ * process. With `rollback` the new version failed right after an app update (`afterUpdate`, { pid, port } of the
+ * version that updated, or null), and the previous exe is still there (`hasPrevious()`): that one is put back and
+ * started instead, and this one ends at once without a pop-up. The previous version says what happened once it runs
+ * (--restored), with the reason left for it (`leaveReason(message)`; `forgetReason()` takes it back when the previous
+ * version could not be put back after all). Handed in too: `restore(args)` puts the previous exe back and starts it
+ * with those arguments, `show(head, text)` resolves once the pop-up is closed, `exit(code)`, `say(line)` and `pid`,
+ * this process's id.
+ */
+function createStop({ afterUpdate, hasPrevious, restore, leaveReason, forgetReason, show, exit, say, pid }) {
+  return function stop(message, { rollback = false } = {}) {
+    say(`Stopped: ${message}`);
+    if (rollback && afterUpdate && hasPrevious()) {
+      try {
+        leaveReason(message);
+      } catch {
+        // the previous version then says it without the reason
+      }
+      try {
+        restore([`--after-update=${pid}:${afterUpdate.port}`, '--restored']);
+        say('App update: the new version failed to start; the previous version was restored');
+        return exit(1);
+      } catch (e) {
+        say(`App update: could not restore the previous version: ${e.message}`);
+        forgetReason();
+      }
+    }
+    return show('The tracker stopped', message).then(() => exit(1));
+  };
+}
+
+/**
+ * Starts the tracker, a step at a time. Resolves to how the start ended: 'running', or why it ended early ('not on
+ * Windows', 'handed over', 'no port', 'another start', 'no folder', 'unpack failed', 'server failed'). Handed in:
+ *   onWindows          whether this is Windows, where the tracker runs
+ *   title, ports       the tracker's name, and the ports it may use
+ *   waitForOld()       waits for the instance this one takes over from (after an update or a restart), if any
+ *   findPort()         { running, port }: a tracker's port when one runs already, else the first free one (or none)
+ *   usePort(port)      this start uses that port
+ *   handOver()         asks the tracker that runs to show its window
+ *   takeLock()         whether this start may go on: false when another start is under way
+ *   whileLocked()      what is done when another start is under way (that one is brought to the front)
+ *   locate()           finds the tracker's folder (asking on a first start); false when the tracker is not to start
+ *   openLog()          this start's own log begins
+ *   unpack()           unpacks the program's files and returns { dir, index }; throws when it can't
+ *   startServer(app)   resolves to null once the server answers, or to why it did not start
+ *   started(app)       what follows a start: the window, the Windows integration
+ *   stop(message, { rollback })   as createStop gives it
+ * A step that fails after the folder is found may be a new version's fault, so its stop asks for a roll back; one
+ * before that is not (another program holds the ports, say).
+ */
+async function runStart(s) {
+  if (!s.onWindows) {
+    s.stop(`${s.title} runs on Windows only.`);
+    return 'not on Windows';
+  }
+  await s.waitForOld();
+  const found = await s.findPort();
+  if (found.running) {
+    s.usePort(found.port);
+    await s.handOver();
+    return 'handed over';
+  }
+  if (!found.port) {
+    s.stop(portsTaken(s.ports));
+    return 'no port';
+  }
+  s.usePort(found.port);
+  if (!s.takeLock()) {
+    s.whileLocked();
+    return 'another start';
+  }
+  if (!await s.locate()) return 'no folder';
+  s.openLog();
+  let app;
+  try {
+    app = s.unpack();
+  } catch (e) {
+    s.stop(`Could not unpack the tracker's files: ${e.message}`, { rollback: true });
+    return 'unpack failed';
+  }
+  const failed = await s.startServer(app);
+  if (failed) {
+    s.stop(failed, { rollback: true });
+    return 'server failed';
+  }
+  s.started(app);
+  return 'running';
+}
+
+module.exports = { runStart, createStop, portsTaken };
