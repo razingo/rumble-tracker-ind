@@ -73,7 +73,8 @@ export const STEPS = [
       'work:mini_talents_sprites.json'],
     follows: ['Army boards'] },
   { name: 'Army boards', needs: ['Index of the game files', 'Minis'], script: 'army_boards.mjs',
-    args: ['work:guid_index.json', '--write'], reads: ['factions.mjs', ...TABLES], makes: ['minis.json'], startsFrom: ['Minis'] },
+    args: ['work:guid_index.json', '--write'], reads: ['factions.mjs', 'board-match.mjs', ...TABLES], makes: ['minis.json'],
+    startsFrom: ['Minis'] },
   // (Events names reward minis by the keys Minis may add)
   { name: 'Events', needs: ['Minis'], script: 'build_events.mjs', reads: ['event_icon_sprites.json', ...TABLES, 'transforms.mjs'],
     makes: ['events.json', 'work:event_reward_sprites.json'] },

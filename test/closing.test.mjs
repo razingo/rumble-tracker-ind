@@ -14,22 +14,27 @@ import { fakePage, until } from './helpers.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-/** A page whose close button was pressed. `did` is what happened, in order; the window hears what is in `heard`. */
-function page({ choice, pick, keepFails = false, saveTakes = 0 } = {}) {
+/**
+ * A page whose close button was pressed. `did` is what happened, in order; the window hears what is in `heard`. With
+ * `held`, saving the army edit waits until the test calls `save()`.
+ */
+function page({ choice, pick, keepFails = false, held = false } = {}) {
   const did = [], heard = [];
   const answers = [];
+  let save = () => {};
+  const saved = held ? new Promise((done) => { save = done; }) : null;
   const closing = createClosing({
     choice: () => choice,
     saveEdits: async () => {
       did.push('edits saving');
-      if (saveTakes) await new Promise((done) => { setTimeout(done, saveTakes); });
+      await saved;
       did.push('edits saved');
     },
     ask: () => { did.push('asked'); return new Promise((answer) => { answers.push(answer); if (pick !== undefined) answer(pick); }); },
     keep: async (what) => { did.push(`keep ${what}`); if (keepFails) throw new Error('The tracker does not answer.'); },
   });
   const press = () => closing((word) => { heard.push(word); did.push(`said ${word}`); });
-  return { did, heard, press, answers };
+  return { did, heard, press, answers, save: () => save() };
 }
 
 test('the words of the talk are written once, and the page\'s are held equal to them', () => {
@@ -57,9 +62,11 @@ test('the words of the talk are written once, and the page\'s are held equal to 
 
 test('with the tracker kept in the tray, or quit, the window closes once an army edit is saved', async () => {
   for (const choice of ['tray', 'quit']) {
-    const p = page({ choice, saveTakes: 20 });
+    const p = page({ choice, held: true });
     const pressed = p.press();
+    await Promise.resolve();
     assert.deepEqual(p.heard, [], 'nothing is said before the edit is safe');
+    p.save();
     await pressed;
     assert.deepEqual(p.did, ['edits saving', 'edits saved', 'said close'], choice);
   }

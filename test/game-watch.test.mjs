@@ -9,7 +9,8 @@ import talk from '../desktop/talk.cjs';
 import { watchGame, watchGameFromTray, RESTART_AFTER, FAILURES } from '../server/platform/windows/watch.mjs';
 
 const { gameOn: ON, gameOff: OFF } = talk.WINDOW;
-const settle = () => new Promise((done) => { setTimeout(done, 5); });
+// (what was written to a stream is read once the work queued now is done)
+const settle = () => new Promise((done) => { setImmediate(done); });
 
 /** Watching processes that are started on request: `started` are those made so far, `waits` what was waited for. */
 function watchers() {

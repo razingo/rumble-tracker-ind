@@ -167,8 +167,9 @@ test('two steps that write the same pictures never do so at once, and each is ha
       const to = path.basename(args[2]);
       if (writing.get(to)) clashes.push(to);
       writing.set(to, (writing.get(to) || 0) + 1);
-      // (the shared folder's steps are slow, so the second would start while the first still writes)
-      await new Promise((done) => { setTimeout(done, to === 'rewards' ? 150 : 1); });
+      // (a step writing the shared folder waits for the work queued now, so a second one would start meanwhile if the
+      // build let it)
+      if (to === 'rewards') for (let i = 0; i < 20; i++) await new Promise((done) => { setImmediate(done); });
       const lines = await program(command, args);
       writing.set(to, writing.get(to) - 1);
       return lines;
