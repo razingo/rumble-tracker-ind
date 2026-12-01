@@ -23,8 +23,6 @@ export function parsePvp(buf) {
   };
 }
 
-// VP for a loss and for wins: the page's PvP tab says them too
-export { vpValues };
 
 /**
  * The matches between two readings of the same season: { wins, losses, estimated, honorOnly }, or null when nothing

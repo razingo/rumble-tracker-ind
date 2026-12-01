@@ -214,8 +214,8 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
       return kept;
     },
     /** The player's own result for an unexplained PvP entry, named by { id } or { t }. False when not allowed. */
-    async setPvpResult(account, { id, t }, result) {
-      const entry = (u.pvpHistory[account] || []).find((e) => (id == null ? e.t === t : e.id === id));
+    async setPvpResult(account, id, result) {
+      const entry = (u.pvpHistory[account] || []).find((e) => e.id === id);
       if (!manualResult(entry, result)) return false;
       // (when the player set it; the rest of an entry never changes)
       if (result) entry.manualAt = new Date().toISOString();

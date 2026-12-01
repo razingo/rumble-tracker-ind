@@ -1,8 +1,7 @@
 // Mini and army rules for the selected account: rarity upgrades, XP, talents and leader army slots, from rules.json and
 // minis.json. Without the DOM, so the tests can run them.
 import { RULES, BY_SLUG, state } from './core.js';
-import { tidySlots, fixedSlot as fixedOf, slotLocked as lockedOf, bottomSlotOptions as bottomOf, slotMatches,
-  levelInSlot as levelIn } from './lib/army-slots.js';
+import { tidySlots, slotMatches, levelInSlot as levelIn } from './lib/army-slots.js';
 import { upgradeStep, newMiniName, talentsOf, armyTalent, xpToMax as xpLeft, remainingToTop } from './lib/game-rules.js';
 import { factionsOf } from './lib/mini-filter.js';
 import { legendaryProjection } from './lib/planning.js';
@@ -40,21 +39,16 @@ export const nextUpgrade = (u) => upgradeStep(u, RULES, balance);
 // unlocked has all of them ticked), and whether the player is to tick some.
 export const unitTalents = (u) => talentsOf(u, miniOf(u), RULES);
 export const talentSlots = (u) => unitTalents(u).slots;
-export const allTalentsOwned = (u) => unitTalents(u).all;
 export const effectivePicks = (u) => unitTalents(u).picks;
 /** The XP a unit still needs to reach the top XP level (lib/game-rules.js). */
 export const xpToMax = (u) => xpLeft(u, RULES);
 export const isLeader = (u) => !u.synthetic && miniOf(u)?.category === 'Leader';
 // A leader's army slots (the rule is lib/army-slots.js, which the tracker keeps them by too)
-export const fixedSlot = (u, i) => fixedOf(miniOf(u), i);
-export const slotLocked = (u, i) => lockedOf(miniOf(u), i);
-export const bottomSlotOptions = (u) => bottomOf(miniOf(u));
 /** A unit's army slots as they hold by the rule. */
 export const armyOf = (u) => tidySlots(u.army, miniOf(u), RULES.armySlots);
 export const hasBoost = (u) => isLeader(u) && armyOf(u)[RULES.armySlots.boostSlot].boost;
 /** A unit's level and its parts (lib/mini-panel.js): a leader's own Leader slot's bonus is part of its level. */
 export const levelOf = (u) => levelParts(u, miniOf(u), RULES);
-export const leaderSlotBonus = (u) => levelOf(u).leaderBonus;
 /**
  * A mini's level as the tracker shows it wherever it shows one owned mini: the save's level, and for a leader its
  * Leader slot's bonus. (In an army a mini plays at the level of its slot: levelInSlot.)

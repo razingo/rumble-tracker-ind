@@ -6,7 +6,7 @@ import { titleCase } from './format.js';
 import { isFreeGift } from './game-rules.js';
 
 /** An offer's name in the game data ('' when the store table doesn't have it). */
-export const offerName = (o, store) => store?.offers?.[o.offer]?.name || '';
+const offerName = (o, store) => store?.offers?.[o.offer]?.name || '';
 
 /** The tome an offer sells, from the save or from a generic offer's name ("Major Horde Tome"), or null. */
 export function offerTome(o, store) {

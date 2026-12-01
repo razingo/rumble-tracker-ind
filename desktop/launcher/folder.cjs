@@ -85,7 +85,7 @@ function dropEmpty(folders) {
 }
 
 // A backup of the data folder's own files (player-files.cjs), when the launcher takes a folder over or uninstalls.
-const { BACKUP_FORMAT, buildBackup } = playerFiles;
+const { buildBackup } = playerFiles;
 const BACKED_UP = playerFiles.FILES.filter((f) => f.key);
 // What the tracker makes again by itself: in its folder, and in the data folder.
 const REMADE_HOME = ['app', 'webview2'];

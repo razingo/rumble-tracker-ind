@@ -90,8 +90,8 @@ test('a PvP result set by hand names when it was set', async (t) => {
   t.after(cleanup);
   const u = ctx.user;
   u.pvpHistory[ACC] = [{ id: 'p', t: '1', unexplained: true }];
-  assert.equal(await u.setPvpResult(ACC, { id: 'p' }, 'win'), true);
+  assert.equal(await u.setPvpResult(ACC, 'p', 'win'), true);
   assert.ok(!Number.isNaN(Date.parse(u.pvpHistory[ACC][0].manualAt)));
-  assert.equal(await u.setPvpResult(ACC, { id: 'p' }, null), true);
+  assert.equal(await u.setPvpResult(ACC, 'p', null), true);
   assert.equal(u.pvpHistory[ACC][0].manualAt, undefined);
 });

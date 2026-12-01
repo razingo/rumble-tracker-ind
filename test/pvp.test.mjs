@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parsePvp, inferMatches, vpValues, pvpReading, manualResult, matchRecord } from '../server/game/pvp.mjs';
+import { parsePvp, inferMatches, pvpReading, manualResult, matchRecord } from '../server/game/pvp.mjs';
+import { vpValues } from '../web/scripts/lib/pvp-season.js';
 import { int, embedded, fixed64 } from '../web/scripts/lib/protobuf.js';
 
 const RULES = { base: 80, win: 2, loss: 1, streak: [{ upTo: 3, x: 1 }, { upTo: 5, x: 1.25 }] };
