@@ -85,8 +85,8 @@ export async function createGameData(ctx, { builder, showWindow } = {}) {
 <body data-state="${kind()}" style="margin:0;min-height:100vh;display:grid;place-items:center;background:var(--back);
   color:var(--ink);font:600 15px/1.5 var(--text)">
 <main style="width:min(560px,90vw);padding:24px 28px;text-align:center;box-sizing:border-box;background:var(--panel-2);
-  border:3px solid #56608a;border-top-color:#7782ad;border-bottom-color:#353c5c;border-radius:16px;
-  box-shadow:inset 0 0 0 2px #1d2036,0 3px 0 rgb(0 0 0 / 50%),0 16px 40px rgb(0 0 0 / 55%)"><h1 style="${DISPLAY};
+  border:3px solid var(--steel);border-top-color:var(--steel-high);border-bottom-color:var(--steel-low);border-radius:16px;
+  box-shadow:inset 0 0 0 2px var(--steel-in),0 3px 0 rgb(0 0 0 / 50%),0 16px 40px rgb(0 0 0 / 55%)"><h1 style="${DISPLAY};
   color:var(--gold-1);font-size:26px;letter-spacing:.3px;margin:0 0 12px">${APP_NAME}</h1>
 ${inner}</main>${follow ? `<script>${FOLLOW}</script>` : ''}</body></html>`;
     // (the page's one script: fixed text, so the page's policy allows it by its hash and no other)

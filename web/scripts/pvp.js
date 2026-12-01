@@ -229,7 +229,8 @@ function winRatePanel({ log, span }, picks = chosenMods, scope = 'now') {
   const ids = Object.keys(byMod).sort((x, y) => (byMod[y].wins + byMod[y].losses) - (byMod[x].wins + byMod[x].losses));
   // (no match yet: the honor panel says so for both)
   if (!ids.length) return matches.length ? '<section class="panel"><div class="section-head"><h2>Win rate</h2></div><p '
-    + 'class="muted small">This fills in as the tracker sees your matches.</p></section>' : '';
+    + 'class="muted small">The game data has no modifiers for the dates of these matches, so there is no win rate by '
+    + 'modifier yet.</p></section>' : '';
   const chosen = picks.filter((id) => byMod[id]);
   const shown = withModifiers(matches, chosen);
   const wins = shown.reduce((n, m) => n + m.wins, 0), losses = shown.reduce((n, m) => n + m.losses, 0);

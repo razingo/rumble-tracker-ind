@@ -5,6 +5,7 @@
 import path from 'node:path';
 import { stat, readFile, mkdir } from 'node:fs/promises';
 import { writeJson } from '../store.mjs';
+import picker from '../../desktop/picker.cjs';
 
 const configFile = (ctx) => path.join(ctx.paths.DATA, 'config.json');
 // (a file that is not there, was cut off or is not what the tracker wrote counts as empty: the game is looked for)
@@ -29,7 +30,7 @@ export async function givenGameFolder(ctx) {
  */
 export async function checkGameFolder(given) {
   const dir = clean(given);
-  if (dir && !path.isAbsolute(dir)) throw new Error('Give the whole path of the folder, starting with its drive.');
+  if (dir && !path.isAbsolute(dir)) throw new Error(picker.WORDS.notWhole);
   if (dir && !(await isGameFolder(dir))) {
     throw new Error(`${dir} is not the game's folder: it should be the one that holds WarcraftRumble.exe and Data.`);
   }

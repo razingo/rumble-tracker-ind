@@ -36,6 +36,12 @@ const COLORS = {
   'chip-low': '#272c4a',
   'chip-edge': '#4a5280',
   chip: '#2c3252',
+  // the steel frame of a panel, a dialog and the pages shown while the game data is read: its sides, its lit top, its
+  // dark bottom and the line inside it
+  steel: '#56608a',
+  'steel-high': '#7782ad',
+  'steel-low': '#353c5c',
+  'steel-in': '#1d2036',
   // the window's Close button under the mouse, as Windows has it
   'close-over': '#c42b1c',
 };

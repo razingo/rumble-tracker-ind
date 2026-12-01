@@ -444,7 +444,8 @@ $f.Controls.AddRange(@($head, $under, $box))
 
 if ($kind -ne 'wait') {
   # the buttons from the right, the main one last in the row; Esc is Cancel, or the last button of a message's own
-  $labels = @(if ($kind -eq 'ask') { 'OK', 'Cancel' } elseif ($env:RT_BUTTONS) { $env:RT_BUTTONS.Split('|') } else { 'OK' })
+  # (the first question: Cancel quits the tracker, so it says Quit)
+  $labels = @(if ($kind -eq 'ask') { 'Use this folder', 'Quit' } elseif ($env:RT_BUTTONS) { $env:RT_BUTTONS.Split('|') } else { 'OK' })
   $x = $width - $pad
   for ($i = 0; $i -lt $labels.Length; $i++) {
     $b = Button $labels[$i] ($i -eq 0)
