@@ -116,7 +116,7 @@ function renderShopOffers(now) {
   return `<section class="panel">
     <div class="section-head"><h2>Shop offers</h2><span class="muted small">From your save · daily offers reset at ${
       esc(timeOnly(resetToday(Date.now())))} your time (${DAILY_RESET_WORDS})</span></div>
-    ${groups.map(([title, list]) => `<h3 class="shop-group">${title}</h3><div
+    ${groups.map(([title, list]) => `${groups.length > 1 ? `<h3 class="shop-group">${title}</h3>` : ''}<div
       class="cal-cards">${list.map(card).join('')}</div>`).join('')}
   </section>`;
 }

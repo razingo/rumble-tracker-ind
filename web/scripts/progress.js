@@ -61,6 +61,8 @@ function legendaryProjection() {
   return legendaryOutlook()
     .map((r) => ({ ...r, label: r.key === 'stars' ? 'Stars' : currencyName(r.key) }));
 }
+// (an income under 1 a day still gives a date, so it isn't written as 0)
+const perDayText = (rate) => (rate > 0 && rate < 1 ? '<1' : fmt(Math.round(rate)));
 const whenText = (days) => (days === 0 ? 'done' : days == null ? 'not known yet' : !isFinite(days) ? 'no income yet'
   : days > 3650 ? '10+ years'
   : dayWithYear(Date.now() + days * DAY));
@@ -87,7 +89,7 @@ export function renderProgress() {
   const dated = proj.some((r) => r.left > 0 && r.days != null && isFinite(r.days));
   const levelsWeek = rateOf((p) => p.lv);
   const row = (r) => `<tr${dated && r === slowest ? ' class="slowest"' : ''}><td>${esc(r.label)}</td>
-    <td class="num">${fmt(Math.round(r.left))}</td><td class="num">${r.rate == null ? '–' : fmt(Math.round(r.rate))}</td>
+    <td class="num">${fmt(Math.round(r.left))}</td><td class="num">${r.rate == null ? '–' : perDayText(r.rate)}</td>
     <td>${enough || r.left === 0 ? esc(whenText(r.days)) : '–'}</td></tr>`;
   const earned = (key, color) => barChart(dailyDeltas((p) => lifetimeOf(p, key)), color, currencyName(key));
   const levels = (state.progress?.days || []).slice(-60).map((d) => ({ day: d.day, value: d.lv }));
@@ -103,7 +105,7 @@ export function renderProgress() {
       ${tile(`${currencyName('coins')} per day`, perDay(rateOf((p) => lifetimeOf(p, 'coins'))), 'earned, last 7 days')}
       ${tile(`${currencyName('arcEnergy')} per day`, perDay(rateOf((p) => lifetimeOf(p, 'arcEnergy'))), 'earned, last 7 days')}
       ${tile('Stars per day', perDay(rateOf((p) => p.stars)), 'put into minis, last 7 days')}
-      ${tile('Levels per week', levelsWeek == null ? null : `+${(levelsWeek * 7).toFixed(1)}`, 'all minis together')}
+      ${tile('Levels per week', levelsWeek == null ? null : `+${(levelsWeek * 7).toFixed(1)}`, 'all minis together, last 7 days')}
     </div>
     <section class="panel">
       <h2>All minis Legendary</h2>

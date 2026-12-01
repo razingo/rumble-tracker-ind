@@ -181,9 +181,9 @@ function modifiersPanel({ now }) {
 }
 
 /** Every match this season, newest first; changes no win/loss combination explains can be marked by hand. */
-function matchTable(log) {
+function matchTable(log, label) {
   const recent = log.filter((e) => e.wins || e.losses || e.unexplained).reverse();
-  if (!recent.length) return '<p class="muted small">No matches seen yet this season.</p>';
+  if (!recent.length) return `<p class="muted small">No matches seen yet${label ? '' : ' this season'}.</p>`;
   const result = (e) => {
     if (e.unexplained && !e.manual) {
       return `<td><span class="flag warn" title="No combination of wins and losses gives this change">unexplained</span>
@@ -207,10 +207,15 @@ function matchTable(log) {
 }
 
 function historyPanel({ log, span, label }) {
-  return `<section class="panel">
-    <div class="section-head"><h2>Honor ${label ? `· ${esc(label)}` : 'this season'}</h2></div>
+  const head = `<div class="section-head"><h2>Honor ${label ? `· ${esc(label)}` : 'this season'}</h2></div>`;
+  // (nothing seen yet: one line for the chart, the matches and the win rate, which then shows nothing)
+  if (log.length < 2 && !log.some((e) => e.wins || e.losses || e.unexplained)) {
+    return `<section class="panel">${head}<p class="muted small">No matches seen yet${label ? '' : ' this season'}. The honor
+      chart, the matches and the win rate fill in as the tracker sees you play.</p></section>`;
+  }
+  return `<section class="panel">${head}
     ${pvpHonorChart(log, span)}
-    ${matchTable(log)}
+    ${matchTable(log, label)}
   </section>`;
 }
 
@@ -222,8 +227,9 @@ function winRatePanel({ log, span }, picks = chosenMods, scope = 'now') {
   const matches = matchesWithMods(PVP, log);
   const byMod = modifierStats(matches);
   const ids = Object.keys(byMod).sort((x, y) => (byMod[y].wins + byMod[y].losses) - (byMod[x].wins + byMod[x].losses));
-  if (!ids.length) return '<section class="panel"><div class="section-head"><h2>Win rate</h2></div><p class="muted '
-    + 'small">This fills in as the tracker sees your matches.</p></section>';
+  // (no match yet: the honor panel says so for both)
+  if (!ids.length) return matches.length ? '<section class="panel"><div class="section-head"><h2>Win rate</h2></div><p '
+    + 'class="muted small">This fills in as the tracker sees your matches.</p></section>' : '';
   const chosen = picks.filter((id) => byMod[id]);
   const shown = withModifiers(matches, chosen);
   const wins = shown.reduce((n, m) => n + m.wins, 0), losses = shown.reduce((n, m) => n + m.losses, 0);
