@@ -3,6 +3,7 @@
 // are held to as well. A mini the game data on this PC doesn't know yet stays in an army, whichever way it comes.
 import { cleanArmy, cleanPlan, minisLeftOut, isId } from '../rules.mjs';
 import { unitSlug, BACKUP_LABELS } from '../userdata.mjs';
+import { isBackup, writeBeforeRestore } from '../backup.mjs';
 import { tidySlots } from '../../web/scripts/lib/army-slots.js';
 import { LIMITS } from '../../web/scripts/lib/limits.js';
 import { APP_NAME } from '../../web/scripts/lib/constants.js';
@@ -149,11 +150,13 @@ export function createHandlers(ctx) {
 
     /**
      * Restores a backup file: { backup }. Answers what was restored, what was left out for what it holds, and of
-     * what was restored the parts that lost some of what they held for an account (`incomplete`).
+     * what was restored the parts that lost some of what they held for an account (`incomplete`). What the player
+     * had is kept first, so Undo restore can put it back.
      */
     async restore({ backup }) {
+      if (!isBackup(backup)) return [400, { error: `This file is not a ${APP_NAME} backup.` }];
+      await writeBeforeRestore(ctx.paths.BACKUPS, u().backupFiles());
       const r = await u().restore(backup);
-      if (!r) return [400, { error: `This file is not a ${APP_NAME} backup.` }];
       ctx.bump();
       // (settings that changed set off what a change in Settings does: a check that also forgets a version found)
       if (r.restored.includes('settings')) ctx.appUpdate.check();
