@@ -43,3 +43,6 @@ test('notifications for an account that isn\'t on this PC: it is the one picked,
   assert.equal(list.value, 'far');
   assert.match(dlg.textContent, /Nothing is sent for Laptop until it is on this PC\s+again/);
 });
+
+// the page this file made is closed with it, so no timers or listeners outlive it
+after(() => window.close());

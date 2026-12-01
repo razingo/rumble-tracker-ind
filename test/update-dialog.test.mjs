@@ -1,6 +1,6 @@
 // The update pop-up (web/scripts/update.js), drawn in a page: what it shows in each state of an update, that it stays
 // open while the tracker downloads and restarts, and that Later hides it.
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakePage } from './helpers.mjs';
 
@@ -41,3 +41,6 @@ test('a failed update says why and offers GitHub Releases; Later hides it', () =
   assert.equal(show(update({ state: 'failed', later: true })), null);
   assert.equal(show(null), null, 'no new version: nothing shown');
 });
+
+// the page this file made is closed with it, so no timers or listeners outlive it
+after(() => window.close());

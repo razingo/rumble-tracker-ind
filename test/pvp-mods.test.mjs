@@ -52,3 +52,6 @@ test('a modifier picked in an open past season filters that season only, and is 
   assert.match(sums()[1], /^With Fog:/, 'the past season keeps its own');
   assert.match(window.localStorage.getItem('pvpMods') || '', /haste/);
 });
+
+// the page this file made is closed with it, so no timers or listeners outlive it
+after(() => window.close());

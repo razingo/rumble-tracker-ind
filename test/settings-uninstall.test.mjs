@@ -99,3 +99,6 @@ test('Uninstall everything goes ahead without a backup', async () => {
   assert.equal(written.length, 0, 'no backup was asked for');
   assert.match(doc.body.textContent, /The tracker is being removed/, 'the page says goodbye');
 });
+
+// the page this file made is closed with it, so no timers or listeners outlive it
+after(() => window.close());
