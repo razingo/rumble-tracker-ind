@@ -36,6 +36,21 @@ export function eventsNow(events, activeEvents, now, { days = 60, upcoming = 8 }
 }
 
 /**
+ * How a card shows run `r` (one of eventsNow's, or an upcoming one): { running, live, status, dates }. A run the
+ * game runs outside its dates (`unknown`) is running, its end not known. `live`: the save lists the event as running
+ * (it lists only current ones). `span(ms)` and `when(t)` put a time span and a time into words.
+ */
+export function runView(r, now, activeEvents, { span, when }) {
+  const running = !!r.unknown || (r.start <= now && now < r.end);
+  return {
+    running,
+    live: running && (activeEvents || []).includes(r.ev.saveId),
+    status: r.unknown ? 'Running now' : running ? `Ends in ${span(r.end - now)}` : `Starts in ${span(r.start - now)}`,
+    dates: r.unknown ? 'Outside its usual dates' : `${when(r.start)} – ${when(r.end)}`,
+  };
+}
+
+/**
  * The three ticket slots as the tab shows them: [{ slot, id, name, idle, balance, next, lead }]. `currencies` are the
  * state's, each with the event that uses it now (`event`, null between events: the slot is idle then, and what is in
  * it resets when the next event starts). `next` names up to three events that use the slot in the coming days, the
