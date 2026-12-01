@@ -8,6 +8,9 @@ import { createBasics, send, serveFile } from './basics.mjs';
 import { createRoutes } from './routes.mjs';
 
 /** `deps` are passed to the routes (routes.mjs). Returns the http.Server, not listening yet. */
+// What the page is told when something went wrong in the tracker
+export const FAILED = 'The tracker couldn\'t do that. Try again; if it keeps happening, Report a problem has the details.';
+
 export function createHttpServer(ctx, deps) {
   const basics = createBasics(ctx, { showWindow: deps.showWindow });
   const { PUBLIC, STATIC, GAMEDATA } = ctx.paths;
@@ -42,8 +45,11 @@ export function createHttpServer(ctx, deps) {
       }
       return serveFile(req, res, PUBLIC, p === '/' ? '/index.html' : p);
     } catch (e) {
-      if (!e.status || e.status >= 500) ctx.errorLog.add('server', `${req.method} ${req.url?.split('?')[0]}: ${e.message}`);
-      send(res, e.status || 500, { error: e.message });
+      // A refusal with its reason (e.status under 500) says it as it is. Anything else went wrong in the tracker (a
+      // file that couldn't be written, say): the page says so plainly, and the problem list has what happened.
+      const failed = !e.status || e.status >= 500;
+      if (failed) ctx.errorLog.add('server', `${req.method} ${req.url?.split('?')[0]}: ${e.message}`);
+      send(res, e.status || 500, { error: failed ? FAILED : e.message });
     }
   });
 }

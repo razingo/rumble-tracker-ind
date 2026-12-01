@@ -223,6 +223,7 @@ export function createRoutes(ctx, deps) {
       try {
         home = await noteMove(host.options.storage, folder);
       } catch (e) {
+        if (e.cause) console.log(`Noting the move failed: ${e.cause.message}`);
         return [400, { error: e.message }];
       }
       afterAnswer(() => host.restart());

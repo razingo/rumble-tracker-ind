@@ -175,7 +175,7 @@ test('requests turn failures into messages the page can show', async () => {
     globalThis.fetch = answer(200, { ok: 1 });
     assert.deepEqual(await getJson('/x', 'the thing'), { ok: 1 });
     globalThis.fetch = answer(404, 'nope');
-    await assert.rejects(getJson('/x', 'the thing'), (e) => e.status === 404 && /Could not load the thing \(HTTP 404\)/.test(e.message));
+    await assert.rejects(getJson('/x', 'the thing'), (e) => e.status === 404 && /Could not load the thing\. Please try again/.test(e.message));
     globalThis.fetch = answer(400, { error: 'That name is too long.' });
     await assert.rejects(post('/x', {}), /That name is too long\./);
     globalThis.fetch = answer(200, 'not json');

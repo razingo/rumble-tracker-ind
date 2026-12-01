@@ -47,7 +47,7 @@ async function request(url, options, what) {
   }
   const data = await r.json().catch(() => null);
   if (!r.ok) {
-    const message = data?.error || `Could not ${what} (HTTP ${r.status}). Please try again.`;
+    const message = data?.error || `Could not ${what}. Please try again.`;
     throw Object.assign(new Error(message), { status: r.status });
   }
   if (data === null) throw new Error(`Could not ${what}: the tracker's answer was damaged. Please try again.`);
