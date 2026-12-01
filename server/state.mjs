@@ -1,7 +1,8 @@
 // The state the page shows for one account, built from the context.
 import { currencyInfo as gameCurrencyInfo } from '../web/scripts/lib/game-rules.js';
 import { compareVersions } from './game/model.mjs';
-import { accountLabel, unitSlug } from './userdata.mjs';
+import { unitSlug } from './userdata.mjs';
+import { accountView } from './account-view.mjs';
 
 /** The requested account if the tracker knows it, else the first one, or null when there is none yet. */
 export function resolveAccount(ctx, requested) {
@@ -42,6 +43,7 @@ export function buildState(ctx, account) {
   const { user: u, tables: t, gameData } = ctx;
   const ids = [...ctx.accounts.keys()];
   const acc = account && ctx.accounts.get(account);
+  const view = acc ? accountView(ctx, account) : null;
   const picks = (account && u.talents[account]) || {};
   const slots = (account && u.army[account]) || {};
   const slug = (id) => unitSlug(ctx, id);
@@ -55,10 +57,13 @@ export function buildState(ctx, account) {
     rev: ctx.rev,
     ...liveState(ctx),
     account,
-    accounts: ids.map((id) => ({ id, label: accountLabel(ctx, id), units: ctx.accounts.get(id).snapshot?.units.length || 0 })),
-    units: acc?.snapshot ? acc.snapshot.units.map((x) => ({ ...x, slug: slug(x.id), talentPicks: picks[x.id] || [],
-      army: slots[x.id] || null })) : [],
-    currencies: acc?.snapshot ? acc.snapshot.currencies.map((c) => ({ ...c, ...currencyInfo(c.id) })) : [],
+    // each account's name ('' when none), what it is shown as, and how many minis it owns (as the Collection counts)
+    accounts: ids.map((id) => {
+      const a = accountView(ctx, id);
+      return { id, name: a.name, label: a.label, units: a.units.length };
+    }),
+    units: (view?.units || []).map((x) => ({ ...x, talentPicks: picks[x.id] || [], army: slots[x.id] || null })),
+    currencies: (view?.currencies || []).map((c) => ({ ...c, ...currencyInfo(c.id) })),
     currencyNames: Object.fromEntries(Object.values(t.rules.currencyIds || {}).map((id) => [id, currencyInfo(id).name])),
     events: acc ? acc.events.slice(-200) : [],
     activeEvents: acc?.activeEvents || [],
