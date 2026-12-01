@@ -3,6 +3,25 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.7.0
+
+- A polish round. The PvP tab's cards have the same frame as every other card, Recent changes shows whole rows,
+  Progress charts are readable (and a flat line shows one number), numbers in tables line up, Calendar dates break
+  only at the dash, PvP's coming modifiers sit in columns, a past season's whole row opens it, and "How events repeat"
+  reads in two columns.
+- The words on screen are said one way throughout: a mini the game data lacks "isn't in the tracker's game data yet",
+  Pick rather than Choose, Ready to upgrade, Legendary, estimated, 3–2, times as your time with UTC after, and
+  "Pick 1 of N" for a choice reward on every tab. MAX, BOOST, the card flags, tier buttons, slot heads, costs, the rank
+  bar and the window's own buttons have tooltips; the middle one says Restore down when the window is maximized.
+- Fixed: Settings said notifications not wanted while playing are skipped. They wait and arrive once the game closes,
+  and the note now says so. "Talents to tick" is now "Talents to check", as it also counts too many ticks.
+- Fixed: after restoring a backup from another PC, notifications could be for an account this PC doesn't have, and
+  nothing was sent while Settings showed all accounts. Settings now shows that account as not on this PC.
+- Fixed: clicking Browse… twice while the disks were still being listed asked twice whether to move the tracker's
+  files, and a restore could be undone by a save of the army being edited that was still waiting.
+- Groundwork: the tests are tidied (each rule tested once, files named for what they test, no fixed waits), and the
+  guide's pictures are retaken.
+
 ## 0.6.38
 
 - Rewards read the same on every tab. The Star tome is "Modest Star Point Tome" on the PvP tab and in reward trees
