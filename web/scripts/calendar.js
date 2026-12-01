@@ -17,8 +17,7 @@ import { redraw } from './redraw.js';
 
 let EVENTS = null; // { currencies: { A|B|C: saveId }, rotations: [...], events: [...] }
 onTablesReload(() => { EVENTS = null; });
-// How far the timeline is shifted (in days), the event whose reward tree is open, the rewards picked in it, and
-// whether its challenge list is open.
+// How far the timeline is shifted (in days), the event whose reward tree is open, and the rewards picked in it.
 const view = { offset: 0, tree: null, picks: [] };
 // The event's ticket icon in events/, named by events.json
 const eventIcon = (ev) => `/static/events/${ev.icon || 'generic'}.webp`;
