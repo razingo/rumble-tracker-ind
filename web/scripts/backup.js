@@ -1,5 +1,5 @@
 // The Backup menu: exporting, importing a file, and the automatic backups the tracker writes.
-import { forgetDraft } from './army.js';
+import { armyDraft } from './army-draft.js';
 import { $, getJson, post } from './core.js';
 import { refresh } from './data.js';
 import { confirmDialog, alertDialog } from './dialogs.js';
@@ -20,7 +20,7 @@ async function restoreBackup(what, restore) {
   if (!(await confirmDialog(message, { title: 'Restore this backup?', ok: 'Restore' }))) return;
   try {
     const r = await restore();
-    forgetDraft(); // the draft comes from the restored data
+    armyDraft.forget(); // the draft comes from the restored data
     await refresh({ fresh: true });
     const named = (keys) => keys.map((k) => LABELS[k] || k).join(', ');
     const notes = [

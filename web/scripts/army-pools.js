@@ -1,5 +1,5 @@
 // The Army tab's two pools, Leaders and Units & Spells: their filters, sorting and cards.
-import { builder, draftLeader, addFromPool } from './army.js';
+import { builder, draftLeader } from './army-draft.js';
 import { allTraits, toggleIn } from './collection.js';
 import { $, store, TAG_ICONS, FAMILIES, state } from './core.js';
 import { iconImage } from './drawer.js';
@@ -153,10 +153,13 @@ export function updatePool(kind, change) {
   renderPool(kind);
 }
 
-/** Clicks on a pool's filters and tiles. Returns false when the click wasn't one of them. */
-export function poolClick(t) {
+/**
+ * Clicks on a pool's filters and tiles: `add(slug, kind)` takes a tile's mini. Returns false when the click wasn't one
+ * of them.
+ */
+export function poolClick(t, add) {
   const kind = t.dataset.pool;
-  if (t.dataset.poolSlug) addFromPool(t.dataset.poolSlug, t.dataset.poolKind);
+  if (t.dataset.poolSlug) add(t.dataset.poolSlug, t.dataset.poolKind);
   else if (t.dataset.poolFamily) updatePool(kind, (p) => toggleIn(p.fam, t.dataset.poolFamily));
   else if (t.dataset.poolType) updatePool(kind, (p) => toggleIn(p.type, t.dataset.poolType));
   // Clear filters keeps the sort and the trait match mode.

@@ -1,8 +1,9 @@
 // Armory tab: the saved armies as cards, with their name, description and tags editable in place, and the whole
 // Armory exported to a file or imported from one.
 import { encodeArmyCode } from './army-code.js';
-import { nameField, descriptionField, tagEditor, armyStats, persistArmy, editArmy, syncDraft, deleteSavedArmy,
+import { nameField, descriptionField, tagEditor, armyStats, persistArmy, editArmy, deleteSavedArmy,
   unknownNote } from './army.js';
+import { armyDraft } from './army-draft.js';
 import { toggleIn } from './collection.js';
 import { $, showMessage, copyText, BY_SLUG, state, openTab } from './core.js';
 import { save } from './data.js';
@@ -98,7 +99,7 @@ async function updateSavedArmy(id, change, card) {
   const msg = card?.querySelector('.armory-message');
   try {
     if (army) await persistArmy({ ...army, ...change });
-    syncDraft(id, change);
+    armyDraft.follow(id, change); // (the builder's copy follows)
     // Redraw at once; the focus is restored.
     renderArmory();
     const m2 = $(`#tab-armory [data-armory-id="${CSS.escape(id)}"] .armory-message`);

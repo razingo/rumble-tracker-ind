@@ -1,22 +1,20 @@
-// Army tab: the army builder, a leader and six minis, with the level each mini plays at in its slot.
+// Army tab: the army builder, a leader and six minis, with the level each mini plays at in its slot. The army being
+// edited and how it gets to the tracker is army-draft.js; where a mini goes and an army's totals are lib/army.js.
 import { encodeArmyCode, decodeArmyCode } from './army-code.js';
+import { armyDraft, builder, emptyDraft, boardLeader, draftLeader, saveAsPageCloses } from './army-draft.js';
 import { pools, savePools, matchingSlots, renderPool, renderPoolGrid, updatePool, poolClick, poolFiltered } from './army-pools.js';
 import { toggleIn } from './collection.js';
-import { $, post, copyText, RULES, BY_SLUG, TAG_ICONS, FAMILY_PAIRS, state } from './core.js';
+import { $, copyText, RULES, BY_SLUG, TAG_ICONS, FAMILY_PAIRS, state } from './core.js';
 import { save } from './data.js';
 import { confirmDialog, alertDialog } from './dialogs.js';
 import { iconImage, openDrawer } from './drawer.js';
-import { SECOND } from './lib/constants.js';
+import { slotFromPool, withMiniIn, armyTotals, nameToSave } from './lib/army.js';
 import { esc } from './lib/format.js';
 import { newId } from './lib/ids.js';
 import { LIMITS, withTag, tagKey } from './lib/limits.js';
 import { redraw } from './redraw.js';
 import { bindTraitPicker } from './trait-picker.js';
 import { rarityColor, ownedUnit, miniOf, effectivePicks, armyOf, familiesOf, levelInSlot, talentIndex } from './units.js';
-
-// The army builder: the draft being edited and the state of its pickers and pop-ups.
-export const builder = { draft: null, draftAccount: null, nameText: '', codeMsg: null, codeText: '', talentPop: null,
-  poolTraitOpen: null, poolTraitQ: {}, pools: null };
 
 // Faction pennant
 function familyFlag(m) {
@@ -32,10 +30,6 @@ function familyFlag(m) {
     style="--family-a:var(--family-${fams[0].toLowerCase()});--family-b:var(--family-${fams[1].toLowerCase()})"
     title="${esc(fams.join(' + '))}">${icon}</span>`;
 }
-
-// Draft
-const emptyDraft = () => ({ id: null, name: 'New army', leader: null, minis: [null, null, null, null, null, null],
-  talents: {}, description: '', tags: [] });
 
 // The name, description and tag fields of an army, the same on the Army and Armory tabs. `attrs` are the field's own
 // attributes (id, cls for its classes, data-*).
@@ -75,38 +69,8 @@ function tagsInUse() {
   return [...used, ...(builder.draft?.tags || []).filter((t) => !used.some((x) => x.toLowerCase() === t.toLowerCase()))];
 }
 
-// The server keeps the draft (drafts.json, one per account). Saves wait a moment, so typing makes one save.
-function loadDraft() {
-  const d = state.draft;
-  builder.draft = d && Array.isArray(d.minis) ? { ...emptyDraft(), ...d } : emptyDraft();
-}
-
-let draftTimer = null;
-let draftPending = null;
-function saveDraftLocal() {
-  draftPending = { account: state.account, draft: JSON.parse(JSON.stringify(builder.draft)) };
-  state.draft = draftPending.draft; // keep the local copy current
-  clearTimeout(draftTimer);
-  draftTimer = setTimeout(flushDraft, 400);
-}
-/** Saves the army being edited now, without the short wait (also before the window closes, web/scripts/closing.js). */
-export async function flushDraft() {
-  clearTimeout(draftTimer);
-  const job = draftPending;
-  draftPending = null;
-  if (!job) return;
-  try {
-    await post('/api/draft', job);
-  } catch {
-    draftPending = draftPending || job;
-    draftTimer = setTimeout(flushDraft, 3 * SECOND);
-  }
-}
-// Save the last edit when the page closes.
-window.addEventListener('pagehide', () => {
-  if (!draftPending) return;
-  navigator.sendBeacon?.('/api/draft', new Blob([JSON.stringify(draftPending)], { type: 'application/json' }));
-});
+// The draft was changed: it is saved after a short pause (army-draft.js).
+const saveDraftLocal = () => armyDraft.changed();
 
 /** The mini in slot i of the draft, by its key; slot 0 is the leader. */
 const draftSlug = (i) => (i === 0 ? builder.draft.leader : builder.draft.minis[i - 1]);
@@ -115,14 +79,6 @@ function draftUnit(i) {
   return ownedUnit(draftSlug(i));
 }
 
-/**
- * An army's leader for its board: the player's unit, or for a leader the account doesn't own (an imported army) a
- * stand-in with the slots every such leader has. Nothing for an empty leader slot.
- */
-const boardLeader = (slug) => ownedUnit(slug)
-  || (BY_SLUG.get(slug)?.category === 'Leader' ? { id: null, slug, army: null, unowned: true } : null);
-/** The draft's leader, as boardLeader gives it. */
-export const draftLeader = () => boardLeader(builder.draft.leader);
 const equippedTalent = (u) => talentIndex(builder.draft, miniOf(u), u);
 
 /**
@@ -138,16 +94,7 @@ export function armyStats(army) {
     const ti = talentIndex(army, m, u);
     return { slug, m, u, lv, level: lv.level, bonus: lv.bonus || 0, ti, talent: m && ti != null ? m.talents[ti] : null };
   });
-  const filled = slots.filter((s) => s.m);
-  const levels = filled.map((s) => s.level).filter((x) => x != null);
-  return {
-    slots,
-    avgLevel: levels.length ? (levels.reduce((x, y) => x + y, 0) / levels.length).toFixed(1) : '–',
-    avgCost: filled.length ? (filled.reduce((x, s) => x + s.m.cost, 0) / filled.length).toFixed(1) : '–',
-    missing: filled.filter((s) => !s.u).map((s) => s.m.name),
-    // (minis the army holds that the game data here doesn't list yet: from a backup made after a later game patch)
-    unknown: slots.filter((s) => s.slug && !s.m).length,
-  };
+  return { slots, ...armyTotals(slots) };
 }
 
 // Rendering
@@ -247,11 +194,7 @@ function armyNotes(stats, leader) {
 
 export function renderArmy() {
   if (!state) return;
-  if (!builder.draft || builder.draftAccount !== state.account) {
-    if (draftPending && draftPending.account !== state.account) flushDraft(); // save the previous account's draft first
-    loadDraft();
-    builder.draftAccount = state.account;
-  }
+  armyDraft.use(state.account, state.draft); // (another account's last change is saved first)
   const d = builder.draft;
   const leader = draftLeader();
   const stats = armyStats(d);
@@ -293,11 +236,7 @@ function placeLeader(slug) {
 
 /** Places a mini in slot i (1-6), swapping if it is already on the board. */
 function placeMini(slug, i) {
-  const d = builder.draft;
-  const prev = d.minis[i - 1];
-  const at = d.minis.indexOf(slug);
-  if (at >= 0) d.minis[at] = prev;
-  d.minis[i - 1] = slug;
+  builder.draft.minis = withMiniIn(builder.draft.minis, slug, i);
   saveDraftLocal();
   renderArmy();
 }
@@ -306,21 +245,19 @@ function placeMini(slug, i) {
 export function addFromPool(slug, kind) {
   const d = builder.draft;
   if (kind === 'leaders') return placeLeader(slug);
-  if (d.minis.includes(slug)) {
-    d.minis[d.minis.indexOf(slug)] = null;
+  // Matching slot first, then Wildcard, then any empty slot (lib/army.js).
+  const m = miniOf(ownedUnit(slug));
+  const to = slotFromPool(d.minis, slug, matchingSlots(m), matchingSlots(m, true));
+  if (to.clear) {
+    d.minis[to.clear - 1] = null;
     saveDraftLocal();
     return renderArmy();
   }
-  const empty = d.minis.map((s, k) => (s ? null : k + 1)).filter((x) => x != null);
-  if (!empty.length) {
+  if (to.full) {
     builder.codeMsg = { ok: false, text: 'The army is full. Drag a mini onto a slot to replace it.' };
     return renderArmy();
   }
-  // Matching slot first, then Wildcard, then any empty slot.
-  const m = miniOf(ownedUnit(slug));
-  const fits = matchingSlots(m).filter((i) => empty.includes(i));
-  const wild = matchingSlots(m, true).filter((i) => empty.includes(i));
-  placeMini(slug, fits[0] ?? wild[0] ?? empty[0]);
+  placeMini(slug, to.place);
 }
 
 function swapSlots(a, b) {
@@ -360,8 +297,7 @@ export async function persistArmy(army) {
 
 /** Replaces the draft, saves it and redraws the board. */
 function setDraft(draft) {
-  builder.draft = draft;
-  saveDraftLocal();
+  armyDraft.set(draft);
   renderArmy();
 }
 
@@ -402,17 +338,20 @@ async function deleteSaved() {
 }
 
 /** Saves the draft, over its saved army or (`asNew`, or when it has none) as a new one. */
-async function saveArmy(asNew) {
+/**
+ * Saves the draft as a saved army: over the one it edits, or (`asNew`) as another. `typed`: the name and tag in the
+ * fields.
+ */
+async function saveArmy(asNew, typed) {
   const d = builder.draft;
   const list = [...(state.savedArmies || [])];
   const replace = !asNew && d.id;
   const id = replace ? d.id : newId();
-  // the typed name, else the saved name, else a generated one
-  const leaderName = d.leader ? BY_SLUG.get(d.leader)?.name : null;
-  const fallback = replace ? d.name : `${leaderName ? `${leaderName} army` : 'Army'} ${list.length + 1}`;
-  const name = ($('#armyName')?.value || '').trim() || fallback;
+  // the typed name, else the saved name, else a generated one (lib/army.js)
+  const name = nameToSave({ typed: typed.name, replacing: replace, draftName: d.name,
+    leaderName: d.leader ? BY_SLUG.get(d.leader)?.name : null, saved: list.length });
   // a tag typed but not confirmed with Enter is kept too
-  const tags = withTag(d.tags || [], $('#armyTagInput')?.value || '', tagsInUse()) || d.tags || [];
+  const tags = withTag(d.tags || [], typed.tag || '', tagsInUse()) || d.tags || [];
   await persistArmy({ id, name, leader: d.leader, minis: d.minis, talents: d.talents, description: d.description || '', tags });
   builder.nameText = '';
   builder.codeMsg = { ok: true, text: `Saved "${name}".` };
@@ -427,6 +366,9 @@ async function runArmyAction(name) {
   }
 }
 
+/** What is typed in the name and tag fields now. */
+const typedInFields = () => ({ name: $('#armyName')?.value, tag: $('#armyTagInput')?.value });
+
 // what the toolbar's buttons do (data-army-action)
 const ARMY_ACTIONS = {
   new: () => {
@@ -437,8 +379,8 @@ const ARMY_ACTIONS = {
   import: importCode,
   export: exportCode,
   delete: deleteSaved,
-  save: () => saveArmy(false),
-  saveas: () => saveArmy(true),
+  save: () => saveArmy(false, typedInFields()),
+  saveas: () => saveArmy(true, typedInFields()),
 };
 
 function closePopups() {
@@ -559,6 +501,7 @@ const CLICKABLE = [
 
 export function bindArmy() {
   const page = $('#tab-army');
+  saveAsPageCloses();
   bindTyping(page);
   bindDragAndDrop(page);
   for (const kind of ['leaders', 'units']) {
@@ -592,7 +535,7 @@ export function bindArmy() {
     // A click outside an open pop-up closes it.
     if (!e.target.closest('.talent-popup,[data-army-talent]')) closePopups();
     const t = e.target.closest(CLICKABLE);
-    if (t && !poolClick(t)) boardClick(t);
+    if (t && !poolClick(t, addFromPool)) boardClick(t);
   });
   page.addEventListener('change', (e) => {
     const d = e.target.dataset || {};
@@ -602,9 +545,9 @@ export function bindArmy() {
       renderPoolGrid(d.poolSort);
     } else if (e.target.id === 'armySaved') {
       const saved = (state.savedArmies || []).find((x) => x.id === e.target.value);
-      builder.draft = saved ? { ...emptyDraft(), ...structuredClone(saved) } : { ...builder.draft, id: null };
+      if (saved) armyDraft.open(state.account, saved);
+      else armyDraft.set({ ...builder.draft, id: null });
       builder.nameText = '';
-      saveDraftLocal();
       renderArmy();
     } else if (e.target.id === 'armyName') {
       builder.nameText = e.target.value; // cleared on save
@@ -616,18 +559,9 @@ export function bindArmy() {
 
 /** Opens a saved army in the builder (the Armory's Edit). */
 export function editArmy(saved) {
-  builder.draft = { ...emptyDraft(), ...structuredClone(saved) };
-  builder.draftAccount = state.account;
+  armyDraft.open(state.account, saved);
   builder.nameText = '';
   builder.codeMsg = { ok: true, text: `Editing "${saved.name}". Save it to update the Armory.` };
-  saveDraftLocal();
-}
-
-/** The Armory changed a saved army: the builder's copy follows. */
-export function syncDraft(id, change) {
-  if (builder.draft?.id !== id) return;
-  Object.assign(builder.draft, change);
-  saveDraftLocal();
 }
 
 /** Asks, then deletes a saved army; a draft editing it becomes a new army. Returns whether it was deleted. */
@@ -636,12 +570,7 @@ export async function deleteSavedArmy(army) {
     { title: 'Delete this army?', ok: 'Delete', danger: true });
   if (!ok) return false;
   await save('/api/armies/delete', { account: state.account, id: army.id });
-  if (builder.draft?.id === army.id) {
-    builder.draft = { ...builder.draft, id: null };
-    saveDraftLocal();
-  }
+  armyDraft.detach(army.id);
   return true;
 }
 
-/** After a restore the draft is loaded again from the restored data. */
-export function forgetDraft() { builder.draft = null; }
