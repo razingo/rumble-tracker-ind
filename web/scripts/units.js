@@ -14,7 +14,8 @@ export const rarityColor = (r) => `var(--rarity-${r})`;
  * `alwaysOwned`.
  */
 export const ownedUnit = (slug, { alwaysOwned = true } = {}) =>
-  state.units.find((u) => u.slug === slug && (alwaysOwned || !u.synthetic)) || null;
+  // (no mini named is no unit: a unit the game data doesn't know yet has no slug either, and isn't the one asked for)
+  (slug ? state.units.find((u) => u.slug === slug && (alwaysOwned || !u.synthetic)) || null : null);
 /**
  * A G.R.I.D. slot's rarity from its store name, such as "EpicRarity_Leader": its index in rules.json (or -1) and a
  * label such as "Epic leader".

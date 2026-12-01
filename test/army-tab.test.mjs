@@ -39,6 +39,17 @@ const doc = window.document;
 const click = (el) => el.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
 const action = (name) => doc.querySelector(`[data-army-action="${name}"]`);
 
+test('an empty board draws while the account owns a mini the game data doesn\'t know yet', () => {
+  const draft = { ...army, id: null, leader: null, minis: [null, null, null, null, null, null] };
+  // (u9: a mini a patch added, that the game data doesn't name yet)
+  setState({ account: 'acc2', rev: 1, units: [unit('u1', 'thrall'), unit('u9', null)], currencies: [], savedArmies: [],
+    draft, armyTags: [] });
+  renderArmy();
+  assert.match(doc.querySelector('.army-title').textContent, /New army/);
+  setState({ account: 'acc', rev: 1, units: [unit('u1', 'thrall'), unit('u2', 'grunt'), unit('u3', 'ogre')], currencies: [],
+    savedArmies: [army], draft: army, armyTags: [] });
+});
+
 test('the lists mark the minis already on the board', () => {
   renderArmy();
   const card = (slug) => doc.querySelector(`.pool-card[data-pool-slug="${slug}"]`);
