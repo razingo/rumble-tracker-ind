@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { deflateRawSync, crc32 } from 'node:zlib';
 import { latestAppOf, latestRelease, zipUrl, zipEntry, downloadUpdate, sha256 as sha } from '../server/update/appupdate.mjs';
 import { readLimited } from '../server/download.mjs';
@@ -75,7 +75,7 @@ test('the latest release comes from GitHub, with its checksums when it lists the
   assert.deepEqual(await latestRelease({ fetchImpl: github(elsewhere) }), { version: '0.4.0', app: null });
   await assert.rejects(latestRelease({ fetchImpl: github(listed, 'nightly') }), /no version number/);
   await assert.rejects(latestRelease({ fetchImpl: async () => new Response('', { status: 403 }) }),
-    /GitHub couldn't be reached just now \(it answered 403\)/);
+    (e) => /^GitHub couldn't be reached just now\./.test(e.message) && e.cause.message === 'GitHub answered 403');
 });
 
 test('without a connection, the check and the download say so in plain words, with why kept for the log', async () => {
@@ -83,6 +83,32 @@ test('without a connection, the check and the download say so in plain words, wi
   await assert.rejects(latestRelease({ fetchImpl: offline }), (e) =>
     /^GitHub couldn't be reached \(no internet connection\?\)/.test(e.message) && e.cause.message === 'fetch failed');
   await assert.rejects(downloadUpdate(app, 'unused', { fetchImpl: offline }), /The download couldn't reach GitHub/);
+});
+
+test('checksums that can\'t be read still offer the new version, to get from GitHub Releases', async () => {
+  const release = { tag_name: 'v9.9.9', assets: [{ name: 'SHA256SUMS.txt',
+    browser_download_url: 'https://github.com/razingo/rumble-tracker-ind/releases/download/v9.9.9/SHA256SUMS.txt' }] };
+  const lost = async (url) => {
+    if (String(url).includes('api.github.com')) return new Response(JSON.stringify(release));
+    throw new TypeError('fetch failed');
+  };
+  assert.deepEqual(await latestRelease({ fetchImpl: lost }), { version: '9.9.9', app: null });
+  // a sign-in page in place of GitHub's answer
+  const page = async () => new Response('<html>Sign in to the network</html>');
+  await assert.rejects(latestRelease({ fetchImpl: page }), /GitHub couldn't be reached just now/);
+});
+
+test('a download cut on the way says so, and a full disk says so', async (t) => {
+  const cut = async () => new Response(new ReadableStream({ start(c) { c.error(new TypeError('terminated')); } }));
+  await assert.rejects(downloadUpdate(app, 'unused', { fetchImpl: cut }), (e) =>
+    /^The download stopped before it finished/.test(e.message) && e.cause.message === 'terminated');
+  const { dir, cleanup } = scratchDir('rumble-full-');
+  t.after(cleanup);
+  // (the folder to write to is a file: it can't be made, as on a full or read-only disk)
+  const blocked = path.join(dir, 'update');
+  await writeFile(blocked, 'x');
+  await assert.rejects(downloadUpdate(app, path.join(blocked, 'inner'), { fetchImpl: serve(zipBuf) }),
+    /couldn't be saved on this PC/);
 });
 
 test('reads both deflated and stored zip entries', () => {
@@ -104,7 +130,7 @@ test('writes the download only when both checksums match', async (t) => {
   await assert.rejects(downloadUpdate({ ...app, exeSha256: sha(Buffer.from('x')) }, target,
     { fetchImpl: serve(zipBuf) }), /was damaged/);
   await assert.rejects(downloadUpdate(app, target, { fetchImpl: serve(zipBuf, 404) }),
-    /download failed \(GitHub answered 404\)\. Try again/);
+    (e) => /^The download failed\. Try again/.test(e.message) && e.cause.message === 'GitHub answered 404');
   // A failed download leaves the earlier one alone.
   assert.deepEqual(await readdir(target), ['RumbleTracker-0.4.0.exe']);
 });
