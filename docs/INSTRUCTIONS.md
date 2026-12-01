@@ -76,17 +76,19 @@ Two things need you now and then:
 
 Build an army of a leader and six minis from your collection, and see each mini at the level it would play at in its
 slot. Pick the leader first, then click a mini in the lists below the board, or drag it onto a slot. Drag a mini
-from one slot to another to swap them; click it on the board, or drag it back to the lists, to take it out. Search the
-lists, filter them by type, faction and trait, and sort them.
+from one slot to another to swap them; click it on the board, or drag it back to the lists, to take it out. While you
+drag, the page scrolls when you near its top or bottom edge. Search the lists, filter them by type, faction and
+trait, and sort them.
 
 Each slot shows the mini's level, its talent and the slot's type, from the leader's army slots (see
 [Collection](#collection)); click the talent to pick another. The **Boost** slot gives the mini there full XP level.
-The average gold cost and average level sit at the top of the board.
+The average gold cost and average level sit at the top of the board, and its hints, such as a mini that misses a
+slot's bonus, beside it.
 
 Save the army with *Save as new* (*Save* once it has been saved) or *Save as copy*, start over with *New*, empty the
 board with *Clear army* and remove a saved army with *Delete*. Give it a description and tags such as "pvp" or
 "event". *Copy code* gives the game's army code to paste into Warcraft Rumble, and *Import code* loads one, for
-example from a friend or a guide. An imported army may hold minis you don't own: they are listed under the board
+example from a friend or a guide. An imported army may hold minis you don't own: they are listed beside the board
 and have no level. A mini that isn't in the tracker's game data yet (after a patch, before the tracker has read
 the game again) can't go into a code: *Copy code* says which it left out, and *Import code* says how many it couldn't read.
 The army you're editing is kept automatically, even if you close the window.
