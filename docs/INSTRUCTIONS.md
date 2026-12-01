@@ -52,7 +52,8 @@ show how much Arc Energy and how many cores every mini still needs to reach Lege
 slots need. **Closest to next step** picks the minis nearest to their next level and their next rarity, with what's
 still missing.
 
-Further down, filter the grid of minis by type (units, leaders, spells), faction and traits, and use *Show* (owned, or
+Further down, filter the grid of minis by type (units, leaders, spells, and *New minis* while you have one that isn't
+in the tracker's game data yet), faction and traits, and use *Show* (owned, or
 owned + not owned) and *Sort*. *Neutral* holds the minis of no faction, and those of a faction the tracker doesn't
 know yet. Click a mini for its details: level, XP, stars and rarity, the next upgrade and its cost, traits and
 talents, and its stats, which the slider shows at any level.
@@ -129,8 +130,8 @@ The game has three ticket balances that events take turns using. **Event tickets
 event using it now and lists the events that use it next. Tickets reset when an event ends, so a balance no event is
 using shows as –.
 
-**Running now** lists the events the game says are on, with how long they last and your tickets. Open an event's
-**reward tree** to see what each step costs and the event's challenges. Click a reward to see the cheapest way to it,
+**Running now** lists the events the game says are on, with how long they last and your tickets. Click **Rewards** on an
+event to open its **reward tree** and see what each step costs and the event's challenges. Click a reward to see the cheapest way to it,
 Ctrl+click to add more (Enter and Space work too), and *Clear* to start over. *Notify me when I have enough tickets*
 sets your picks as the event's **reward goal**, and the tracker notifies you once you have the tickets (with *Enough
 tickets for a reward goal* on in Settings → Notifications). An event has one goal: its tree opens on the goal's
@@ -268,11 +269,12 @@ saved armies, the army you're editing, reward goals and settings, plus the G.R.I
 isn't in it, because it comes back from your save by itself.
 
 The tracker also backs up by itself when it starts, every 24 hours and when it stops. It keeps one backup per day for
-7 days, listed under **Backup → Automatic backups**; click one to restore it.
+7 days, listed under **Backup → Restore an automatic backup** with the time each was saved; click one to restore
+it.
 
 A restore can be undone. Just before it, the tracker keeps what you had, so the message after a restore offers **Undo
 restore**, and **Backup → Undo the last restore** does the same later, even after the tracker was closed. Only the
-last restore can be undone.
+last restore can be undone; after an undo, **Redo restore** puts the restore back.
 
 ## Tips
 
@@ -283,7 +285,7 @@ last restore can be undone.
 | *Warcraft Rumble was not found on this PC* (at the start) | The game is installed but Windows has no entry for it, as with a copied folder. Type its folder, the one that holds `WarcraftRumble.exe`, into the field and press *Use this folder*, or find it with *Browse…*. It can be changed later in **⚙ Settings**. |
 | A pop-up about a new version | *Download now* downloads it with a progress bar, checks it and restarts the tracker with it, keeping your data. If the new version can't start, the previous one is put back and started, and says why. *Later* hides the pop-up until the tracker restarts. |
 | *The tracker isn't responding* | The tracker was stopped. Start `RumbleTracker.exe` again. |
-| A damaged data file, under *Report a problem* | The tracker moved it aside (`<name>.corrupt-<date>` in the data folder) and started without it. Restore the last good backup from **Backup → Automatic backups**. |
+| A damaged data file, under *Report a problem* | The tracker moved it aside (`<name>.corrupt-<date>` in the data folder) and started without it. Restore the last good backup from **Backup → Restore an automatic backup**. |
 | *No Rumble data found on this PC* | Start Warcraft Rumble on this PC at least once and log in. The tracker reads what the game saved here. |
 | The status says the save couldn't be read | The game was usually saving at that moment, and it clears within a few seconds. If it stays, please [report it](#report-a-problem). |
 | No window | Click the tracker's icon in the tray (the taskbar's notification area; click **^** if it's hidden), or start `RumbleTracker.exe` again. |

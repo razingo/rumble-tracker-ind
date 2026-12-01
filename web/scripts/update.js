@@ -21,8 +21,9 @@ export function renderDataBanner() {
     return;
   }
   const now = d.reading ? 'The tracker is reading the new game data from your game install now; this page picks it up when it is done.'
-    : d.readError ? `Reading the new game data did not work (${esc(d.readError)}); the tracker tries again within the hour. If it
-      keeps failing, a newer version of the tracker may be able to read it.`
+    // (what went wrong is in Report a problem's details, not here)
+    : d.readError ? `Reading the new game data did not work; the tracker tries again within the hour. If it keeps
+      failing, a newer version of the tracker may be able to read it, and Report a problem has the details.`
       : d.canRead ? 'The tracker reads the new game data from your game install shortly.'
         : 'Run npm run build-gamedata to read the new game data.';
   el.innerHTML = `<b>The game was updated${d.stale ? ` to ${esc(d.gameBuild)}` : ''}.</b> The tracker's game data is from
@@ -65,7 +66,7 @@ export function renderUpdate() {
           : 'Download it from GitHub Releases, or build it; your data is kept.'}</p>
         <div class="dialog-actions"><button class="button" data-update-now>${u.auto && u.state !== 'failed'
           ? 'Download now' : 'Open GitHub Releases'}</button>
-          <button class="chip" data-update-later>Later</button></div>`;
+          <button class="chip" data-update-later title="Hide this until the tracker starts again">Later</button></div>`;
     }
     dlg.innerHTML = `<div class="dialog-form">${head}<div class="dialog-card">${body}</div></div>`;
   }

@@ -269,7 +269,8 @@ function pastSeasonsPanel(mine, now) {
   const shown = open ? { log: past.log, label: seasonName(PVP, open.season), span: seasonSpan(gameSeason(open), past.log, now) } : null;
   return `<section class="panel">
     <div class="section-head"><h2>Past seasons</h2><span class="muted small">The seasons the tracker saw. Open one to see
-      its matches.</span>${shown ? ' <button class="chip" data-pvp-past="">Back to this season</button>' : ''}</div>
+      its matches.</span>${shown ? ` <button class="chip" data-pvp-past="" title="Close the past season">Back to this
+      season</button>` : ''}</div>
     <div class="pvp-matches"><table class="progress-table">
       <thead><tr><th>Season</th><th>Dates</th><th class="num">Wins–losses</th><th>Rank at the end</th><th class="num">Victory Points</th>
       </tr></thead>

@@ -29,7 +29,7 @@ window's own WebView2 data (cache, zoom) is kept apart from your browser's, in `
 What closing the window does is your choice in **⚙ Settings**: keep running in the tray, so notifications still
 arrive, or quit. Until you choose, closing the window asks in the window (*Cancel* keeps it open), and your answer is
 saved there. Left-click the icon to bring the window back (an open one comes to the front, as it does when you start
-the exe again); right-click for *Open data folder* and *Quit the tracker*. *Quit the tracker*, **⏻ Quit** on the page
+the exe again); right-click for *Open tracker*, *Open data folder* and *Quit the tracker*. *Quit the tracker*, **⏻ Quit** on the page
 and Windows signing out or shutting down all stop it the same way: it finishes a read in progress, writes the day's
 backup and saves everything first.
 
@@ -42,7 +42,7 @@ backup and saves everything first.
 - files older than 7 days are deleted.
 
 They hold everything you entered (names, talents, army slots, armies, the army being edited, reward goals, settings)
-and the history the save can't give back (G.R.I.D., PvP and progress). Restore one from **Backup → Automatic backups** on the page.
+and the history the save can't give back (G.R.I.D., PvP and progress). Restore one from **Backup → Restore an automatic backup** on the page.
 *Export backup* saves the same content to a file of your choice; *Import backup…* restores such a file.
 
 Just before any restore, what you had is written to `data\backups\rumble-tracker-backup-before-restore.json`, which

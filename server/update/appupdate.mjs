@@ -75,9 +75,9 @@ export function zipEntry(zip, name) {
     const data = zip.subarray(start, start + compSize);
     if (method === 0) return Buffer.from(data);
     if (method === 8) return inflateRawSync(data);
-    throw new Error(`The download was damaged (compression ${method}), so it was not installed. ${GET_IT}`);
+    throw new Error(DAMAGED);
   }
-  throw new Error(`${name} is not in the downloaded zip.`);
+  throw new Error(DAMAGED);
 }
 
 /**

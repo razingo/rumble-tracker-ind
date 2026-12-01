@@ -81,7 +81,7 @@ test('the latest release comes from GitHub, with its checksums when it lists the
 test('reads both deflated and stored zip entries', () => {
   assert.deepEqual(zipEntry(zipBuf, 'RumbleTracker.exe'), exe);
   assert.deepEqual(zipEntry(zip([['a/RumbleTracker.exe', exe]], ['a/RumbleTracker.exe']), 'RumbleTracker.exe'), exe);
-  assert.throws(() => zipEntry(zipBuf, 'other.exe'), /not in the downloaded zip/);
+  assert.throws(() => zipEntry(zipBuf, 'other.exe'), /was damaged, so it was not installed/);
   assert.throws(() => zipEntry(Buffer.from('not a zip at all, just some text here'), 'x'), /not a zip/);
 });
 

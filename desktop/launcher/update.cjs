@@ -91,8 +91,9 @@ function updateTo({ target, exe, version, args, start, say = console.log }) {
     }
   } catch (e) {
     say(`App update: could not replace ${target}: ${e.message}`);
-    return Promise.reject(new Error(`The program file could not be replaced (${e.code
-      || e.message}). Download version ${version} from GitHub Releases instead.`));
+    // (why is in the log, above)
+    return Promise.reject(new Error(`The program file could not be replaced. Download version ${version} from GitHub `
+      + 'Releases instead.'));
   }
   return new Promise((resolve, reject) => {
     const child = start(target, args);
@@ -109,7 +110,7 @@ function updateTo({ target, exe, version, args, start, say = console.log }) {
       } catch {
         // keep what is there
       }
-      reject(new Error(`The new version could not be started (${e.message}). Download it from GitHub Releases instead.`));
+      reject(new Error('The new version could not be started. Download it from GitHub Releases instead.'));
     });
   });
 }

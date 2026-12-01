@@ -28,7 +28,8 @@ function pickerHtml({ title, note }, at) {
       ${list}
       <div class="picker-new"><input type="text" id="pickerNewName" placeholder="${esc(say.newName)}" spellcheck="false"
         aria-label="${esc(say.newName)}" ${at.path ? '' : 'disabled'}>
-        <button type="button" class="chip" data-picker-make ${at.path ? '' : 'disabled'}>${esc(say.make)}</button></div>
+        <button type="button" class="chip" data-picker-make title="Make a folder with this name in the open one"
+          ${at.path ? '' : 'disabled'}>${esc(say.make)}</button></div>
       <span class="dialog-message small" data-picker-message role="status"></span>
     </div>
     ${note ? `<p class="muted small picker-note">${esc(note)}</p>` : ''}
