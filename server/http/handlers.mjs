@@ -1,7 +1,7 @@
 // API handlers that change the user's data. Each takes the parsed JSON body and returns [status, body]; error
 // messages are shown to the player as they are. What an entry may hold is in rules.mjs, which a restore and a load
 // are held to as well; here it is asked with the game data, so a save names only minis the game data knows.
-import { cleanArmy, cleanPicks, cleanPlan, minisLeftOut, isId } from '../rules.mjs';
+import { cleanArmy, cleanPlan, minisLeftOut, isId } from '../rules.mjs';
 import { unitSlug } from '../userdata.mjs';
 import { tidySlots } from '../../web/scripts/lib/army-slots.js';
 import { LIMITS } from '../../web/scripts/lib/limits.js';
@@ -75,8 +75,8 @@ export function createHandlers(ctx) {
     /** Talents the user picked for a unit: { account, unitId, picks: [0..2] }. */
     async talents({ account, unitId, picks }) {
       if (!isId(account) || !isId(unitId) || !Array.isArray(picks)) return STALE;
-      const clean = cleanPicks(picks);
-      return ok(u().setTalents(account, unitId, clean), { ok: true, picks: clean });
+      // (cleaned and kept by the store, which says what it kept)
+      return [200, { ok: true, picks: await u().setTalents(account, unitId, picks) }];
     },
 
     /** A leader's army slots: { account, unitId, slots: [{ type, tier, boost? }] }. */
@@ -101,27 +101,24 @@ export function createHandlers(ctx) {
     /** The army being edited: { account, draft }. No new revision, as the sending page already shows it. */
     async draft({ account, draft }) {
       if (!isId(account) || !draft || typeof draft !== 'object') return STALE;
-      const clean = { ...cleanArmy(draft, { keepEmptyId: true }), updated: new Date().toISOString() };
-      return ok(u().setDraft(account, clean), { ok: true }, false);
+      return ok(u().setDraft(account, { ...draft, updated: new Date().toISOString() }), { ok: true }, false);
     },
 
     /** All saved armies of an account: { account, armies }. The page saves and deletes them one by one instead. */
     async armies({ account, armies }) {
       if (!isId(account) || !Array.isArray(armies)) return STALE;
-      if (armies.length > LIMITS.savedArmies) return [400, {
-        error: `You can keep at most ${LIMITS.savedArmies} saved armies. Delete one first.` }];
-      const clean = armies.map((a) => cleanArmy(a));
-      return ok(u().setArmies(account, clean), { ok: true, armies: clean });
+      // (the store cleans them and keeps the limit: a list over it is refused with the reason)
+      const kept = await u().setArmies(account, armies);
+      ctx.bump();
+      return [200, { ok: true, armies: kept }];
     },
 
     /** Adds a saved army, or replaces the one with its ID: { account, army }. */
     async saveArmy({ account, army }) {
       if (!isId(account) || !army || typeof army !== 'object') return STALE;
-      const clean = cleanArmy(army);
-      const list = u().armies[account] || [];
-      if (!list.some((a) => a.id === clean.id) && list.length >= LIMITS.savedArmies) return [400, {
-        error: `You can keep at most ${LIMITS.savedArmies} saved armies. Delete one first.` }];
-      return ok(u().saveArmy(account, clean), { ok: true, army: clean });
+      const kept = await u().saveArmy(account, army);
+      ctx.bump();
+      return [200, { ok: true, army: kept }];
     },
 
     /** Deletes a saved army: { account, id }. One that is not there any more is no error. */
