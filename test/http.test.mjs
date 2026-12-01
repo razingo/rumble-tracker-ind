@@ -466,3 +466,15 @@ test('a restore that brings settings does what a change in Settings does', async
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(calls.checks, before + 1, 'a check, which also forgets a version found when they are turned off');
 });
+
+test('Settings is told when notifications are for an account that isn\'t on this PC', async () => {
+  const settings = (await api('GET', '/api/notifications')).body.settings;
+  const away = hexId(0xe, 0xe);
+  await api('POST', '/api/notifications', { settings: { ...settings, account: away } });
+  const told = (await api('GET', '/api/notifications')).body;
+  assert.deepEqual([told.settings.account, told.away?.id], [away, away], 'kept, and named as away');
+  assert.match(told.away.label, /^Account …/);
+  await api('POST', '/api/notifications', { settings: { ...settings, account: ACC } });
+  assert.equal((await api('GET', '/api/notifications')).body.away, null, 'an account on this PC is not away');
+  await api('POST', '/api/notifications', { settings });
+});

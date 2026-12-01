@@ -8,7 +8,7 @@ import { CLOSE_CHOICES } from './lib/constants.js';
 import { esc, dateTime, ago } from './lib/format.js';
 import { redraw } from './redraw.js';
 
-let notify = null; // { settings, types, log, pending, playing }
+let notify = null; // { settings, types, log, pending, playing, away }
 // { startWithWindows, closeWindow (both null from source), checkUpdates, lastUpdateCheck, updateCheckError, gameFolder,
 // gameFolderUsed, storageFolder (null from source) }
 let general = null;
@@ -125,7 +125,10 @@ function notificationsSection() {
     <label class="notify-account">For <select data-notify-field="account">
       <option value="">all accounts</option>
       ${accounts.map((a) => `<option value="${a.id}" ${s.account === a.id ? 'selected' : ''}>${esc(a.label)}</option>`).join('')}
+      ${notify.away ? `<option value="${notify.away.id}" selected>${esc(notify.away.label)} (not on this PC)</option>` : ''}
     </select></label>
+    ${notify.away ? `<p class="muted small text-warn">Nothing is sent for ${esc(notify.away.label)} until it is on this PC
+      again. Pick another account, or all accounts, to get notifications now.</p>` : ''}
     <table class="notify-table${s.enabled ? '' : ' off'}">
       <thead><tr><th></th><th title="When unticked, this waits until the game closes">Also while<br>playing</th></tr></thead>
       <tbody>${notify.types.map(notificationRow).join('')}</tbody>

@@ -4,9 +4,17 @@
 import { combined, dueNotifications, inQuietHours } from './notify.mjs';
 import { platform } from '../platform/index.mjs';
 import { accountView } from '../account-view.mjs';
+import { accountLabel } from '../userdata.mjs';
 import { DAY } from '../../web/scripts/lib/constants.js';
 
 export const HELD_MAX = 20; // the notifications that wait at most: older ones give way
+/**
+ * The account notifications are for when it isn't on this PC (a backup from another PC, or a save that is gone):
+ * { id, label }, or null. Nothing is sent for it until it is back; the choice is kept so that it works again then.
+ */
+export const awayAccount = (ctx, settings) => (settings.account && !ctx.accounts.get(settings.account)?.snapshot
+  ? { id: settings.account, label: accountLabel(ctx, settings.account) } : null);
+
 export const REMEMBERED_DAYS = 30; // how long a notification is remembered as sent
 const LOG_MAX = 50; // the notifications the log shows
 
