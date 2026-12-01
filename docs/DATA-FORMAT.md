@@ -77,10 +77,10 @@ The files it covers, and the key of an entry in each:
 
 | File | Key |
 |---|---|
-| `names.json` | player | `accounts/<account ID>` and `units/<unit ID>` |
+| `names.json` | `accounts/<account ID>` and `units/<unit ID>` |
 | `talents.json`, `army.json` | `<account ID>/<unit ID>` |
-| `plans.json` | player | `<account ID>/<event ID>` |
-| `armies.json` | player | `<account ID>/<army ID>` (the order of the armies is not noted) |
+| `plans.json` | `<account ID>/<event ID>` |
+| `armies.json` | `<account ID>/<army ID>` (the order of the armies is not noted) |
 
 The history files are left out: the tracker only ever adds to them, and each entry has an `id` and a time of its
 own. The one thing a player changes there, the result of an unexplained PvP reading, gets `manualAt`.
@@ -93,7 +93,8 @@ whatever the backup changed. Nothing reads the notes yet.
 Every file below is in backups except `notified.json`. `server/userdata.mjs` reads and writes them, and nothing else
 in the tracker changes what they hold.
 
-The files are of two kinds (`PLAYER_FILES` in `server/userdata.mjs`):
+The files are of two kinds (the `player` column of the table of files in `desktop/launcher/player-files.cjs`, which
+the launcher and the tracker both read):
 
 - **The player's**: what tells of the player and their game accounts. It would be the same on any PC the player
   uses, so it is what a copy of the player's data elsewhere would hold. `playerData()` in `server/playerdata.mjs`
@@ -103,11 +104,11 @@ The files are of two kinds (`PLAYER_FILES` in `server/userdata.mjs`):
 
 | File | Kind | What it holds |
 |---|---|---|
-| `names.json` | `{ accounts: { accountId: name }, units: { unitId: slug } }`. The names the player gave their accounts, and the mini a unit ID stands for where the game data does not say |
+| `names.json` | player | `{ accounts: { accountId: name }, units: { unitId: slug } }`. The names the player gave their accounts, and the mini a unit ID stands for where the game data does not say |
 | `talents.json` | player | `{ accountId: { unitId: [talent index] } }`. The talents the player ticked as owned, each 0 to 2, sorted |
 | `army.json` | player | `{ accountId: { unitId: [slot x7] } }`, a slot being `{ type, tier, boost? }`. A leader's army slots |
-| `armies.json` | `{ accountId: [army] }`. The saved armies (the Armory), in the order the player sees them |
-| `plans.json` | `{ accountId: { eventId: { cost, label, picks, set } } }`. Reward goals; `picks` are the rewards picked (their places in the tree, `"row-col"`; a goal from before 0.6.35 has none) and `set` is when the goal was set. A goal is for the run of its event it was set in, and the tracker drops it when that run ends |
+| `armies.json` | player | `{ accountId: [army] }`. The saved armies (the Armory), in the order the player sees them |
+| `plans.json` | player | `{ accountId: { eventId: { cost, label, picks, set } } }`. Reward goals; `picks` are the rewards picked (their places in the tree, `"row-col"`; a goal from before 0.6.35 has none) and `set` is when the goal was set. A goal is for the run of its event it was set in, and the tracker drops it when that run ends |
 | `pvp_history.json` | player | `{ accountId: [reading] }`, oldest first, at most 2000 per account and season (before 0.6.37: 2000 per account) |
 | `grid_history.json` | player | `{ accountId: [grid] }`, oldest first, at most 400 per account |
 | `progress.json` | player | `{ accountId: { first: sample, days: [sample] } }`, at most 400 days per account |

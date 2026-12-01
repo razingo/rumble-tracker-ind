@@ -69,8 +69,8 @@ icons, the page's own card frames, army boards and backgrounds, and the tables b
 shows is extracted, and a step that runs again first clears what it wrote before, so nothing unused stays behind.
 
 `tools\gamedata\seed\` holds the tracker's own few tables: the key it files each mini under (by the mini's save ID),
-which family a two-family mini is filed under, the order it keeps talents in, the colors and names of rarities and
-army slots, and which of the save's currencies is which. A mini added by a game patch needs no new exe: it gets its
+which family a two-family mini is filed under, the order it keeps talents in, a leader's fixed army slots, the colors
+and names of rarities and army slots, and which of the save's currencies is which. A mini added by a game patch needs no new exe: it gets its
 key from its name when the game data is read. A faction the tracker doesn't know yet is filed under Neutral until a
 new version of the tracker names it. The level and upgrade rules and the army code numbers are read from the game too.
 

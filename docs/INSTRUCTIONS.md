@@ -63,7 +63,8 @@ the game's Army screen: the Army tab plays minis at the levels these give, and t
 Two things need you now and then:
 
 - **Talents.** The save only says *how many* talents a mini has, not which ones. Tick the ones you picked in the mini's
-  details; *Talents to tick* counts the minis still waiting for that.
+  details; *Talents to tick* counts the minis still waiting for that, and those with more ticked than they have (as
+  after restoring an older backup).
 - **Needs your input** appears when your save has a mini the tracker can't name yet, usually a brand-new one right
   after a patch. It gets its name by itself once the tracker has read the new game data; until then you can pick
   which mini it is.
@@ -86,7 +87,8 @@ board with *Clear army* and remove a saved army with *Delete*. Give it a descrip
 "event". *Copy code* gives the game's army code to paste into Warcraft Rumble, and *Import code* loads one, for
 example from a friend or a guide. An imported army may hold minis you don't own: they are listed under the board
 and have no level. A mini your game data doesn't know yet (after a patch, before the tracker has read the game
-again) can't go into a code: *Copy code* says which it left out, and *Import code* says how many it couldn't read. The army you're editing is kept automatically, even if you close the window.
+again) can't go into a code: *Copy code* says which it left out, and *Import code* says how many it couldn't read.
+The army you're editing is kept automatically, even if you close the window.
 
 A slot with a question mark holds a mini the tracker's game data doesn't list yet, as can happen with an army from a
 backup or an Armory file made after a game patch the tracker has not read. It stays in the army when you save, and
@@ -165,7 +167,8 @@ ends, so claim its rewards in the game before then. **Season-end rewards** shows
 the season ends, and what the next rank would pay.
 
 **Past seasons** lists every earlier season the tracker saw, with its wins and losses, your rank at the end and the
-Victory Points you reached. Click one to see its honor, matches and win rate, and *Back to this season* to close it.
+Victory Points you reached, and how many of its changes are still unexplained. Click one to see its honor, matches
+(which you can mark as a *Win* or a *Loss* there too) and win rate, and *Back to this season* to close it.
 
 ## Progress
 

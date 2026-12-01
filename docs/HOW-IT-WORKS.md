@@ -41,8 +41,8 @@ backup and saves everything first.
 - one file per day (a later backup on the same day replaces it);
 - files older than 7 days are deleted.
 
-They hold everything you entered (names, talents, army slots, armies, reward goals, settings) and the history the
-save can't give back (G.R.I.D., PvP and progress). Restore one from **Backup → Automatic backups** on the page.
+They hold everything you entered (names, talents, army slots, armies, the army being edited, reward goals, settings)
+and the history the save can't give back (G.R.I.D., PvP and progress). Restore one from **Backup → Automatic backups** on the page.
 *Export backup* saves the same content to a file of your choice; *Import backup…* restores such a file.
 
 If a data file is damaged when the tracker starts, it is moved aside (`<name>.corrupt-<date>`) and the tracker starts

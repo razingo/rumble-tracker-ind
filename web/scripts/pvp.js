@@ -1,5 +1,6 @@
-// PvP tab: the season, rank, Victory Road, season-end rewards and modifiers (gamedata/pvp.json), and the wins and
-// losses the server works out from honor and Victory Point changes. The calculations are in lib/pvp-season.js.
+// PvP tab: the season, rank, Victory Road, season-end rewards and modifiers (gamedata/pvp.json), the wins and losses
+// the server works out from honor and Victory Point changes, and past seasons (each one's matches asked for when it
+// is opened: GET /api/pvp/season). The calculations are in lib/pvp-season.js.
 import { chartFrame, yLabel, linePath, timeScale } from './chart.js';
 import { $, store, imageUrl, getJson, state, onTablesReload, ui } from './core.js';
 import { save } from './data.js';

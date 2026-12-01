@@ -1,5 +1,5 @@
-// What the PvP tab shows of an account's season (web/scripts/lib/pvp-season.js: standing, roadProgress, endRewards),
-// from a PvP table and the save's numbers handed in.
+// What the PvP tab shows of an account's season (web/scripts/lib/pvp-season.js: standing, pvpView, roadProgress,
+// endRewards, seasonName, seasonSummaries, seasonSpan), from a PvP table and the save's numbers handed in.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { standing, roadProgress, endRewards, pvpView, seasonName, seasonSummaries, seasonSpan }
