@@ -32,6 +32,27 @@ test('runs steps side by side, each after the ones it waits for', async () => {
   assert.equal(progress.at(-1)[0], 3, 'the last report is before the last step ends');
 });
 
+test('steps that are to be kept apart never run at the same time, and the others still run beside them', async () => {
+  const running = new Set(), together = [], order = [];
+  const step = (name, ms) => async () => {
+    for (const other of running) together.push([other, name].sort().join('+'));
+    running.add(name);
+    await new Promise((r) => setTimeout(r, ms));
+    running.delete(name);
+    order.push(name);
+    return [];
+  };
+  const steps = [['a', [], step('a', 30)], ['b', [], step('b', 30)], ['c', [], step('c', 5)], ['d', ['c'], step('d', 5)]];
+  await runSteps(steps, { atOnce: 4, apart: { a: ['b'], b: ['a'] } });
+  assert.ok(!together.includes('a+b'), 'a and b did not overlap');
+  assert.ok(together.includes('a+c'), 'another step ran beside the first of them');
+  assert.deepEqual(order, ['c', 'd', 'a', 'b'], 'the second of the two starts once the first is done');
+  // without the rule they do run together
+  together.length = 0;
+  await runSteps(steps, { atOnce: 4 });
+  assert.ok(together.includes('a+b'));
+});
+
 test('a failed step stops the rest, once the running ones have finished', async () => {
   const done = [];
   await assert.rejects(runSteps([

@@ -112,6 +112,14 @@ export const TABLE_FILES = named((step) => step.makes);
 const FOLLOWS = named((step) => step.follows);
 const STARTS_FROM = named((step) => step.startsFrom);
 /**
+ * The steps a step never runs at the same time as: the image steps that write into the same folder. Two of them may
+ * list the same picture (a coin is an event reward and a PvP reward), and one must not write a file while the other
+ * writes it too, or while what the other made is hashed.
+ */
+export const APART = Object.fromEntries(STEPS.filter((step) => step.images).map((step) => [step.name,
+  STEPS.filter((other) => other !== step && other.images?.[0] === step.images[0]).map((other) => other.name)])
+  .filter(([, others]) => others.length));
+/**
  * The private Python's version and its packages' (npm run fetch-python writes them down), or null without it: a
  * Python found on the PC is taken as it is. They count in the versions of the steps Python runs, as another UnityPy
  * or Pillow may read an image differently.
@@ -270,9 +278,11 @@ async function python(work, log) {
  * waits for are settled; the total then counts the steps not passed over so far.
  * `remade(name)` gives the steps whose output a step reads that does not last until the next run: before the step
  * runs, those that were passed over run after all.
+ * `apart` names, for a step, the steps it never runs at the same time as ({ step: [steps] }): it waits until none of
+ * them runs.
  */
 export async function runSteps(steps, { onStep = () => {}, log = () => {}, atOnce = AT_ONCE, only = null, ran = null,
-  follows = {}, remade = () => [] } = {}) {
+  follows = {}, remade = () => [], apart = {} } = {}) {
   const lines = [], running = new Map(), over = new Set(); // (over: passed over)
   const done = new Set(only && !ran ? steps.map((x) => x[0]).filter((name) => !only.has(name)) : []);
   const woken = new Set(only || []);
@@ -301,6 +311,7 @@ export async function runSteps(steps, { onStep = () => {}, log = () => {}, atOnc
           continue;
         }
         if (!remade(label).every((name) => done.has(name)) || running.size >= atOnce) continue;
+        if ((apart[label] || []).some((name) => running.has(name))) continue; // (it starts once that one is done)
         log(`start  ${label}`);
         running.set(label, Promise.resolve().then(step).then(async (out) => {
           lines.push(...(out || []));
@@ -512,7 +523,7 @@ export async function buildGameData({ game = findGame(), out, work, due = 'all',
       ?? (made[step] || []).map((f) => join(out, f)));
     return hashes[step] !== last;
   };
-  const missing = (await runSteps(steps, { onStep, log, only, ran: hashed, follows: FOLLOWS,
+  const missing = (await runSteps(steps, { onStep, log, only, ran: hashed, follows: FOLLOWS, apart: APART,
     remade: (step) => STARTS_FROM[step] || [] }))
     .filter((l) => /NOT FOUND/.test(l)).map((l) => l.trim());
 
