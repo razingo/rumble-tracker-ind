@@ -2,7 +2,7 @@
 // picked now.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { goalRun, goalOver, goalFor, liveGoals } from '../web/scripts/lib/reward-goal.js';
+import { goalRun, goalOver, goalFor, liveGoals, openingPicks } from '../web/scripts/lib/reward-goal.js';
 import { cleanPlan } from '../server/rules.mjs';
 import { dueNotifications, defaultSettings } from '../server/notifications/notify.mjs';
 import { testContext } from './helpers.mjs';
@@ -64,4 +64,12 @@ test('the tracker drops the goals that are over, and keeps the rest', async (t) 
   await ctx.user.dropPlans((id) => id === 'Fair');
   assert.deepEqual(Object.keys(ctx.user.plans.acc), ['Other']);
   assert.equal(ctx.user.dropPlans(() => false), null, 'nothing dropped, nothing saved');
+});
+
+test('a reward tree opens on its goal\'s rewards, so the goal is seen and can be removed', () => {
+  const keys = ['0-0', '1-2', '3-1'];
+  assert.deepEqual(openingPicks({ cost: 30, picks: ['1-2', '3-1'] }, keys), ['1-2', '3-1']);
+  assert.deepEqual(openingPicks({ cost: 30, picks: ['1-2', '9-9'] }, keys), ['1-2'], 'a reward the tree no longer has: left out');
+  assert.deepEqual(openingPicks({ cost: 30 }, keys), [], 'an older goal without its picks');
+  assert.deepEqual(openingPicks(undefined, keys), [], 'no goal');
 });
