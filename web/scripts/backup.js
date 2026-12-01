@@ -6,7 +6,7 @@ import { confirmDialog, alertDialog } from './dialogs.js';
 import { esc, dateTime, shortDay, localDay } from './lib/format.js';
 
 // What each part of a backup is called after a restore (the keys of BACKUP_KEYS in server/userdata.mjs)
-const LABELS = {
+export const LABELS = {
   names: 'names', talents: 'talents', army: 'army slots', armies: 'saved armies', drafts: 'the army being edited',
   grid_history: 'G.R.I.D. history', pvp_history: 'PvP history',
   notifications: 'notification settings', plans: 'reward goals', progress: 'progress history',

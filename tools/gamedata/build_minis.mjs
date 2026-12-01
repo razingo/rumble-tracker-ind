@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { bundleFiles, saveIdOf, guidOfSaveId } from './unityfs.mjs';
 import { dataObjects, englishStrings, slugOf } from './game_objects.mjs';
 import { FACTIONS } from './factions.mjs';
-import { plainText, orderTalents, leaderAbility as abilityOf } from './transforms.mjs';
+import { plainText, orderTalents, leaderAbility as abilityOf, DAMAGE_TYPES as DMG } from './transforms.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.RUMBLE_GAMEDATA || join(HERE, '..', '..', 'gamedata'); // the game data being built
@@ -42,7 +42,6 @@ const text = (id) => plainText(str[id]);
 const shortName = (o, suffix) => (o?.name || '').replace(new RegExp(`_?${suffix}$`), '');
 // a Family object's faction as the tracker names it (the object is named Family<faction>), or nothing
 const factionOf = (f) => FACTIONS[(f?.name || '').replace(/^Family/, '')];
-const DMG = { Squad: 'Squad', AOE: 'AOE', AoE: 'AOE', OneTarget: 'OneTarget', Single: 'OneTarget' };
 const num = (v) => (v == null ? null : typeof v === 'number' ? v : typeof v === 'string'
   ? parseFloat(v) : typeof v === 'object' && 'm_value' in v ? num(v.m_value) : null);
 
