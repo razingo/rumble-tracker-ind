@@ -53,6 +53,10 @@ export const armyOf = (u) => tidySlots(u.army, miniOf(u), RULES.armySlots);
 export const hasBoost = (u) => isLeader(u) && armyOf(u)[RULES.armySlots.boostSlot].boost;
 // A leader occupies its Leader slot, so that slot's bonus is part of its level.
 export const leaderSlotBonus = (u) => (isLeader(u) ? RULES.armySlots.tiers[armyOf(u)[RULES.armySlots.leaderSlot].tier]?.bonus || 0 : 0);
+/**
+ * A mini's level as the tracker shows it wherever it shows one owned mini: the save's level, and for a leader its
+ * Leader slot's bonus. (In an army a mini plays at the level of its slot: levelInSlot.)
+ */
 export const totalLevel = (u) => u.level + leaderSlotBonus(u);
 
 /**

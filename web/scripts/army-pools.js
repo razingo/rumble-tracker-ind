@@ -49,7 +49,7 @@ function poolItems(kind) {
     // (the same filter as the Collection's: lib/mini-filter.js; the Leaders pool has no type buttons)
     .filter(({ m }) => passesFilter(m, { types: kind === 'leaders' ? [] : p.type, factions: p.fam, traits: p.traits,
       traitMode: p.traitMode, name: p.q }, { offered }))
-    .map((x) => ({ ...x, used: used.has(x.u.slug), level: kind === 'leaders' ? totalLevel(x.u) : x.u.level,
+    .map((x) => ({ ...x, used: used.has(x.u.slug), level: totalLevel(x.u),
       slots: kind === 'units' ? matchingSlots(x.m) : [] }));
   const by = {
     level: (a, b) => b.level - a.level || a.m.name.localeCompare(b.m.name),
