@@ -197,19 +197,19 @@ function goalLine(ev) {
   const goal = state?.plans?.[ev.id];
   if (!goal) return '';
   return `<p class="tree-goal-line">🔔 Goal: <b>${esc(goal.label)}</b>, ${fmt(goal.cost)} tickets
-    <button class="chip small-chip" data-tree-goal="clear">Remove</button></p>`;
+    <button class="chip small-chip" data-tree-goal="clear" title="Stop the notification for this goal">Remove</button></p>`;
 }
 
 /** The goal button: a notification once the ticket balance reaches the path's cost. */
 function goalButton(ev, plan) {
   const goal = state?.plans?.[ev.id];
-  if (goalFor(goal, plan)) { // (the rewards picked now: reward-goal.js)
-    return `<button class="chip small-chip tree-goal" data-tree-goal="clear"
-      title="You'll get a notification when you have ${fmt(goal.cost)} tickets">🔔 Goal set · remove</button>`;
+  if (goalFor(goal, plan)) { // (the rewards picked now: reward-goal.js; the goal line above has Remove)
+    return `<span class="chip small-chip" aria-pressed="true"
+      title="You'll get a notification when you have ${fmt(goal.cost)} tickets">🔔 Goal set</span>`;
   }
   const label = plan.targets.length === 1 ? plan.targets[0].label : `${plan.targets.length} rewards`;
   // (an event has one goal: a goal for other rewards takes its place, which the button says)
-  return `<button class="chip small-chip tree-goal" data-tree-goal="set" data-tree-cost="${plan.cost}"
+  return `<button class="chip small-chip" data-tree-goal="set" data-tree-cost="${plan.cost}"
     data-tree-label="${esc(label)}" title="Get a notification when you have ${fmt(plan.cost)} tickets">🔔 ${goal
       ? `Replace goal (was ${esc(goal.label)})` : 'Notify me when I have enough tickets'}</button>`;
 }
@@ -235,10 +235,10 @@ function treePath(ev, plan, look) {
         fmt(r0.cost || 0)}</b></li>`;
   };
   return `<div class="tree-path">
-    <div><b>${title}: ${fmt(plan.cost)} tickets</b>
-      <span class="muted">· ${notes.join(' · ')}</span>
-      <button class="chip small-chip" data-tree-pick="" title="Clear the picked rewards">Clear</button>
-      ${goalButton(ev, plan)}</div>
+    <div class="tree-path-head"><b>${title}: ${fmt(plan.cost)} tickets</b>
+      <span class="tree-path-actions"><button class="chip small-chip" data-tree-pick=""
+        title="Clear the picked rewards">Clear</button>${goalButton(ev, plan)}</span></div>
+    <div class="muted small">${notes.join(' · ')}</div>
     <ol>${plan.path.map(item).join('')}</ol>
   </div>`;
 }
@@ -312,8 +312,8 @@ function eventCard(r, now) {
     ${live || tickets != null || ev.rewards ? `<div class="cal-badges">
       ${live ? '<span class="cal-badge" title="Your game lists this event as running">Running in your game</span>' : ''}
       ${tickets != null ? `<span class="cal-badge tickets" title="As last saved by the game">${fmt(tickets)} tickets</span>` : ''}
-      ${ev.rewards ? `<button class="cal-badge tree-button" data-calendar-tree="${esc(ev.id)}"
-        aria-pressed="${view.tree === ev.id}">Rewards</button>` : ''}
+      ${ev.rewards ? `<button class="chip small-chip tree-button" data-calendar-tree="${esc(ev.id)}"
+        aria-pressed="${view.tree === ev.id}" title="Show the event's reward tree">Rewards</button>` : ''}
     </div>` : ''}
   </article>`;
 }

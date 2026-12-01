@@ -47,7 +47,7 @@ function renderReportDialog(msg = '') {
     <label class="report-field">What happened? What did you expect?
       <textarea data-report-field="what" rows="4"
         placeholder="Please don't include account names or other personal details.">${esc(REPORT.what)}</textarea></label>
-    <label class="report-field">How can it be repeated? <span class="muted small">(optional)</span>
+    <label class="report-field"><span>How can it be repeated? <span class="muted small">(optional)</span></span>
       <textarea data-report-field="steps" rows="2">${esc(REPORT.steps)}</textarea></label>
     <label><input type="checkbox" data-report-field="include" ${REPORT.include ? 'checked' : ''}>
       Add the details below (helps a lot)</label>
@@ -129,7 +129,7 @@ export function bindReport() {
     } else if (e.target.closest('[data-report-copy]')) {
       const { title, body } = reportText();
       if (await copyText(`${title}\n\n${body}`)) msg('Copied.', true);
-      else msg('Copying was blocked by the browser.', false);
+      else msg('Copying was blocked. Use Open on GitHub instead.', false);
     } else if (e.target.closest('[data-report-clear]')) {
       try {
         await post('/api/report/clear', {});

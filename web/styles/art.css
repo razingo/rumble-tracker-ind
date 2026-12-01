@@ -46,7 +46,7 @@ body {
       transparent) left bottom / 100% 1px no-repeat;
 }
 .panel > h2:not(:only-child), .section-head, .planner-head { padding-bottom: 9px; background: var(--section-line); }
-.panel.grid-head > h2, .panel.armory-toolbar > h2, .panel.armory-toolbar > .section-head { padding-bottom: 0; background: none; }
+.panel.grid-head > h2, .panel.armory-toolbar > .section-head { padding-bottom: 0; background: none; }
 .planner h3 { color: #ffe3a8; }
 .plan-row:hover { background: rgb(255 220 160 / 8%); }
 .events li { border-top-color: rgb(255 220 160 / 12%); }
@@ -140,8 +140,10 @@ body {
   filter: drop-shadow(0 4px 0 rgb(0 0 0 / 45%)) drop-shadow(0 14px 24px rgb(0 0 0 / 45%));
   padding: 6px 8px 8px;
 }
-.army-wrap .army-notes, .army-wrap > .small { color: #f6e6c8; text-shadow: 0 1px 0 rgb(0 0 0 / 70%); }
-.army-wrap .army-notes li { background: rgb(20 14 10 / 55%); }
+/* The hints and the help under the board, in one dark box on the board's frame */
+.army-help { margin-top: 12px; padding: 10px 14px; border-radius: 10px; background: rgb(20 14 10 / 62%);
+  color: #f6e6c8; text-shadow: 0 1px 0 rgb(0 0 0 / 70%); }
+.army-help .muted { color: #e3d3b4; }
 .board-alliance  { --board: url("/static/ui/board-alliance.webp"); }
 .board-horde     { --board: url("/static/ui/board-horde.webp"); }
 .board-undead    { --board: url("/static/ui/board-undead.webp"); }
