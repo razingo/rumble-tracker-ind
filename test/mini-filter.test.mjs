@@ -1,7 +1,7 @@
 // Filtering minis (web/scripts/lib/mini-filter.js), as the Collection and the Army tab's pools both do.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { passesFilter, shownFactions, factionsOf } from '../web/scripts/lib/mini-filter.js';
+import { passesFilter, shownChoices, factionsOf } from '../web/scripts/lib/mini-filter.js';
 
 const trait = (...names) => names.map((name) => ({ name }));
 const footmen = { name: 'Footmen', category: 'Unit', family: 'Alliance', traits: trait('Melee', 'Squad') };
@@ -29,7 +29,15 @@ test('factions: any chosen one, a dual-faction leader by either of its two, and 
   // where only some factions have a button, a chosen one without a button is as if not chosen
   assert.deepEqual(pass({ factions: ['Horde'] }, { offered: ['Alliance', 'Blackrock'] }), pass({}));
   assert.deepEqual(pass({ factions: ['Horde', 'Alliance'] }, { offered: ['Alliance'] }), ['Footmen', 'Fireball']);
-  assert.deepEqual(shownFactions(['Horde', 'Alliance', 'Undead'], ['Alliance', 'Undead', 'Beast']), ['Alliance', 'Undead']);
+  assert.deepEqual(shownChoices(['Horde', 'Alliance', 'Undead'], ['Alliance', 'Undead', 'Beast']), ['Alliance', 'Undead']);
+});
+
+test('a type chosen whose button went (no mini is unknown any more) filters nothing, so it can\'t hide every mini', () => {
+  const offeredTypes = ['Unit', 'Leader', 'Spell'];
+  assert.deepEqual(pass({ types: ['unknown'] }, { offeredTypes }), pass({}));
+  assert.deepEqual(pass({ types: ['unknown', 'Spell'] }, { offeredTypes }), ['Fireball']);
+  assert.deepEqual(pass({ types: ['unknown'] }, { offeredTypes: [...offeredTypes, 'unknown'] }), ['(unknown)'],
+    'while its button is there, it filters');
 });
 
 test('traits: all chosen ones, or any with traitMode "any"; a mini not identified has none', () => {
