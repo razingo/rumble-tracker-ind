@@ -78,6 +78,13 @@ test('the latest release comes from GitHub, with its checksums when it lists the
     /GitHub couldn't be reached just now \(it answered 403\)/);
 });
 
+test('without a connection, the check and the download say so in plain words, with why kept for the log', async () => {
+  const offline = async () => { throw new TypeError('fetch failed'); };
+  await assert.rejects(latestRelease({ fetchImpl: offline }), (e) =>
+    /^GitHub couldn't be reached \(no internet connection\?\)/.test(e.message) && e.cause.message === 'fetch failed');
+  await assert.rejects(downloadUpdate(app, 'unused', { fetchImpl: offline }), /^The download couldn't reach GitHub/);
+});
+
 test('reads both deflated and stored zip entries', () => {
   assert.deepEqual(zipEntry(zipBuf, 'RumbleTracker.exe'), exe);
   assert.deepEqual(zipEntry(zip([['a/RumbleTracker.exe', exe]], ['a/RumbleTracker.exe']), 'RumbleTracker.exe'), exe);

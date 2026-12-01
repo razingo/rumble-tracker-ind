@@ -19,12 +19,25 @@ const GET_IT = 'Try again, or get the new version from GitHub Releases.';
 const DAMAGED = `The download was damaged, so it was not installed. ${GET_IT}`;
 
 /**
+ * Asks GitHub, as fetch does; when GitHub can't be reached at all (no connection, or no answer in time), rejects with
+ * `unreached` in plain words, the reason kept as its cause for the log.
+ */
+async function ask(fetchImpl, url, options, unreached) {
+  try {
+    return await fetchImpl(url, options);
+  } catch (e) {
+    throw new Error(unreached, { cause: e });
+  }
+}
+
+/**
  * The latest release: { version, app }, where app ({ version, zip, zipSha256, exeSha256 }) is what Download now needs,
  * or null when the release has no checksum file to go by. Rejects when GitHub can't be asked or has no release.
  */
 export async function latestRelease({ fetchImpl = fetch } = {}) {
-  const r = await fetchImpl(`https://api.github.com/repos/${REPO}/releases/latest`,
-    { headers: { accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(20 * SECOND) });
+  const r = await ask(fetchImpl, `https://api.github.com/repos/${REPO}/releases/latest`,
+    { headers: { accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(20 * SECOND) },
+    'GitHub couldn\'t be reached (no internet connection?). The tracker checks again later.');
   if (!r.ok) throw new Error(`GitHub couldn't be reached just now (it answered ${r.status}). The tracker checks again later.`);
   const release = await r.json();
   const version = String(release.tag_name || '').replace(/^v/, '');
@@ -85,7 +98,8 @@ export function zipEntry(zip, name) {
  * there are removed. Returns the exe's path. `fetchImpl` and `url` are for tests.
  */
 export async function downloadUpdate(app, dir, { fetchImpl = fetch, url = zipUrl(app), onProgress } = {}) {
-  const r = await fetchImpl(url, { redirect: 'follow', signal: AbortSignal.timeout(10 * MINUTE) });
+  const r = await ask(fetchImpl, url, { redirect: 'follow', signal: AbortSignal.timeout(10 * MINUTE) },
+    `The download couldn't reach GitHub (no internet connection?). ${GET_IT}`);
   if (!r.ok) throw new Error(`The download failed (GitHub answered ${r.status}). ${GET_IT}`);
   const zip = await readLimited(r, MAX_ZIP, 'The download is larger than a tracker release can be, so it was stopped.',
     onProgress);

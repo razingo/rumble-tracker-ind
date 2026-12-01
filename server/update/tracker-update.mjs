@@ -52,9 +52,10 @@ export function createTrackerUpdate(ctx, { onNews = () => {}, shutdown = () => {
       ctx.bump();
       if (first) onNews();
     } catch (e) {
-      // (offline, or GitHub not answering: nothing to tell the player, the next check tries again)
+      // (offline, or GitHub not answering: Settings says so in plain words, the log has why; the next check tries
+      // again)
       u.checkError = e.message;
-      console.log(`Update check failed: ${e.message}`);
+      console.log(`Update check failed: ${e.message}${e.cause ? ` (${e.cause.message})` : ''}`);
     }
   }
 

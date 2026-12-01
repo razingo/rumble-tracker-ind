@@ -132,8 +132,11 @@ function showRestored() {
   } catch {
     // no reason was left
   }
-  popups.show('message', 'The tracker was not updated',
-    `The new version could not start, so the previous version was restored and started again.${why ? `\n\n${why}` : ''}`);
+  // (the new version's own advice was to start it again: here the previous one runs, so that part is left out)
+  const said = why.replace(TRY_AGAIN, '').trim();
+  popups.show('message', 'The tracker was not updated', 'The new version could not start, so the previous version was '
+    + `restored and started again.${said ? `\n\nWhat the new version said: ${said}` : ''}\n\nYou can try the update `
+    + 'again later.');
 }
 
 /** Opens an address with the program Windows has for it (here, Windows' snipping overlay). */

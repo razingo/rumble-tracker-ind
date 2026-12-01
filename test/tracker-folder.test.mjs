@@ -152,7 +152,8 @@ test('a first move that can\'t be done stops the start, and the question is aske
   const r = await start(s, [`ok ${s.at('picked', 'deep')}`]);
   broken.mock.restore();
   assert.equal(r.folder, null);
-  assert.match(r.stop, /could not be moved to .*picked.*: EIO.*\n\nThey are where they were\. Start the tracker again/s);
+  assert.match(r.stop, /could not be moved to .*picked.*\. A file couldn't be copied.*\n\nThey are where they were\. Start/s);
+  assert.match(r.said.join('\n'), /failed: EIO/, 'why is in the log');
   assert.deepEqual(s.files(), before, 'the files are where they were, and there is no note');
   assert.ok(!fs.existsSync(s.at('picked')), 'the folders made for the pick are gone');
   // the next start asks again, and a first move that was cut off while copying goes on without the question
@@ -196,7 +197,7 @@ test('a move that can\'t be finished leaves the files where they were, whole, an
   const broken = failing(t, 'cpSync', (p) => p.endsWith('state'));
   const cut = await start(s, ['ok']);
   broken.mock.restore();
-  stayed(cut, /^EIO/);
+  stayed(cut, /^A file couldn't be copied, perhaps because another program has it open/);
   assert.match(cut.said.join('\n'), /Copying the files to .* failed: EIO/);
   // a leftover of a move that was cut off while copying is written over; then the old files go
   s.setNote({ folder: old, moving: { from: old, to } });

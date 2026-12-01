@@ -472,7 +472,8 @@ function relocate(the, note) {
     // (a file that can't be read, or a folder there that can't be made ready: the move is not begun)
     the.say(`The move to ${moving.to} could not begin: ${e.message}`);
     undo();
-    return { note: back, failed: e.message };
+    return { note: back, failed: 'A file couldn\'t be read, or the new folder couldn\'t be made ready. Close other '
+      + 'programs and try again, or pick another folder.' };
   }
   const waiting = the.wait('Moving the tracker\'s files', 'This can take a few minutes.');
   try {
@@ -482,7 +483,9 @@ function relocate(the, note) {
     } catch (e) {
       the.say(`Copying the files to ${moving.to} failed: ${e.message}`);
       undo();
-      return { note: back, failed: e.message };
+      // (why is in the log, above)
+      return { note: back, failed: 'A file couldn\'t be copied, perhaps because another program has it open. Close '
+        + 'other programs and try again.' };
     }
     // (an earlier version kept its window's helpers in the usual place: they go, wherever the files went)
     const moved = { folder: moving.to,
@@ -575,7 +578,7 @@ async function locate({ now = () => new Date(), ...given }) {
     if (failed && moving.legacy) {
       // as before the question: it is asked again at the next start
       fs.rmSync(file, { force: true });
-      return { folder: null, stop: `The tracker's files could not be moved to ${moving.to}: ${failed}\n\nThey are where `
+      return { folder: null, stop: `The tracker's files could not be moved to ${moving.to}. ${failed}\n\nThey are where `
         + 'they were. Start the tracker again to pick a folder.' };
     }
   } else if (note.clear) note = cleared(the, note);
