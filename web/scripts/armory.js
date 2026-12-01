@@ -41,11 +41,12 @@ function armoryCard(a) {
     <div class="armory-minis">${s.slots.map(portrait).join('')}</div>
     ${s.missing.length ? `<div class="small text-warn">Not owned on this account: ${s.missing.map(esc).join(', ')}</div>` : ''}
     ${s.unknown ? `<div class="small muted">${unknownNote(s.unknown)}</div>` : ''}
-    ${descriptionField({ cls: 'armory-desc', 'data-armory-field': 'description' }, a.description)}
-    ${tagEditor(a.tags || [], { attrs: { cls: 'armory-tag-input' }, removeAttr: 'data-armory-tag-remove', listId: 'armoryTagList' })}
+    ${descriptionField({ cls: 'armory-desc', 'data-armory-field': 'description' }, a.description, 'Add a description…')}
+    ${tagEditor(a.tags || [], { attrs: { cls: 'armory-tag-input' }, removeAttr: 'data-armory-tag-remove', listId: 'armoryTagList',
+      cls: 'armory-tags', placeholder: 'Add a tag' })}
     <div class="armory-actions">
-      <button class="button" data-armory-action="edit">Edit</button>
-      <button class="chip" data-armory-action="copy">Copy code</button>
+      <button class="button" data-armory-action="edit" title="Open this army on the Army tab">Edit</button>
+      <button class="chip" data-armory-action="copy" title="Copy the army code to paste into the game">Copy code</button>
       <span class="armory-message small"></span>
       <button class="chip danger armory-delete" data-armory-action="delete" title="Remove this saved army">Delete</button>
     </div>
@@ -131,8 +132,8 @@ function importSummary({ added, duplicates, full, leftOut }) {
     added ? `Added ${plural(added, 'army', 'armies')}.` : 'No armies were added.',
     duplicates ? `${plural(duplicates, 'army was', 'armies were')} already in the Armory.` : '',
     full ? `${plural(full, 'army', 'armies')} didn't fit: the Armory holds at most ${LIMITS.savedArmies}.` : '',
-    leftOut ? `${plural(leftOut, 'mini was', 'minis were')} left out: ${leftOut === 1 ? 'its name' : 'their names'} in the file `
-      + `${leftOut === 1 ? 'was' : 'were'} damaged.` : '',
+    leftOut ? `${plural(leftOut, 'mini was', 'minis were')} left out: the file names ${leftOut === 1 ? 'it' : 'them'} in a `
+      + 'way the tracker can\'t read.' : '',
   ].filter(Boolean).join(' ');
 }
 

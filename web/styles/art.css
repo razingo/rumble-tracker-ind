@@ -70,7 +70,7 @@ body {
   transition: transform .12s ease, filter .12s ease;
 }
 /* (a leader's card too: named here, its own halo further down does not take the glow's place) */
-.card:hover, .card.leader:hover {
+.card:hover, .card.leader:hover, .card:focus-visible, .card.leader:focus-visible {
   transform: translateY(-3px);
   filter: drop-shadow(0 0 6px rgb(255 214 120 / 70%)) drop-shadow(0 8px 12px rgb(0 0 0 / 35%));
 }
@@ -109,10 +109,11 @@ body {
 .card .flag { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   font-size: 10.5px; padding: 1px 6px; }
 .card .flag.upgrade { flex: none; } /* (short, and the same width on every card: the flags beside it give way) */
-.card .flag.wild { padding: 1px 6px 1px 2px; gap: 3px; }
-.card .flag.wild .icon { width: 13px; height: 13px; flex: none; }
-.card .flag.boost { padding: 1px 6px 1px 4px; gap: 2px; }
-.card .flag.boost .boost-bolt { width: 10px; height: 10px; flex: none; }
+/* Wildcard and Boost are their icons alone on a card (their names are in the tooltip), so three flags fit */
+.card .flag.wild, .card .flag.boost { flex: none; padding: 1px 4px; }
+.card .flag.wild .icon { width: 14px; height: 14px; flex: none; }
+.card .flag.boost .boost-bolt { width: 11px; height: 11px; flex: none; }
+.card .flag-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .card .level { top: -6px; right: 0; z-index: 3; }
 .card.missing { filter: grayscale(.85) drop-shadow(0 3px 0 rgb(0 0 0 / 45%)); opacity: .55; }
 

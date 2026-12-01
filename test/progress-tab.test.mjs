@@ -23,3 +23,14 @@ test('a total level that did not change is one line across the middle of its cha
   assert.deepEqual(ys, [H / 2, H / 2, H / 2]);
   assert.match(chart.querySelector('path').getAttribute('d'), new RegExp(`^M[\\d.]+,${H / 2}\\.0( L[\\d.]+,${H / 2}\\.0){2}$`));
 });
+
+test('a chart with nothing in it says so in words, and no row is "slowest" when none has a date', () => {
+  const days = ['2026-11-01', '2026-11-02', '2026-11-03'].map((day) => ({ day, lv: 0 }));
+  setState({ units: [], currencies: [], progress: { days } });
+  renderProgress();
+  const doc = window.document;
+  assert.equal(doc.querySelector('svg[aria-label="levels over time"]'), null);
+  assert.ok([...doc.querySelectorAll('.chart-empty')].some((p) => p.textContent === 'No levels yet.'));
+  assert.equal(doc.querySelector('.progress-table .slowest'), null);
+  assert.doesNotMatch(doc.querySelector('.progress-hero').textContent, /slowest/);
+});
