@@ -67,7 +67,9 @@ export function buildState(ctx, account) {
     units: (view?.units || []).map((x) => ({ ...x, talentPicks: picks[x.id] || [], army: slots[x.id] || null })),
     currencies: (view?.currencies || []).map((c) => ({ ...c, ...currencyInfo(c.id) })),
     currencyNames: Object.fromEntries(Object.values(t.rules.currencyIds || {}).map((id) => [id, currencyInfo(id).name])),
-    events: acc ? acc.events.slice(-200) : [],
+    // (a currency change noted before changes kept their name: named as of when it happened, by the schedule)
+    events: acc ? acc.events.slice(-200).map((e) => (e.type === 'currency' && !e.name
+      ? { ...e, name: gameCurrencyInfo(e.id, { events: t.events, rules: t.rules, now: Date.parse(e.t) }).name } : e)) : [],
     activeEvents: acc?.activeEvents || [],
     pvp: acc?.pvp || null,
     pvpLog: acc?.pvp ? (u.pvpHistory[account] || []).filter((e) => e.season === acc.pvp.season) : [],
