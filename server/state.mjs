@@ -15,24 +15,12 @@ export const dataStale = (ctx) => {
   return !!(seen && built && compareVersions(seen, built) > 0);
 };
 
-/** App update for the page: { version, auto, state, error, later, done, total }, or null when this is the latest. */
-function updateState(ctx) {
-  const { appUpdate } = ctx;
-  if (!appUpdate.newVersion) return null;
-  return {
-    version: appUpdate.newVersion,
-    auto: ctx.official && !!appUpdate.latestApp, // can download and install itself
-    state: appUpdate.state, error: appUpdate.error,
-    later: appUpdate.later === appUpdate.newVersion,
-    done: appUpdate.done, total: appUpdate.total,
-  };
-}
 
 /** State that changes without a new revision (also sent with "unchanged" answers). */
 export function liveState(ctx) {
   return {
     lastScan: ctx.scan.lastScan, lastError: ctx.scan.lastError, problems: ctx.errorLog.list().length,
-    gameRunning: ctx.game.running(), update: updateState(ctx),
+    gameRunning: ctx.game.running(), update: ctx.appUpdate.view(),
     // what closing the exe's window does (null from source): the page answers the window from this, at once
     closeWindow: ctx.standalone ? ctx.user?.appSettings?.closeWindow ?? null : null,
   };

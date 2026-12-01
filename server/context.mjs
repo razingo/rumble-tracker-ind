@@ -3,6 +3,7 @@ import path from 'node:path';
 import { createErrorLog } from './report.mjs';
 import { readJson, isRecord } from './store.mjs';
 import { DEFAULT_PORT } from '../web/scripts/lib/constants.js';
+import { createTrackerUpdate } from './update/tracker-update.mjs';
 
 /**
  * `root` is the app folder (server/, web/, gamedata/) and `data` the user's data folder. Returns the context, to which
@@ -34,10 +35,8 @@ export function createContext({ root, data, port = DEFAULT_PORT, standalone = fa
     // Reading the game data from the game install (gamedata.mjs): whether this tracker can, whether a read runs in
     // the background now (forTracker: because the tracker changed, not the game), and why the last one failed.
     gameData: { canBuild: false, reading: false, forTracker: false, error: null },
-    // A newer version of the tracker (update/checker.mjs): newVersion, and latestApp with the checksums for
-    // downloading it. An update in progress has a state: null, 'downloading', 'restarting' or 'failed'.
-    appUpdate: { newVersion: null, latestApp: null, lastCheck: null, checkError: null,
-      state: null, error: null, later: null, done: 0, total: 0 },
+    // A newer version of the tracker (update/tracker-update.mjs; main.mjs makes the one that notifies and stops)
+    appUpdate: null,
     official: false, // a released exe, which may replace itself with a newer release
     // Whether Warcraft Rumble runs, or null while that isn't known.
     game: { running: () => null },
@@ -55,5 +54,6 @@ export function createContext({ root, data, port = DEFAULT_PORT, standalone = fa
       },
     }),
   };
+  ctx.appUpdate = createTrackerUpdate(ctx);
   return ctx;
 }

@@ -101,7 +101,7 @@ test('canceling the question keeps the window, and an answer that can\'t be save
 
 test('what closing does comes with the state the page holds, so no question to the tracker stands in the way', () => {
   const ctx = (standalone, closeWindow) => ({ standalone, user: { appSettings: { closeWindow } }, scan: {}, game: { running: () => null },
-    errorLog: { list: () => [] }, appUpdate: {}, official: false });
+    errorLog: { list: () => [] }, appUpdate: { view: () => null }, official: false });
   assert.equal(liveState(ctx(true, 'quit')).closeWindow, 'quit');
   assert.equal(liveState(ctx(false, 'quit')).closeWindow, null, 'from source there is no window of the tracker\'s to close');
   // the page's part asks the tracker for nothing before it answers
