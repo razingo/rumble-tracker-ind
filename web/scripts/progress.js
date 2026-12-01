@@ -22,7 +22,7 @@ const dayFrame = (data, size, label) => ({ ...size, label, from: dayTime(data[0]
 
 function barChart(data, color, unit) {
   if (data.length < 2) return TOO_SHORT;
-  const size = { W: 560, H: 160, pad: 28 };
+  const size = { W: 560, H: 160, pad: 50 }; // (room for its labels at the size the tab draws them)
   const { W, H, pad } = size;
   const bw = Math.max(4, (W - pad) / data.length - 3);
   const max = Math.max(1, ...data.map((d) => d.value));
@@ -39,15 +39,17 @@ function barChart(data, color, unit) {
 
 function lineChart(data, color, unit) {
   if (data.length < 2) return TOO_SHORT;
-  const size = { W: 560, H: 160, pad: 36 };
+  const size = { W: 560, H: 160, pad: 56 };
   const { W, H, pad } = size;
   const vals = data.map((d) => d.value);
   const lo = Math.min(...vals), hi = Math.max(...vals), range = Math.max(1, hi - lo);
   const x = (i) => pad + (i / (data.length - 1)) * (W - pad - 6);
-  const y = (v) => 8 + (1 - (v - lo) / range) * (H - 16);
+  // (a flat line, nothing changed: drawn across the middle, with its one value)
+  const y = (v) => (hi === lo ? H / 2 : 8 + (1 - (v - lo) / range) * (H - 16));
   const dots = data.map((d, i) => `<circle cx="${x(i)}" cy="${y(d.value)}" r="4" fill="${color}" stroke="var(--panel)"
     stroke-width="2"><title>${esc(dayWithYear(dayTime(d.day)))}: ${fmt(d.value)} ${unit}</title></circle>`).join('');
-  return chartFrame(dayFrame(data, size, `${unit} over time`), `${yLabel(pad, 12, fmt(hi))}${yLabel(pad, H, fmt(lo))}
+  const labels = hi === lo ? yLabel(pad, H / 2 + 4, fmt(hi)) : `${yLabel(pad, 12, fmt(hi))}${yLabel(pad, H, fmt(lo))}`;
+  return chartFrame(dayFrame(data, size, `${unit} over time`), `${labels}
     ${linePath(data.map((d, i) => [x(i), y(d.value)]), color)}${dots}`);
 }
 
@@ -73,7 +75,7 @@ export function renderProgress() {
   const slowest = slowestRow(proj);
   const levelsWeek = rateOf((p) => p.lv);
   const row = (r) => `<tr${r === slowest ? ' class="slowest"' : ''}><td>${esc(r.label)}</td>
-    <td>${fmt(Math.round(r.left))}</td><td>${r.rate == null ? '–' : fmt(Math.round(r.rate))}</td>
+    <td class="num">${fmt(Math.round(r.left))}</td><td class="num">${r.rate == null ? '–' : fmt(Math.round(r.rate))}</td>
     <td>${enough || r.left === 0 ? esc(whenText(r.days)) : '–'}</td></tr>`;
   const earned = (key, color) => barChart(dailyDeltas((p) => lifetimeOf(p, key)), color, currencyName(key));
   const levels = (state.progress?.days || []).slice(-60).map((d) => ({ day: d.day, value: d.lv }));
@@ -99,7 +101,7 @@ export function renderProgress() {
         <span class="muted small">· slowest: ${esc(slowest.label)}</span></p>` : '<p class="progress-hero"><b>Done.</b> '
           + 'Every owned mini is legendary.</p>'}
       <table class="progress-table"><thead>
-        <tr><th>Still needed</th><th>Amount</th><th>Income per day</th><th>Done by</th></tr></thead><tbody>
+        <tr><th>Still needed</th><th class="num">Amount</th><th class="num">Income per day</th><th>Done by</th></tr></thead><tbody>
         ${proj.map(row).join('')}
       </tbody></table>
       <p class="muted small">For owned minis only, this is what legendary still needs, minus what you have, divided by your income over the
