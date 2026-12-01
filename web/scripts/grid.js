@@ -82,7 +82,7 @@ function cooldownPanel(cooldowns, history) {
     extra: `<b>${c.limit - c.place}</b>`,
   });
   return `<section class="panel">
-    <h2>On cooldown <span class="muted small">${plural(cooling.length, 'mini')}</span></h2>
+    <div class="section-head"><h2>On cooldown</h2><span class="muted small">${plural(cooling.length, 'mini')}</span></div>
     <p class="muted small">A mini comes back only after ${limits.mini} other minis have been offered (leaders ${limits.leader},
       ${specials.length ? esc(specials.join(', ')) : 'special leaders'} ${limits.special}). The number is how many are still
       to go, at most. Based on ${plural(history.length, 'grid')} seen${since ? ` since ${esc(dayWithYear(since))}` : ''},
@@ -111,7 +111,7 @@ function historyPanel(history) {
   const list = [...history].reverse().slice(0, 30).map((g) => `<li><span class="muted small">${esc(dateTime(g.seen))}</span>
     <span class="history-items">${g.items.map(historyItem).join('')}</span></li>`).join('');
   return `<section class="panel grid-hist">
-    <h2>Grids seen <span class="muted small">newest first, the last 30</span></h2>
+    <div class="section-head"><h2>Grids seen</h2><span class="muted small">newest first, the last 30</span></div>
     ${history.length ? `<ol>${list}</ol>` : '<p class="muted">The tracker logs each new grid it sees.</p>'}
   </section>`;
 }

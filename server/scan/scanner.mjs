@@ -64,7 +64,8 @@ export function createScanner(ctx, { readPrefs }) {
       return collection;
     } catch (e) {
       // keep the last snapshot and try again next time
-      noteFailure(id, `Could not decode ${accountLabel(ctx, id)}: ${e.message}`, `Could not decode an account: ${e.message}`);
+      noteFailure(id, `Could not read the save of ${accountLabel(ctx, id)}: ${e.message}`,
+        `Could not read an account's save: ${e.message}`);
       return null;
     }
   }

@@ -125,7 +125,7 @@ function talentsSection(u, m) {
   const owned = mine ? mine.owned : 0;
   // (which note: lib/mini-panel.js)
   const note = {
-    notOwned: '<div class="note">You don\'t own this mini (or it isn\'t in the tracker\'s game data yet).</div>',
+    notOwned: '<div class="note">You don\'t own this mini, or your copy is still waiting under Needs your input.</div>',
     all: '<div class="note">You own every talent for this mini, so they\'re all ticked automatically.</div>',
     noneYet: '<div class="note">No talents bought yet. A slot is open, and talents appear in the G.R.I.D.</div>',
     locked: '<div class="note">No talents bought yet. Upgrade to Uncommon to unlock the first slot.</div>',

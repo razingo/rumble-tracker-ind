@@ -18,10 +18,10 @@ async function restoreBackup(what, restore) {
     // (each part named as the tracker calls it: desktop/launcher/player-files.cjs)
     const named = (keys) => keys.map((k) => r.labels?.[k] || k).join(', ');
     const notes = [
-      r.leftOut?.length ? `Left out, as they did not hold what the tracker keeps: ${named(r.leftOut)}.` : '',
-      r.incomplete?.length ? `Restored only in part, as some of what they held was not what the tracker keeps: ${
+      r.leftOut?.length ? `Left out, as they were damaged or not from the tracker: ${named(r.leftOut)}.` : '',
+      r.incomplete?.length ? `Restored only in part, as some of what they held was damaged: ${
         named(r.incomplete)}. Report a problem lists what was left out.` : '',
-      r.corrected?.length ? `Put right where an entry was not as the tracker keeps it: ${named(r.corrected)}. Report a `
+      r.corrected?.length ? `Some entries were fixed: ${named(r.corrected)}. Report a `
         + 'problem says how many.' : '',
     ].filter(Boolean).map((n) => `\n\n${n}`).join('');
     if (!r.restored.length) alertDialog(`Nothing in this backup could be restored.${notes}`, { title: 'Not restored' });

@@ -50,7 +50,7 @@ async function request(url, options, what) {
     const message = data?.error || `Could not ${what} (HTTP ${r.status}). Please try again.`;
     throw Object.assign(new Error(message), { status: r.status });
   }
-  if (data === null) throw new Error(`Could not ${what}, because the tracker's answer isn't valid JSON.`);
+  if (data === null) throw new Error(`Could not ${what}: the tracker's answer was damaged. Please try again.`);
   return data;
 }
 

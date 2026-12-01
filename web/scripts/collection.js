@@ -180,16 +180,18 @@ export function renderPlanner() {
     planner.innerHTML = `<div class="planner-head"><h2>Closest to next step</h2>
         <span class="small">${narrowed ? `Filtered: ${pool.length} of ${state.units.length} minis`
           : `All ${state.units.length} minis`}</span></div>
+      ${xpHtml && starsHtml ? '' : empty([xpHtml ? '' : `Every mini here is at XP level ${RULES.maxXpLevel}.`,
+        starsHtml ? '' : 'Every mini here is Legendary.'].filter(Boolean).join(' '))}
       <div class="planner-cols">
-        <div><h3>Next level (XP)</h3>${xpHtml || empty(`Every mini here is at XP level ${RULES.maxXpLevel}.`)}</div>
-        <div><h3>Next rarity (stars)</h3>${starsHtml || empty('Every mini here is Legendary.')}</div>
+        ${xpHtml ? `<div><h3>Next level (XP)</h3>${xpHtml}</div>` : ''}
+        ${starsHtml ? `<div><h3>Next rarity (stars)</h3>${starsHtml}</div>` : ''}
       </div>
       ${moreAvailable ? `<div class="planner-more"><button class="chip" data-planner-toggle
         aria-expanded="${expanded}">${expanded ? 'Show less ▴' : `Show more (top ${PLAN_SIZE}) ▾`}</button></div>` : ''}`;
   });
 }
 
-const TYPES = [['Unit', 'Units'], ['Leader', 'Leaders'], ['Spell', 'Spells'], ['unknown', 'New / unknown']];
+const TYPES = [['Unit', 'Units'], ['Leader', 'Leaders'], ['Spell', 'Spells'], ['unknown', 'Not in game data yet']];
 
 export function allTraits() {
   const map = new Map();
@@ -327,7 +329,7 @@ function armyStrip(u) {
 }
 
 function cardForMissing(m) {
-  const note = `Not owned${state.units.some((u) => !u.slug) ? ' or not identified yet' : ''}`;
+  const note = `Not owned${state.units.some((u) => !u.slug) ? ', or not named yet (see Needs your input)' : ''}`;
   return plainCard(m, `data-mini-open="${m.slug}"`, note, ' missing');
 }
 
@@ -361,7 +363,7 @@ function eventText(e) {
 
 export function renderEvents() {
   const list = state.events.slice(-25).reverse(); // latest 25
-  $('#eventsCount').textContent = list.length ? `· latest ${list.length}` : '';
+  $('#eventsCount').textContent = list.length ? `latest ${list.length}` : '';
   const events = $('#events');
   // (the list stays where it was scrolled to)
   redraw(events, () => {

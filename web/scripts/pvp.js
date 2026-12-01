@@ -115,8 +115,8 @@ function recordCard({ log, label }) {
   const run = streak(log);
   const unexplained = log.filter((e) => e.unexplained && !e.manual).length;
   const estimated = season.estimated
-    ? ' <span class="flag warn" title="Some changes fit more than one combination of wins and losses. The tracker '
-      + 'picked the likeliest one.">estimated</span>'
+    ? ' <span class="flag warn" title="Some changes fit more than one combination of wins and losses: the likeliest '
+      + 'is counted">estimated</span>'
     : '';
   const rate = season.wins + season.losses ? ` <small class="muted">${percent(season.wins, season.losses)}</small>` : '';
   const inARow = run ? ` · ${run.kind === 'win' ? plural(run.n, 'win') : plural(run.n, 'loss', 'losses')} in a row` : '';
@@ -186,8 +186,8 @@ function matchTable(log) {
   const result = (e) => {
     if (e.unexplained && !e.manual) {
       return `<td><span class="flag warn" title="No combination of wins and losses gives this change">unexplained</span>
-        <button class="chip" data-pvp-result="win" data-entry="${esc(e.id)}">Win</button> <button class="chip"
-          data-pvp-result="loss" data-entry="${esc(e.id)}">Loss</button></td>`;
+        <button class="chip" data-pvp-result="win" data-entry="${esc(e.id)}" title="Count this change as a win">Win</button>
+        <button class="chip" data-pvp-result="loss" data-entry="${esc(e.id)}" title="Count this change as a loss">Loss</button></td>`;
     }
     const cls = e.wins && !e.losses ? 'pvp-win' : e.losses && !e.wins ? 'pvp-loss' : '';
     const note = e.manual
@@ -260,7 +260,9 @@ function pastSeasonsPanel(mine, now) {
     // (the whole row opens its season, or closes it when it is the one open)
     return `<tr class="pvp-past-row" data-pvp-past="${on ? '' : esc(s.season)}" role="button" tabindex="0" aria-pressed="${on}"
       title="${on ? 'Close this season' : 'Open this season\'s matches'}"><td><span class="season-name">${esc(seasonName(PVP,
-      s.season))}</span>${s.unexplained ? ` <span class="flag warn">${s.unexplained} unexplained</span>` : ''}</td>
+      s.season))}</span>${s.unexplained ? ` <span class="flag warn"
+        title="Changes no combination of wins and losses explains: open the season to mark them">${
+        s.unexplained} unexplained</span>` : ''}</td>
       <td>${esc(dates)}</td><td class="num">${fmt(s.wins)}–${fmt(s.losses)} · ${percent(s.wins, s.losses)}</td>
       <td>${esc(pvpRankOf(s.honor).name)}</td><td class="num">${fmt(s.vp)}</td></tr>`;
   };

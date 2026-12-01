@@ -374,7 +374,7 @@ function dropShells(gone, kept) {
 const notWhole = (home) => (path.isAbsolute(home) ? null : 'Give the whole path of a folder, such as D:\\Games.');
 /** It can't be, or be in, the folder of the note that says where the tracker's folder is. */
 const holdsNote = (home, noteDir) => (samePath(home, noteDir) || inside(home, noteDir)
-  ? 'That folder holds the note of where the tracker\'s files are. Pick another.' : null);
+  ? 'The tracker uses that folder itself. Pick another.' : null);
 /** The tracker must be able to write to it. The folder is made for the try, and stays when it could be written to. */
 function cantWrite(home) {
   const made = notThere(home);
@@ -456,7 +456,8 @@ function relocate(the, note) {
     // (the room is looked at before a folder in use there is touched)
     if (free != null && needed > free) {
       undo();
-      return { note: back, failed: `It needs ${gb(needed)} GB there, and ${gb(free)} GB is free.` };
+      return { note: back, failed: `The files need ${gb(needed)} GB, and only ${gb(free)} GB is free there. Pick a folder on `
+        + 'a drive with more room.' };
     }
     // a folder that is in use where the files go is made ready once, before anything of ours is in it
     if (moving.legacy && !moving.prepared) {

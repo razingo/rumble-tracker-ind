@@ -31,15 +31,17 @@
     </div>
     <div class="topbar-row topbar-actions">
       <a class="coffee-button" href="https://buymeacoffee.com/razingo" target="_blank" rel="noopener noreferrer"
-        title="The tracker is free. This is a voluntary way to support it.">☕ Buy me a coffee</a>
+        title="The tracker is free: this is a voluntary way to support it">☕ Buy me a coffee</a>
       <div id="status" class="status">Connecting…</div>
       <span class="topbar-spacer"></span>
-      <button class="chip report-button" id="reportButton" aria-haspopup="dialog">🐞 Report a problem</button>
+      <button class="chip report-button" id="reportButton" aria-haspopup="dialog"
+        title="Report a bug or ask for something; a red dot means the tracker noted an error">🐞 Report a problem</button>
       <button class="chip" id="settingsButton" aria-haspopup="dialog"
       title="Start with Windows, closing the window, new versions, the game's folder, the tracker's folder, notifications and uninstalling"
       >⚙ Settings</button>
       <div class="backup">
-        <button class="chip" id="backupButton" aria-haspopup="menu" aria-expanded="false">Backup ▾</button>
+        <button class="chip" id="backupButton" aria-haspopup="menu" aria-expanded="false"
+          title="Save or restore everything you entered">Backup ▾</button>
         <div class="backup-menu" id="backupMenu" role="menu" hidden>
           <a role="menuitem" href="/api/backup" download>Export backup</a>
           <button role="menuitem" id="backupImport">Import backup…</button>
@@ -64,7 +66,7 @@
 
   <main id="tab-collection" class="layout">
     <section class="panel recent" aria-label="Recent changes">
-      <h2>Recent changes <span class="muted small" id="eventsCount"></span></h2>
+      <div class="section-head"><h2>Recent changes</h2><span class="muted small" id="eventsCount"></span></div>
       <ol id="events" class="events"></ol>
     </section>
     <div id="currencies" class="currencies"></div>
@@ -86,7 +88,7 @@
             <option value="level">Level</option>
             <option value="name">Name</option>
             <option value="rarity">Rarity</option>
-            <option value="ready">Upgrade ready first</option>
+            <option value="ready">Ready to upgrade first</option>
           </select>
         </label>
       </div>

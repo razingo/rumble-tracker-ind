@@ -42,7 +42,7 @@ export const nameField = (attrs, value, placeholder = 'Name this army') =>
     placeholder="${esc(placeholder)}" aria-label="Army name">`;
 
 export const descriptionField = (attrs, description) =>
-  `<textarea ${attributes(attrs)} rows="2" maxlength="${LIMITS.description}"
+  `<textarea ${attributes(attrs)} rows="1" maxlength="${LIMITS.description}"
     placeholder="Description (optional). When to use it, what it counters."
     aria-label="Army description">${esc(description || '')}</textarea>`;
 
@@ -107,7 +107,7 @@ function armyToolbar(d) {
     <label>Saved armies <select id="armySaved"><option value="">(unsaved)</option>${options}</select></label>
     ${nameField({ id: 'armyName' }, builder.nameText, d.id ? 'Rename army' : 'Name this army')}
     <button class="button" data-army-action="save">${d.id ? 'Save' : 'Save as new'}</button>
-    ${d.id ? '<button class="chip" data-army-action="saveas">Save as copy</button>' : ''}
+    ${d.id ? '<button class="chip" data-army-action="saveas" title="Save as a new army, keeping this one">Save as copy</button>' : ''}
     <button class="chip" data-army-action="new">New</button>
     ${d.id ? '<button class="chip danger" data-army-action="delete">Delete</button>' : ''}
     <div class="army-meta">
@@ -118,8 +118,8 @@ function armyToolbar(d) {
     <span class="code-box">
       <input id="armyCode" placeholder="Paste an army code" aria-label="Army code"
         value="${esc(builder.codeText || '')}">
-      <button class="chip" data-army-action="import">Import code</button>
-      <button class="chip" data-army-action="export">Copy code</button>
+      <button class="chip" data-army-action="import" title="Load the army from the code in the box">Import code</button>
+      <button class="chip" data-army-action="export" title="Copy this army's code, to paste in the game">Copy code</button>
     </span>
     ${builder.codeMsg ? `<span class="small ${builder.codeMsg.ok ? 'text-good' : 'text-warn'}">${esc(builder.codeMsg.text)}</span>` : ''}
   </div>`;
@@ -146,7 +146,7 @@ function armySlot(i, s, leader) {
     : u ? '<span class="muted">–</span>' : '';
   const talentButton = u && talent
     ? `<button class="army-talent${effectivePicks(u).includes(ti) ? '' : ' locked'}" data-army-talent="${i}"
-      title="Talent: ${esc(talent.name)}. Click to pick another">${iconImage(talent.icon,
+      title="Talent: ${esc(talent.name)} · click to pick another">${iconImage(talent.icon,
       talent.name).replace('class="icon"', 'class="icon talent-icon"')}</button>`
     : '';
   return `<div class="${cls}" data-army-drop-slot="${i}" style="--rarity-color:${u ? rarityColor(u.rarity) : 'var(--line)'}">
@@ -159,7 +159,7 @@ function armySlot(i, s, leader) {
       aria-label="${m ? `Remove ${esc(m.name)}` : unknown ? 'Remove the mini that isn&#39;t in the tracker&#39;s game data yet'
         : 'Empty slot'}"
       title="${m ? `Click to remove it${u ? ', right-click for details' : ''}` : unknown
-      ? 'This mini isn\'t in the tracker\'s game data yet. It stays in the army; click to remove it' : ''}">
+      ? 'Isn\'t in the tracker\'s game data yet · stays in the army; click to remove it' : ''}">
       ${m ? familyFlag(m) : ''}
       ${m ? `<img class="portrait" src="/static/${m.art}" alt="" draggable="false">` : `<span class="add">${unknown ? '?' : '+'}</span>`}
       ${m ? `<span class="cost" title="Gold cost">${m.cost}</span>` : ''}
@@ -187,7 +187,9 @@ function armyNotes(stats, leader) {
       const slot = armyOf(leader)[i];
       if (!s.lv.match && slot.tier > 0) {
         const bonus = RULES.armySlots.tiers[slot.tier].bonus;
-        notes.push(`${esc(s.m.name)} isn't a ${esc(slot.type || 'matching')} mini, so it doesn't get this slot's +${bonus} bonus.`);
+        const type = slot.type || 'matching';
+        notes.push(`${esc(s.m.name)} isn't ${/^[aeiou]/i.test(type) ? 'an' : 'a'} ${esc(type)} mini, so it doesn't get this `
+          + `slot's +${bonus} bonus.`);
       }
     });
   }
@@ -262,7 +264,7 @@ function talentPopup(i, u) {
     ${m.talents.map((t, k) => `<button class="talent-option${k === current ? ' on' : ''}${owned.has(k) ? '' : ' locked'}"
       data-army-talent-pick="${k}">
       <img src="/static/${t.icon}" alt="">
-      <span><b>${esc(t.name)}</b>${owned.has(k) ? '' : ' <small class="muted">(not unlocked)</small>'}<span
+      <span><b>${esc(t.name)}</b>${owned.has(k) ? '' : ' <small class="muted">(not ticked as owned)</small>'}<span
         class="small description">${esc(t.description)}</span></span>
     </button>`).join('')}
   </div>`;
