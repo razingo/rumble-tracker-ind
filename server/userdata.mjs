@@ -94,9 +94,12 @@ function dropBadParts(files) {
   return dropped;
 }
 
+/** Whether `v` is a choice for what closing the window does. */
+export const isCloseChoice = (v) => typeof v === 'string' && Object.hasOwn(CLOSE_CHOICES, v);
+
 /** App settings with unknown or missing values replaced by the defaults. */
 export const cleanAppSettings = (s) => ({
-  closeWindow: Object.hasOwn(CLOSE_CHOICES, s?.closeWindow ?? '') ? s.closeWindow : 'ask',
+  closeWindow: isCloseChoice(s?.closeWindow) ? s.closeWindow : 'ask',
   checkUpdates: s?.checkUpdates !== false, // whether GitHub is asked for the latest version (update/tracker-update.mjs)
 });
 
@@ -238,8 +241,9 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
       replaceContents(u.notifySettings, cleanSettings(settings));
       return u.save('notifySettings');
     },
+    /** Changes one app setting; a value that is no choice for it gives the default (cleanAppSettings). */
     setAppSetting(key, value) {
-      u.appSettings[key] = value;
+      u.appSettings = cleanAppSettings({ ...u.appSettings, [key]: value });
       return u.save('appSettings');
     },
 

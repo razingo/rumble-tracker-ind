@@ -24,19 +24,30 @@ export async function givenGameFolder(ctx) {
 }
 
 /**
- * Keeps the folder given by hand; an empty one forgets it, so the game is looked for again. Resolves with the folder
- * kept. Rejects with a message for the player when it is not the game's folder.
+ * A folder given by hand, cleaned: resolves with it ('' for none), or rejects with a message for the player when it
+ * is not the game's folder.
  */
-export async function setGameFolder(ctx, given) {
+export async function checkGameFolder(given) {
   const dir = clean(given);
   if (dir && !path.isAbsolute(dir)) throw new Error('Give the whole path of the folder, starting with its drive.');
   if (dir && !(await isGameFolder(dir))) {
     throw new Error(`${dir} is not the game's folder: it should be the one that holds WarcraftRumble.exe and Data.`);
   }
+  return dir;
+}
+
+/** Keeps a folder checkGameFolder passed; '' forgets it, so the game is looked for again. */
+export async function keepGameFolder(ctx, dir) {
   const config = await readConfig(ctx);
   if (dir) config.gameFolder = dir;
   else delete config.gameFolder;
   await mkdir(ctx.paths.DATA, { recursive: true });
   await writeJson(configFile(ctx), config); // (whole or not at all)
+}
+
+/** Checks and keeps the folder given by hand. Resolves with the folder kept, or rejects as checkGameFolder does. */
+export async function setGameFolder(ctx, given) {
+  const dir = await checkGameFolder(given);
+  await keepGameFolder(ctx, dir);
   return dir;
 }
