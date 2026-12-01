@@ -1,12 +1,15 @@
+// Reading and writing the tracker's JSON files (server/store.mjs): queued writes, damaged files moved aside, and a
+// folder swapped in whole.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import os from 'node:os';
 import path from 'node:path';
-import { mkdtemp, mkdir, readFile, readdir, writeFile, rm } from 'node:fs/promises';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { readJson, writeJson, flushWrites, replaceFolder, isRecord } from '../server/store.mjs';
+import { scratchDir } from './helpers.mjs';
 
-test('overlapping writes to one file all succeed, in order, without temp files left', async () => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'rumble-store-'));
+test('overlapping writes to one file all succeed, in order, without temp files left', async (t) => {
+  const { dir, cleanup } = scratchDir('rumble-store-');
+  t.after(cleanup);
   const p = path.join(dir, 'army.json');
   await Promise.all(Array.from({ length: 25 }, (_, i) => writeJson(p, { n: i })));
   assert.deepEqual(JSON.parse(await readFile(p, 'utf8')), { n: 24 });
@@ -20,11 +23,11 @@ test('overlapping writes to one file all succeed, in order, without temp files l
   writeJson(p, { n: 3 });
   await flushWrites();
   assert.deepEqual(await readJson(p), { n: 3 });
-  await rm(dir, { recursive: true });
 });
 
-test('missing files give the fallback; damaged files are moved aside when allowed', async () => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'rumble-store-'));
+test('missing files give the fallback; damaged files are moved aside when allowed', async (t) => {
+  const { dir, cleanup } = scratchDir('rumble-store-');
+  t.after(cleanup);
   const p = path.join(dir, 'names.json');
   assert.deepEqual(await readJson(p, { a: 1 }), { a: 1 });
   await assert.rejects(readJson(p), { code: 'ENOENT' });
@@ -46,11 +49,10 @@ test('missing files give the fallback; damaged files are moved aside when allowe
   assert.equal(seen.filter((s) => s === 'shape').length, 4);
   await writeFile(p, '{"kept":1}');
   assert.deepEqual(await readJson(p, {}, { shape: isRecord, onCorrupt: () => assert.fail('it is whole') }), { kept: 1 });
-  await rm(dir, { recursive: true });
 });
 
 test('a finished folder takes the old one\'s place, and a failure leaves the old one where it was', async () => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'rumble-swap-'));
+  const { dir, cleanup } = scratchDir('rumble-swap-');
   const data = path.join(dir, 'gamedata'), fresh = path.join(dir, 'gamedata-new');
   const fill = async (folder, text) => {
     await mkdir(folder, { recursive: true });
@@ -69,6 +71,6 @@ test('a finished folder takes the old one\'s place, and a failure leaves the old
     assert.equal(await readFile(path.join(data, 'minis.json'), 'utf8'), 'second');
     assert.deepEqual(await readdir(dir), ['gamedata']);
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    cleanup();
   }
 });

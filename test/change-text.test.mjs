@@ -6,9 +6,9 @@ import { changeText } from '../web/scripts/lib/change-text.js';
 import { createScanner } from '../server/scan/scanner.mjs';
 import { buildState } from '../server/state.mjs';
 import { testContext, unitsValue, currenciesValue, hexId } from './helpers.mjs';
+import { DAY } from '../web/scripts/lib/constants.js';
 
 const ACC = hexId(1, 1);
-const DAY = 86400000;
 
 test('each kind of change in words', () => {
   const words = { who: 'Footmen', rarityName: (n) => ['Common', 'Rare', 'Epic'][n] };

@@ -1,11 +1,13 @@
+// Updating the exe (server/update/appupdate.mjs): the latest release on GitHub, reading the downloaded zip, and
+// writing the new program only when its checksums match. Also the download size limit (server/download.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import os from 'node:os';
 import path from 'node:path';
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { deflateRawSync, crc32 } from 'node:zlib';
 import { latestAppOf, latestRelease, zipUrl, zipEntry, downloadUpdate, sha256 as sha } from '../server/update/appupdate.mjs';
 import { readLimited } from '../server/download.mjs';
+import { scratchDir } from './helpers.mjs';
 
 /** A zip like tools/build-release.mjs writes (deflate; `stored` names are kept uncompressed). */
 function zip(entries, stored = []) {
@@ -82,8 +84,9 @@ test('reads both deflated and stored zip entries', () => {
   assert.throws(() => zipEntry(Buffer.from('not a zip at all, just some text here'), 'x'), /not a zip/);
 });
 
-test('writes the download only when both checksums match', async () => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'rumble-update-'));
+test('writes the download only when both checksums match', async (t) => {
+  const { dir, cleanup } = scratchDir('rumble-update-');
+  t.after(cleanup);
   const target = path.join(dir, 'update');
   const file = await downloadUpdate(app, target, { fetchImpl: serve(zipBuf) });
   assert.equal(path.basename(file), 'RumbleTracker-0.4.0.exe');
@@ -95,7 +98,6 @@ test('writes the download only when both checksums match', async () => {
   await assert.rejects(downloadUpdate(app, target, { fetchImpl: serve(zipBuf, 404) }), /download failed \(HTTP 404\)/);
   // A failed download leaves the earlier one alone.
   assert.deepEqual(await readdir(target), ['RumbleTracker-0.4.0.exe']);
-  await rm(dir, { recursive: true });
 });
 
 test('a download stops once it passes its limit', async () => {

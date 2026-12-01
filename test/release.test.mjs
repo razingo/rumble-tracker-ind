@@ -12,9 +12,9 @@ import { inflateRawSync, crc32 } from 'node:zlib';
 import { WEBVIEW2_LIBS, APP_FILES, builderFiles, ZIP_FILES, versionInfo, markAsGui, zip } from '../tools/release-parts.mjs';
 import { TAR } from '../server/platform/windows/system.mjs';
 import { EXE_NAME } from '../web/scripts/lib/constants.js';
+import { windows } from './helpers.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const windows = process.platform === 'win32';
 
 /** Reads a zip back by its directory at the end: [[name, contents]]. */
 function unzip(buf) {

@@ -1,3 +1,5 @@
+// The player's changes as the tracker notes them in changes.json (server/changes.mjs): revisions, restores and
+// PvP results set by hand.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';

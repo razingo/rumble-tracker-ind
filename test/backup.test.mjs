@@ -1,11 +1,12 @@
+// Backups (server/backup.mjs): building one, restoring it in place, keeping one a day for a week, and settings a
+// restore left broken made whole again.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import os from 'node:os';
 import path from 'node:path';
-import { mkdtemp, readdir, readFile, writeFile, rm } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { buildBackup, restoreBackup, writeDailyBackup, BACKUP_FORMAT } from '../server/backup.mjs';
 import { backupShape } from '../server/userdata.mjs';
-import { testContext } from './helpers.mjs';
+import { testContext, scratchDir } from './helpers.mjs';
 
 test('backup round trip replaces contents in place and skips missing or bad keys', () => {
   const names = { accounts: { a: 'Main' }, units: {} };
@@ -52,8 +53,9 @@ test('a part of a backup that holds something else than the tracker keeps in it 
   assert.deepEqual(leftOut, ['names', 'plans']);
 });
 
-test('keeps one backup a day for 7 days', async () => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'rumble-daily-'));
+test('keeps one backup a day for 7 days', async (t) => {
+  const { dir, cleanup } = scratchDir('rumble-daily-');
+  t.after(cleanup);
   await writeFile(path.join(dir, 'keep-me.txt'), 'other files are left alone');
   const files = { names: { accounts: { a: 'Main' } } };
   for (let d = 1; d <= 9; d++) await writeDailyBackup(dir, files, { now: new Date(2026, 0, d, 12) });
@@ -65,7 +67,6 @@ test('keeps one backup a day for 7 days', async () => {
   const b = JSON.parse(await readFile(last, 'utf8'));
   assert.equal(b.format, BACKUP_FORMAT);
   assert.equal(b.data.names.accounts.a, 'Renamed');
-  await rm(dir, { recursive: true });
 });
 
 test('settings a restored backup left broken are made whole again', async () => {

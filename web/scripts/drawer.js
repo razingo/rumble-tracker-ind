@@ -9,7 +9,8 @@ import { talentTickable } from './lib/game-rules.js';
 import { talentNote } from './lib/mini-panel.js';
 import { redraw } from './redraw.js';
 import { rarityName, rarityColor, miniOf, unitName, balance, currencyName, coreName, nextUpgrade, talentSlots,
-  unitTalents, xpToMax, isLeader, armyOf, levelOf, totalLevel, diamondSlots, familiesOf } from './units.js';
+  unitTalents, xpToMax, isLeader, armyOf, levelOf, totalLevel, diamondSlots } from './units.js';
+import { factionsOf } from './lib/mini-filter.js';
 
 // The item shown in the side panel ({ kind: 'unit', id } or { kind: 'mini', slug }) and the level its stats preview.
 export const panel = { open: null, previewLevel: null };
@@ -81,7 +82,7 @@ function drawerHead(u, m) {
     ${m ? `<img src="/static/${m.art}" alt="">` : '<div class="art unknown">?</div>'}
     <div><h2 id="drawerTitle">${esc(m ? m.name : unitName(u))}</h2>
     <div class="muted">${m ? `${m.category} · ${m.cost} gold` : 'Not in the tracker&#39;s game data yet'}</div>
-    ${m ? `<div class="tags">${[...familiesOf(m), ...String(m.role).split(',')].map(tag).join('')}</div>` : ''}
+    ${m ? `<div class="tags">${[...factionsOf(m), ...String(m.role).split(',')].map(tag).join('')}</div>` : ''}
     ${u && !u.synthetic ? `<div class="muted">${rarityName(u.rarity)} · level ${totalLevel(u)}</div>` : ''}</div></div>`;
 }
 

@@ -1,13 +1,16 @@
-// What is true of an account's game (web/scripts/lib/game-rules.js): whose tickets a balance is, a mini ready to
-// upgrade, the free gift and the daily reset. And that the notifications say what these say, as the page does.
+// What is true of an account's game (web/scripts/lib/game-rules.js): whose tickets a balance is, a currency's name,
+// a mini ready to upgrade, the upgrade curve, the free gift and the daily reset. And that the notifications say what
+// these say, as the page does.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { slotEvent, ticketsFor, currencyInfo, upgradeStep, balanceByRole, newMiniName, isFreeGift, lastDailyReset,
-  DAILY_RESET_HOUR, DAILY_RESET_WORDS } from '../web/scripts/lib/game-rules.js';
+  DAILY_RESET_HOUR, DAILY_RESET_WORDS, xpBefore, xpToMax, starsBefore, rarityNumbers,
+  remainingToTop } from '../web/scripts/lib/game-rules.js';
+import { DAY, HOUR } from '../web/scripts/lib/constants.js';
 import { dueNotifications, defaultSettings } from '../server/notifications/notify.mjs';
+import { setTables, setState } from '../web/scripts/core.js';
 import { nextUpgrade } from '../web/scripts/units.js';
 
-const DAY = 86400000, HOUR = 3600000;
 const now = Date.UTC(2026, 4, 10, 12);
 const once = (from, to) => ({ kind: 'once', start: new Date(now + from).toISOString(), end: new Date(now + to).toISOString() });
 const A = 'a'.repeat(32), C = 'c'.repeat(32), ARC = '1'.repeat(32), CORE = '2'.repeat(32);
@@ -43,9 +46,58 @@ test('a ticket balance belongs to the event that uses its slot now, and to no ot
   // runs of one event listed apart share its name, and so its tickets
   const again = { ...byId('Arthas'), id: 'Arthas2', saveId: 'e1b', schedule: once(5 * DAY, 9 * DAY) };
   assert.equal(ticketsFor(again, have, { events: { ...events, events: [...events.events, again] }, now }), 40);
-  // a currency's name says the same
-  assert.deepEqual(currencyInfo(A, { events, rules, now }), { name: 'Arthas Reforged tickets', slot: 'A', event: 'Arthas Reforged' });
-  assert.deepEqual(currencyInfo(C, { events, rules, now }), { name: 'Event tickets', slot: 'C', event: null });
+});
+
+// A currency's name, with an event table of its own
+const named = {
+  currencies: { A: 'a'.repeat(32), C: 'c'.repeat(32) },
+  currencyNames: { ['1'.repeat(32)]: 'Arc Energy' },
+  events: [
+    { id: 'Arthas', saveId: 'e1', name: 'Arthas Reforged', currency: 'A',
+      schedule: { kind: 'once', start: new Date(now - DAY).toISOString(), end: new Date(now + DAY).toISOString() } },
+    { id: 'Login', saveId: 'e2', name: 'Login Calendar', currency: 'C',
+      schedule: { kind: 'once', start: new Date(now + 5 * DAY).toISOString(), end: new Date(now + 9 * DAY).toISOString() } },
+    { id: 'DMF05', saveId: 'e3', name: 'Darkmoon Faire', currency: 'C',
+      schedule: { kind: 'once', start: new Date(now - 30 * DAY).toISOString(), end: new Date(now - 20 * DAY).toISOString() } },
+  ],
+};
+const namedRules = { currencyIds: { valor: '2'.repeat(32) }, currencyDefaultNames: { valor: 'Valor' } };
+
+test('names from the game data', () => {
+  assert.deepEqual(currencyInfo('1'.repeat(32), { events: named, rules: namedRules, now }), { name: 'Arc Energy' });
+});
+
+test('a currency the game data does not name uses the name in rules.json, or none', () => {
+  assert.equal(currencyInfo('2'.repeat(32), { events: named, rules: namedRules, now }).name, 'Valor');
+  assert.equal(currencyInfo('3'.repeat(32), { events: named, rules: namedRules, now }).name, null);
+});
+
+test('a ticket slot is named after the event running now (schedule)', () => {
+  assert.deepEqual(currencyInfo('a'.repeat(32), { events: named, rules: namedRules, now }),
+    { name: 'Arthas Reforged tickets', slot: 'A', event: 'Arthas Reforged' });
+});
+
+test('the save\'s event list names a slot no scheduled event is using', () => {
+  assert.equal(currencyInfo('c'.repeat(32), { events: named, rules: namedRules, now, activeEvents: ['e3'] }).event, 'Darkmoon Faire');
+});
+
+test('an ended event still in the save loses to the scheduled one', () => {
+  const ended = { id: 'DMF', saveId: 'e4', name: 'Darkmoon Faire', currency: 'A',
+    schedule: { kind: 'once', start: new Date(now - 8 * DAY).toISOString(), end: new Date(now - DAY).toISOString() } };
+  const e = { ...named, events: [...named.events, ended] };
+  assert.equal(currencyInfo('a'.repeat(32), { events: e, rules: namedRules, now, activeEvents: ['e4'] }).event, 'Arthas Reforged');
+});
+
+test('when two scheduled events share a slot, the later start wins', () => {
+  const later = { id: 'Bling', saveId: 'e5', name: "Blingtron's Bounties", currency: 'A',
+    schedule: { kind: 'once', start: new Date(now - DAY / 2).toISOString(), end: new Date(now + DAY).toISOString() } };
+  const e = { ...named, events: [...named.events, later] };
+  assert.equal(currencyInfo('a'.repeat(32), { events: e, rules: namedRules, now }).event, "Blingtron's Bounties");
+});
+
+test('between events a slot has no event', () => {
+  assert.deepEqual(currencyInfo('c'.repeat(32), { events: named, rules: namedRules, now }),
+    { name: 'Event tickets', slot: 'C', event: null });
 });
 
 test('a mini is ready to upgrade with enough stars, Arc Energy and, where one is needed, a core', () => {
@@ -121,13 +173,12 @@ test('the upgrade notification is for the minis the page counts as ready', async
   const told = due({ currencies, units }).filter((n) => n.type === 'upgradeReady');
   assert.deepEqual(told.map((n) => n.body), ['Footman can be upgraded to Uncommon.', 'New mini abcdef01 can be upgraded to Rare.']);
   // the page's own answer for the same account
-  const core = await import('../web/scripts/core.js');
-  core.setTables(rules, { minis: [] });
-  core.setState({ units, currencies });
+  setTables(rules, { minis: [] });
+  setState({ units, currencies });
   try {
     assert.deepEqual(units.filter((u) => nextUpgrade(u)?.ready).map((u) => u.id), told.map((n) => n.key.split(':')[2]));
   } finally {
-    core.setState(null);
+    setState(null);
   }
 });
 
@@ -141,8 +192,7 @@ test('the free gift and the daily reset are told of by the shared rules', () => 
   assert.deepEqual(due({}, { at: reset + 4 * HOUR }).filter((n) => n.type === 'dailyReset'), [], 'too long ago to announce');
 });
 
-test('the upgrade curve: XP from level to level, and stars and costs from rarity to rarity', async () => {
-  const { xpBefore, xpToMax, starsBefore, rarityNumbers, remainingToTop } = await import('../web/scripts/lib/game-rules.js');
+test('the upgrade curve: XP from level to level, and stars and costs from rarity to rarity', () => {
   const curve = { xpToNext: { 1: 10, 2: 20, 3: 40 }, maxXpLevel: 4,
     rarities: [{}, {}, {}], rarityUpgrade: [{ stars: 5, arcEnergy: 100 }, { stars: 10, arcEnergy: 300, core: 'epicCore' }] };
   assert.deepEqual([1, 2, 3, 4].map((l) => xpBefore(curve, l)), [0, 10, 30, 70]);

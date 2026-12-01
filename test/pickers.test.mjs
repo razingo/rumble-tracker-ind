@@ -7,17 +7,14 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import look from '../desktop/look.cjs';
 import picker from '../desktop/picker.cjs';
 import popup from '../desktop/launcher/popup.cjs';
 import { listFolders, makeFolder } from '../server/folders.mjs';
 import { parsePlaces } from '../server/platform/windows/places.mjs';
 import { POWERSHELL } from '../server/platform/windows/system.mjs';
-import { scratchDir } from './helpers.mjs';
+import { scratchDir, DESKTOP, windows } from './helpers.mjs';
 
-const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'desktop');
-const windows = process.platform === 'win32';
 const system = { roots: async () => ['C:\\'], places: async () => [] };
 const onWindows = (seconds) => ({ skip: !windows && 'Windows only', timeout: seconds * 1000 });
 
@@ -66,12 +63,13 @@ test('the launcher\'s picker and the page\'s say the same to a new folder\'s nam
   try {
     fs.mkdirSync(s.at('Games'));
     const refused = ['', '   ', 'a\\b', 'a/b', '..', 'what?', 'a:b', 'dot.', 'x'.repeat(picker.NAME_MAX + 1), 'games'];
-    for (const name of refused) {
+    // (none of these makes a folder, so they are asked all at once)
+    await Promise.all(refused.map(async (name) => {
       const page = await makeFolder(s.dir, name).then(() => 'made', (e) => e.message);
       const [, said, at] = await launcherPicker(s.dir, 'make', { RT_NEW: name });
       assert.equal(said, page, JSON.stringify(name));
       assert.equal(at, s.dir, 'the picker stays where it was');
-    }
+    }));
     assert.deepEqual(fs.readdirSync(s.dir), ['Games'], 'nothing was made');
     // a name that will do: the folder is made and opened (the name without the spaces around it, as on the page)
     const [, said, at] = await launcherPicker(s.dir, 'make', { RT_NEW: '  Rumble 2  ' });

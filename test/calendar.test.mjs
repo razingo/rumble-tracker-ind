@@ -6,8 +6,7 @@ import { runsBetween, eventsNow, runView, ticketSlots, dailiesLeft, coinBonusPer
   timelineWindow, eventRows, monthSpans, barEdges, ruleText, repeatGroups, ordinal } from '../web/scripts/lib/calendar.js';
 import { rewardPlanner, rewardKey } from '../web/scripts/lib/reward-tree.js';
 import { offerTome, tomePicture, offerTitle, timedOffers, offerGroups, offerTimerWords } from '../web/scripts/lib/shop.js';
-
-const DAY = 86400000, HOUR = 3600000, MINUTE = 60000;
+import { DAY, HOUR, MINUTE } from '../web/scripts/lib/constants.js';
 const now = Date.UTC(2026, 4, 10, 12);
 const iso = (t) => new Date(t).toISOString();
 const once = (from, to) => ({ kind: 'once', start: iso(now + from), end: iso(now + to) });
@@ -115,6 +114,20 @@ test('a tree\'s totals, the cheapest way to the rewards picked, and what a click
   assert.deepEqual(nextPicks(['x', 'y'], 'x', true), ['y']);
   assert.deepEqual(nextPicks(['x', 'y'], '', false), []);
   assert.deepEqual(nextPicks(undefined, 'x', true), ['x']);
+});
+
+test('a reward that needs all its requirements pays each of them, and once when two picks share them', () => {
+  //   row 0:  A(10)        B(5)
+  //   row 1:  C(20, needs A or B)   D(30, needs A and B)
+  //   row 2:  E(1, needs C)
+  const tree = [
+    { row: 0, col: 0, cost: 10 }, { row: 0, col: 1, cost: 5 },
+    { row: 1, col: 0, cost: 20, requires: ['0-0', '0-1'] }, { row: 1, col: 1, cost: 30, requires: ['0-0', '0-1'], requireAll: true },
+    { row: 2, col: 0, cost: 1, requires: ['1-0'] },
+  ];
+  const p = rewardPlanner(tree);
+  assert.equal(p.cheapest(['1-1']).cost, 45); // needs both A and B
+  assert.equal(p.cheapest(['2-0', '1-1']).cost, 66); // A and B paid once
 });
 
 test('the timeline shows whole days around today, and moves by days', () => {

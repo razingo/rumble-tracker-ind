@@ -7,7 +7,9 @@ import { esc } from './lib/format.js';
 import { passesFilter, shownFactions } from './lib/mini-filter.js';
 import { redraw } from './redraw.js';
 import { traitPicker } from './trait-picker.js';
-import { rarityColor, miniOf, armyOf, totalLevel, slotMatches, familiesOf } from './units.js';
+import { rarityColor, miniOf, armyOf, totalLevel } from './units.js';
+import { slotMatches } from './lib/army-slots.js';
+import { factionsOf } from './lib/mini-filter.js';
 
 const POOL_DEFAULT = { leaders: { q: '', fam: [], traits: [], traitMode: 'all', sort: 'level' },
   units: { q: '', fam: [], type: [], traits: [], traitMode: 'all', sort: 'level' } };
@@ -33,7 +35,7 @@ export function matchingSlots(m, includeWildcard = false) {
 const inPool = (kind) => (m) => (kind === 'leaders' ? m.category === 'Leader' : m.category !== 'Leader');
 /** The factions of a pool's minis, which get a filter button (the minis every player has are not in the pools). */
 function poolFactions(kind) {
-  const here = new Set(state.units.filter((u) => !u.synthetic).map(miniOf).filter((m) => m && inPool(kind)(m)).flatMap(familiesOf));
+  const here = new Set(state.units.filter((u) => !u.synthetic).map(miniOf).filter((m) => m && inPool(kind)(m)).flatMap(factionsOf));
   return FAMILIES.filter((f) => here.has(f));
 }
 /** The factions a pool is filtered by: the chosen ones that have a button. */

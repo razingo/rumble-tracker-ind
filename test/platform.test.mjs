@@ -1,3 +1,5 @@
+// The parts that differ by system (server/platform): Windows and a system without code of its own offer the same,
+// and where Windows notes the user's folders.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { platform } from '../server/platform/index.mjs';

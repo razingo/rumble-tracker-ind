@@ -1,3 +1,5 @@
+// Bringing older user data up to date (server/migrations.mjs): the version note, the steps, and backups of an
+// older version when they are restored.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';

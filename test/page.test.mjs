@@ -1,5 +1,6 @@
-// The page's calculations (web/scripts): schedules, mini and army rules, PvP records and win rates. These modules
-// have no DOM, so they run here as they do in the page.
+// The page's calculations (web/scripts) that have no test of their own: schedules, PvP records and win rates,
+// formatting, tags, G.R.I.D. rarities, requests, the faction list, and the Diamond slot count. The wrappers in
+// units.js and army-code.js get one check each that they reach their lib with the page's tables.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { occurrences, rotationAt, rotationName } from '../web/scripts/lib/schedule.js';
@@ -10,7 +11,7 @@ import { seasonAt, rankOf, nextRank, setAt, record, streak, matchesWithMods, mod
 import { setTables, setState, getJson, post, FAMILIES } from '../web/scripts/core.js';
 import { RULES } from './helpers.mjs';
 import { nextUpgrade, xpToMax, armyOf, totalLevel, diamondSlots, remainingToLegendary, effectivePicks,
-  unitName, gridRarityOf, familiesOf } from '../web/scripts/units.js';
+  unitName, gridRarityOf } from '../web/scripts/units.js';
 
 test('schedules handle the n-th weekday of a month, fixed days and one-off events', () => {
   // 2nd Wednesday of every month, 18:00 UTC, 7 days
@@ -85,36 +86,23 @@ setTables(RULES, MINIS);
 const unit = (o) => ({ id: 'abcdef0123456789', slug: 'grunt', level: 5, rarity: 0, stars: 0, talents: 0,
   talentPicks: [], xp: 0, xpNeeded: 10, xpLevel: 1, ...o });
 
-test('rarity upgrades need stars, Arc Energy and cores', () => {
+// The rules are tested in their lib tests; these check only that each wrapper hands them the page's tables and state.
+test('the mini wrappers reach the game rules with the page\'s tables and balances', () => {
   setState({ currencies: [{ id: 'arc', balance: 150 }] });
   assert.equal(nextUpgrade(unit({ stars: 5 })).ready, true);
-  assert.equal(nextUpgrade(unit({ stars: 4 })).starsOk, false);
-  const rare = nextUpgrade(unit({ rarity: 1, stars: 10 }));
-  assert.deepEqual([rare.arcOk, rare.coreOk, rare.ready], [false, false, false]);
-  assert.equal(nextUpgrade(unit({ rarity: 2 })), null);
-  assert.equal(nextUpgrade(unit({ synthetic: true })), null);
   assert.deepEqual(remainingToLegendary(unit({ stars: 3 })), { arcEnergy: 400, stars: 12, cores: { epicCore: 1 } });
-});
-
-test('XP to the top level, talents, names', () => {
   assert.equal(xpToMax(unit({ xpLevel: 1, xp: 4, xpNeeded: 10 })), 6 + 20 + 40);
-  assert.equal(xpToMax(unit({ xpLevel: 4 })), 0);
   assert.deepEqual(effectivePicks(unit({ talents: 3, talentPicks: [1] })), [0, 1, 2]); // all unlocked: all count
-  assert.deepEqual(effectivePicks(unit({ talents: 1, talentPicks: [1] })), [1]);
   assert.equal(unitName(unit({ slug: null })), 'New mini abcdef01');
 });
 
-test('leader army slots follow the fixed slots, bottom-row rules, Boost and level bonus', () => {
+test('leader army slots come from the page\'s tables, and the leaders\' slots are counted towards Diamond', () => {
   const leader = unit({ slug: 'boss', level: 10, army: [
     { type: 'Leader', tier: 2 }, { type: 'Spell', tier: 3 }, { type: 'x', tier: 1 }, { type: 'Spell' },
     { type: 'Wildcard', tier: 1 }, { type: 'Tank', tier: 3 }, { type: 'Tank', tier: 3, boost: true },
   ] });
-  const slots = armyOf(leader);
-  assert.deepEqual(slots.map((s) => s.type), ['Leader', 'Melee', 'Ranged', 'Wildcard', '', 'Tank', '']);
-  assert.equal(slots[1].tier, 3); // the tier is kept, the locked type wins
-  assert.equal(slots[6].boost, true);
+  assert.deepEqual(armyOf(leader).map((s) => s.type), ['Leader', 'Melee', 'Ranged', 'Wildcard', '', 'Tank', '']);
   assert.equal(totalLevel(leader), 12); // Leader slot at tier 2: +2
-  assert.equal(totalLevel(unit({ level: 10 })), 10);
   const t = diamondSlots([leader, unit()]);
   assert.deepEqual([t.leaders, t.slots, t.diamonds, t.goldReady], [1, 7, 3, 1]);
 });
@@ -171,24 +159,6 @@ test('a tag box adds a tag on Enter or a comma and removes the last on Backspace
   assert.equal(tagKey(key('a', ''), ['Tank'], []), null);
 });
 
-test('the reward tree finds the cheapest path and pays shared requirements once', async () => {
-  const { rewardPlanner, rewardKey } = await import('../web/scripts/lib/reward-tree.js');
-  //   row 0:  A(10)        B(5)
-  //   row 1:  C(20, needs A or B)   D(30, needs A and B)
-  //   row 2:  E(1, needs C)
-  const tree = [
-    { row: 0, col: 0, cost: 10 }, { row: 0, col: 1, cost: 5 },
-    { row: 1, col: 0, cost: 20, requires: ['0-0', '0-1'] }, { row: 1, col: 1, cost: 30, requires: ['0-0', '0-1'], requireAll: true },
-    { row: 2, col: 0, cost: 1, requires: ['1-0'] },
-  ];
-  const p = rewardPlanner(tree);
-  assert.deepEqual(p.order.map(rewardKey), ['0-0', '0-1', '1-0', '1-1', '2-0']);
-  assert.deepEqual(p.cheapest(['2-0']), { cost: 26, take: ['2-0', '1-0', '0-1'] }); // through B, the cheaper one
-  assert.equal(p.cheapest(['1-1']).cost, 45); // needs both A and B
-  assert.equal(p.cheapest(['2-0', '1-1']).cost, 66); // A and B paid once
-  assert.equal(p.cheapest([]).cost, 0);
-});
-
 test('a G.R.I.D. slot\'s rarity comes from its store name and the rules', () => {
   setTables(RULES, { minis: [] });
   assert.deepEqual(gridRarityOf('EpicRarity_Leader'), { index: 2, label: 'Epic leader' });
@@ -224,8 +194,8 @@ test('an army code reads back as the army it was made from', async () => {
     setTables(RULES, { minis: [{ slug: 'lead', talents: [{}, {}] }, { slug: 'a', talents: [{}] }, { slug: 'b', talents: [] }] });
     setState({ units: [] });
     const army = { leader: 'lead', minis: ['a', null, 'b', null, null, null], talents: { lead: 1 } };
+    // lib/army-code.js has the code's own cases; here the round trip once, and the wrapper's words
     const { code, note } = await encodeArmyCode(army);
-    assert.match(code, /^rumblo:/);
     assert.equal(note, '');
     assert.deepEqual(await decodeArmyCode(code), { army: { leader: 'lead', minis: ['a', 'b', null, null, null, null],
       talents: { lead: 1, a: 0, b: 0 } }, note: '' });
@@ -234,17 +204,9 @@ test('an army code reads back as the army it was made from', async () => {
       /^Left out new-mini: it isn't in the tracker's game data yet.$/);
     await assert.rejects(encodeArmyCode({ ...army, leader: 'new-leader' }), /new-leader can't go in a code yet/);
     await assert.rejects(encodeArmyCode({ ...army, leader: null }), /Pick a leader first/);
-    await assert.rejects(decodeArmyCode('rumblo:!!!'), /Not a Warcraft Rumble army code/);
   } finally {
     globalThis.fetch = realFetch;
   }
-});
-
-test('a dual-faction mini has both families from the game data, others their one family', () => {
-  assert.deepEqual(familiesOf({ family: 'Beast', families: ['Beast', 'Undead'] }), ['Beast', 'Undead']);
-  // fixed army slots no longer count: the game data names a dual faction itself
-  assert.deepEqual(familiesOf({ family: 'Horde', category: 'Leader', fixedArmySlots: ['Horde', 'Alliance', 'Melee'] }), ['Horde']);
-  assert.deepEqual(familiesOf({ family: 'Undead', category: 'Unit' }), ['Undead']);
 });
 
 test('the faction filters are the game data\'s list, and game data without one gives none', () => {

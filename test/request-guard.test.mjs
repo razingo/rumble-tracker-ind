@@ -1,3 +1,5 @@
+// Which requests the server answers (server/guard.mjs): only its own page, never another host, another site or a
+// form.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createGuard, requestPath } from '../server/guard.mjs';

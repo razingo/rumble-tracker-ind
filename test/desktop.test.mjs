@@ -7,17 +7,15 @@ import { spawn, execFile } from 'node:child_process';
 import { readFileSync, existsSync, mkdtempSync, rmSync, mkdirSync, writeFileSync, realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { POWERSHELL } from '../server/platform/windows/system.mjs';
 import look from '../desktop/look.cjs';
 import picker from '../desktop/picker.cjs';
 import talk from '../desktop/talk.cjs';
+import { DESKTOP, windows } from './helpers.mjs';
 
 const { lookForScripts } = look;
 
-const DESKTOP = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'desktop');
 const encoded = (script) => Buffer.from(script, 'utf16le').toString('base64');
-const windows = process.platform === 'win32';
 const LIB = path.join(DESKTOP, 'webview2');
 // As the launcher starts the window program: a short command that runs the file in RT_SCRIPT (desktop/launcher.cjs)
 const windowArgs = ['-NoProfile', '-NonInteractive', '-Sta', '-ExecutionPolicy', 'Bypass', '-EncodedCommand',
