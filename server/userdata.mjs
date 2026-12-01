@@ -99,6 +99,8 @@ export const cleanAppSettings = (s) => ({
 export const accountLabel = (ctx, id) => ctx.user.names.accounts[id] || `Account …${id.slice(16, 24)}`;
 
 /** The mini a unit ID stands for: the user's assignment, else the game data's, else null. */
+/** What the rulebook is told of the game for correcting the files: the army slot layout, when the tables are there. */
+const layoutOf = (ctx) => ({ armySlots: ctx.tables?.rules?.armySlots || null });
 export const unitSlug = (ctx, id) => ctx.user.names.units[id] || ctx.tables.builtinUnits[id] || null;
 
 // The note of the version of what the files hold: { schema } (migrations.mjs).
@@ -162,7 +164,7 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
       return u.save('talents');
     },
     setArmySlots(account, unitId, slots) {
-      (u.army[account] ??= {})[unitId] = cleanSlots(slots);
+      (u.army[account] ??= {})[unitId] = cleanSlots(slots, ctx.tables?.rules?.armySlots);
       return u.save('army');
     },
     /** Sets a reward goal, or clears it with null. */
@@ -258,7 +260,7 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
      */
     repair() {
       fillIn();
-      return { dropped: report(dropBadParts(u)), corrected: reportCorrected(correctFiles(u)) };
+      return { dropped: report(dropBadParts(u)), corrected: reportCorrected(correctFiles(u, layoutOf(ctx))) };
     },
   };
   const fillIn = () => {
@@ -315,7 +317,7 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
   // A file something was dropped from or put right in is written as it is now, so the same is not found at every
   // start; a copy of it as it was stays beside it.
   fillIn();
-  const dropped = dropBadParts(u), corrected = correctFiles(u), kept = {};
+  const dropped = dropBadParts(u), corrected = correctFiles(u, layoutOf(ctx)), kept = {};
   for (const prop of new Set([...dropped, ...corrected].map(([p]) => p))) {
     kept[prop] = await keepCopy(path.join(dir, FILES[prop])).catch(() => null);
   }

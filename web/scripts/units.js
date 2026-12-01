@@ -1,6 +1,7 @@
 // Mini and army rules for the selected account: rarity upgrades, XP, talents and leader army slots, from rules.json and
 // minis.json. Without the DOM, so the tests can run them.
 import { RULES, BY_SLUG, state } from './core.js';
+import { tidySlots, fixedSlot as fixedOf, slotLocked as lockedOf, bottomSlotOptions as bottomOf } from './lib/army-slots.js';
 import { upgradeStep, newMiniName } from './lib/game-rules.js';
 
 export const rarityName = (r) => RULES.rarities[r]?.name ?? `Rarity ${r}`;
@@ -43,34 +44,12 @@ export function xpToMax(u) {
   return total;
 }
 export const isLeader = (u) => !u.synthetic && miniOf(u)?.category === 'Leader';
-// Slots 1-3 are the top row. When a leader's fixed slots are known, slots 1 and 2 are locked and slot 3 is the fixed
-// type or Wildcard. Slots 4-6 are free.
-export function fixedSlot(u, i) {
-  const f = miniOf(u)?.fixedArmySlots;
-  return f && i >= 1 && i <= 3 ? f[i - 1] || null : null;
-}
-export const slotLocked = (u, i) => i >= 1 && i <= 2 && !!fixedSlot(u, i);
-// Legacy names for the Siege slot type.
-const SLOT_ALIASES = { 'Siege Damage': 'Siege', 'Siege Specialist': 'Siege' };
-/** The slot types a leader's bottom slots (4-6) allow, from its army board. Never Wildcard. */
-export const bottomSlotOptions = (u) => miniOf(u)?.armySlotUpgrades || [];
-export function armyOf(u) {
-  const A = RULES.armySlots;
-  const saved = u.army || [];
-  const used = new Set();
-  return Array.from({ length: A.count }, (_, i) => {
-    let type = i === A.leaderSlot ? 'Leader' : SLOT_ALIASES[saved[i]?.type] || saved[i]?.type || fixedSlot(u, i) || '';
-    if (slotLocked(u, i)) type = fixedSlot(u, i);
-    else if (i === 3 && fixedSlot(u, 3) && type !== 'Wildcard') type = fixedSlot(u, 3);
-    else if (i >= 4) {
-      // The bottom row takes the board's types, no Wildcard and no repeats; anything else reads as empty.
-      const opts = bottomSlotOptions(u);
-      if (type === 'Wildcard' || (opts.length && !opts.includes(type)) || used.has(type)) type = '';
-      if (type) used.add(type);
-    }
-    return { type, tier: saved[i]?.tier || 0, boost: i === A.boostSlot && saved[i]?.boost === true };
-  });
-}
+// A leader's army slots (the rule is lib/army-slots.js, which the tracker keeps them by too)
+export const fixedSlot = (u, i) => fixedOf(miniOf(u), i);
+export const slotLocked = (u, i) => lockedOf(miniOf(u), i);
+export const bottomSlotOptions = (u) => bottomOf(miniOf(u));
+/** A unit's army slots as they hold by the rule. */
+export const armyOf = (u) => tidySlots(u.army, miniOf(u), RULES.armySlots);
 export const hasBoost = (u) => isLeader(u) && armyOf(u)[RULES.armySlots.boostSlot].boost;
 // A leader occupies its Leader slot, so that slot's bonus is part of its level.
 export const leaderSlotBonus = (u) => (isLeader(u) ? RULES.armySlots.tiers[armyOf(u)[RULES.armySlots.leaderSlot].tier]?.bonus || 0 : 0);
