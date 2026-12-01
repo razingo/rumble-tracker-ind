@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import { createScanner, FAILS_BEFORE_ERROR } from '../server/scan/scanner.mjs';
-import { recordProgress, logGrid } from '../server/scan/history.mjs';
+import { recordProgress, logGrid, recordPvp, MAX_PVP_LOG } from '../server/scan/history.mjs';
 import { flushWrites } from '../server/store.mjs';
 import { embedded, string } from '../web/scripts/lib/protobuf.js';
 import { testContext, unitsValue, currenciesValue, pvpValue, hexId, RULES } from './helpers.mjs';
@@ -215,4 +215,17 @@ test('a shop or PvP part that can\'t be read changes nothing, and is reported on
   next = save();
   await scan();
   assert.equal(ctx.scan.lastError, null);
+});
+
+test('the PvP log keeps each season whole, up to its limit, however many seasons follow', () => {
+  const history = {};
+  const acc = { pvp: null };
+  let t = Date.UTC(2026, 0, 1);
+  const read = (season, i) => recordPvp(history, 'a', acc, { season, honor: 1000 + i, honor2: 0, vp: i },
+    new Date(t += 60000).toISOString(), {});
+  for (let i = 0; i < 5; i++) read('old', i);
+  for (let i = 0; i < MAX_PVP_LOG + 3; i++) read('new', i);
+  const by = (s) => history.a.filter((e) => e.season === s).length;
+  assert.deepEqual([by('old'), by('new')], [5, MAX_PVP_LOG], 'the older season stays; the newer one keeps its newest readings');
+  assert.equal(history.a.filter((e) => e.season === 'new')[0].vp, 3);
 });

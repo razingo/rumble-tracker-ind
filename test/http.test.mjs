@@ -221,6 +221,13 @@ test('marks an unexplained PvP change as a win or a loss', async () => {
   assert.equal((await api('POST', '/api/pvp/result', { account: ACC, result: 'win' })).status, 400);
 });
 
+test('each PvP season the tracker saw is summed up in the state, and one season\'s matches are asked for apart', async () => {
+  const state = (await api('GET', `/api/state?account=${ACC}`)).body;
+  assert.deepEqual(state.pvpSeasons.map((s) => [s.season, s.unexplained]), [['s', 1]]);
+  assert.deepEqual((await api('GET', `/api/pvp/season?account=${ACC}&season=s`)).body.log.map((e) => e.id), ['P1']);
+  assert.deepEqual((await api('GET', `/api/pvp/season?account=${ACC}&season=other`)).body.log, []);
+});
+
 test('backup and restore', async () => {
   const r = await fetch(`${base}/api/backup`);
   assert.match(r.headers.get('content-disposition'), /rumble-tracker-backup-\d{4}-\d{2}-\d{2}\.json/);

@@ -2,7 +2,8 @@
 // from a PvP table and the save's numbers handed in.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { standing, roadProgress, endRewards } from '../web/scripts/lib/pvp-season.js';
+import { standing, roadProgress, endRewards, pvpView, seasonName, seasonSummaries, seasonSpan }
+  from '../web/scripts/lib/pvp-season.js';
 
 const DAY = 86400000;
 const now = Date.UTC(2026, 4, 10, 12);
@@ -62,4 +63,41 @@ test('season-end rewards: the account\'s rank, and the next rank that has some',
   // a season without any season-end rewards
   const bare = endRewards(pvp, { ...season, endRewards: [] }, { honor: 3500 }, false);
   assert.deepEqual([bare.row, bare.lowest, bare.target, bare.more], [null, null, null, null]);
+});
+
+test('the record and matches shown are the save\'s season, named when it isn\'t the one that runs', () => {
+  const mine = (s) => ({ season: s, honor: 3500, vp: 100 });
+  assert.deepEqual(pvpView(pvp, mine('save-2'), now), { season, mySeason: season, stale: false, current: true, label: null });
+  // the save still names last season: its record and matches, named, so a change can still be marked
+  const old = pvpView(pvp, mine('save-1'), now);
+  assert.deepEqual([old.current, old.stale, old.label], [false, true, 'Season 1']);
+  // the save names a season the game data doesn't have yet: the one played now
+  assert.equal(pvpView(pvp, mine('unknown'), now).label, 'This season (not in the game data yet)');
+  // nothing in the save: nothing to name
+  assert.equal(pvpView(pvp, null, now).label, null);
+  assert.equal(seasonName(pvp, 'save-1'), 'Season 1');
+  assert.equal(seasonName(pvp, 'gone'), 'An earlier season');
+});
+
+test('past seasons: one summary each, the newest first, with what is still to mark', () => {
+  const log = [
+    { id: 'a', t: iso(now - 30 * DAY), season: 'save-1', honor: 1000, vp: 80, wins: 1 },
+    { id: 'b', t: iso(now - 29 * DAY), season: 'save-1', honor: 900, vp: 160, losses: 1 },
+    { id: 'c', t: iso(now - 28 * DAY), season: 'save-1', honor: 950, vp: 160, unexplained: true },
+    { id: 'd', t: iso(now - 5 * DAY), season: 'save-2', honor: 1100, vp: 80, wins: 2, estimated: true },
+    { id: 'e', t: iso(now - 4 * DAY), season: 'save-2', honor: 1200, vp: 240, unexplained: true, manual: 'win', wins: 1 },
+  ];
+  const [two, one] = seasonSummaries(log);
+  assert.deepEqual(two, { season: 'save-2', from: log[3].t, to: log[4].t, wins: 3, losses: 0, estimated: true, honorOnly: false,
+    unexplained: 0, honor: 1200, vp: 240 });
+  assert.deepEqual([one.season, one.wins, one.losses, one.unexplained, one.honor], ['save-1', 1, 1, 1, 950]);
+  assert.deepEqual(seasonSummaries(undefined), []);
+});
+
+test('a season\'s charts span its dates, or its readings where the game data has no dates', () => {
+  const t = (d) => iso(now + d * DAY);
+  assert.deepEqual(seasonSpan(season, [{ t: t(-5) }], now), { start: now - 10 * DAY, end: now }, 'one that runs: to now');
+  assert.deepEqual(seasonSpan(pvp.seasons[0], [{ t: t(-30) }], now), { start: now - 40 * DAY, end: now - 10 * DAY });
+  assert.deepEqual(seasonSpan(null, [{ t: t(-60) }, { t: t(-50) }], now), { start: now - 60 * DAY, end: now - 50 * DAY });
+  assert.deepEqual(seasonSpan(null, [], now), { start: now, end: now });
 });
