@@ -10,7 +10,7 @@ import { addArmory, armoryFile } from '../server/http/handlers.mjs';
 import { cleanArmy } from '../server/rules.mjs';
 import { flushWrites } from '../server/store.mjs';
 import { cleanAppSettings } from '../server/userdata.mjs';
-import { testContext, hexId } from './helpers.mjs';
+import { testContext, hexId, RULES } from './helpers.mjs';
 import look from '../desktop/look.cjs';
 import picker from '../desktop/picker.cjs';
 
@@ -36,6 +36,8 @@ before(async () => {
   ctx.accounts.set(ACC, { snapshot: { units: [{ id: UNIT, level: 1 }], currencies: [] }, events: [] });
   ctx.user.pvpHistory[ACC] = [{ id: 'P1', t: 'T1', season: 's', honor: 5, vp: 50, dh: 5, dv: 50, unexplained: true }];
   server = createHttpServer(ctx, {
+    // (what the tracker does after its answer is done at once here, so no test waits for it)
+    afterAnswer: (fn) => fn(),
     shutdown: (reason) => calls.quit.push(reason),
     startUpdate: async () => {
       calls.update++;
@@ -115,7 +117,7 @@ test('talents, army slots, plans, drafts and saved armies are cleaned', async ()
   const slots = (await api('POST', '/api/army', { account: ACC, unitId: UNIT,
     slots: Array.from({ length: 7 }, (_, i) => ({ type: 'Melee', tier: 9, boost: true })) })).body.slots;
   assert.equal(slots[0].type, 'Leader');
-  assert.equal(slots[1].tier, 2);
+  assert.equal(slots[1].tier, RULES.armySlots.tiers.length - 1, 'a tier past the last is the last');
   assert.deepEqual(slots.map((s) => !!s.boost), [false, false, false, false, false, false, true]);
   assert.equal((await api('POST', '/api/army', { account: ACC, unitId: UNIT, slots: [] })).status, 400);
   assert.equal((await api('POST', '/api/plans', { account: ACC, eventId: 'ev', plan: { cost: 50, label: 'x' } })).status, 200);
@@ -307,7 +309,6 @@ test('quit, update and Later in the exe', async () => {
   assert.equal((await api('GET', '/api/state')).body.update.later, true);
   ctx.appUpdate.newVersion = null;
   assert.equal((await api('POST', '/api/quit', {})).status, 200);
-  await new Promise((r) => setTimeout(r, 300));
   assert.deepEqual(calls.quit, ['Quit from the page']);
 });
 
@@ -333,7 +334,6 @@ test("the exe's window is shown on request, and the tracker uninstalls", async (
   assert.equal(shown, 1);
   // Uninstall in Settings, once the answer has reached the page
   assert.equal((await api('POST', '/api/uninstall', {})).status, 200);
-  await new Promise((r) => setTimeout(r, 300));
   assert.equal(uninstalled, 1);
 });
 
@@ -365,7 +365,6 @@ test("the tracker's folder: a move from Settings is noted, then the tracker rest
     assert.deepEqual([moved.status, moved.body.folder], [200, path.join(dir, 'games', 'RumbleTracker')]);
     assert.deepEqual(JSON.parse(await readFile(storage.note, 'utf8')), { folder: storage.folder, moveTo: moved.body.folder,
       made: [moved.body.folder, path.join(dir, 'games')] });
-    await new Promise((r) => setTimeout(r, 300));
     assert.equal(restarted, 1);
     // (a folder of a kind that is known would open in Explorer, so only the refusal is tried)
     assert.equal((await api('POST', '/api/open-folder', { which: path.join(dir, 'games') })).status, 400);

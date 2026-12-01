@@ -5,14 +5,10 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { JSDOM } from 'jsdom';
+import { fakePage } from './helpers.mjs';
 
 const SCRIPTS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'web', 'scripts');
-const { window } = new JSDOM('<!doctype html><body><div id="status"></div></body>', { url: 'http://localhost:8765/#collection' });
-for (const name of ['window', 'document', 'location', 'history', 'navigator', 'localStorage', 'CSS', 'Event', 'KeyboardEvent']) {
-  Object.defineProperty(globalThis, name, { value: window[name], configurable: true, writable: true });
-}
-globalThis.addEventListener = window.addEventListener.bind(window);
+await fakePage('<!doctype html><body><div id="status"></div></body>', 'http://localhost:8765/#collection');
 const asked = [];
 globalThis.fetch = async (url) => {
   asked.push(String(url));

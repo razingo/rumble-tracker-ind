@@ -9,18 +9,9 @@ import os from 'node:os';
 import path from 'node:path';
 import update from '../desktop/launcher/update.cjs';
 import { packApp } from '../tools/pack-app.mjs';
+import { scratchDir } from './helpers.mjs';
 
-function scratch() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rt-update-'));
-  const file = (rel, text) => {
-    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
-    fs.writeFileSync(path.join(dir, rel), text);
-    return path.join(dir, rel);
-  };
-  const read = (...rel) => fs.readFileSync(path.join(dir, ...rel), 'utf8');
-  return { dir, file, read, at: (...rel) => path.join(dir, ...rel), has: (...rel) => fs.existsSync(path.join(dir, ...rel)),
-    cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
-}
+const scratch = () => scratchDir('rt-update-');
 const APP = [['package.json', Buffer.from('{"version":"1.2.3"}')], ['server/main.mjs', Buffer.from('export const a = 1;\n')],
   ['web/fonts/a.woff2', Buffer.from([0, 1, 2, 250, 251, 252])]];
 /** A blob with its index changed by `change(index)`: one the build would not make. */

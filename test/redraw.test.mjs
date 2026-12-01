@@ -2,12 +2,10 @@
 // jsdom's, which has the focus, the caret and the scroll of an element, but no layout: the window's scroll is stood in.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { JSDOM } from 'jsdom';
+import { fakePage } from './helpers.mjs';
 
-const { window } = new JSDOM('<!doctype html><body></body>');
+const window = await fakePage();
 const { document } = window;
-Object.assign(globalThis, { window, document, CSS: window.CSS });
-window.scrollTo = (x, y) => { window.scrollX = x; window.scrollY = y; };
 
 const { redraw, refocus, bindRedraws, requestRedraw } = await import('../web/scripts/redraw.js');
 
