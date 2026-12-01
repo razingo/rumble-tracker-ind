@@ -1,0 +1,41 @@
+// Game army codes (web/scripts/lib/army-code.js): an army to a code and back, and what each leaves out when this
+// PC's game data doesn't know a mini yet.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { codeTable, encodeArmy, decodeArmy, NoLeader } from '../web/scripts/lib/army-code.js';
+
+// a table that knows a leader and two minis; the leader's talents are kept in another order than the game's
+const table = codeTable({ prefix: 'rumblo:', shortIds: { 5: 'lead', 300: 'a', 7: 'b' }, talentOrder: { lead: [2, 0, 1] } });
+// a newer PC's table, which also knows 'fresh' (number 9)
+const newer = codeTable({ prefix: 'rumblo:', shortIds: { 5: 'lead', 300: 'a', 7: 'b', 9: 'fresh' }, talentOrder: { lead: [2, 0, 1] } });
+const talentOf = (talents) => (slug) => talents[slug] ?? 0;
+const army = { leader: 'lead', minis: ['a', null, 'b', null, null, null], talents: { lead: 2, a: 0, b: 0 } };
+
+test('an army reads back as the army it was made from, talents in the tracker\'s order', () => {
+  const { code, leftOut } = encodeArmy(table, army, talentOf(army.talents));
+  assert.match(code, /^rumblo:/);
+  assert.deepEqual(leftOut, []);
+  assert.deepEqual(decodeArmy(table, code), { army: { leader: 'lead', minis: ['a', 'b', null, null, null, null],
+    talents: { lead: 2, a: 0, b: 0 } }, unknown: 0 });
+  assert.deepEqual(decodeArmy(table, code.slice('rumblo:'.length)).army.leader, 'lead', 'without its prefix too');
+});
+
+test('a mini the table doesn\'t know is left out of a code, and named', () => {
+  const withNew = { ...army, minis: ['a', 'fresh', 'b', null, null, null] };
+  const { code, leftOut } = encodeArmy(table, withNew, talentOf(army.talents));
+  assert.deepEqual(leftOut, ['fresh']);
+  assert.deepEqual(decodeArmy(table, code).army.minis, ['a', 'b', null, null, null, null]);
+  // no leader, or one the table doesn't know: no code
+  assert.throws(() => encodeArmy(table, { ...army, leader: null }, talentOf({})), (e) => e instanceof NoLeader && e.slug === null);
+  assert.throws(() => encodeArmy(table, { ...army, leader: 'fresh' }, talentOf({})), (e) => e instanceof NoLeader && e.slug === 'fresh');
+});
+
+test('a code from newer game data keeps the minis this PC knows, and says how many it left out', () => {
+  const { code } = encodeArmy(newer, { ...army, minis: ['a', 'fresh', 'b', 'fresh', null, null] }, talentOf(army.talents));
+  assert.deepEqual(decodeArmy(table, code), { army: { leader: 'lead', minis: ['a', null, 'b', null, null, null],
+    talents: { lead: 2, a: 0, b: 0 } }, unknown: 2 });
+  // a leader this PC doesn't know: the code can't be read
+  const { code: led } = encodeArmy(newer, { ...army, leader: 'fresh' }, talentOf({}));
+  assert.throws(() => decodeArmy(table, led), /leader isn't known/);
+  assert.throws(() => decodeArmy(table, 'rumblo:!!!'), /Not a Warcraft Rumble army code/);
+});

@@ -224,10 +224,16 @@ test('an army code reads back as the army it was made from', async () => {
     setTables(RULES, { minis: [{ slug: 'lead', talents: [{}, {}] }, { slug: 'a', talents: [{}] }, { slug: 'b', talents: [] }] });
     setState({ units: [] });
     const army = { leader: 'lead', minis: ['a', null, 'b', null, null, null], talents: { lead: 1 } };
-    const code = await encodeArmyCode(army);
+    const { code, note } = await encodeArmyCode(army);
     assert.match(code, /^rumblo:/);
-    assert.deepEqual(await decodeArmyCode(code), { leader: 'lead', minis: ['a', 'b', null, null, null, null],
-      talents: { lead: 1, a: 0, b: 0 } });
+    assert.equal(note, '');
+    assert.deepEqual(await decodeArmyCode(code), { army: { leader: 'lead', minis: ['a', 'b', null, null, null, null],
+      talents: { lead: 1, a: 0, b: 0 } }, note: '' });
+    // a mini this PC's game data doesn't know yet is named as left out
+    assert.match((await encodeArmyCode({ ...army, minis: ['a', 'new-mini', null, null, null, null] })).note,
+      /^Left out new-mini: this PC's game data doesn't know it yet.$/);
+    await assert.rejects(encodeArmyCode({ ...army, leader: 'new-leader' }), /new-leader can't go in a code yet/);
+    await assert.rejects(encodeArmyCode({ ...army, leader: null }), /Choose a leader first/);
     await assert.rejects(decodeArmyCode('rumblo:!!!'), /Not a Warcraft Rumble army code/);
   } finally {
     globalThis.fetch = realFetch;
