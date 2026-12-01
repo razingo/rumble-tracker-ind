@@ -130,6 +130,29 @@ test('talents, army slots, plans, drafts and saved armies are cleaned', async ()
   assert.equal((await api('POST', '/api/armies', { account: ACC, armies: Array(51).fill({}) })).status, 400);
 });
 
+test('every save of what the page shows tells the page; the army being edited does not', async () => {
+  const army = { id: 'r1', name: 'R', leader: 'kobold-miner', minis: [] };
+  const saves = [
+    ['/api/name', { kind: 'account', id: ACC, value: 'Main' }],
+    ['/api/talents', { account: ACC, unitId: UNIT, picks: [1] }],
+    ['/api/army', { account: ACC, unitId: UNIT, slots: Array.from({ length: 7 }, () => ({ type: 'Melee', tier: 1 })) }],
+    ['/api/plans', { account: ACC, eventId: 'rev', plan: null }],
+    ['/api/armies/save', { account: ACC, army }],
+    ['/api/armies/delete', { account: ACC, id: 'r1' }],
+    ['/api/armory/import', { account: ACC, file: armoryFile([]) }],
+    ['/api/pvp/result', { account: ACC, id: 'P1', result: null }],
+    ['/api/notifications', { settings: ctx.user.notifySettings }],
+  ];
+  for (const [url, body] of saves) {
+    const rev = ctx.rev;
+    assert.equal((await api('POST', url, body)).status, 200, url);
+    assert.ok(ctx.rev > rev, `${url} moves the revision, so the page fetches what it shows again`);
+  }
+  const rev = ctx.rev;
+  await api('POST', '/api/draft', { account: ACC, draft: { name: 'D' } });
+  assert.equal(ctx.rev, rev, 'the army being edited is already on the page that sent it');
+});
+
 test('saved armies are saved and deleted one by one', async () => {
   const other = 'f'.repeat(32);
   const save = (army) => api('POST', '/api/armies/save', { account: other, army });

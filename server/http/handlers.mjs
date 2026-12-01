@@ -47,14 +47,12 @@ export function addArmory(saved, file) {
 
 export function createHandlers(ctx) {
   const u = () => ctx.user;
+  // (a save tells the page that what it shows changed: the store does it, userdata.mjs save)
   /** The answer once `saved` (the write of what changed) is done. */
-  const ok = async (saved, body = { ok: true }, bump = true) => {
+  const ok = async (saved, body = { ok: true }) => {
     await saved;
-    if (bump) ctx.bump();
     return [200, body];
   };
-
-
 
   return {
     /** Names an account or assigns a mini to a unit ID: { kind: 'account'|'unit', id, value }. */
@@ -99,10 +97,10 @@ export function createHandlers(ctx) {
       return ok(u().setPlan(account, eventId, clean));
     },
 
-    /** The army being edited: { account, draft }. No new revision, as the sending page already shows it. */
+    /** The army being edited: { account, draft }. (It moves no revision: the sending page already shows it.) */
     async draft({ account, draft }) {
       if (!isId(account) || !draft || typeof draft !== 'object') return STALE;
-      return ok(u().setDraft(account, { ...draft, updated: new Date().toISOString() }), { ok: true }, false);
+      return ok(u().setDraft(account, { ...draft, updated: new Date().toISOString() }));
     },
 
     /** All saved armies of an account: { account, armies }. The page saves and deletes them one by one instead. */
@@ -110,7 +108,6 @@ export function createHandlers(ctx) {
       if (!isId(account) || !Array.isArray(armies)) return STALE;
       // (the store cleans them and keeps the limit: a list over it is refused with the reason)
       const kept = await u().setArmies(account, armies);
-      ctx.bump();
       return [200, { ok: true, armies: kept }];
     },
 
@@ -118,7 +115,6 @@ export function createHandlers(ctx) {
     async saveArmy({ account, army }) {
       if (!isId(account) || !army || typeof army !== 'object') return STALE;
       const kept = await u().saveArmy(account, army);
-      ctx.bump();
       return [200, { ok: true, army: kept }];
     },
 
@@ -157,7 +153,6 @@ export function createHandlers(ctx) {
       if (!isBackup(backup)) return [400, { error: `This file is not a ${APP_NAME} backup.` }];
       await writeBeforeRestore(ctx.paths.BACKUPS, u().backupFiles());
       const r = await u().restore(backup);
-      ctx.bump();
       // (settings that changed set off what a change in Settings does: a check that also forgets a version found)
       if (r.restored.includes('settings')) ctx.appUpdate.check();
       // (what each part is called, for the page to say what was restored)
