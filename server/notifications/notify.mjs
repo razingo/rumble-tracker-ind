@@ -89,8 +89,11 @@ const tickets = (c, a, ev) => ticketsFor(ev, a.currencies,
   { events: c.events, activeEvents: a.activeEvents, now: c.now }) ?? 0;
 const isNew = (c, t) => c.now >= t && c.now - t < GRACE;
 
-// Each check below takes the context and an add(type, key, title, body, about) function; `about` names what the
-// notification is about (a mini, an event, an account) when several are combined into one.
+// Each check below takes the context and an add(type, key, title, body, about, when) function; `about` names what the
+// notification is about (a mini, an event, an account) when several are combined into one. `when` says how long it is
+// true, for one that waits (quiet hours, or the game running) before it goes: { until } is when it stops being true,
+// and { ends } is the end a title counts down to, its "{left}" filled in when it is sent (see fresh).
+const nextReset = (now) => lastDailyReset(now) + DAY;
 
 function appUpdate(c, add) {
   if (c.newVersion) {
@@ -104,7 +107,7 @@ function freeGift(c, add) {
     for (const o of a.shop?.offers || []) {
       if (!o.expires || !isFreeGift(c.store?.offers?.[o.offer]?.name)) continue;
       if (isNew(c, Date.parse(o.expires))) add('freeGift', `freeGift:${a.id}:${o.expires}`,
-        `Free gift ready${c.who(a)}`, 'A new free gift is waiting in the shop.', a.label);
+        `Free gift ready${c.who(a)}`, 'A new free gift is waiting in the shop.', a.label, { until: nextReset(c.now) });
     }
   }
 }
@@ -113,7 +116,7 @@ function gridRefresh(c, add) {
   for (const a of c.accounts) {
     const refresh = a.shop?.grid?.refresh;
     if (refresh && isNew(c, Date.parse(refresh))) add('gridRefresh', `grid:${a.id}:${refresh}`,
-      `New G.R.I.D.${c.who(a)}`, 'The G.R.I.D. has new minis.', a.label);
+      `New G.R.I.D.${c.who(a)}`, 'The G.R.I.D. has new minis.', a.label, { until: Date.parse(refresh) + DAY });
   }
 }
 
@@ -121,7 +124,7 @@ function gridRefresh(c, add) {
 function dailyReset(c, add) {
   const t = lastDailyReset(c.now);
   if (c.now - t < GRACE) add('dailyReset', `daily:${new Date(t).toISOString().slice(0, 10)}`, 'Daily offers reset',
-    'New daily offers are in the shop.');
+    'New daily offers are in the shop.', undefined, { until: t + DAY });
 }
 
 /** Events starting, and ending within the chosen number of hours. Runs of one event announce it once. */
@@ -135,13 +138,14 @@ function events(c, add) {
     if (c.on('eventStart') && isNew(c, r.start) && !told.has(`start:${name}`)) {
       told.add(`start:${name}`);
       add('eventStart', `evStart:${r.ev.id}:${r.start}`, `${name} has started`, `It runs until ${when(r.end)}.`,
-        name);
+        name, { until: r.end });
     }
     if (c.on('eventEnding') && now < r.end && r.end - now <= lead && !told.has(`end:${name}`)) {
       told.add(`end:${name}`);
       const left = Math.max(0, ...c.accounts.map((a) => tickets(c, a, r.ev)));
-      add('eventEnding', `evEnd:${r.ev.id}:${r.end}`, `${name} ends in ${spanWords(r.end - now)}`,
-        left > 0 ? `You still have ${plural(left, 'ticket')} to spend.` : `It ends ${when(r.end)}.`, name);
+      add('eventEnding', `evEnd:${r.ev.id}:${r.end}`, `${name} ends in {left}`,
+        left > 0 ? `You still have ${plural(left, 'ticket')} to spend.` : `It ends ${when(r.end)}.`, name,
+        { until: r.end, ends: r.end });
     }
   }
 }
@@ -151,7 +155,7 @@ function rotation(c, add) {
   for (const rot of c.events?.rotations || []) {
     const cur = rotationAt(rot, c.now);
     if (c.now - cur.start < GRACE) add('rotation', `rot:${rot.id}:${cur.start}`,
-      `${rot.label}: ${rotationName(cur.item)}`, `Until ${when(cur.end)}.`);
+      `${rot.label}: ${rotationName(cur.item)}`, `Until ${when(cur.end)}.`, undefined, { until: cur.end });
   }
 }
 
@@ -162,16 +166,17 @@ function pvpSeasonEnd(c, add) {
   const end = Date.parse(season.end);
   if (end - c.now > (c.settings.types.pvpSeasonEnd?.hoursBefore || 48) * HOUR) return;
   const ranks = c.accounts.filter((a) => a.pvp?.season === season.saveId).map((a) => `${rankOf(c.pvp, a.pvp.honor).name}${c.who(a)}`);
-  add('pvpSeasonEnd', `pvpEnd:${season.id}`, `${season.name} ends in ${spanWords(end - c.now)}`,
+  add('pvpSeasonEnd', `pvpEnd:${season.id}`, `${season.name} ends in {left}`,
     `Claim your Victory Road rewards before it resets.${ranks.length
-      ? ` Your rank for the season-end rewards: ${ranks.join(', ')}.` : ''}`);
+      ? ` Your rank for the season-end rewards: ${ranks.join(', ')}.` : ''}`, undefined, { until: end, ends: end });
 }
 
 function pvpModifiers(c, add) {
   const set = c.pvp?.seasons && setAt(c.pvp, c.now);
   if (!set || c.now - set.start >= GRACE) return;
   add('pvpModifiers', `pvpMods:${set.start}`, 'New PvP modifiers',
-    `${set.mods.map((id) => c.pvp.modifiers?.[id]?.name || id).join(', ')}, until ${when(set.end)}.`);
+    `${set.mods.map((id) => c.pvp.modifiers?.[id]?.name || id).join(', ')}, until ${when(set.end)}.`, undefined,
+    { until: set.end });
 }
 
 /** Minis whose next rarity is affordable: enough stars, Arc Energy and, where needed, a core. */
@@ -198,7 +203,7 @@ function planAffordable(c, add) {
       const have = tickets(c, a, ev);
       if (have >= plan.cost) add('planAffordable', `plan:${a.id}:${evId}:${plan.cost}`, `Enough tickets${c.who(a)}`,
         `You have ${fmt(have)} tickets, enough for ${plan.label} in ${ev.name || evId} (costs ${fmt(plan.cost)}).`,
-        `${plan.label}${c.who(a)}`);
+        `${plan.label}${c.who(a)}`, { until: occurrences(ev, c.now, c.now + 1)[0].end });
     }
   }
 }
@@ -207,7 +212,17 @@ const CHECKS = { appUpdate, freeGift, gridRefresh, dailyReset, events, rotation,
   pvpModifiers, upgradeReady, planAffordable };
 
 /**
- * Notifications due now: [{ type, key, title, body, about? }]. The keys make each one go out once.
+ * A notification as it is to be sent at `now`: null once it is no longer true (past its `until`), else with the time
+ * left to its `ends` written into its title. One that is always true is as it is.
+ */
+export function fresh(n, now) {
+  if (n.until != null && now >= n.until) return null;
+  return n.ends != null ? { ...n, title: n.template.replace('{left}', spanWords(Math.max(0, n.ends - now))) } : n;
+}
+
+/**
+ * Notifications due now: [{ type, key, title, body, about?, until?, ends? }], their titles as at `now` (fresh). The
+ * keys make each one go out once.
  * ctx = { now, accounts: [{ id, label, shop, currencies, units, pvp, activeEvents }], events, store, rules, pvp, plans,
  *   settings, multi, newVersion }.
  */
@@ -216,7 +231,11 @@ export function dueNotifications(ctx) {
   const on = (id) => settings.enabled && !!settings.types[id]?.on;
   const c = { ...ctx, on, who: (a) => (ctx.multi ? ` (${a.label})` : '') };
   const out = [];
-  const add = (type, key, title, body, about) => out.push({ type, key, title, body, ...(about ? { about } : {}) });
+  const add = (type, key, title, body, about, { until, ends } = {}) => {
+    const n = fresh({ type, key, title, body, ...(about ? { about } : {}), ...(until != null ? { until } : {}),
+      ...(ends != null ? { ends, template: title } : {}) }, ctx.now);
+    if (n) out.push(n);
+  };
   for (const [id, check] of Object.entries(CHECKS)) {
     // The event check covers two types, each tested inside.
     if (id === 'events' ? on('eventStart') || on('eventEnding') : on(id)) check(c, add);

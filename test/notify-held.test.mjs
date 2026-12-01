@@ -1,0 +1,53 @@
+// Notifications that wait (quiet hours, or the game running) go out true (server/notifications/runner.mjs with
+// notify.mjs's fresh): one past the time it was true for is dropped, and a countdown in a title is counted again.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { defaultSettings, fresh } from '../server/notifications/notify.mjs';
+import { createNotifier } from '../server/notifications/runner.mjs';
+
+const HOUR = 3600000;
+const at = (day, h, m = 0) => new Date(2026, 4, day, h, m).getTime();
+const end = at(7, 1); // the event ends at 01:00, local time
+
+/** A notifier with quiet hours `from`–`to`, one event ending at `end`, and its clock and the toasts shown. */
+function notifier(from, to) {
+  const settings = defaultSettings();
+  settings.quiet = { on: true, from, to };
+  const events = { events: [{ id: 'ev', name: 'Some Event',
+    schedule: { kind: 'once', start: new Date(end - 3 * 24 * HOUR).toISOString(), end: new Date(end).toISOString() } }] };
+  const user = { notifySettings: settings, sentLog: { sent: {}, pending: [], log: [] }, notifyBaseline: false,
+    plans: {}, names: { accounts: {}, units: {} }, save: async () => {} };
+  const ctx = { user, tables: { minis: [], builtinUnits: {}, events, store: null, rules: null, pvp: null },
+    accounts: new Map(), scan: { lastScan: 'x' }, appUpdate: { newVersion: null } };
+  const clock = { now: at(6, 23, 30) };
+  const shown = [];
+  const n = createNotifier(ctx, { gameRunning: async () => false, now: () => clock.now,
+    toast: async (title, body) => { shown.push(title); return true; } });
+  return { n, clock, shown, user };
+}
+
+test('a notification held in quiet hours past the end of what it tells of is not sent', async () => {
+  const { n, clock, shown, user } = notifier('23:00', '08:00');
+  await n.tick();
+  assert.deepEqual(user.sentLog.pending.map((p) => p.type), ['eventEnding'], 'held at 23:30');
+  clock.now = at(7, 8);
+  await n.tick();
+  assert.deepEqual(shown, [], 'not "ends in 2 hours" at 8:00, seven hours after it ended');
+  assert.deepEqual(user.sentLog.pending, []);
+});
+
+test('one held while still true goes out with the time left as it is then', async () => {
+  const { n, clock, shown } = notifier('23:00', '00:30');
+  await n.tick();
+  clock.now = at(7, 0, 30);
+  await n.tick();
+  assert.deepEqual(shown, ['Some Event ends in 30 minutes']);
+});
+
+test('fresh: true until a time, with a countdown worked out at the time asked', () => {
+  const n = { type: 'eventEnding', title: 'x', template: 'It ends in {left}', until: 100 * HOUR, ends: 100 * HOUR };
+  assert.equal(fresh(n, 99 * HOUR).title, 'It ends in 1 hour');
+  assert.equal(fresh(n, 100 * HOUR), null);
+  const always = { type: 'upgradeReady', title: 'Ready to upgrade' };
+  assert.equal(fresh(always, 1e15), always, 'one that is always true is as it is');
+});
