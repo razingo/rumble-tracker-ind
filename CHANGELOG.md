@@ -3,6 +3,23 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.7.1
+
+- Fixed: a reward goal vanished from view once its reward tree was closed, and picking other rewards replaced it
+  without a word. A tree with a goal now opens on the goal's rewards, its header names the goal with a Remove button,
+  and the button for other rewards reads "Replace goal".
+- Fixed: "daily offers reset at … your time" was an hour off while daylight saving is on. It is worked out from
+  today's date now.
+- Fixed: after a game patch, a mini the game data doesn't have yet showed as an XP boost in the G.R.I.D.'s history
+  and wasn't counted in the cooldowns. It shows as "?" with its name, and counts.
+- A second polish round: the leader's card has a bigger portrait, G.R.I.D. prices line up and its cooldown panel
+  fills the board's height, section headers share one style, Closest to next step shows only the list with something
+  in it, dungeon titles line up, description boxes are one line until you type, Settings' checkboxes are gold, and
+  chart numbers sit beside their line.
+- Clearer words: the Armory import, the not-owned notes and error messages say what happened and what to do, and
+  more buttons have tooltips.
+- Groundwork: the tests no longer depend on timing, and the guide's pictures are retaken.
+
 ## 0.7.0
 
 - A polish round. The PvP tab's cards have the same frame as every other card, Recent changes shows whole rows,
