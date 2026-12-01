@@ -70,7 +70,9 @@ export const ARMY_FULL = 'The army is full. Drag a mini onto a slot to replace i
 /** Why a move can't be made on a board, or null when it can. Click and drag both ask this. */
 export function moveRefused(board, move) {
   if (move.setLeader != null) return null;
-  if (move.place != null) return move.slot >= 1 && move.slot <= 6 ? (board.leader ? null : NO_LEADER) : 'Not a slot for a mini.';
+  if (move.place != null) {
+    return move.slot >= 1 && move.slot <= 6 ? (board.leader ? null : NO_LEADER) : 'That slot can\'t take a mini.';
+  }
   if (move.fromPool != null) {
     if (board.minis.includes(move.fromPool)) return null; // (taking one off needs no leader)
     if (!board.leader) return NO_LEADER;
@@ -78,7 +80,7 @@ export function moveRefused(board, move) {
   }
   if (move.swap) {
     const [a, b] = move.swap;
-    return a >= 1 && a <= 6 && b >= 1 && b <= 6 && a !== b ? null : 'Not two slots for minis.';
+    return a >= 1 && a <= 6 && b >= 1 && b <= 6 && a !== b ? null : 'Those slots can\'t swap minis.';
   }
   return null;
 }

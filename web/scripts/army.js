@@ -9,7 +9,7 @@ import { save } from './data.js';
 import { confirmDialog, alertDialog } from './dialogs.js';
 import { iconImage, openDrawer } from './drawer.js';
 import { armyTotals, nameToSave, moveRefused, boardAfter } from './lib/army.js';
-import { esc } from './lib/format.js';
+import { esc, plural } from './lib/format.js';
 import { newId } from './lib/ids.js';
 import { LIMITS, withTag, tagKey } from './lib/limits.js';
 import { redraw } from './redraw.js';
@@ -136,29 +136,32 @@ function armySlot(i, s, leader) {
   const cls = `army-slot tier-${slot.tier}${i === 0 ? ' army-slot-leader' : ''}${u ? '' : ' empty'}${noSynergy ? ' no-synergy' : ''}`;
   // (a mini the game data doesn't list yet is in its slot all the same, and stays when the army is saved)
   const unknown = !!s.slug && !m;
-  const empty = unknown ? 'A mini not in the game data yet' : i === 0 ? 'Drop or pick a leader' : leader ? 'Drop or pick a mini'
+  const empty = unknown ? 'A mini that isn\'t in the tracker\'s game data yet' : i === 0 ? 'Drop or pick a leader'
+    : leader ? 'Drop or pick a mini'
     : 'Pick a leader first';
   const level = u && lv.level != null
-    ? `<b>${lv.level}</b>${lv.xpMax ? '<span class="max">MAX</span>' : ''}${lv.boosted ? '<span class="max boost">BOOST</span>' : ''}`
+    ? `<b>${lv.level}</b>${lv.xpMax ? '<span class="max" title="At the top XP level">MAX</span>' : ''}${lv.boosted
+      ? `<span class="max boost" title="Boost slot: plays at XP level ${RULES.maxXpLevel}">BOOST</span>` : ''}`
     : u ? '<span class="muted">–</span>' : '';
   const talentButton = u && talent
     ? `<button class="army-talent${effectivePicks(u).includes(ti) ? '' : ' locked'}" data-army-talent="${i}"
-      title="Talent: ${esc(talent.name)}. Click to choose another.">${iconImage(talent.icon,
+      title="Talent: ${esc(talent.name)}. Click to pick another">${iconImage(talent.icon,
       talent.name).replace('class="icon"', 'class="icon talent-icon"')}</button>`
     : '';
   return `<div class="${cls}" data-army-drop-slot="${i}" style="--rarity-color:${u ? rarityColor(u.rarity) : 'var(--line)'}">
     <div class="army-slot-head${typeIcon ? ' has-icon' : ''}" title="${esc(typeLabel)} · ${tier.name}${tier.bonus
-      ? ` +${tier.bonus}` : ''}${slot.boost ? ' · Boost' : ''}">
+      ? `: +${plural(tier.bonus, 'level')} for a matching mini` : ''}${slot.boost ? ' · Boost' : ''}">
       ${typeIcon ? `<span class="medal">${iconImage(typeIcon, typeLabel)}</span>` : ''}<span
         class="army-slot-label">${esc(typeLabel)}</span>${slot.boost ? '<span class="boost-mark">⚡</span>' : ''}
     </div>
     <button class="army-slot-body" data-army-slot="${i}" ${m && i > 0 ? 'draggable="true"' : ''}
-      aria-label="${m ? `Remove ${esc(m.name)}` : unknown ? 'Remove the mini that is not in the game data yet' : 'Empty slot'}"
+      aria-label="${m ? `Remove ${esc(m.name)}` : unknown ? 'Remove the mini that isn&#39;t in the tracker&#39;s game data yet'
+        : 'Empty slot'}"
       title="${m ? `Click to remove it${u ? ', right-click for details' : ''}` : unknown
-      ? 'This tracker\'s game data doesn\'t list this mini yet. It stays in the army; click to remove it.' : ''}">
+      ? 'This mini isn\'t in the tracker\'s game data yet. It stays in the army; click to remove it' : ''}">
       ${m ? familyFlag(m) : ''}
       ${m ? `<img class="portrait" src="/static/${m.art}" alt="" draggable="false">` : `<span class="add">${unknown ? '?' : '+'}</span>`}
-      ${m ? `<span class="cost">${m.cost}</span>` : ''}
+      ${m ? `<span class="cost" title="Gold cost">${m.cost}</span>` : ''}
       ${lv.match && lv.bonus ? `<span class="slot-bonus" title="Slot bonus +${lv.bonus}">▲${lv.bonus}</span>` : ''}
       ${m ? `<span class="army-slot-name">${esc(m.name)}</span>` : `<span class="army-slot-name muted">${empty}</span>`}
     </button>
@@ -168,8 +171,8 @@ function armySlot(i, s, leader) {
 }
 
 /** What is said of an army's minis that the game data doesn't list yet. */
-export const unknownNote = (count) => `${count === 1 ? 'One mini of this army is' : `${count} minis of this army are`} not in this `
-  + `tracker's game data yet, as after a game patch it has not read. ${count === 1 ? 'It stays' : 'They stay'} in the army.`;
+export const unknownNote = (count) => `${count === 1 ? 'One mini of this army isn\'t' : `${count} minis of this army aren't`} in the `
+  + `tracker's game data yet (likely from a game patch it hasn't read). ${count === 1 ? 'It stays' : 'They stay'} in the army.`;
 
 /** Hints under the board about missing slot setup, minis that miss a slot's bonus and minis the account doesn't own. */
 function armyNotes(stats, leader) {
@@ -205,7 +208,7 @@ export function renderArmy() {
       <div class="army-wrap panel board-${leader ? String(familiesOf(miniOf(leader))[0]).toLowerCase() : 'neutral'}">
         <div class="army-head">
           <div class="army-stat" title="Average level"><span class="hex">⬢</span>${stats.avgLevel}</div>
-          <h2 class="army-title">${leader ? `${esc(miniOf(leader).name)}'s Army` : 'New army'}</h2>
+          <h2 class="army-title">${leader ? `${esc(miniOf(leader).name)}'s army` : 'New army'}</h2>
           <div class="army-head-right">
             <div class="army-stat" title="Average gold cost"><span class="gold">●</span>${stats.avgCost}</div>
             <button class="chip danger" data-army-action="clear" title="Remove the leader and all minis">Clear army</button>
@@ -253,7 +256,7 @@ function talentPopup(i, u) {
   const m = miniOf(u);
   const owned = new Set(effectivePicks(u));
   const current = equippedTalent(u);
-  return `<div class="talent-popup" role="dialog" aria-label="Choose a talent for ${esc(m.name)}">
+  return `<div class="talent-popup" role="dialog" aria-label="Pick a talent for ${esc(m.name)}">
     <div class="talent-popup-title">${esc(m.name)}: talent</div>
     ${m.talents.map((t, k) => `<button class="talent-option${k === current ? ' on' : ''}${owned.has(k) ? '' : ' locked'}"
       data-army-talent-pick="${k}">

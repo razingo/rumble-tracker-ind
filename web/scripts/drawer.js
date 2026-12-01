@@ -41,7 +41,7 @@ function armyEditor(u, m) {
             `<option ${o === s.type ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
     const tierBtns = A.tiers.map((tt, k) => `<button class="tier-button" style="--type-color:${tt.color}"
       aria-pressed="${k === s.tier}" data-army-tier-slot="${i}" data-army-tier="${k}"
-      title="${tt.name}${tt.bonus ? ` +${tt.bonus}` : ''}">${tt.name[0]}</button>`).join('');
+      title="${tt.name}${tt.bonus ? `: +${plural(tt.bonus, 'level')} for a matching mini` : ''}">${tt.name[0]}</button>`).join('');
     const boostCtl = i === A.boostSlot
       ? `<button class="boost-button" aria-pressed="${s.boost}" data-army-boost="${i}"
         title="The mini here plays at XP level ${RULES.maxXpLevel}">${s.boost ? '⚡ Boost' : '+ Boost'}</button>`
@@ -80,7 +80,7 @@ function drawerHead(u, m) {
   <div class="drawer-head" style="--rarity-color:${u ? rarityColor(u.rarity) : 'var(--line)'}">
     ${m ? `<img src="/static/${m.art}" alt="">` : '<div class="art unknown">?</div>'}
     <div><h2 id="drawerTitle">${esc(m ? m.name : unitName(u))}</h2>
-    <div class="muted">${m ? `${m.category} · ${m.cost} gold` : 'Not identified yet'}</div>
+    <div class="muted">${m ? `${m.category} · ${m.cost} gold` : 'Not in the tracker&#39;s game data yet'}</div>
     ${m ? `<div class="tags">${[...familiesOf(m), ...String(m.role).split(',')].map(tag).join('')}</div>` : ''}
     ${u && !u.synthetic ? `<div class="muted">${rarityName(u.rarity)} · level ${totalLevel(u)}</div>` : ''}</div></div>`;
 }
@@ -124,7 +124,7 @@ function talentsSection(u, m) {
   const owned = mine ? mine.owned : 0;
   // (which note: lib/mini-panel.js)
   const note = {
-    notOwned: '<div class="note">You don\'t own this mini (or it isn\'t identified yet).</div>',
+    notOwned: '<div class="note">You don\'t own this mini (or it isn\'t in the tracker\'s game data yet).</div>',
     all: '<div class="note">You own every talent for this mini, so they\'re all ticked automatically.</div>',
     noneYet: '<div class="note">No talents bought yet. A slot is open, and talents appear in the G.R.I.D.</div>',
     locked: '<div class="note">No talents bought yet. Upgrade to Uncommon to unlock the first slot.</div>',

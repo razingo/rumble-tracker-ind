@@ -22,11 +22,11 @@ export async function encodeArmyCode(d) {
   try {
     const { code, leftOut } = encodeArmy(table, d, (slug) => talentIndex(d, BY_SLUG.get(slug), ownedUnit(slug)));
     const names = [...new Set(leftOut)].map(nameOf);
-    return { code, note: names.length ? `Left out ${listed(names)}: this PC's game data doesn't know ${names.length === 1
-      ? 'it' : 'them'} yet.` : '' };
+    return { code, note: names.length ? `Left out ${listed(names)}: ${names.length === 1
+      ? 'it isn\'t' : 'they aren\'t'} in the tracker's game data yet.` : '' };
   } catch (e) {
     if (e instanceof NoLeader && e.slug) {
-      throw new Error(`${nameOf(e.slug)} can't go in a code yet: this PC's game data doesn't know it.`);
+      throw new Error(`${nameOf(e.slug)} can't go in a code yet: it isn't in the tracker's game data yet.`);
     }
     throw e;
   }
@@ -36,6 +36,6 @@ export async function encodeArmyCode(d) {
 export async function decodeArmyCode(code) {
   const { army, unknown } = decodeArmy(await codeTable(), code);
   const one = unknown === 1;
-  return { army, note: unknown ? `${plural(unknown, 'mini')} in the code ${one ? 'isn\'t' : 'aren\'t'} known to this PC's game `
+  return { army, note: unknown ? `${plural(unknown, 'mini')} in the code ${one ? 'isn\'t' : 'aren\'t'} in the tracker's game `
     + `data yet and ${one ? 'was' : 'were'} left out.` : '' };
 }

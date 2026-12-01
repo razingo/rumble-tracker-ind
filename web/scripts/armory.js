@@ -29,7 +29,7 @@ function armoryCard(a) {
         ${x.talent ? `<img class="armory-talent" src="/static/${x.talent.icon}" alt="">` : ''}
       </span>`
     : x.slug ? `<span class="armory-mini empty${i === 0 ? ' armory-leader' : ''}"
-      title="New mini ${esc(x.slug)}: this tracker's game data doesn't list it yet. It stays in the army.">?</span>`
+      title="New mini ${esc(x.slug)}: it isn't in the tracker's game data yet. It stays in the army">?</span>`
       : `<span class="armory-mini empty${i === 0 ? ' armory-leader' : ''}" title="Empty slot">+</span>`;
   return `<article class="panel armory-card" data-armory-id="${esc(a.id)}">
     <div class="armory-head">
@@ -87,7 +87,7 @@ export function renderArmory() {
       </div>
       <datalist id="armoryTagList">${tags.map((t) => `<option value="${esc(t.tag)}">`).join('')}</datalist>
       ${all.length === 0
-        ? '<div class="panel muted">No saved armies yet. Build one on the Army tab and click Save.</div>'
+        ? '<div class="panel muted">No saved armies yet. Build one on the Army tab and click Save as new.</div>'
         : list.length === 0
           ? '<div class="panel muted">No armies match the search or tags.</div>'
           : `<div class="armory-grid">${list.map(armoryCard).join('')}</div>`}`;
@@ -130,8 +130,8 @@ function importSummary({ added, duplicates, full, leftOut }) {
     added ? `Added ${plural(added, 'army', 'armies')}.` : 'No armies were added.',
     duplicates ? `${plural(duplicates, 'army was', 'armies were')} already in the Armory.` : '',
     full ? `${plural(full, 'army', 'armies')} didn't fit: the Armory holds at most ${LIMITS.savedArmies}.` : '',
-    leftOut ? `${plural(leftOut, 'mini was', 'minis were')} left out: the file names ${leftOut === 1 ? 'it' : 'them'} in a way that is `
-      + 'no mini\'s name.' : '',
+    leftOut ? `${plural(leftOut, 'mini was', 'minis were')} left out: the file names ${leftOut === 1 ? 'a mini' : 'minis'} the tracker `
+      + 'doesn\'t know.' : '',
   ].filter(Boolean).join(' ');
 }
 

@@ -116,7 +116,7 @@ function renderShopOffers(now) {
   const groups = offerGroups(timed, STORE);
   return `<section class="panel">
     <div class="section-head"><h2>Shop offers</h2><span class="muted small">From your save · daily offers reset at ${
-      DAILY_RESET_WORDS}</span></div>
+      esc(timeOnly(Date.UTC(2026, 0, 1, 18)))} your time (${DAILY_RESET_WORDS})</span></div>
     ${groups.map(([title, list]) => `<h3 class="shop-group">${title}</h3><div
       class="cal-cards">${list.map(card).join('')}</div>`).join('')}
   </section>`;
@@ -189,7 +189,7 @@ function treeTotals(ev, rewards) {
     <span><small>Total rewards cost</small><b>${fmt(total)}</b></span>
     <span><small>Rewards</small><b>${rewards.length}</b></span>
     ${tickets != null ? `<span class="${enough ? 'text-good' : 'text-warn'}"><small>${enough
-      ? 'Enough for everything' : 'Short of everything by'}</small><b>${enough ? '✓' : fmt(total - tickets)}</b></span>` : ''}
+      ? 'Enough for everything' : 'Tickets short for everything'}</small><b>${enough ? '✓' : fmt(total - tickets)}</b></span>` : ''}
   </div>`;
 }
 
@@ -325,7 +325,7 @@ function renderCalendarTimeline(now) {
       <span class="muted small">Wednesdays are highlighted because most events start and end on one.</span>
     </div>
     <div class="cal-slide-row">
-      <span class="muted small">Earlier · later</span>
+      <span class="muted small">◀ Earlier · Later ▶</span>
       <input type="range" class="cal-slider" data-calendar-slider min="${-TIMELINE_RANGE}" max="${TIMELINE_RANGE}"
         step="1" value="${off}" list="calendarTicks" aria-label="Move the timeline (days from today)">
       <datalist id="calendarTicks"><option value="0"></option></datalist>
@@ -406,7 +406,7 @@ function renderCalendarRules() {
   const hour = timeOnly(Date.UTC(2026, 0, 1, 18));
   return `<section class="panel cal-rules">
     <h2>How events repeat</h2>
-    <p class="muted small">Events switch at 18:00 UTC (${esc(hour)} your time). A patch can change this;
+    <p class="muted small">Events switch at ${esc(hour)} your time (18:00 UTC). A patch can change this;
       "Running in your game" always matches your game.</p>
     <ul>${repeatGroups(EVENTS).map(line).join('')}</ul>
   </section>`;

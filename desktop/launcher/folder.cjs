@@ -517,8 +517,8 @@ async function unreachable(the, folder) {
     const said = await the.ask('message', 'The tracker\'s folder can\'t be reached',
       `The tracker keeps its files in ${folder}, and that folder is not there now. If its disk is not connected, `
       + 'connect it and try again. If the folder was moved or renamed, put it back and try again.\n\n'
-      + 'In a folder you pick, the tracker starts empty, or with the tracker\'s files it finds there. Files in another '
-      + 'place stay as they are.',
+      + 'If you pick another folder, the tracker uses the files it finds there, or starts empty. Nothing in the old '
+      + 'place is changed.',
       { RT_BUTTONS: 'Try again|Pick a folder|Quit' });
     if (said === 'ok 0') {
       if (reachable(folder)) return folder;
