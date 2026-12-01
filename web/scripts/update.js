@@ -42,14 +42,16 @@ export function renderUpdate() {
   // Keep showing it while the tracker restarts and the server is briefly gone.
   const busy = u && (u.state === 'downloading' || u.state === 'restarting');
   const show = u && (busy || !u.later);
-  if (!show && !(updateShown?.endsWith(':restarting') && state?.connError)) {
+  const wasRestarting = updateShown?.split(':')[1] === 'restarting'; // (what it showed: see the key below)
+  if (!show && !(wasRestarting && state?.connError)) {
     if (dlg.open) dlg.close();
     updateShown = null;
     return;
   }
   if (!u) return;
   const pct = u.total ? Math.min(100, Math.floor((u.done / u.total) * 100)) : null;
-  const key = `${u.version}:${u.state}:${u.error || ''}:${pct}:${u.state === 'downloading' && !u.total
+  // (version and state first: the restart check above reads the state from it)
+  const key = `${u.version}:${u.state}:${u.auto}:${u.error || ''}:${pct}:${u.state === 'downloading' && !u.total
     ? megabytes(u.done) : ''}`;
   if (key !== updateShown) {
     updateShown = key;
