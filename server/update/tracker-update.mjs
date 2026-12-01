@@ -59,9 +59,11 @@ export function createTrackerUpdate(ctx, { onNews = () => {}, shutdown = () => {
     }
   }
 
-  function fail(message) {
-    console.log(`App update failed: ${message}`);
-    ctx.errorLog.add('app update', message);
+  /** An update that didn't work: the page says `message`; the log and the problem list have `why` too. */
+  function fail(message, why) {
+    const detail = why ? `${message} (${why})` : message;
+    console.log(`App update failed: ${detail}`);
+    ctx.errorLog.add('app update', detail);
     Object.assign(u, { state: 'failed', error: message });
     ctx.bump();
   }
@@ -105,7 +107,7 @@ export function createTrackerUpdate(ctx, { onNews = () => {}, shutdown = () => {
           await host.applyUpdate({ exe, version: app.version });
           shutdown(`App update: restarting as ${app.version}`);
         } catch (e) {
-          fail(e.message);
+          fail(e.message, e.cause?.message);
         }
       })();
       return [200, { ok: true }];
