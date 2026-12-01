@@ -3,6 +3,25 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.7.5
+
+- Fixed: a notification held for quiet hours (or while you play) went out as it was worded when it was found, so in
+  the morning you could get "Some Event ends in 2 hours" hours after it ended. A held notification now goes out only
+  while it's still true, and "ends in …" counts the time left when it's sent.
+- Fixed: with a past PvP season open, picking a modifier in its Win rate also filtered this season's, and was kept as
+  this season's filter. Each season now has its own.
+- Without an internet connection, Settings and the update pop-up no longer say "fetch failed", and a folder move that
+  fails no longer shows Windows' own error text: both say what happened and what to do.
+- Minis you don't own, with Show: Owned + not owned, are the same cards as yours, greyed out, and their details say
+  Not owned with nothing to tick.
+- Army: the leader's portrait fills its slot, the minis that miss a slot's bonus are one short list, "Pick a leader
+  first" shows once, and the Leaders list's filters sit on two rows.
+- Smaller things: a new account's PvP tab says once that it fills in as you play, Progress writes "<1" for an income
+  under 1 a day, the Backup menu shows where you point, the account's name in the header stays quiet until you use
+  it, and more buttons have tooltips.
+- Groundwork: a test that waits for something now fails when it never happens, and the Army's Save and Save as copy,
+  the PvP match list and the game file IDs have tests.
+
 ## 0.7.4
 
 - The Army board is smaller, with its hints and help in a column beside it, so the board and the lists of minis fit
