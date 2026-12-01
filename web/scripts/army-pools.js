@@ -4,7 +4,7 @@ import { allTraits, toggleIn } from './collection.js';
 import { $, store, TAG_ICONS, FAMILIES, state } from './core.js';
 import { iconImage } from './drawer.js';
 import { esc } from './lib/format.js';
-import { passesFilter, shownFactions } from './lib/mini-filter.js';
+import { passesFilter, shownChoices } from './lib/mini-filter.js';
 import { redraw } from './redraw.js';
 import { traitPicker } from './trait-picker.js';
 import { rarityColor, miniOf, armyOf, totalLevel } from './units.js';
@@ -39,7 +39,7 @@ function poolFactions(kind) {
   return FAMILIES.filter((f) => here.has(f));
 }
 /** The factions a pool is filtered by: the chosen ones that have a button. */
-const chosenFactions = (kind) => shownFactions(pools()[kind].fam, poolFactions(kind));
+const chosenFactions = (kind) => shownChoices(pools()[kind].fam, poolFactions(kind));
 function poolItems(kind) {
   const p = pools()[kind];
   const d = builder.draft;

@@ -8,16 +8,18 @@ export const factionsOf = (m) => (m.families?.length > 1 ? m.families : [m.famil
  * Whether a mini passes the filters. `m` is the mini from minis.json, or null for a unit not identified yet (its type
  * is 'unknown', and it has no faction or trait). The choices:
  *   types      the types chosen (a mini's category, or 'unknown'); none chosen lets every type through
- *   factions   the factions chosen: a mini of any of them passes (a dual-faction leader by either of its two). A chosen
- *              faction that has no button where it is used (`offered`) filters nothing.
+ *   factions   the factions chosen: a mini of any of them passes (a dual-faction leader by either of its two)
+ * A choice that has no button where it is used (`offered` for factions, `offeredTypes` for types) filters nothing:
+ * a filter the player can't see can't hide minis (the 'unknown' type's button comes and goes with such minis).
  *   traits     the traits chosen, and traitMode: 'any' passes a mini with one of them, else it needs all of them
  *   name       a part of the mini's name, in any case
  * `skip` leaves one group out ('types', 'factions' or 'traits'), for counting what a button would let through.
  */
 export function passesFilter(m, { types = [], factions = [], traits = [], traitMode = 'all', name = '' } = {},
-  { offered = null, skip = null } = {}) {
-  if (skip !== 'types' && types.length && !types.includes(m ? m.category : 'unknown')) return false;
-  const shown = offered ? factions.filter((f) => offered.includes(f)) : factions;
+  { offered = null, offeredTypes = null, skip = null } = {}) {
+  const shownTypes = offeredTypes ? shownChoices(types, offeredTypes) : types;
+  if (skip !== 'types' && shownTypes.length && !shownTypes.includes(m ? m.category : 'unknown')) return false;
+  const shown = offered ? shownChoices(factions, offered) : factions;
   if (skip !== 'factions' && shown.length && !(m && factionsOf(m).some((f) => shown.includes(f)))) return false;
   if (skip !== 'traits' && traits.length) {
     if (!m) return false;
@@ -28,5 +30,5 @@ export function passesFilter(m, { types = [], factions = [], traits = [], traitM
   return !q || (!!m && m.name.toLowerCase().includes(q));
 }
 
-/** The factions chosen that have a button: those that filter. */
-export const shownFactions = (factions, offered) => factions.filter((f) => offered.includes(f));
+/** The choices made that have a button: those that filter. */
+export const shownChoices = (chosen, offered) => chosen.filter((c) => offered.includes(c));
