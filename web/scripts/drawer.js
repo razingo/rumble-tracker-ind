@@ -80,11 +80,12 @@ async function saveArmy(u, slots) {
 
 function drawerHead(u, m) {
   return `<button class="close" data-close aria-label="Close">×</button>
-  <div class="drawer-head" style="--rarity-color:${u ? rarityColor(u.rarity) : 'var(--line)'}">
+  <div class="drawer-head${u ? '' : ' not-owned'}" style="--rarity-color:${u ? rarityColor(u.rarity) : 'var(--line)'}">
     ${m ? `<img src="/static/${m.art}" alt="">` : '<div class="art unknown">?</div>'}
     <div><h2 id="drawerTitle">${esc(m ? m.name : unitName(u))}</h2>
     <div class="muted">${m ? `${m.category} · ${m.cost} gold` : 'Not in the tracker&#39;s game data yet'}</div>
-    ${m ? `<div class="tags">${[...factionsOf(m), ...String(m.role).split(',')].map(tag).join('')}</div>` : ''}
+    ${m ? `<div class="tags">${u ? '' : '<span class="tag-pill not-owned-tag">Not owned</span>'}${
+      [...factionsOf(m), ...String(m.role).split(',')].map(tag).join('')}</div>` : ''}
     ${u && !u.synthetic ? `<div class="muted">${rarityName(u.rarity)} · level ${totalLevel(u)}</div>` : ''}</div></div>`;
 }
 
@@ -128,7 +129,9 @@ function talentsSection(u, m) {
   const owned = mine ? mine.owned : 0;
   // (which note: lib/mini-panel.js)
   const note = {
-    notOwned: '<div class="note">You don\'t own this mini, or your copy is still waiting under Needs your input.</div>',
+    // (Needs your input is named only while something waits there, as on the Collection's card)
+    notOwned: `<div class="note">You don't own this mini${state.units.some((x) => !x.slug)
+      ? ', or your copy is still waiting under Needs your input' : ''}.</div>`,
     all: '<div class="note">You own every talent for this mini, so they\'re all ticked automatically.</div>',
     noneYet: '<div class="note">No talents bought yet. A slot is open, and talents appear in the G.R.I.D.</div>',
     locked: '<div class="note">No talents bought yet. Upgrade to Uncommon to unlock the first slot.</div>',
@@ -140,10 +143,10 @@ function talentsSection(u, m) {
   return `<h3>Talents</h3>${note}` + m.talents.map((t, i) => {
     const checked = picks.has(i);
     const disabled = !mine || !talentTickable(mine, i);
-    // (all owned: a gold tick, not a greyed-out box that looks broken)
-    const box = mine?.all ? '<span class="talent-owned" title="Owned">✓</span>'
+    // (all owned: a gold tick, not a greyed-out box that looks broken; a mini not owned has nothing to tick)
+    const box = !mine ? '' : mine.all ? '<span class="talent-owned" title="Owned">✓</span>'
       : `<input type="checkbox" data-drawer-talent="${i}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}>`;
-    return `<label class="talent ${checked ? 'picked' : ''}">
+    return `<label class="talent ${checked ? 'picked' : ''}${mine ? '' : ' not-owned'}">
       ${box}
       <img src="/static/${t.icon}" alt="">
       <div><b>${esc(t.name)}</b><div class="description small">${esc(t.description)}</div></div></label>`;

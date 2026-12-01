@@ -2,7 +2,8 @@
 // changes.
 import { $, store, RULES, MINIS, TAG_ICONS, FAMILIES, state } from './core.js';
 import { iconImage } from './drawer.js';
-import { esc, fmt, ago } from './lib/format.js';
+import { esc, fmt, ago, plural } from './lib/format.js';
+import { isLeaderMini } from './lib/game-rules.js';
 import { passesFilter, shownChoices, factionsOf } from './lib/mini-filter.js';
 import { closestToLevel, closestToRarity } from './lib/planning.js';
 import { changeText } from './lib/change-text.js';
@@ -354,9 +355,20 @@ function armyStrip(u) {
   return `<div class="army-strip" aria-label="Army slots">${cells}</div>`;
 }
 
+/** A mini not owned: an owned card's layout, its bars empty, greyed out (art.css). */
 function cardForMissing(m) {
   const note = `Not owned${state.units.some((u) => !u.slug) ? ', or it\'s one of the minis under Needs your input' : ''}`;
-  return plainCard(m, `data-mini-open="${m.slug}"`, note, ' missing');
+  return `<button class="card missing ${frameCls(m)}${isLeaderMini(m) ? ' leader' : ''}" data-mini-open="${m.slug}"
+    title="${esc(note)}">
+    <img class="art" src="/static/${m.art}" alt="" loading="lazy">
+    <div class="level">–<small>level</small></div>
+    <div class="name">${esc(m.name)}</div>
+    <div class="meta">${esc(m.category)} · ${esc(factionsOf(m).join(' + '))}</div>
+    <div class="bar"><span style="width:0%"></span></div>
+    <div class="small">${esc(note)}</div>
+    <div class="bar stars"><span style="width:0%"></span></div>
+    <div class="small">${m.talents?.length ? `${plural(m.talents.length, 'talent')} to unlock` : 'No talents'}</div>
+  </button>`;
 }
 
 // (the order and the count: lib/collection-order.js)
