@@ -44,6 +44,16 @@ test('one held while still true goes out with the time left as it is then', asyn
   assert.deepEqual(shown, ['Some Event ends in 30 minutes']);
 });
 
+test('a held "ready to upgrade" that is no longer due (upgraded meanwhile) is not sent; a damaged entry is skipped', async () => {
+  const { n, clock, shown, user } = notifier('01:00', '02:00'); // (quiet hours long over)
+  clock.now = at(5, 12);
+  user.sentLog.pending = [null, 7, { type: 'upgradeReady', key: 'up:acc:u1:2', title: 'Ready to upgrade', body: 'x' },
+    { type: 'eventStart', key: 'evStart:ev:1', title: 'Some Event has started', body: 'y', until: end }];
+  await n.tick();
+  assert.deepEqual(shown, ['Some Event has started'], 'the upgrade no longer due is dropped, the start still goes');
+  assert.deepEqual(user.sentLog.pending, []);
+});
+
 test('fresh: true until a time, with a countdown worked out at the time asked', () => {
   const n = { type: 'eventEnding', title: 'x', template: 'It ends in {left}', until: 100 * HOUR, ends: 100 * HOUR };
   assert.equal(fresh(n, 99 * HOUR).title, 'It ends in 1 hour');

@@ -38,11 +38,17 @@ export function createNotifier(ctx, { gameRunning, toast = platform.showNotifica
     const list = [...ctx.accounts.entries()]
       .filter(([id, acc]) => acc.snapshot && (!settings.account || id === settings.account))
       .map(([id]) => accountView(ctx, id)); // (as the page shows it)
-    const due = dueNotifications({
+    const dueNow = dueNotifications({
       now, accounts: list, events: ctx.tables.events, store: ctx.tables.store, rules: ctx.tables.rules,
       pvp: ctx.tables.pvp, plans: u().plans, settings,
       multi: list.length > 1, newVersion: ctx.appUpdate.newVersion,
-    }).filter((n) => !log.sent[n.key]);
+    });
+    const due = dueNow.filter((n) => !log.sent[n.key]);
+    // What is true of the account now, for a held notification of a kind that is true as long as it stays so (no
+    // `until`: a mini ready to upgrade, enough tickets for a goal, a new version): one that no longer is goes unsent,
+    // as a mini upgraded meanwhile.
+    const stillDue = new Set(dueNow.map((n) => n.key));
+    const stillTrue = (n) => n.until != null || stillDue.has(n.key);
     // (an account of this PC, whichever ones the notifications are for; or a save that was read and has none)
     const read = [...ctx.accounts.values()].some((acc) => acc.snapshot) || (!!ctx.scan.lastScan && !ctx.accounts.size);
     if (!(u().notifyBaseline && read) && !due.length && !(log.pending.length && !quiet)) return;
@@ -58,7 +64,9 @@ export function createNotifier(ctx, { gameRunning, toast = platform.showNotifica
     // What waits and what is new, the oldest first, as each is to be sent now: one that waited past the time it was
     // true for goes (an event that has ended), and a countdown in a title is counted again (notify.mjs, fresh). In
     // quiet hours all of it waits.
-    const queue = [...log.pending, ...due].map((n) => fresh(n, now)).filter(Boolean);
+    // (an entry that is no notification, as in a damaged file, is left out rather than stopping them all)
+    const held = log.pending.filter((n) => n && typeof n === 'object' && typeof n.type === 'string' && stillTrue(n));
+    const queue = [...held, ...due].map((n) => fresh(n, now)).filter(Boolean);
     if (quiet) {
       log.pending = queue.slice(-HELD_MAX);
       await save();
