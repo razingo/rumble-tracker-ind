@@ -178,7 +178,7 @@ test('requests turn failures into messages the page can show', async () => {
     globalThis.fetch = answer(400, { error: 'That name is too long.' });
     await assert.rejects(post('/x', {}), /That name is too long\./);
     globalThis.fetch = answer(200, 'not json');
-    await assert.rejects(getJson('/x', 'the thing'), /isn't valid JSON/);
+    await assert.rejects(getJson('/x', 'the thing'), /the tracker's answer was damaged/);
     globalThis.fetch = async () => { throw new TypeError('Failed to fetch'); };
     await assert.rejects(post('/x', {}), /The tracker isn't responding/);
   } finally {

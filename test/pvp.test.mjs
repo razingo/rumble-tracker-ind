@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parsePvp, inferMatches, pvpReading, manualResult, matchRecord } from '../server/game/pvp.mjs';
 import { vpValues } from '../web/scripts/lib/pvp-season.js';
-import { int, embedded, fixed64 } from '../web/scripts/lib/protobuf.js';
+import { int, embedded } from '../web/scripts/lib/protobuf.js';
+import { fixed64 } from './helpers.mjs';
 
 const RULES = { base: 80, win: 2, loss: 1, streak: [{ upTo: 3, x: 1 }, { upTo: 5, x: 1.25 }] };
 const at = (honor, vp, season = 's27') => ({ season, honor, vp });

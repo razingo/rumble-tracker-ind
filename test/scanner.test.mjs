@@ -6,8 +6,8 @@ import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import { createScanner, FAILS_BEFORE_ERROR } from '../server/scan/scanner.mjs';
 import { recordProgress, logGrid, recordPvp, MAX_PVP_LOG } from '../server/scan/history.mjs';
 import { flushWrites } from '../server/store.mjs';
-import { embedded, string } from '../web/scripts/lib/protobuf.js';
-import { testContext, unitsValue, currenciesValue, pvpValue, hexId, RULES } from './helpers.mjs';
+import { embedded } from '../web/scripts/lib/protobuf.js';
+import { testContext, unitsValue, currenciesValue, pvpValue, hexId, RULES, string } from './helpers.mjs';
 
 const ACC = hexId(0x0100000000, 0xff00);
 const save = ({ xp = 0, gold = 100, pvp } = {}) => ({
@@ -163,13 +163,16 @@ test('the game build is the newest any account names, whichever is listed last',
 test('one scan at a time', async (t) => {
   const { ctx, cleanup } = await testContext();
   t.after(cleanup); // (also when the test fails)
-  let reads = 0;
+  let reads = 0, release;
+  const gate = new Promise((r) => { release = r; }); // the first read lasts until all three scans were asked for
   const { scan } = createScanner(ctx, { readPrefs: async () => {
     reads++;
-    await new Promise((r) => setTimeout(r, 30));
+    await gate;
     return save();
   } });
-  await Promise.all([scan(), scan(), scan()]);
+  const scans = [scan(), scan(), scan()];
+  release();
+  await Promise.all(scans);
   assert.equal(reads, 1);
 });
 

@@ -111,7 +111,7 @@ test('a folder the tracker can\'t use is asked about again, with the reason', ()
   const problems = r.shown.map((p) => p.RT_PROBLEM);
   assert.equal(problems[0], '');
   assert.match(problems[1], /whole path/);
-  assert.match(problems[2], /holds the note/);
+  assert.match(problems[2], /uses that folder itself/);
   assert.match(problems[3], /can't write/);
   assert.equal(problems[4], 'Pick a folder.');
   assert.equal(r.folder, s.at('fine', 'deep', 'RumbleTracker'));
@@ -189,7 +189,7 @@ test('a move that can\'t be finished leaves the files where they were, whole, an
   const full = roomLeft(t, 2);
   const noRoom = await start(s, ['ok']);
   full.mock.restore();
-  stayed(noRoom, /^It needs 0\.0 GB there, and 0\.0 GB is free\./);
+  stayed(noRoom, /^The files need 0\.0 GB, and only 0\.0 GB is free there\. Pick a folder on a drive with more room\./);
   assert.deepEqual(noRoom.waits, []);
   // one that can't be copied: the copies made before it go again
   asked();
@@ -352,10 +352,10 @@ test('a folder the tracker can\'t use is refused by Settings, and a noted move t
   await assert.rejects(noteMove(storage, 'Games'), /whole path/);
   await assert.rejects(noteMove(storage, s.at('now')), /already there/);
   await assert.rejects(noteMove(storage, s.at('now', 'RumbleTracker', 'data')), /outside the one/);
-  await assert.rejects(noteMove(storage, s.at('roaming')), /holds the note/);
+  await assert.rejects(noteMove(storage, s.at('roaming')), /uses that folder itself/);
   await assert.rejects(noteMove(storage, s.at('taken')), /already has files/);
   // a folder that can't be written to: the note's own file stands where the tracker's folder would go
-  await assert.rejects(noteMove(storage, path.join(noteDir, 'location.json', 'x')), /holds the note|can't write/);
+  await assert.rejects(noteMove(storage, path.join(noteDir, 'location.json', 'x')), /uses that folder itself|can't write/);
   assert.deepEqual(s.note(), {}, 'nothing is noted for a folder refused');
   // no room there (the note can't be written, here): the folders made for the try go again, the new one above too
   await assert.rejects(noteMove({ ...storage, note: s.at('no', 'such', 'location.json') }, s.at('deep', 'er')));

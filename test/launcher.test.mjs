@@ -4,12 +4,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { joinLauncher } from '../tools/join-launcher.mjs';
+import { scratchDir } from './helpers.mjs';
 
 const LAUNCHER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'desktop', 'launcher.cjs');
 // An exe's require: Node's own modules and nothing from disk.
@@ -19,40 +19,38 @@ const nodeOnly = (name) => {
 };
 
 test('joined files run as they do apart', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rt-join-'));
+  const { file, at, cleanup } = scratchDir('rt-join-');
   try {
-    fs.mkdirSync(path.join(dir, 'parts'));
-    fs.writeFileSync(path.join(dir, 'main.cjs'), `'use strict';
+    file('main.cjs', `'use strict';
       const { greet, loads } = require('./parts/greet.cjs');
       const again = require("./parts/greet.cjs");
       out.said = greet('tracker');
       out.loads = loads() + again.loads();`);
     // (a part that requires another by a path from its own folder, and one of Node's modules)
-    fs.writeFileSync(path.join(dir, 'parts', 'greet.cjs'), `const path = require('node:path');
+    file('parts/greet.cjs', `const path = require('node:path');
       const { mark } = require('./mark.cjs');
       let loaded = 0;
       loaded++;
       exports.greet = (name) => path.posix.join('hello', name) + mark;
       exports.loads = () => loaded;`);
-    fs.writeFileSync(path.join(dir, 'parts', 'mark.cjs'), 'module.exports = { mark: "!" };');
-    const joined = joinLauncher(path.join(dir, 'main.cjs'));
+    file('parts/mark.cjs', 'module.exports = { mark: "!" };');
+    const joined = joinLauncher(at('main.cjs'));
     const out = {};
     vm.runInNewContext(joined, { require: nodeOnly, out });
     assert.equal(out.said, 'hello/tracker!');
     assert.equal(out.loads, 2, 'a part runs once, however often it is required');
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    cleanup();
   }
 });
 
 test('a file that requires nothing by path stays as it is', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rt-join-'));
+  const { file, cleanup } = scratchDir('rt-join-');
   try {
     const text = "'use strict';\nconst fs = require('node:fs');\n";
-    fs.writeFileSync(path.join(dir, 'main.cjs'), text);
-    assert.equal(joinLauncher(path.join(dir, 'main.cjs')), text);
+    assert.equal(joinLauncher(file('main.cjs', text)), text);
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    cleanup();
   }
 });
 

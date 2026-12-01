@@ -2,10 +2,10 @@
 // (server/game/model.mjs), and the registry export (server/platform/windows/prefs.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readVarint, parseMessage, varint, int, embedded, string, fixed64, double } from '../web/scripts/lib/protobuf.js';
+import { readVarint, parseMessage, varint, int, embedded } from '../web/scripts/lib/protobuf.js';
 import { parseUnits, parseCurrencies, parseGameBuild, parseOwnedAvatars, compareVersions, diffSnapshots } from '../server/game/model.mjs';
 import { parse as parsePrefs } from '../server/platform/windows/prefs.mjs';
-import { id, hexId } from './helpers.mjs';
+import { id, hexId, string, fixed64, double } from './helpers.mjs';
 
 test('varints', () => {
   assert.deepEqual(readVarint(Buffer.from([0x96, 0x01]), 0), [150n, 2]);

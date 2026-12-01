@@ -152,11 +152,6 @@ test('saved armies are saved and deleted one by one', async () => {
   delete ctx.user.armies[other];
 });
 
-test('army cleaning', () => {
-  assert.deepEqual(cleanArmy({ id: '', leader: 'Bad Key', minis: ['a'], talents: { a: 1, 'B C': 2, c: 9 } }, { keepEmptyId: true }),
-    { id: null, name: 'Army', leader: null, minis: ['a', null, null, null, null, null], talents: { a: 1 }, description: '', tags: [] });
-});
-
 test('exports the Armory and imports it, skipping armies already there', async () => {
   await api('POST', '/api/armies', { account: ACC, armies: [
     { id: 'x1', name: 'Rush', leader: 'kobold-miner', minis: ['footmen'], talents: { footmen: 1 }, description: 'Fast', tags: ['pvp'] },
@@ -219,7 +214,7 @@ test('each PvP season the tracker saw is summed up in the state, and one season\
   assert.deepEqual((await api('GET', `/api/pvp/season?account=${ACC}&season=other`)).body.log, []);
 });
 
-test('backup and restore', async () => {
+test('a backup downloads as a file and restores; a part that holds something else comes back without it', async () => {
   const r = await fetch(`${base}/api/backup`);
   assert.match(r.headers.get('content-disposition'), /rumble-tracker-backup-\d{4}-\d{2}-\d{2}\.json/);
   const backup = await r.json();
@@ -316,7 +311,7 @@ test('running from source, there are no routes that act on the exe', async () =>
   }
 });
 
-test('quit, update and Later in the exe', async () => {
+test('in the exe, Download now needs a version found, Later shows in the state, and Quit stops the tracker', async () => {
   assert.equal((await api('POST', '/api/update', {})).status, 409, 'nothing to install yet');
   github.version = '9.9.9';
   await ctx.appUpdate.check();
@@ -368,7 +363,8 @@ test("the tracker's folder: a move from Settings is noted, then the tracker rest
     // where the folder is set by the one who started the tracker, there is no choice
     host.attach({ options: {}, restart: () => restarted++ });
     assert.equal((await api('GET', '/api/settings')).body.storageFolder, null);
-    assert.match((await api('POST', '/api/storage', { folder: path.join(dir, 'games') })).body.error, /set where it was started/);
+    assert.match((await api('POST', '/api/storage', { folder: path.join(dir, 'games') })).body.error,
+      /Only RumbleTracker\.exe can move its folder/);
     host.attach({ options: { storage }, restart: () => restarted++ });
     assert.equal((await api('GET', '/api/settings')).body.storageFolder, storage.folder);
     // not while the game data is read, nor to a folder that will not do

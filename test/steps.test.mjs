@@ -7,60 +7,100 @@ import { writeFile, readFile, mkdir, rm } from 'node:fs/promises';
 import { runSteps, runProgram, versionsOf, withTools, stepsDue, stepVersions, checkTables, workWhole, openWork,
   closeWork, leftBy } from '../tools/gamedata/build.mjs';
 import { slugOf } from '../tools/gamedata/game_objects.mjs';
-import { testContext, fakeGame } from './helpers.mjs';
+import { testContext, fakeGame, until } from './helpers.mjs';
 
-test('runs steps side by side, each after the ones it waits for', async () => {
-  const order = [], progress = [];
-  let running = 0, most = 0;
-  const step = (name, ms) => async () => {
-    most = Math.max(most, ++running);
-    await new Promise((r) => setTimeout(r, ms));
-    running--;
-    order.push(name);
+/**
+ * Steps that end when the test says so, so the order is the test's and not the clock's. `step(name)` logs
+ * "<name> starts" and "<name> ends"; `end(name)` lets it end and waits until it has.
+ */
+function heldSteps() {
+  const log = [], gates = new Map();
+  const gate = (name) => {
+    if (!gates.has(name)) {
+      let open;
+      gates.set(name, { held: new Promise((r) => { open = r; }), open });
+    }
+    return gates.get(name);
+  };
+  const step = (name) => async () => {
+    log.push(`${name} starts`);
+    await gate(name).held;
+    log.push(`${name} ends`);
     return [`${name} out`];
   };
-  const lines = await runSteps([
-    ['a', [], step('a', 30)],
-    ['b', [], step('b', 5)],
-    ['c', ['a', 'b'], step('c', 5)],
-    ['d', ['c'], step('d', 1)],
+  const end = async (name) => {
+    gate(name).open();
+    await until(() => log.includes(`${name} ends`));
+  };
+  return { log, step, end };
+}
+
+/** From such a log: the pairs of steps that ran at the same time, and the most that did. */
+function overlaps(log) {
+  const running = new Set(), pairs = [];
+  let most = 0;
+  for (const line of log) {
+    const [name, what] = line.split(' ');
+    if (what === 'ends') {
+      running.delete(name);
+      continue;
+    }
+    for (const other of running) pairs.push([other, name].sort().join('+'));
+    running.add(name);
+    most = Math.max(most, running.size);
+  }
+  return { pairs, most };
+}
+
+test('runs steps side by side, each after the ones it waits for', async () => {
+  const progress = [];
+  const { log, step, end } = heldSteps();
+  const running = runSteps([
+    ['a', [], step('a')],
+    ['b', [], step('b')],
+    ['c', ['a', 'b'], step('c')],
+    ['d', ['c'], step('d')],
   ], { atOnce: 2, onStep: (done, total, label) => progress.push([done, total, label]) });
-  assert.deepEqual(order, ['b', 'a', 'c', 'd']);
-  assert.equal(most, 2);
+  for (const name of ['b', 'a', 'c', 'd']) await end(name);
+  const lines = await running;
+  assert.deepEqual(log, ['a starts', 'b starts', 'b ends', 'a ends', 'c starts', 'c ends', 'd starts', 'd ends']);
+  assert.equal(overlaps(log).most, 2);
   assert.deepEqual(lines.sort(), ['a out', 'b out', 'c out', 'd out']);
   assert.deepEqual(progress[0], [0, 4, 'a, b']);
   assert.equal(progress.at(-1)[0], 3, 'the last report is before the last step ends');
 });
 
 test('steps that are to be kept apart never run at the same time, and the others still run beside them', async () => {
-  const running = new Set(), together = [], order = [];
-  const step = (name, ms) => async () => {
-    for (const other of running) together.push([other, name].sort().join('+'));
-    running.add(name);
-    await new Promise((r) => setTimeout(r, ms));
-    running.delete(name);
-    order.push(name);
-    return [];
-  };
-  const steps = [['a', [], step('a', 30)], ['b', [], step('b', 30)], ['c', [], step('c', 5)], ['d', ['c'], step('d', 5)]];
-  await runSteps(steps, { atOnce: 4, apart: { a: ['b'], b: ['a'] } });
-  assert.ok(!together.includes('a+b'), 'a and b did not overlap');
-  assert.ok(together.includes('a+c'), 'another step ran beside the first of them');
-  assert.deepEqual(order, ['c', 'd', 'a', 'b'], 'the second of the two starts once the first is done');
+  const kept = heldSteps();
+  const steps = (s) => [['a', [], s.step('a')], ['b', [], s.step('b')], ['c', [], s.step('c')], ['d', ['c'], s.step('d')]];
+  const running = runSteps(steps(kept), { atOnce: 4, apart: { a: ['b'], b: ['a'] } });
+  for (const name of ['c', 'd', 'a', 'b']) await kept.end(name);
+  await running;
+  const { pairs } = overlaps(kept.log);
+  assert.ok(!pairs.includes('a+b'), 'a and b did not overlap');
+  assert.ok(pairs.includes('a+c'), 'another step ran beside the first of them');
+  assert.ok(kept.log.indexOf('b starts') > kept.log.indexOf('a ends'), 'the second of the two starts once the first is done');
   // without the rule they do run together
-  together.length = 0;
-  await runSteps(steps, { atOnce: 4 });
-  assert.ok(together.includes('a+b'));
+  const free = heldSteps();
+  const again = runSteps(steps(free), { atOnce: 4 });
+  for (const name of ['a', 'b', 'c', 'd']) await free.end(name);
+  await again;
+  assert.ok(overlaps(free.log).pairs.includes('a+b'));
 });
 
 test('a failed step stops the rest, once the running ones have finished', async () => {
-  const done = [];
-  await assert.rejects(runSteps([
+  const { log, step, end } = heldSteps();
+  let settled = false;
+  const failed = assert.rejects(runSteps([
     ['bad', [], async () => { throw new Error('broke'); }],
-    ['slow', [], async () => { await new Promise((r) => setTimeout(r, 20)); done.push('slow'); }],
-    ['after', ['slow'], async () => { done.push('after'); }],
-  ], { atOnce: 2 }), /broke/);
-  assert.deepEqual(done, ['slow']);
+    ['slow', [], step('slow')],
+    ['after', ['slow'], step('after')],
+  ], { atOnce: 2 }).finally(() => { settled = true; }), /broke/);
+  await new Promise(setImmediate); // (the failed step has been seen by now)
+  assert.equal(settled, false, 'the running step is waited for');
+  await end('slow');
+  await failed;
+  assert.deepEqual(log, ['slow starts', 'slow ends']);
 });
 
 test('the real builder: everything is due without a stamp; data is kept when the game is not here', () => {

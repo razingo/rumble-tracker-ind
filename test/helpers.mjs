@@ -1,5 +1,6 @@
-// Shared test helpers: hand-built save values (written with lib/protobuf.js), and a tracker context in a temporary
-// folder with small made-up game tables (tests don't need the real game data).
+// Shared test helpers: hand-built save values (written with lib/protobuf.js and the writers below that only tests
+// need), and a tracker context in a temporary folder with small made-up game tables (tests don't need the real game
+// data).
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -9,7 +10,7 @@ import { mkdtempSync, realpathSync, mkdirSync, writeFileSync, readFileSync, exis
 import { createContext } from '../server/context.mjs';
 import { createTables } from '../server/tables.mjs';
 import { loadUserData } from '../server/userdata.mjs';
-import { int, embedded, fixed64 } from '../web/scripts/lib/protobuf.js';
+import { int, embedded, concat, varint } from '../web/scripts/lib/protobuf.js';
 
 /** The app's desktop folder, and whether the tests run on Windows (the PowerShell tests are skipped elsewhere). */
 export const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'desktop');
@@ -35,6 +36,19 @@ export async function until(fn, { tries = 100, every = 10 } = {}) {
   }
   return ok;
 }
+
+// Save writers only the tests use (the app reads saves and writes only army codes, which need int and embedded).
+const eightBytes = (fn, set) => {
+  const b = new Uint8Array(8);
+  set(new DataView(b.buffer));
+  return concat(varint((fn << 3) | 1), b);
+};
+/** A fixed64 field. */
+export const fixed64 = (fn, n) => eightBytes(fn, (v) => v.setBigUint64(0, BigInt(n), true));
+/** A double field. */
+export const double = (fn, n) => eightBytes(fn, (v) => v.setFloat64(0, n, true));
+/** A text field. */
+export const string = (fn, s) => embedded(fn, new TextEncoder().encode(s));
 
 export const id = (fn, a, b) => embedded(fn, fixed64(1, a), fixed64(2, b));
 export const hexId = (a, b) => a.toString(16).padStart(16, '0') + b.toString(16).padStart(16, '0');

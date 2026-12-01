@@ -10,6 +10,7 @@ import talk from '../desktop/talk.cjs';
 import { createClosing } from '../web/scripts/closing.js';
 import { CLOSE_TALK, CLOSE_CHOICES } from '../web/scripts/lib/constants.js';
 import { liveState } from '../server/state.mjs';
+import { fakePage, until } from './helpers.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -99,12 +100,34 @@ test('canceling the question keeps the window, and an answer that can\'t be save
     'the window closes; the tracker then does what its setting says, which is still "Ask me": it stays in the tray');
 });
 
-test('what closing does comes with the state the page holds, so no question to the tracker stands in the way', () => {
+test('the state the page holds says what closing does, in the exe; run from source there is nothing to close', () => {
   const ctx = (standalone, closeWindow) => ({ standalone, user: { appSettings: { closeWindow } }, scan: {}, game: { running: () => null },
     errorLog: { list: () => [] }, appUpdate: { view: () => null }, official: false });
   assert.equal(liveState(ctx(true, 'quit')).closeWindow, 'quit');
   assert.equal(liveState(ctx(false, 'quit')).closeWindow, null, 'from source there is no window of the tracker\'s to close');
-  // the page's part asks the tracker for nothing before it answers
-  const source = readFileSync(path.join(ROOT, 'web', 'scripts', 'closing.js'), 'utf8');
-  assert.doesNotMatch(source, /getJson|fetch\(/);
+});
+
+test('in the window, the page answers "close?" without asking the tracker anything', async () => {
+  const window = await fakePage();
+  const heard = [];
+  let listener = null;
+  window.chrome = { webview: { addEventListener: (type, fn) => { listener = fn; }, postMessage: (word) => heard.push(word) } };
+  const realFetch = globalThis.fetch, asked = [];
+  // (the window waits only a moment: a question to the tracker could make it close without the answer)
+  globalThis.fetch = async (url) => { asked.push(String(url)); throw new Error('the tracker was asked'); };
+  try {
+    const { bindClosing } = await import('../web/scripts/closing.js');
+    const { setState } = await import('../web/scripts/core.js');
+    bindClosing();
+    for (const closeWindow of ['tray', 'quit']) {
+      heard.length = 0;
+      setState({ closeWindow });
+      listener({ data: CLOSE_TALK.ask });
+      assert.ok(await until(() => heard.length), closeWindow);
+      assert.deepEqual(heard, [CLOSE_TALK.close], closeWindow);
+    }
+    assert.deepEqual(asked, []);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });

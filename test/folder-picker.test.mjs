@@ -2,7 +2,7 @@
 // the disks are still being listed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fakePage } from './helpers.mjs';
+import { fakePage, until } from './helpers.mjs';
 
 test('a second pick asked for while one is under way opens no second picker, and takes nothing', async () => {
   const window = await fakePage('<!doctype html><body><dialog id="folderDialog"></dialog><div id="messageDialog"></div></body>');
@@ -12,12 +12,13 @@ test('a second pick asked for while one is under way opens no second picker, and
     this.open = false;
     this.dispatchEvent(new window.Event('close'));
   };
-  let asked = 0;
+  let asked = 0, release;
   const realFetch = globalThis.fetch;
-  // (a slow disk listing: the answer comes a little later)
+  // (a slow disk listing: the answer comes once the test lets it)
+  const listed = new Promise((r) => { release = r; });
   globalThis.fetch = async () => {
     asked++;
-    await new Promise((r) => setTimeout(r, 20));
+    await listed;
     return new Response(JSON.stringify({ path: '', parent: null, folders: [{ name: 'C:', path: 'C:\\' }], places: [],
       words: {} }), { headers: { 'content-type': 'application/json' } });
   };
@@ -25,10 +26,10 @@ test('a second pick asked for while one is under way opens no second picker, and
     const { pickFolder } = await import('../web/scripts/folder-picker.js');
     const first = pickFolder();
     const second = pickFolder(); // (Browse… clicked again)
-    await new Promise((r) => setTimeout(r, 60));
-    assert.equal(asked, 1, 'the disks were listed once, for one picker');
+    release();
     const dlg = window.document.querySelector('#folderDialog');
-    assert.equal(dlg.open, true);
+    assert.equal(await until(() => dlg.open), true);
+    assert.equal(asked, 1, 'the disks were listed once, for one picker');
     dlg.close('');
     assert.deepEqual(await Promise.all([first, second]), [null, null]);
   } finally {

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { slotEvent, ticketsFor, currencyInfo, upgradeStep, balanceByRole, newMiniName, isFreeGift, lastDailyReset,
   DAILY_RESET_HOUR, DAILY_RESET_WORDS, xpBefore, xpToMax, starsBefore, rarityNumbers,
-  remainingToTop } from '../web/scripts/lib/game-rules.js';
+  remainingToTop, resetToday } from '../web/scripts/lib/game-rules.js';
 import { DAY, HOUR } from '../web/scripts/lib/constants.js';
 import { dueNotifications, defaultSettings } from '../server/notifications/notify.mjs';
 import { setTables, setState } from '../web/scripts/core.js';
@@ -144,7 +144,7 @@ test('the ticket notifications count only the tickets of the event that runs, as
   const currencies = [{ id: A, balance: 40 }, { id: C, balance: 7 }];
   const told = due({ currencies });
   assert.deepEqual(told.filter((n) => n.type === 'planAffordable').map((n) => n.body),
-    ['You have 40 tickets, enough for the avatar (30).'], 'a goal in an event that does not run is not told of');
+    ['You have 40 tickets, enough for the avatar (costs 30).'], 'a goal in an event that does not run is not told of');
   assert.match(told.find((n) => n.type === 'eventEnding').body, /^You still have 40 tickets to spend\.$/);
   // every goal the notification tells of is one the page's rule gives the tickets for, and the other way round
   for (const ev of events.events) {
@@ -204,4 +204,13 @@ test('the upgrade curve: XP from level to level, and stars and costs from rarity
   assert.deepEqual(remainingToTop({ rarity: 0, stars: 3 }, curve), { arcEnergy: 400, stars: 12, cores: { epicCore: 1 } });
   assert.deepEqual(remainingToTop({ rarity: 2, stars: 0 }, curve), { arcEnergy: 0, stars: 0, cores: {} });
   assert.deepEqual(remainingToTop({ rarity: 0, stars: 0, synthetic: true }, curve), { arcEnergy: 0, stars: 0, cores: {} });
+});
+
+test('the daily reset is today\'s, so written in the player\'s time it is right in summer and in winter', () => {
+  // (summer: daylight saving moves the local hour, which a fixed January date would get wrong)
+  assert.equal(resetToday(Date.UTC(2026, 6, 1, 3)), Date.UTC(2026, 6, 1, DAILY_RESET_HOUR));
+  assert.equal(resetToday(Date.UTC(2026, 0, 15, 23)), Date.UTC(2026, 0, 15, DAILY_RESET_HOUR));
+  const local = (t) => new Date(t).toLocaleTimeString('en-US', { timeZone: 'Europe/London', hour: 'numeric' });
+  assert.deepEqual([local(resetToday(Date.UTC(2026, 6, 1))), local(resetToday(Date.UTC(2026, 0, 15)))], ['7 PM', '6 PM'],
+    'in the UK the reset is 7 PM in summer and 6 PM in winter');
 });

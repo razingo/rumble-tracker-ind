@@ -1,5 +1,5 @@
 // A small schema-less protobuf reader and writer on Uint8Array, so the page (army codes), the server (the save) and the
-// tests share one implementation.
+// tests share one implementation. The writers only the tests need (fixed64, double, string) are in test/helpers.mjs.
 
 export function readVarint(buf, pos) {
   let result = 0n;
@@ -103,14 +103,3 @@ export const embedded = (fn, ...parts) => {
   const body = concat(...parts);
   return concat(tag(fn, 2), varint(body.length), body);
 };
-export const fixed64 = (fn, n) => {
-  const b = new Uint8Array(8);
-  view(b).setBigUint64(0, BigInt(n), true);
-  return concat(tag(fn, 1), b);
-};
-export const double = (fn, n) => {
-  const b = new Uint8Array(8);
-  view(b).setFloat64(0, n, true);
-  return concat(tag(fn, 1), b);
-};
-export const string = (fn, s) => embedded(fn, new TextEncoder().encode(s));
