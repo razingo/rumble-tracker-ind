@@ -7,11 +7,11 @@
 //                                         packages
 //   SHA256SUMS.txt                        checksums of the zip and the exe
 //
-// Only what APP_FILES lists is bundled. No game data is: the exe reads it from the game install, with the builder in
-// tools/gamedata and its own Python (npm run fetch-python).
+// Only what APP_FILES lists (tools/release-parts.mjs, with the build's other lists and its parts that have logic of
+// their own) is bundled. No game data is: the exe reads it from the game install, with the builder in tools/gamedata
+// and its own Python (npm run fetch-python).
 import { readFile, writeFile, mkdir, rm, readdir, stat } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
-import { deflateRawSync, crc32 } from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sha256 } from '../server/update/appupdate.mjs';
@@ -20,6 +20,7 @@ import { APP_NAME, EXE_NAME, REPO } from '../web/scripts/lib/constants.js';
 import { megabytes } from '../web/scripts/lib/format.js';
 import { joinLauncher } from './join-launcher.mjs';
 import { packApp } from './pack-app.mjs';
+import { WEBVIEW2_LIBS, APP_FILES, builderFiles, ZIP_FILES, versionInfo, markAsGui, zip } from './release-parts.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DESKTOP = path.join(ROOT, 'desktop');
@@ -49,7 +50,6 @@ try {
 }
 // The window's WebView2 libraries, bundled, and their license, which goes into the zip (npm run fetch-webview2)
 const WEBVIEW2 = path.join(DESKTOP, 'webview2');
-const WEBVIEW2_LIBS = ['Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll', 'WebView2Loader.dll'];
 for (const file of [...WEBVIEW2_LIBS, 'LICENSE.txt', 'NOTICE.txt']) {
   try {
     await stat(path.join(WEBVIEW2, file));
@@ -58,23 +58,6 @@ for (const file of [...WEBVIEW2_LIBS, 'LICENSE.txt', 'NOTICE.txt']) {
   }
 }
 
-// The app's files
-// [folder, allowed extensions (null: every file)]
-const APP_FILES = [
-  ['server', ['.mjs']],
-  ['web', ['.html', '.js', '.css', '.ico', '.woff2', '.txt']],
-  // PowerShell scripts the launcher runs: the window and tray icon, Windows integration and uninstalling
-  ['desktop/window.ps1', []],
-  ['desktop/LilitaOne-Regular.ttf', []], // the title bar's font
-  ['desktop/Nunito-SemiBold.ttf', []], // the tray menu's font, the page's for text
-  ['desktop/integration.ps1', []],
-  ['desktop/uninstall.ps1', []],
-  ['desktop/launcher/folder.cjs', []], // the launcher's part that the server uses too (server/storage.mjs)
-  ['desktop/look.cjs', []], // the look, which the server writes the page's style sheet from
-  ['desktop/picker.cjs', []], // the folder pickers' rules, which the server lists folders by
-  ['desktop/talk.cjs', []], // the words for whether the game runs, which the server's own watcher says too
-  ...WEBVIEW2_LIBS.map((lib) => [`desktop/webview2/${lib}`, []]),
-];
 // The game-data builder (its working folder, tools/gamedata/work, and what Python leaves behind when the scripts are
 // run from source have no place in the exe; of its Python every file goes in)
 {
@@ -82,10 +65,6 @@ const APP_FILES = [
     await stat(path.join(ROOT, 'tools', 'gamedata', 'python', 'python.exe'));
   } catch {
     fail('tools/gamedata/python is missing: run  npm run fetch-python  first.');
-  }
-  for (const e of await readdir(path.join(ROOT, 'tools', 'gamedata'), { withFileTypes: true })) {
-    if (e.name === 'python') APP_FILES.push(['tools/gamedata/python', null]);
-    else if (e.name !== 'work' && e.name !== '__pycache__') APP_FILES.push([`tools/gamedata/${e.name}`, ['.mjs', '.py', '.json']]);
   }
 }
 async function walk(rel, exts) {
@@ -102,7 +81,8 @@ async function walk(rel, exts) {
   return out;
 }
 const files = [];
-for (const [rel, exts] of APP_FILES) for (const r of await walk(rel, exts)) files.push([r, await readFile(path.join(ROOT, r))]);
+const toBundle = [...APP_FILES, ...builderFiles(await readdir(path.join(ROOT, 'tools', 'gamedata')))];
+for (const [rel, exts] of toBundle) for (const r of await walk(rel, exts)) files.push([r, await readFile(path.join(ROOT, r))]);
 files.sort((a, b) => a[0].localeCompare(b[0]));
 // Minimal package.json (version) and the launcher's import helper.
 // (official: built by this repository's release workflow. Only such an exe replaces itself with a newer release; one
@@ -127,39 +107,6 @@ await writeFile(path.join(BUILD, 'app.bin'), app.blob);
 console.log(`App files: ${files.length} (${megabytes(app.bytes)} MB), version ${version}`);
 
 // The exe
-/**
- * The exe's version information (Properties > Details), as a VS_VERSIONINFO resource. Each block is
- * [wLength, wValueLength, wType, key (UTF-16, NUL), padding, value, padding, children], 32-bit aligned.
- */
-function versionInfo(version, strings) {
-  const [major, minor, patch] = version.split('.').map(Number);
-  const utf16 = (s) => Buffer.from(`${s}\0`, 'utf16le');
-  const pad4 = (b) => (b.length % 4 ? Buffer.concat([b, Buffer.alloc(4 - (b.length % 4))]) : b);
-  const block = (key, type, value = Buffer.alloc(0), valueLength = 0, children = []) => {
-    const head = pad4(Buffer.concat([Buffer.alloc(6), utf16(key)]));
-    const parts = children.length ? [pad4(Buffer.concat([head, value])),
-      ...children.map((c, i) => (i < children.length - 1 ? pad4(c) : c))] : [head, value];
-    const b = Buffer.concat(parts);
-    b.writeUInt16LE(b.length, 0);
-    b.writeUInt16LE(valueLength, 2);
-    b.writeUInt16LE(type, 4);
-    return b;
-  };
-  const fixed = Buffer.alloc(52);
-  [0xFEEF04BD, 0x00010000, (major << 16) | minor, patch << 16, (major << 16) | minor, patch << 16, 0x3F, 0, 0x40004, 1, 0, 0, 0]
-    // Signature, struct version, file/product version, flags, VOS_NT_WINDOWS32, VFT_APP.
-    .forEach((v, i) => fixed.writeUInt32LE(v >>> 0, i * 4));
-  const string = (k, v) => block(k, 1, utf16(v), v.length + 1);
-  // en-US, Unicode
-  const translation = Buffer.alloc(4);
-  translation.writeUInt16LE(0x0409, 0);
-  translation.writeUInt16LE(0x04B0, 2);
-  return block('VS_VERSION_INFO', 0, fixed, fixed.length, [
-    block('StringFileInfo', 1, undefined, 0, [block('040904B0', 1, undefined, 0, Object.entries(strings).map(([k, v]) => string(k, v)))]),
-    block('VarFileInfo', 1, undefined, 0, [block('Translation', 0, translation, translation.length)]),
-  ]);
-}
-
 /** Writes web/favicon.ico and versionInfo() over Node's icon and version information, with Windows' resource API. */
 function setExeResources(exePath, icoPath, versionPath) {
   const script = `
@@ -249,63 +196,16 @@ await writeFile(path.join(BUILD, 'version.bin'), versionInfo(version, {
 }));
 setExeResources(path.join(OUT, EXE_NAME), path.join(ROOT, 'web', 'favicon.ico'), path.join(BUILD, 'version.bin'));
 const exe = await readFile(path.join(OUT, EXE_NAME));
-// Mark the exe as a GUI program (no console window). Subsystem is at e_lfanew + 4 + 20 + 68.
-const pe = exe.readUInt32LE(0x3c);
-if (exe.readUInt32LE(pe) !== 0x4550 || exe.readUInt16LE(pe + 24) !== 0x20b) fail('unexpected exe header: cannot set the GUI subsystem.');
-exe.writeUInt16LE(2, pe + 24 + 68); // IMAGE_SUBSYSTEM_WINDOWS_GUI
+// Mark the exe as a GUI program (no console window).
+try {
+  markAsGui(exe);
+} catch (e) {
+  fail(e.message);
+}
 await writeFile(path.join(OUT, EXE_NAME), exe);
 console.log(`Built ${EXE_NAME} (${megabytes(exe.length)} MB, Node.js ${process.versions.node})`);
 
 // The zip players download
-/** Minimal zip writer (deflate, no zip64). */
-function zip(entries) {
-  const local = [], central = [];
-  let pos = 0;
-  const dosTime = (d) => ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xffff;
-  const dosDate = (d) => (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xffff;
-  const now = new Date();
-  for (const [name, buf] of entries) {
-    const nameBuf = Buffer.from(name, 'utf8');
-    const comp = deflateRawSync(buf, { level: 9 });
-    const crc = crc32(buf);
-    const lh = Buffer.alloc(30);
-    lh.writeUInt32LE(0x04034b50, 0);
-    lh.writeUInt16LE(20, 4);
-    lh.writeUInt16LE(0x0800, 6);
-    lh.writeUInt16LE(8, 8);
-    lh.writeUInt16LE(dosTime(now), 10);
-    lh.writeUInt16LE(dosDate(now), 12);
-    lh.writeUInt32LE(crc, 14);
-    lh.writeUInt32LE(comp.length, 18);
-    lh.writeUInt32LE(buf.length, 22);
-    lh.writeUInt16LE(nameBuf.length, 26);
-    lh.writeUInt16LE(0, 28);
-    const ch = Buffer.alloc(46);
-    ch.writeUInt32LE(0x02014b50, 0);
-    ch.writeUInt16LE(20, 4);
-    ch.writeUInt16LE(20, 6);
-    ch.writeUInt16LE(0x0800, 8);
-    ch.writeUInt16LE(8, 10);
-    ch.writeUInt16LE(dosTime(now), 12);
-    ch.writeUInt16LE(dosDate(now), 14);
-    ch.writeUInt32LE(crc, 16);
-    ch.writeUInt32LE(comp.length, 20);
-    ch.writeUInt32LE(buf.length, 24);
-    ch.writeUInt16LE(nameBuf.length, 28);
-    ch.writeUInt32LE(pos, 42);
-    local.push(lh, nameBuf, comp);
-    central.push(ch, nameBuf);
-    pos += lh.length + nameBuf.length + comp.length;
-  }
-  const cd = Buffer.concat(central);
-  const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50, 0);
-  end.writeUInt16LE(entries.length, 8);
-  end.writeUInt16LE(entries.length, 10);
-  end.writeUInt32LE(cd.length, 12);
-  end.writeUInt32LE(pos, 16);
-  return Buffer.concat([...local, cd, end]);
-}
 // The licenses of the software the exe carries, which go with every copy of it.
 const PYTHON = path.join(ROOT, 'tools', 'gamedata', 'python');
 const notice = (file) => readFile(file)
@@ -320,31 +220,12 @@ async function packageNotice(name, file) {
 }
 const folder = `RumbleTracker-${version}-win-x64`;
 const zipName = `${folder}.zip`;
-const zipBuf = zip([
-  [`${folder}/${EXE_NAME}`, exe],
-  [`${folder}/README.md`, await readFile(path.join(ROOT, 'README.md'))],
-  [`${folder}/LICENSE.txt`, await readFile(path.join(ROOT, 'LICENSE'))],
-  [`${folder}/NOTICE.md`, await readFile(path.join(ROOT, 'NOTICE.md'))],
-  [`${folder}/THIRD-PARTY-NOTICES/Node.js-LICENSE.txt`, await readFile(nodeLicense)],
-  [`${folder}/THIRD-PARTY-NOTICES/WebView2-LICENSE.txt`, await readFile(path.join(WEBVIEW2, 'LICENSE.txt'))],
-  [`${folder}/THIRD-PARTY-NOTICES/WebView2-NOTICE.txt`, await readFile(path.join(WEBVIEW2, 'NOTICE.txt'))],
-  [`${folder}/THIRD-PARTY-NOTICES/Font-LilitaOne-OFL.txt`, await readFile(path.join(ROOT, 'web', 'fonts', 'OFL-LilitaOne.txt'))],
-  [`${folder}/THIRD-PARTY-NOTICES/Font-Nunito-OFL.txt`, await readFile(path.join(ROOT, 'web', 'fonts', 'OFL-Nunito.txt'))],
-  [`${folder}/THIRD-PARTY-NOTICES/Python-LICENSE.txt`, await notice(path.join(PYTHON, 'LICENSE.txt'))],
-  [`${folder}/THIRD-PARTY-NOTICES/UnityPy-LICENSE.txt`, await packageNotice('unitypy', 'LICENSE')],
-  [`${folder}/THIRD-PARTY-NOTICES/Pillow-LICENSE.txt`, await packageNotice('pillow', 'LICENSE')],
-  [`${folder}/THIRD-PARTY-NOTICES/lz4-LICENSE.txt`, await packageNotice('lz4', 'LICENSE')],
-  [`${folder}/THIRD-PARTY-NOTICES/Brotli-LICENSE.txt`, await packageNotice('brotli', 'LICENSE')],
-  [`${folder}/THIRD-PARTY-NOTICES/texture2ddecoder-LICENSE.txt`, await packageNotice('texture2ddecoder', 'LICENSE')],
-  [`${folder}/THIRD-PARTY-NOTICES/etcpak-LICENSE.txt`, await packageNotice('etcpak', 'LICENSE')],
-  [`${folder}/THIRD-PARTY-NOTICES/astc-encoder-py-LICENSE.txt`, await packageNotice('astc_encoder_py', 'LICENSE')],
-  [`${folder}/THIRD-PARTY-NOTICES/archspec-LICENSE-APACHE.txt`, await packageNotice('archspec', 'LICENSE-APACHE')],
-  [`${folder}/THIRD-PARTY-NOTICES/archspec-LICENSE-MIT.txt`, await packageNotice('archspec', 'LICENSE-MIT')],
-  [`${folder}/THIRD-PARTY-NOTICES/archspec-NOTICE.txt`, await packageNotice('archspec', 'NOTICE')],
-  [`${folder}/THIRD-PARTY-NOTICES/fsspec-LICENSE.txt`, await packageNotice('fsspec', 'LICENSE')],
-  [`${folder}/THIRD-PARTY-NOTICES/attrs-LICENSE.txt`, await packageNotice('attrs', 'LICENSE')],
-  [`${folder}/THIRD-PARTY-NOTICES/tpk_ar-LICENSE.txt`, await packageNotice('tpk_ar', 'LICENSE')],
-]);
+/** What a file of the zip holds (ZIP_FILES says where each comes from). */
+const contents = (from) => (from.exe ? exe : from.root ? notice(path.join(ROOT, ...from.root))
+  : from.python ? notice(path.join(PYTHON, from.python)) : packageNotice(...from.package));
+const entries = [];
+for (const [name, from] of ZIP_FILES) entries.push([`${folder}/${name}`, await contents(from)]);
+const zipBuf = zip(entries);
 await writeFile(path.join(OUT, zipName), zipBuf);
 await writeFile(path.join(OUT, 'SHA256SUMS.txt'), `${sha256(zipBuf)}  ${zipName}\n${sha256(exe)}  ${EXE_NAME}\n`);
 console.log(`Built ${zipName} (${megabytes(zipBuf.length)} MB)`);
