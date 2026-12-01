@@ -14,6 +14,11 @@ import { recordProgress, logGrid, recordPvp } from './scan/history.mjs';
 import folder from '../desktop/launcher/folder.cjs';
 import { CLOSE_CHOICES } from '../web/scripts/lib/constants.js';
 import { newId } from '../web/scripts/lib/ids.js';
+import { LIMITS } from '../web/scripts/lib/limits.js';
+
+/** The answer to a change that would keep more saved armies than an account may have (a request's 400). */
+const tooManyArmies = () => Object.assign(new Error(`You can keep at most ${LIMITS.savedArmies} saved armies. Delete one `
+  + 'first.'), { status: 400 });
 
 // property -> file name
 const FILES = {
@@ -159,9 +164,12 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
       else delete u.names.units[id];
       return u.save('names');
     },
-    setTalents(account, unitId, picks) {
-      (u.talents[account] ??= {})[unitId] = cleanPicks(picks);
-      return u.save('talents');
+    /** Keeps the talents picked for a unit, as the rulebook keeps them, and resolves to what was kept. */
+    async setTalents(account, unitId, picks) {
+      const kept = cleanPicks(picks);
+      (u.talents[account] ??= {})[unitId] = kept;
+      await u.save('talents');
+      return kept;
     },
     setArmySlots(account, unitId, slots) {
       (u.army[account] ??= {})[unitId] = cleanSlots(slots, ctx.tables?.rules?.armySlots);
@@ -179,23 +187,31 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
       u.drafts[account] = cleanDraft(draft);
       return u.save('drafts');
     },
-    /** Adds a saved army, or puts it in the place of the one with its ID. */
-    saveArmy(account, army) {
+    // Saved armies. What a saved army may be is the rulebook's (rules.mjs, cleanArmy), and how many an account keeps is
+    // asked here, whichever way armies come in: a change that would keep more than LIMITS.savedArmies is refused
+    // (tooManyArmies). A restored backup is taken as it is (backup.mjs): it never loses an army.
+    /** Adds a saved army, or puts it in the place of the one with its ID; resolves to the army as it is kept. */
+    async saveArmy(account, army) {
       const kept = cleanArmy(army);
       const list = (u.armies[account] ??= []);
       const at = list.findIndex((a) => a.id === kept.id);
       if (at >= 0) list[at] = kept;
+      else if (list.length >= LIMITS.savedArmies) throw tooManyArmies();
       else list.push(kept);
-      return u.save('armies');
+      await u.save('armies');
+      return kept;
     },
     deleteArmy(account, id) {
       u.armies[account] = (u.armies[account] || []).filter((a) => a.id !== id);
       return u.save('armies');
     },
-    /** Replaces all saved armies of an account. */
-    setArmies(account, armies) {
-      u.armies[account] = (Array.isArray(armies) ? armies : []).map((a) => cleanArmy(a));
-      return u.save('armies');
+    /** Replaces all saved armies of an account; resolves to them as they are kept. */
+    async setArmies(account, armies) {
+      const kept = (Array.isArray(armies) ? armies : []).map((a) => cleanArmy(a));
+      if (kept.length > LIMITS.savedArmies) throw tooManyArmies();
+      u.armies[account] = kept;
+      await u.save('armies');
+      return kept;
     },
     /** The player's own result for an unexplained PvP entry, named by { id } or { t }. False when not allowed. */
     async setPvpResult(account, { id, t }, result) {

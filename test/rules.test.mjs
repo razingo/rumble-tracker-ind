@@ -173,3 +173,28 @@ test('what is saved through the tracker\'s own code is kept by the same rules', 
   assert.deepEqual(correctFiles(clone({ armies: u.armies, drafts: u.drafts, talents: u.talents, army: u.army, plans: u.plans,
     names: u.names })), []);
 });
+
+test('an account keeps at most 50 saved armies, however they come in, and a restore keeps every army it has', async () => {
+  const { ctx, cleanup } = await testContext();
+  const u = ctx.user;
+  const many = (n, from = 0) => Array.from({ length: n }, (_, i) => ({ id: `a${from + i}`, name: `Army ${from + i}` }));
+  try {
+    // all at once: 50 is kept, 51 refused with the reason, and nothing changes then
+    assert.equal((await u.setArmies(ACC, many(50))).length, 50);
+    await assert.rejects(u.setArmies(ACC, many(51)), (e) => e.status === 400 && /at most 50 saved armies/.test(e.message));
+    assert.equal(u.armies[ACC].length, 50);
+    // one more: refused; one saved over another: fine, and kept as the rulebook keeps it
+    await assert.rejects(u.saveArmy(ACC, { id: 'new', name: 'One too many' }), /at most 50/);
+    const kept = await u.saveArmy(ACC, { id: 'a3', name: '  Renamed  ', minis: 'x' });
+    assert.deepEqual([kept.name, kept.minis.length, u.armies[ACC].length], ['Renamed', 6, 50]);
+    // a backup that holds more (changed by hand, or from a later version) is restored whole
+    const backup = buildBackup({ ...u.backupFiles(), armies: { [ACC]: many(60, 100) } });
+    await u.restore(backup);
+    assert.equal(u.armies[ACC].length, 60);
+    // ... and then nothing more can be added until some are deleted
+    await assert.rejects(u.saveArmy(ACC, { id: 'new', name: 'More' }), /at most 50/);
+    assert.ok(await u.saveArmy(ACC, { id: 'a100', name: 'Saved over' }), 'one that is there can still be changed');
+  } finally {
+    await cleanup();
+  }
+});
