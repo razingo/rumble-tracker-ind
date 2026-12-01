@@ -161,7 +161,7 @@ export function createRoutes(ctx, deps) {
     // Diagnostics shown before opening an issue (already cleaned).
     'GET /api/report': async (req, url) => {
       const t = ctx.tables;
-      const text = diagnostics({
+      const details = diagnostics({
         appVersion: ctx.appVersion, gameBuild: ctx.scan.gameBuild, accounts: ctx.accounts.size, errors: ctx.errorLog.list(),
         data: {
           dataBuild: t.gameData?.gameBuild, dataVersion: t.gameData?.dataVersion, stale: dataStale(ctx),
@@ -169,7 +169,7 @@ export function createRoutes(ctx, deps) {
         },
         page: url.searchParams.get('page'),
       });
-      return [200, { repo: ISSUES_REPO, appVersion: ctx.appVersion, diagnostics: text, errors: ctx.errorLog.list().length }];
+      return [200, { repo: ISSUES_REPO, appVersion: ctx.appVersion, details, errors: ctx.errorLog.list().length }];
     },
     'POST /api/report/clear': async () => {
       ctx.errorLog.clear();
