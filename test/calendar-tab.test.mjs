@@ -1,6 +1,6 @@
 // The Calendar tab (web/scripts/calendar.js), drawn in a page: an event's reward goal stays in sight. Its tree opens on
 // the goal's rewards, its header names the goal with one Remove, and other rewards picked offer to replace it.
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakePage, RULES, until } from './helpers.mjs';
 import { DAY } from '../web/scripts/lib/constants.js';
@@ -57,3 +57,6 @@ test('a tree with a goal opens on the goal\'s rewards, says it once, and offers 
   await until(() => saved.length);
   assert.deepEqual(saved[0], { account: 'acc', eventId: 'faire', plan: { cost: 20, label: 'Gems', picks: ['0-1'] } });
 });
+
+// the page this file made is closed with it, so no timers or listeners outlive it
+after(() => window.close());

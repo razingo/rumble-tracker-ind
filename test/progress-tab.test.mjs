@@ -1,5 +1,5 @@
 // The Progress tab (web/scripts/progress.js), drawn in a page: its charts from the history in the state.
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakePage, RULES } from './helpers.mjs';
 
@@ -34,3 +34,6 @@ test('a chart with nothing in it says so in words, and no row is "slowest" when 
   assert.equal(doc.querySelector('.progress-table .slowest'), null);
   assert.doesNotMatch(doc.querySelector('.progress-hero').textContent, /slowest/);
 });
+
+// the page this file made is closed with it, so no timers or listeners outlive it
+after(() => window.close());

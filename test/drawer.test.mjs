@@ -1,6 +1,6 @@
 // A mini's side panel (web/scripts/drawer.js), drawn in a page: the note over the talents, and a leader's army slots
 // when a change can't be saved.
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakePage, RULES, until } from './helpers.mjs';
 
@@ -52,3 +52,29 @@ test('a slot type that could not be saved goes back to the saved one', async (t)
   assert.match(doc.querySelector('#messageDialog').textContent, /Refused\./);
   assert.equal(select().value, saved);
 });
+
+test('a talent tick that could not be saved goes back, and the player is told', async (t) => {
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ error: 'The game is running.' }), { status: 400 });
+  t.after(() => { globalThis.fetch = real; });
+  const dlg = doc.querySelector('#messageDialog');
+  dlg.open = false;
+  dlg.dispatchEvent(new window.Event('close')); // (the one the test before left open)
+  setState({ account: 'acc', units: [unit('u4', 'footmen', { talents: 1, talentPicks: [0] })], currencies: [], rev: 1 });
+  openDrawer({ kind: 'unit', id: 'u4' });
+  const boxes = () => [...doc.querySelectorAll('[data-drawer-talent]')];
+  boxes()[0].checked = false;
+  boxes()[0].dispatchEvent(new window.Event('change', { bubbles: true }));
+  await until(() => doc.querySelector('#messageDialog').open);
+  assert.match(doc.querySelector('#messageDialog').textContent, /The game is running\./);
+  assert.equal(boxes()[0].checked, true, 'the saved tick is shown again');
+});
+
+test('a mini still waiting under Needs your input is named in the not-owned note', () => {
+  setState({ account: 'acc', units: [unit('u5', null, { slug: null })], currencies: [] });
+  openDrawer({ kind: 'mini', slug: 'footmen' });
+  assert.match(doc.querySelector('.drawer-body').textContent, /still waiting under Needs your input/);
+});
+
+// the page this file made is closed with it, so no timers or listeners outlive it
+after(() => window.close());

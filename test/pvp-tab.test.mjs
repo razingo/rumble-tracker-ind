@@ -1,5 +1,5 @@
 // The PvP tab (web/scripts/pvp.js), in a page: a past season's row works from the keyboard as a button does.
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakePage } from './helpers.mjs';
 
@@ -27,3 +27,6 @@ test('Enter or Space on a past season\'s row clicks it, as on a button; other ke
   press(field, ' ');
   assert.equal(clicks.length, 2);
 });
+
+// the page this file made is closed with it, so no timers or listeners outlive it
+after(() => window.close());

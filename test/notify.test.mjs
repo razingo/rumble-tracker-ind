@@ -55,9 +55,43 @@ test('notifies about the PvP season ending soon and new modifiers', () => {
   s.types.pvpModifiers.on = true;
   const mods = dueNotifications(ctx({ pvp, accounts, settings: s, now: Date.UTC(2026, 3, 4, 1) })).find((n) => n.type === 'pvpModifiers');
   assert.match(mods.body, /^Two, until /);
+  assert.equal(mods.until, Date.UTC(2026, 3, 7), 'true until that set ends (the first set began April 1, three days each)');
   assert.equal(dueNotifications(ctx({ pvp, accounts, settings: s, now: Date.UTC(2026, 3, 5, 1) })).filter((n) =>
     n.type === 'pvpModifiers').length, 0);
-  assert.equal(dueNotifications(ctx({ pvp, accounts })).filter((n) => n.type === 'pvpModifiers').length, 0);
+  // off by default: at the very time they are announced when on, nothing comes
+  assert.equal(dueNotifications(ctx({ pvp, accounts, now: Date.UTC(2026, 3, 4, 1) })).filter((n) =>
+    n.type === 'pvpModifiers').length, 0);
+});
+
+test('a new G.R.I.D. is announced in the hours after it comes, until the next one', () => {
+  const at = Date.UTC(2026, 4, 6, 12);
+  const shopOf = (hoursAgo) => [{ id: 'a', label: 'Main', shop: { grid: { refresh: new Date(at - hoursAgo * 3600000).toISOString() } } }];
+  const grid = dueNotifications(ctx({ accounts: shopOf(1) })).find((n) => n.type === 'gridRefresh');
+  assert.match(grid.key, /^grid:a:/);
+  assert.equal(grid.until, at - 3600000 + 24 * 3600000, 'true until the day after it came');
+  assert.equal(dueNotifications(ctx({ accounts: shopOf(5) })).filter((n) => n.type === 'gridRefresh').length, 0,
+    'a grid that came long ago is not announced');
+});
+
+test('a weekly rotation is announced when it changes, with the time it stays', () => {
+  const at = Date.UTC(2026, 4, 6, 12);
+  const rotation = (startedHoursAgo) => ({ events: [], rotations: [{ id: 'dungeon', label: 'Dungeon', periodDays: 7,
+    start: new Date(at - startedHoursAgo * 3600000).toISOString(), list: ['Dire Maul', 'Stratholme'] }] });
+  const now = dueNotifications(ctx({ events: rotation(1), settings: (() => { const s = defaultSettings();
+    s.types.rotation.on = true; return s; })() })).find((n) => n.type === 'rotation');
+  assert.equal(now.title, 'Dungeon: Dire Maul');
+  assert.equal(now.until, at - 3600000 + 7 * 24 * 3600000);
+  assert.match(now.key, /^rot:dungeon:/);
+});
+
+test('two runs of one event starting together are announced once, by its name', () => {
+  const at = Date.UTC(2026, 4, 6, 12);
+  const run = (id, start) => ({ id, name: 'Gadget Bonanza', schedule: { kind: 'once', start: new Date(start).toISOString(),
+    end: new Date(start + 7 * 24 * 3600000).toISOString() } });
+  const events = { events: [run('a', at - 3600000), run('b', at - 1800000)] };
+  const starts = dueNotifications(ctx({ events })).filter((n) => n.type === 'eventStart');
+  assert.equal(starts.length, 1);
+  assert.equal(starts[0].title, 'Gadget Bonanza has started');
 });
 
 test('several of a type become one notification that names the first three', () => {
