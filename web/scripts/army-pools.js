@@ -115,12 +115,12 @@ export function renderPool(kind) {
       ${(() => {
         const active = poolFiltered(kind);
         const clearBtn = `<button class="chip small-chip clear-filters" data-pool-clear="${kind}"
-          ${active ? '' : 'disabled'}>✕ Clear filters</button>`;
+          ${active ? '' : 'disabled'} title="Show every card again">✕ Clear filters</button>`;
         if (kind !== 'leaders') return `<div class="pool-filters">${typeChips}${famChips.join('')}${picker}${clearBtn}</div>`;
-        // The Leaders pool shows the factions in two rows of three.
+        // The Leaders pool is narrow: its factions on one row, the traits and Clear filters on the next.
         return `<div class="pool-filters pool-filters-rows">
-          <div class="pool-filter-row">${famChips.slice(0, 3).join('')}${picker}</div>
-          <div class="pool-filter-row">${famChips.slice(3).join('')}${clearBtn}</div>
+          <div class="pool-filter-row">${famChips.join('')}</div>
+          <div class="pool-filter-row">${picker}${clearBtn}</div>
         </div>`;
       })()}
       <div class="pool-well"><div class="pool-grid" id="pool-grid-${kind}"></div></div>`;

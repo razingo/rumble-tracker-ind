@@ -109,7 +109,12 @@ button { cursor: pointer; }
 .account label { color: var(--muted); }
 /* A long account name shrinks the select once the name box has given way (flex-shrink 1000) to its minimum */
 #account { flex: 0 1 auto; min-width: 120px; }
-#accountLabel { width: 150px; flex: 0 1000 150px; min-width: 80px; }
+/* The account's name: an edit box without a frame until it is pointed at or typed in, so it doesn't read as a second
+   copy of the account list */
+.account-name { display: flex; align-items: center; gap: 2px; flex: 0 1000 170px; min-width: 96px; }
+.account-name .pencil { color: var(--muted); font-size: 14px; }
+#accountLabel { width: 100%; min-width: 0; }
+#accountLabel:not(:hover, :focus) { background: transparent; border-color: transparent; box-shadow: none; }
 .status { margin-left: auto; color: var(--muted); font-size: 13px; }
 .status.error { color: var(--warn); }
 .status.error .dot { background: var(--warn); }
@@ -188,7 +193,8 @@ button { cursor: pointer; }
 }
 .backup-menu a, .backup-menu button { display: block; text-align: left; padding: 7px 10px; border-radius: 8px;
   border: 0; background: transparent; color: inherit; text-decoration: none; font-weight: 600; }
-.backup-menu a:hover, .backup-menu button:hover { background: var(--panel-2); }
+/* (a lighter hover than the menu itself, which is --panel-2) */
+.backup-menu a:hover, .backup-menu button:hover { background: var(--chip); }
 .backup-menu p { margin: 4px 10px 6px; overflow-wrap: anywhere; }
 .backup-menu .backup-head { margin: 8px 10px 2px; padding-top: 8px; border-top: 1px solid var(--line);
   font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
@@ -336,7 +342,9 @@ button { cursor: pointer; }
     radial-gradient(circle at 50% 30%, rgb(255 255 255 / 25%), transparent 60%),
     linear-gradient(180deg, color-mix(in srgb, var(--rarity-color) 85%, #fff 10%), color-mix(in srgb, var(--rarity-color) 60%, #000 25%));
 }
-.army-slot-leader .army-slot-body { min-height: 250px; justify-content: flex-end; padding-bottom: 20px; }
+/* the leader's portrait in the middle of its tall slot, its name at the bottom */
+.army-slot-leader .army-slot-body { min-height: 250px; justify-content: center; padding-bottom: 20px; }
+.army-slot-leader .army-slot-name { margin-top: auto; }
 .army-slot-body .portrait {
   width: 72px;
   height: 72px;
@@ -345,7 +353,7 @@ button { cursor: pointer; }
   border: 0;
   box-shadow: 0 4px 6px rgb(0 0 0 / 45%);
 }
-.army-slot-leader .army-slot-body .portrait { width: 140px; height: 140px; }
+.army-slot-leader .army-slot-body .portrait { width: 168px; height: 168px; margin-top: auto; }
 .army-slot-body .add { font-size: 40px; color: var(--muted); }
 .army-slot.empty .army-slot-body { background: linear-gradient(180deg, #2a2f50, #1c2140); }
 .army-slot-body .cost {
@@ -415,6 +423,10 @@ button { cursor: pointer; }
   background: none !important; }
 /* only a hint, as matching a slot is optional */
 .army-notes { margin: 0 0 8px; padding-left: 18px; color: #e9c35a; font-size: 13px; }
+/* the minis that miss their slot's bonus: a heading and one short row each */
+.army-missed { margin-bottom: 10px; color: #e9c35a; font-size: 13px; }
+.army-missed ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
+.army-help > .small { font-size: 12px; line-height: 1.45; }
 .army-head-right { justify-self: end; display: flex; gap: 8px; align-items: center; }
 .army-slot:has(.talent-popup) { z-index: 20; }
 .army-slot.no-synergy .army-slot-head .icon { filter: grayscale(1); opacity: .55; }
@@ -477,7 +489,8 @@ button { cursor: pointer; }
 .trait-popup .trait-search { width: 100%; margin-bottom: 6px; }
 .trait-list { max-height: 300px; overflow: auto; display: grid; gap: 1px; scrollbar-width: thin; }
 .trait-separator { border: 0; border-top: 1px solid var(--line); margin: 4px 2px; }
-.pool-filter-row { display: flex; gap: 4px; align-items: center; }
+.pool-filter-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.pool-filter-row .clear-filters { margin-left: auto; }
 .small-chip { padding: 3px 8px; font-size: var(--size-small); }
 .small-chip .icon { margin-left: 0; width: 22px; height: 22px; }
 /* Pools scroll inside a recessed well, and an edge fades where more follows (data-more, set by army-pools.js). */
@@ -561,6 +574,8 @@ button { cursor: pointer; }
 .armory-card .armory-desc:placeholder-shown:not(:hover, :focus),
 .armory-card .armory-tags:not(:has(.tag-chip)):not(:hover, :focus-within) {
   border-color: transparent; background: transparent; box-shadow: none;
+  /* (a dashed line under it says it can be typed in) */
+  border-bottom: 1px dashed var(--line); border-radius: 0;
 }
 .armory-desc {
   width: 100%;
@@ -700,7 +715,7 @@ button { cursor: pointer; }
   border: 1px solid color-mix(in srgb, var(--event-color) 55%, transparent);
 }
 .card-label { font-size: 12px; color: var(--muted); } /* (as a stat card's label) */
-.rotation-now { display: flex; align-items: center; gap: 8px; min-height: 30px; font-family: var(--text);
+.rotation-now { display: flex; align-items: center; gap: 8px; min-height: 36px; font-family: var(--text);
   font-size: 19px; color: #fff3d8; text-shadow: 0 1px 0 rgb(0 0 0 / 60%); }
 .rotation-now b { font-weight: 800; }
 .rotation-icon { width: 22px; height: 22px; object-fit: contain; vertical-align: middle; }
@@ -896,8 +911,8 @@ p.picker-list { padding: 12px; }
   border-bottom: 1px solid rgb(242 179 61 / 35%); }
 .dialog-card.danger { border-color: var(--warn); }
 .dialog-card.danger h3 { color: var(--warn); border-bottom-color: rgb(255 154 98 / 35%); }
-.notify-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 180px; overflow: auto;
-  scrollbar-width: thin; }
+/* (as long as it is: the dialog scrolls, and the list holds the last 20) */
+.notify-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 
 /* The note about the game data, and the page's foot */
 .site-foot { max-width: 1280px; margin: 8px auto 24px; padding: 0 20px; font-size: 11.5px; color: var(--muted); text-align: center; }
@@ -1204,6 +1219,8 @@ p.picker-list { padding: 12px; }
 .pvp-past-row { cursor: pointer; }
 .panel .panel { border: 0; box-shadow: none; background: rgb(0 0 0 / 18%); border-radius: 10px; }
 .pvp-past-row:hover td, .pvp-past-row:focus-visible td { background: rgb(255 220 160 / 7%); }
+/* (its list scrolls, which would cut a ring drawn outside the row: this one is drawn inside it) */
+.pvp-past-row:focus-visible { outline: 2px solid var(--gold-1); outline-offset: -2px; }
 .pvp-past-row .season-name { color: var(--gold-1); font-weight: 800; }
 .pvp-past-row[aria-pressed="true"] .season-name::after { content: " ▾"; }
 .pvp-road { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 14px; }

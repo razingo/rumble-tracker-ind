@@ -142,7 +142,7 @@ function notificationsSection() {
         data-notify-field="quiet.to" value="${esc(s.quiet.to)}">
       <span class="muted small">held until they end${notify.pending ? ` · ${notify.pending} waiting` : ''}</span>
     </div>
-    <div class="dialog-actions"><button type="button" class="button" data-notify-test
+    <div class="dialog-actions"><button type="button" class="chip" data-notify-test
       title="Check that Windows shows the tracker's notifications">Send a test notification</button><span
       class="dialog-message small"></span></div>`;
 }

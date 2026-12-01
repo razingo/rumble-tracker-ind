@@ -141,9 +141,10 @@ function armySlot(i, s, leader) {
   const cls = `army-slot tier-${slot.tier}${i === 0 ? ' army-slot-leader' : ''}${u ? '' : ' empty'}${noSynergy ? ' no-synergy' : ''}`;
   // (a mini the game data doesn't list yet is in its slot all the same, and stays when the army is saved)
   const unknown = !!s.slug && !m;
+  // (without a leader, only the leader's slot says what to do: the others wait for it)
   const empty = unknown ? 'A mini that isn\'t in the tracker\'s game data yet' : i === 0 ? 'Drop or pick a leader'
     : leader ? 'Drop or pick a mini'
-    : 'Pick a leader first';
+    : '';
   const level = u && lv.level != null
     ? `<b>${lv.level}</b>${lv.xpMax ? '<span class="max" title="At the top XP level">MAX</span>' : ''}${lv.boosted
       ? `<span class="max boost" title="Boost slot: plays at XP level ${RULES.maxXpLevel}">BOOST</span>` : ''}`
@@ -179,27 +180,27 @@ function armySlot(i, s, leader) {
 export const unknownNote = (count) => `${count === 1 ? 'One mini of this army isn\'t' : `${count} minis of this army aren't`} in the `
   + `tracker's game data yet (likely from a game patch it hasn't read). ${count === 1 ? 'It stays' : 'They stay'} in the army.`;
 
-/** Hints under the board about missing slot setup, minis that miss a slot's bonus and minis the account doesn't own. */
+/**
+ * Hints beside the board: missing slot setup, the minis that miss their slot's bonus (one short list), and minis the
+ * account doesn't own or the game data doesn't list.
+ */
 function armyNotes(stats, leader) {
   const notes = [];
   if (leader && !leader.army && !leader.unowned) {
-    notes.push(`${esc(miniOf(leader).name)}'s army slots aren't set yet. Set their types and tiers in the leader's panel.`);
+    notes.push(`${esc(miniOf(leader).name)}'s army slots aren't set yet. Set their types and tiers in the leader's `
+      + 'details (click it in the Collection).');
   }
-  if (leader) {
-    stats.slots.forEach((s, i) => {
-      if (i === 0 || !s.u || s.u.synthetic) return;
-      const slot = armyOf(leader)[i];
-      if (!s.lv.match && slot.tier > 0) {
-        const bonus = RULES.armySlots.tiers[slot.tier].bonus;
-        const type = slot.type || 'matching';
-        notes.push(`${esc(s.m.name)} isn't ${/^[aeiou]/i.test(type) ? 'an' : 'a'} ${esc(type)} mini, so it doesn't get this `
-          + `slot's +${bonus} bonus.`);
-      }
-    });
-  }
+  // (a mini whose type isn't the slot's: "Defias Bandits · Cenarion slot, +4")
+  const missed = !leader ? [] : stats.slots.flatMap((s, i) => {
+    const slot = armyOf(leader)[i];
+    if (i === 0 || !s.u || s.u.synthetic || s.lv.match || !(slot.tier > 0)) return [];
+    return [`<li>${esc(s.m.name)} · ${esc(slot.type || 'its')} slot, +${RULES.armySlots.tiers[slot.tier].bonus}</li>`];
+  });
   if (stats.missing.length) notes.push(`Not owned on this account: ${stats.missing.map(esc).join(', ')}.`);
   if (stats.unknown) notes.push(unknownNote(stats.unknown));
-  return notes.length ? `<ul class="army-notes">${notes.map((n) => `<li>${n}</li>`).join('')}</ul>` : '';
+  return `${missed.length ? `<div class="army-missed"><b title="Each of these isn't of its slot's type">No slot bonus</b>
+    <ul>${missed.join('')}</ul></div>` : ''}${notes.length ? `<ul class="army-notes">${notes.map((n) => `<li>${n}</li>`)
+    .join('')}</ul>` : ''}`;
 }
 
 export function renderArmy() {
