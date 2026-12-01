@@ -42,7 +42,7 @@ function pvpReward(r) {
 }
 
 /** A season chart's frame: full width, dates under the ends. */
-const seasonFrame = (H, label, t0, t1) => ({ W: 1100, H, pad: 44, label, from: dayOnly(t0), to: dayOnly(t1), cls: 'chart pvp-chart' });
+const seasonFrame = (H, label, t0, t1) => ({ W: 1100, H, pad: 44, label, from: t0, to: t1, cls: 'chart pvp-chart' });
 
 /** Honor over a season; `span` is the time it covers (seasonSpan in lib/pvp-season.js). */
 function pvpHonorChart(log, span) {
@@ -226,7 +226,7 @@ function winRatePanel({ log, span }) {
     const m = PVP.modifiers[id] || { name: id }, st = byMod[id], on = chosen.includes(id);
     return `<button class="pvp-stat${on ? ' on' : ''}" data-pvp-modifier="${esc(id)}" aria-pressed="${on}"
       title="${esc(m.description || '')}">
-      ${modifierIcon(m)}<span><b>${esc(m.name)}</b><br><span class="small">${st.wins}–${st.losses} ·
+      ${modifierIcon(m)}<span><b>${esc(m.name)}</b><br><span class="small">${fmt(st.wins)}–${fmt(st.losses)} ·
         ${percent(st.wins, st.losses)}</span></span></button>`;
   };
   const label = chosen.length ? `With ${chosen.map((id) => esc(PVP.modifiers[id]?.name || id)).join(' + ')}` : 'All matches';
@@ -234,7 +234,7 @@ function winRatePanel({ log, span }) {
     <div class="section-head"><h2>Win rate</h2><span class="muted small">Pick modifiers to see only the matches played
       while all of them were active</span></div>
     <div class="pvp-stats">${ids.map(chip).join('')}</div>
-    <div class="pvp-stat-sum">${label}: <b>${wins}–${losses}</b> · ${percent(wins, losses)}
+    <div class="pvp-stat-sum">${label}: <b>${fmt(wins)}–${fmt(losses)}</b> · ${percent(wins, losses)}
       ${chosen.length ? ' <button class="chip" data-pvp-modifier-clear>Show all</button>' : ''}</div>
     ${pvpWinRateChart(winRateSeries(shown), span)}
   </section>`;

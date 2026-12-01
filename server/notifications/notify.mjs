@@ -182,7 +182,7 @@ function upgradeReady(c, add) {
     for (const u of a.units || []) {
       if (u.synthetic || !upgradeStep(u, rules, balanceByRole(a.currencies, rules))?.ready) continue;
       // (a mini the game data doesn't have yet is named as the page names it)
-      const name = u.name || u.slug || newMiniName(u.id);
+      const name = u.name || newMiniName(u.id);
       add('upgradeReady', `up:${a.id}:${u.id}:${u.rarity}`, `Ready to upgrade${c.who(a)}`,
         `${name} can be upgraded to ${rules.rarities?.[u.rarity + 1]?.name || 'the next rarity'}.`, `${name}${c.who(a)}`);
     }

@@ -29,7 +29,7 @@ function armoryCard(a) {
         ${x.talent ? `<img class="armory-talent" src="/static/${x.talent.icon}" alt="">` : ''}
       </span>`
     : x.slug ? `<span class="armory-mini empty${i === 0 ? ' armory-leader' : ''}"
-      title="A mini this tracker's game data doesn't list yet. It stays in the army.">?</span>`
+      title="New mini ${esc(x.slug)}: this tracker's game data doesn't list it yet. It stays in the army.">?</span>`
       : `<span class="armory-mini empty${i === 0 ? ' armory-leader' : ''}" title="Empty slot">+</span>`;
   return `<article class="panel armory-card" data-armory-id="${esc(a.id)}">
     <div class="armory-head">

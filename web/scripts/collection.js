@@ -110,9 +110,9 @@ export function renderNeeds() {
   for (const u of unknownUnits.slice(0, 12)) {
     const ev = lastEventFor(u.id);
     rows.push(`<div class="row">
-      <div class="what"><b>New mini (not in the tracker's data yet)</b> <span class="mono muted">${u.id.slice(0, 8)}</span><br>
+      <div class="what"><b>${esc(unitName(u))}</b> <span class="muted small">not in the tracker's data yet</span><br>
         <span class="small">${rarityName(u.rarity)} · level ${totalLevel(u)} · XP level
-          ${u.xpLevel}${u.xpLevel < RULES.maxXpLevel ? ` (${u.xp}/${u.xpNeeded})` : ' (max)'} · ${u.stars}
+          ${u.xpLevel}${u.xpLevel < RULES.maxXpLevel ? ` (${fmt(u.xp)} / ${fmt(u.xpNeeded)})` : ' (max)'} · ${u.stars}
           stars${ev ? ` · last change: ${esc(eventText(ev))} ${ago(ev.t)}` : ''}</span></div>
       ${unitNameForm(u)}</div>`);
   }

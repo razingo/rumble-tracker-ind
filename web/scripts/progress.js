@@ -15,8 +15,10 @@ const rateOf = (get, days) => rateOver(progressPoints(), get, days);
 const dailyDeltas = (get) => deltasOf(state?.progress, get);
 
 const TOO_SHORT = '<p class="muted small">Needs at least two days of history.</p>';
-// a day's chart frame: dates as month-day under the ends
-const dayFrame = (data, size, label) => ({ ...size, label, from: data[0].day.slice(5), to: data[data.length - 1].day.slice(5) });
+// a day of the history (its local day key, "2026-11-19") as a time, for writing it as every chart does
+const dayTime = (day) => new Date(`${day}T12:00`).getTime();
+// a day's chart frame: the first and last day under the ends
+const dayFrame = (data, size, label) => ({ ...size, label, from: dayTime(data[0].day), to: dayTime(data[data.length - 1].day) });
 
 function barChart(data, color, unit) {
   if (data.length < 2) return TOO_SHORT;
@@ -28,7 +30,7 @@ function barChart(data, color, unit) {
     const h = Math.max(1, (d.value / max) * (H - 24));
     const x = pad + i * ((W - pad) / data.length);
     return `<g class="progress-bar"><rect x="${x}" y="${H - h}" width="${bw}" height="${h}" rx="3" fill="${color}"/>
-      <rect x="${x - 1}" y="0" width="${bw + 2}" height="${H}" fill="transparent"><title>${esc(d.day)}:
+      <rect x="${x - 1}" y="0" width="${bw + 2}" height="${H}" fill="transparent"><title>${esc(dayWithYear(dayTime(d.day)))}:
         ${fmt(Math.round(d.value))} ${unit}</title></rect></g>`;
   }).join('');
   return chartFrame(dayFrame(data, size, `${unit} per day`),
@@ -44,7 +46,7 @@ function lineChart(data, color, unit) {
   const x = (i) => pad + (i / (data.length - 1)) * (W - pad - 6);
   const y = (v) => 8 + (1 - (v - lo) / range) * (H - 16);
   const dots = data.map((d, i) => `<circle cx="${x(i)}" cy="${y(d.value)}" r="4" fill="${color}" stroke="var(--panel)"
-    stroke-width="2"><title>${esc(d.day)}: ${fmt(d.value)} ${unit}</title></circle>`).join('');
+    stroke-width="2"><title>${esc(dayWithYear(dayTime(d.day)))}: ${fmt(d.value)} ${unit}</title></circle>`).join('');
   return chartFrame(dayFrame(data, size, `${unit} over time`), `${yLabel(pad, 12, fmt(hi))}${yLabel(pad, H, fmt(lo))}
     ${linePath(data.map((d, i) => [x(i), y(d.value)]), color)}${dots}`);
 }
