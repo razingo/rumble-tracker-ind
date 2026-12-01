@@ -107,7 +107,7 @@ The files are of two kinds (`PLAYER_FILES` in `server/userdata.mjs`):
 | `talents.json` | player | `{ accountId: { unitId: [talent index] } }`. The talents the player ticked as owned, each 0 to 2, sorted |
 | `army.json` | player | `{ accountId: { unitId: [slot x7] } }`, a slot being `{ type, tier, boost? }`. A leader's army slots |
 | `armies.json` | `{ accountId: [army] }`. The saved armies (the Armory), in the order the player sees them |
-| `plans.json` | `{ accountId: { eventId: { cost, label, set } } }`. Reward goals; `set` is when the goal was set |
+| `plans.json` | `{ accountId: { eventId: { cost, label, picks, set } } }`. Reward goals; `picks` are the rewards picked (their places in the tree, `"row-col"`; a goal from before 0.6.35 has none) and `set` is when the goal was set. A goal is for the run of its event it was set in, and the tracker drops it when that run ends |
 | `pvp_history.json` | player | `{ accountId: [reading] }`, oldest first, at most 2000 per account |
 | `grid_history.json` | player | `{ accountId: [grid] }`, oldest first, at most 400 per account |
 | `progress.json` | player | `{ accountId: { first: sample, days: [sample] } }`, at most 400 days per account |
