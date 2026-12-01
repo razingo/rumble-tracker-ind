@@ -33,6 +33,8 @@ export function liveState(ctx) {
   return {
     lastScan: ctx.scan.lastScan, lastError: ctx.scan.lastError, problems: ctx.errorLog.list().length,
     gameRunning: ctx.game.running(), update: updateState(ctx),
+    // what closing the exe's window does (null from source): the page answers the window from this, at once
+    closeWindow: ctx.standalone ? ctx.user?.appSettings?.closeWindow ?? null : null,
   };
 }
 

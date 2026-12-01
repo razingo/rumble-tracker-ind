@@ -65,7 +65,12 @@ test('state, and "unchanged" for a revision the page already has', async () => {
   assert.equal(s.pvpLog.length, 0); // no PvP reading in the snapshot yet
   const u = (await api('GET', `/api/state?rev=${s.rev}&for=${ACC}`)).body;
   assert.equal(u.unchanged, true);
-  assert.deepEqual(Object.keys(u).sort(), ['gameRunning', 'lastError', 'lastScan', 'problems', 'rev', 'unchanged', 'update']);
+  assert.deepEqual(Object.keys(u).sort(), ['closeWindow', 'gameRunning', 'lastError', 'lastScan', 'problems', 'rev', 'unchanged',
+    'update']);
+  // what closing the exe's window does comes with every answer, so the page can tell the window at once
+  assert.equal(u.closeWindow, ctx.user.appSettings.closeWindow);
+  assert.equal(s.closeWindow, ctx.user.appSettings.closeWindow);
+  assert.ok(['ask', 'tray', 'quit'].includes(s.closeWindow));
   // Another account or an old revision gets the full state.
   assert.equal((await api('GET', `/api/state?rev=${s.rev - 1}&for=${ACC}`)).body.unchanged, undefined);
 });

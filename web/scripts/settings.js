@@ -252,6 +252,8 @@ async function saveGeneral(dlg, el) {
   const msg = dlg.querySelector('[data-setting-message]');
   try {
     general = await post('/api/settings', { [el.dataset.setting]: el.type === 'checkbox' ? el.checked : el.value });
+    // (what closing the window does is answered from the page's state, web/scripts/closing.js: it holds at once)
+    if (state && general.closeWindow != null) state.closeWindow = general.closeWindow;
     // redraw first, so the lines under the fields say what holds now (the folder in use, the last check)
     renderSettings();
     showMessage(dlg.querySelector('[data-setting-message]'), 'Saved.', 'good');

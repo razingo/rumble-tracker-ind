@@ -2,11 +2,10 @@
 // hearing what it reports. A part of the launcher (desktop/launcher.cjs) that the tests load by itself: what starts
 // the program, and what is done about each thing it reports, are handed to it.
 //
-// The program writes one line for each thing it reports: "closed" (the user closed the window), "quit" (Quit the
-// tracker, from the tray), "shutdown" (Windows is signing out or shutting down), "game 1" / "game 0" (whether Warcraft
-// Rumble runs), "no-webview <reason>" (WebView2 can't run, so it shows how to install it) and "no-webview-closed"
-// (that was closed). It is told "show" on its input to open the window or bring it to the front.
+// The program writes one line for each thing it reports, and is told on its input to open the window or bring it to
+// the front. The words of both are in desktop/talk.cjs (WINDOW), which the program is handed too.
 'use strict';
+const { WINDOW } = require('../talk.cjs');
 
 const MAX_RESTARTS = 3;
 
@@ -34,14 +33,14 @@ function keepWindow({ start, on, quitting, say = console.log }) {
       while ((i = buf.indexOf('\n')) >= 0) {
         const line = buf.slice(0, i).trim();
         buf = buf.slice(i + 1);
-        if (line === 'closed') on.closed();
-        else if (line === 'quit') on.quit('Quit from the tray');
-        else if (line === 'shutdown') on.quit('Windows is signing out or shutting down');
+        if (line === WINDOW.closed) on.closed();
+        else if (line === WINDOW.quit) on.quit('Quit from the tray');
+        else if (line === WINDOW.shutdown) on.quit('Windows is signing out or shutting down');
         // Whether the game runs, for the server (server/platform/windows/watch.mjs).
-        else if (line === 'game 1' || line === 'game 0') on.game(line === 'game 1');
+        else if (line === WINDOW.gameOn || line === WINDOW.gameOff) on.game(line === WINDOW.gameOn);
         // Without WebView2 the window program shows how to install it, and closing that stops the tracker.
-        else if (line === 'no-webview-closed') on.quit('Closed the pop-up about installing WebView2');
-        else if (line.startsWith('no-webview')) say(`Window: WebView2 can't run (${line.slice('no-webview'.length).trim()})`);
+        else if (line === WINDOW.noWebviewClosed) on.quit('Closed the pop-up about installing WebView2');
+        else if (line.startsWith(WINDOW.noWebview)) say(`Window: WebView2 can't run (${line.slice(WINDOW.noWebview.length).trim()})`);
       }
     });
     child.stdin.on('error', () => {}); // the window program has ended
@@ -69,7 +68,7 @@ function keepWindow({ start, on, quitting, say = console.log }) {
     open,
     /** Opens the window or brings it to the front. */
     show() {
-      if (program) program.stdin.write('show\n');
+      if (program) program.stdin.write(`${WINDOW.show}\n`);
       else say('Window: asked to open, but the window program isn\'t running');
     },
   };
