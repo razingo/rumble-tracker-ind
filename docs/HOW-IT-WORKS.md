@@ -54,10 +54,16 @@ Just before any restore, what you had is written to `data\backups\rumble-tracker
 the next restore replaces. *Undo restore* restores that file (keeping what it replaces the same way, so an undo can be
 undone too). The day's automatic backup can't do this: it is written again with the restored data when the tracker
 stops. Two restores never run at once (the second is told to wait), and one that fails part-way puts back what you had.
+While a restore runs, saves, reads of the game and notifications wait for it. A backup that would restore nothing, or
+one from a newer tracker, is refused before anything is written, and the message after a restore or an undo says which
+data you have now.
 
 Every file the tracker writes is written to a temporary name, flushed to the disk and then renamed into place, so a crash
 or a power cut leaves the old file or the new one, never an empty one. A backup that can't be written leaves no
-temporary file behind.
+temporary file behind. A save that Windows refuses for a moment (a virus scanner holding the file) is tried again,
+and a change that can't be saved is undone in the tracker too, so the page never shows what is not on the disk. The
+long history files are written compact, and while the game runs the progress and PvP history are written at most once
+a minute. Files that older versions wrote and no longer use are deleted at start.
 
 If a data file is damaged when the tracker starts, it is moved aside (`<name>.corrupt-<date>`) and the tracker starts
 without it. A file that is whole but holds something else in places (one changed by hand) keeps all but those places,
@@ -79,7 +85,9 @@ The tracker reads its game data from the Warcraft Rumble installed on this PC. T
 nothing is downloaded.
 
 - **The first time it starts**, there is nothing to show yet, so the window has a loading bar until the data is read
-  (about a minute). If the game isn't found, the window asks for its folder, to type or to find with *Browse…*.
+  (about a minute). If the game isn't found, the window asks for its folder, to type or to find with *Browse…*. A
+  read that fails is tried again every 15 seconds; after three failures in a row the window stops trying and offers
+  *Try again* and *Quit*.
 - **After a game patch**, the tracker sees that the installed game is another version than the one its data was read
   from, and reads the data again in the background, at low priority. It looks at start, when the game closes and
   every half hour. The tracker stays usable on the old data meanwhile; the new data replaces it only once it is
@@ -90,6 +98,11 @@ nothing is downloaded.
   meanwhile.
 - A read that hangs is stopped after 10 minutes, and quitting the tracker stops one in progress. Either way the
   data the tracker had stays as it was.
+- New data is loaded and checked before it takes the old one's place. If the tracker was stopped in the middle of
+  that swap, the next start puts back whichever of the two is whole. A read that keeps failing is noted once under
+  *Report a problem*, and a read that finds few of its images fails.
+- If the game's folder the tracker uses holds no game (the game was moved or removed), a banner says so: give the
+  right folder in **⚙ Settings**. A mini whose picture is missing shows a plain shield.
 
 ## App updates
 
@@ -164,7 +177,7 @@ What each data file holds is described in [The tracker's data files](DATA-FORMAT
 | Where | What |
 |---|---|
 | `%APPDATA%\RumbleTracker\location.json` | The note of where the tracker's folder is. It stays here wherever the folder is |
-| `data` | Your data: what you entered, the history, settings, the game data read from your game install (`gamedata`, with the reading's working files in `gamedata-build`), the game's folder if you gave one (`config.json`), automatic backups (`backups`), a downloaded update (`update`, removed once installed) and the log (`tracker.log`, `tracker.previous.log`) |
+| `data` | Your data: what you entered, the history, settings, the game data read from your game install (`gamedata`, with the reading's working files in `gamedata-build`), the game's folder if you gave one (`config.json`), automatic backups (`backups`), a downloaded update (`update`, removed once installed), the log (`tracker.log`, `tracker.previous.log`) and, while the tracker runs, `tracker.lock` (which tracker uses this folder and its port, so a second one started on the same folder brings the first one's window up, or says how to end it when it does not answer) |
 | `data\state` | The last read of each account's save (rebuilt by the next read; not in backups) |
 | `%TEMP%\RumbleTracker-launcher` | The script and the two fonts of the pop-ups the tracker shows before its window can open (the folder question, a message that it can't start), written again at each use. While the tracker starts, also `starting.lock`, so that a second start does not ask or move files too; it brings the first one's question to the front and leaves an empty file, `show`, so the first one opens its window once it runs. After a new version that could not start, `restored.txt` holds the reason until the previous version has shown it. Removed by Uninstall |
 | `app` | The program's files, unpacked from the exe once per version. At each start every file is looked at for its size, the program's own files for their checksum too (not the bundled Python), and a folder with a file gone, cut short or changed is unpacked again. What the window and the integration compiled and kept there is removed at each start, so only what this start compiled is loaded. An unpack that fails removes what it wrote, and the pop-up says whether the disk is full or a security program blocked it |

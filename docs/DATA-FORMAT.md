@@ -60,7 +60,7 @@ in the tracker changes what they hold.
 | `talents.json` | `{ accountId: { unitId: [talent index] } }`. The talents the player ticked as owned, each 0 to 2, sorted |
 | `army.json` | `{ accountId: { unitId: [slot x7] } }`, a slot being `{ type, tier, boost? }`. A leader's army slots |
 | `armies.json` | `{ accountId: [army] }`. The saved armies (the Armory), in the order the player sees them |
-| `plans.json` | `{ accountId: { eventId: { cost, label, picks, set } } }`. Reward goals; `picks` are the rewards picked (their places in the tree, `"row-col"`; a goal from before 0.6.35 has none) and `set` is when the goal was set. A goal is for the run of its event it was set in, and the tracker drops it when that run ends |
+| `plans.json` | `{ accountId: { eventId: { cost, label, picks, set } } }`. Reward goals; `picks` are the rewards picked (their places in the tree, `"row-col"`, at most 50; a goal from before 0.6.35 has none) and `set` is when the goal was set. A goal is for the run of its event it was set in, and the tracker drops it when that run ends or the event is gone from the game data |
 | `pvp_history.json` | `{ accountId: [reading] }`, oldest first, at most 2000 per account and season (before 0.6.37: 2000 per account) |
 | `grid_history.json` | `{ accountId: [grid] }`, oldest first, at most 400 per account |
 | `progress.json` | `{ accountId: { first: sample, days: [sample] } }`, at most 400 days per account |
@@ -119,7 +119,9 @@ the latest sample of each day.
   Its `snapshot` (the units and currencies) is the player's collection, which is the player's data too: the save
   is where it comes from, so no file of its own keeps it.
 - `config.json`: the game's folder, if the player gave one.
-- `schema.json`: see above. (`device.json` and `changes.json`, which versions up to 0.7.6 wrote, are no longer used and can be deleted.)
+- `schema.json`: see above. (`device.json` and `changes.json`, which versions up to 0.7.6 wrote, are no longer used; the
+  tracker deletes them at start.)
+- `tracker.lock`: `{ pid, port }` of the tracker running on this folder, there only while it runs.
 - `backups`, `gamedata`, `gamedata-build`, `update`, the logs: see
   [How the tracker works](HOW-IT-WORKS.md#files-and-folders).
 

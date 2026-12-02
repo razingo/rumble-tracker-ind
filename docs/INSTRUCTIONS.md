@@ -195,6 +195,9 @@ History starts the day you first run the tracker. Daily income comes from the ga
 play without the tracker still count, and so does a week with your PC off. Rates appear after 12 hours, charts after
 two days.
 
+Days the tracker did not run on show as a faint band in the charts, labeled with what came in over them. The best day
+and the average leave them out, since what came in is spread over several days.
+
 ## Settings
 
 ![The Settings dialog](screenshots/settings.webp)
@@ -226,6 +229,10 @@ empty. If the move can't be done, the files stay where they were and the tracker
 *↑ Up* goes back, Desktop, Documents, Downloads and your other own folders are one click away, and *New folder*
 makes one in the folder that is open. *Use this folder* puts the open one in the field, as if you had typed it. The
 folder button beside each of the two folders opens it in Explorer.
+
+**Accounts no longer in the game** shows only when the tracker keeps names, armies, goals or history for an
+account the game on this PC no longer has. *Remove saved data for this account…* removes all of it, after writing a
+backup first, so *Backup → Restore an automatic backup* can bring it back.
 
 **Uninstall the tracker…**, at the bottom, removes the tracker from this PC: it stops, then deletes
 `RumbleTracker.exe`, its data and backups, the game data it read, the Start menu shortcut and Start with Windows.
@@ -285,7 +292,8 @@ it.
 
 A restore can be undone. Just before it, the tracker keeps what you had, so the message after a restore offers **Undo
 restore**, and **Backup → Undo the last restore** does the same later, even after the tracker was closed. Only the
-last restore can be undone; after an undo, **Redo restore** puts the restore back.
+last restore can be undone; after an undo, **Redo restore** puts the restore back. The message after each says which
+data you have now: green arrows turning forward for a restore, amber arrows turning back for an undo.
 
 ## Tips
 
@@ -295,6 +303,8 @@ last restore can be undone; after an undo, **Redo restore** puts the restore bac
 | *The tracker was updated* | A new version of the tracker reads its game data again from your game install, in the background; the banner goes when that is done. |
 | *Warcraft Rumble was not found on this PC* (at the start) | The game is installed but Windows has no entry for it, as with a copied folder. Type its folder, the one that holds `WarcraftRumble.exe`, into the field and press *Use this folder*, or find it with *Browse…*. It can be changed later in **⚙ Settings**. |
 | A dialog about a new version | *Download now* downloads it with a progress bar, checks it and restarts the tracker with it, keeping your data. If the new version can't start, the previous one is put back and started, and says why. *Later* hides the pop-up until the tracker restarts. |
+| *The tracker can't find Warcraft Rumble* (banner) | The game's folder the tracker uses holds no game, often after moving the game. Give the folder that holds `WarcraftRumble.exe` in **⚙ Settings** under *Warcraft Rumble's folder*. |
+| The first start stopped trying | Reading the game data failed three times in a row. Close the game or finish its update, then click *Try again*, or *Quit* to try later. |
 | *The tracker isn't responding* | The tracker was stopped. Start `RumbleTracker.exe` again. |
 | A damaged data file, under *Report a problem* | The tracker moved it aside (`<name>.corrupt-<date>` in the data folder) and started without it. Restore the last good backup from **Backup → Restore an automatic backup**. |
 | *No Rumble data found on this PC* | Start Warcraft Rumble on this PC at least once and log in. The tracker reads what the game saved here. |

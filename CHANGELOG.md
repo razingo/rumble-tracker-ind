@@ -3,6 +3,52 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.7.13
+
+- Safer saves: a save that Windows refuses for a moment (a virus scanner holding the file) is tried again, and a change
+  that can't be saved is undone in memory too, so the page never shows what is not on the disk. The close-window and
+  new-version settings are written in one go, and a setting of the wrong kind is refused. Data from a newer tracker is
+  used as it is and never cleaned or written over, and settings a newer tracker added are kept.
+- Safer restores: a backup that would restore nothing, or one from a newer tracker, is refused before the undo copy is
+  written. A backup that is gone, damaged or locked says which. Saves, reads and notifications wait while a restore
+  runs. History entries that are not as the tracker writes them are left out, at load and on restore. A restore and
+  its undo say which data you have now, with arrows that turn green and clockwise for a restore and amber and back for
+  its undo.
+- Backups: a missing daily backup is written within the hour, and automatic backups pause only while a damaged file
+  was moved aside. The long history files are written compact, and old leftover files are deleted at start.
+- One tracker per data folder: the running tracker keeps `tracker.lock` in its data folder. A second tracker on the same
+  folder brings the first one's window up, or says how to end it when it does not answer. A port that is slow to
+  answer is asked again for 10 seconds before it is taken for another program's.
+- Game data: a read the tracker stopped in the middle of is put right at the next start, and new data is loaded and
+  checked before it takes the old one's place. The first start stops after three failed reads and offers Try again
+  and Quit, and its error page no longer flickers. A read that keeps failing is noted once, as one line. A banner says
+  when the game's folder holds no game. A missing picture shows a plain shield. A read that finds few of its images
+  fails, a script that runs too long is stopped, and a read that was cut short is done again.
+- The save reader: a part of the save that holds something but gives no mini is a failed read, and the last snapshot
+  stays. Registry values are read strictly, numbers stop at 10 bytes, negative numbers read as negative, and unknown
+  groups are skipped. A save the tracker reads nothing of says the tracker may need an update. While the game runs,
+  progress and PvP history are written at most once a minute, and a read is applied whole or not at all.
+- Recent changes: minis and currencies that go away, and XP, rarity and talents that go down, are said so. A currency
+  that comes back is not counted as earned.
+- Armies: a mini is in an army only once, and talents are kept only for the minis in it. Importing into full saved
+  armies adds nothing and says how many did not fit, and an account that already has more than 50 keeps them. An
+  army that differs only in its talents counts as one already saved.
+- Reward goals: a goal has at most 50 rewards, is over once its event is gone from the game data, and can't be set
+  before the events are read.
+- Names: hidden characters (zero-width and text direction marks) are left out, a name is cut between whole characters,
+  and a name of only spaces is refused.
+- Settings has a section for accounts the game no longer has on this PC, where what the tracker keeps for one can be
+  removed. A backup is written first.
+- Numbers: on Progress, days the tracker did not run on are a faint band with what came in over them, and the best day
+  and the average leave them out. Minis owned counts only minis of the game data, minis you don't own follow the Sort,
+  the talent price groups its digits ("5,000 Coins"), daily tickets left count only the resets still to come, and a
+  number that is not a real number shows as a dash.
+- PvP: the match search gives up when a change is too big instead of hanging, an unknown season counts as an old one,
+  and a modifier set ends with its season. The first match of a season is worked out as before.
+- Fixed: unknown accounts are refused with a clear code, every refusal has a code, an unknown API address answers in
+  JSON, a notification that stays due is not told of again, and the Calendar no longer stops when the events table is
+  missing.
+
 ## 0.7.12
 
 - Fixed: the port setting did not work in 0.7.11. `RUMBLE_PORT` was read wrongly and ignored, so the exe always used
