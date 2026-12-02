@@ -22,6 +22,8 @@ function starting(change = {}) {
     takeLock: note('take lock', true),
     whileLocked: note('while locked'),
     locate: async () => { did.push('locate'); return true; },
+    holdFolder: note('hold folder', null),
+    answers: async (port) => { did.push(`answers ${port}`); return false; },
     openLog: note('open log'),
     unpack: () => { did.push('unpack'); return { dir: 'C:\\app\\1.0.0-abc', index: { version: '1.0.0' } }; },
     startServer: async () => { did.push('start server'); return null; },
@@ -36,7 +38,8 @@ function starting(change = {}) {
 test('a start goes step by step, the window and the rest only once the server answers', async () => {
   const s = starting();
   assert.equal(await s.go(), 'running');
-  assert.deepEqual(s.did, ['wait for old', 'find port', 'use port 8766', 'take lock', 'locate', 'open log', 'unpack', 'start server',
+  assert.deepEqual(s.did, ['wait for old', 'find port', 'use port 8766', 'take lock', 'locate', 'hold folder', 'open log', 'unpack',
+    'start server',
     'started']);
 });
 
@@ -139,4 +142,15 @@ test('a previous version that can\'t be put back: the reason is taken back, and 
   assert.deepEqual(s.did.map((x) => (x.startsWith('log: App update:') ? 'log: App update' : x)), ['log: Stopped: boom',
     'reason: boom', 'log: App update', 'forget reason', 'pop-up "The tracker stopped": boom', 'exit 1']);
   assert.match(s.did[2], /could not restore the previous version: the old exe is in use/, 'with why, in the log');
+});
+
+test('another tracker on the same folder: it shows its window when it answers, else the player is told how to end it', async () => {
+  const held = { pid: 42, port: 8770 };
+  const answering = starting({ holdFolder: () => held, answers: async () => true });
+  assert.equal(await answering.go(), 'handed over');
+  assert.deepEqual(answering.did.slice(-3), ['locate', 'use port 8770', 'hand over']);
+  const silent = starting({ holdFolder: () => held });
+  assert.equal(await silent.go(), 'folder in use');
+  assert.match(silent.did.at(-1), /^stop: Another RumbleTracker is already using this folder but is not answering\./);
+  assert.ok(!silent.did.includes('open log') && !silent.did.includes('unpack'));
 });

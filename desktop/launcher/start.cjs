@@ -9,10 +9,18 @@ const http = require('node:http');
 const net = require('node:net');
 const { execFileSync } = require('node:child_process');
 
-/** What is at a port: 'tracker' (a tracker of the repository `repo` answers there), 'free' or 'other'. */
-function probe(port, repo) {
+// How long a port may take to answer: a tracker that is busy (a scan, a backup, a PC waking up) may be slow, so a
+// port that says nothing in the first wait is asked once more, for longer, before it is taken for another program's.
+const PROBE_MS = 3000;
+const SLOW_PROBE_MS = 10000;
+
+/**
+ * What is at a port: 'tracker' (a tracker of the repository `repo` answers there), 'free', 'other', or 'silent' (it
+ * took the connection but said nothing within `wait` ms).
+ */
+function probe(port, repo, wait = PROBE_MS) {
   return new Promise((resolve) => {
-    const req = http.get({ host: '127.0.0.1', port, path: '/api/report', headers: { host: `localhost:${port}` }, timeout: 3000 }, (res) => {
+    const req = http.get({ host: '127.0.0.1', port, path: '/api/report', headers: { host: `localhost:${port}` }, timeout: wait }, (res) => {
       let body = '';
       res.setEncoding('utf8');
       res.on('data', (c) => { if (body.length < 65536) body += c; });
@@ -24,9 +32,21 @@ function probe(port, repo) {
         }
       });
     });
-    req.on('timeout', () => req.destroy(new Error('timeout')));
-    req.on('error', (e) => resolve(e.code === 'ECONNREFUSED' ? 'free' : 'other'));
+    let silent = false;
+    req.on('timeout', () => {
+      silent = true;
+      req.destroy(new Error('timeout'));
+    });
+    req.on('error', (e) => resolve(silent ? 'silent' : e.code === 'ECONNREFUSED' ? 'free' : 'other'));
   });
+}
+
+/** probe, with a port that is silent asked once more for longer: then it is 'tracker', 'free' or 'other'. */
+async function probeTwice(port, repo) {
+  const first = await probe(port, repo);
+  if (first !== 'silent') return first;
+  const again = await probe(port, repo, SLOW_PROBE_MS);
+  return again === 'silent' ? 'other' : again;
 }
 
 /** Whether the port can be bound (Windows may reserve ranges, e.g. for Hyper-V). */
@@ -40,7 +60,7 @@ function canListen(port) {
 
 /** A running tracker's port among `ports`, else the first usable one: { running, port } (port null when none is). */
 async function findPort(ports, repo) {
-  const states = await Promise.all(ports.map((p) => probe(p, repo)));
+  const states = await Promise.all(ports.map((p) => probeTwice(p, repo)));
   const running = ports.find((p, i) => states[i] === 'tracker');
   if (running) return { running: true, port: running };
   for (const [i, p] of ports.entries()) if (states[i] === 'free' && await canListen(p)) return { running: false, port: p };
@@ -150,4 +170,50 @@ function startLock({ dir, pid = process.pid, isTracker }) {
   return lock;
 }
 
-module.exports = { probe, canListen, findPort, askRunningToShow, trackerRuns, startLock };
+/**
+ * One tracker per data folder: the one that runs leaves its process id and port in `dir` (tracker.lock) for as long as
+ * it runs. Two trackers on one folder would write over each other's files; a second one, on another port (a busy
+ * first one that did not answer in time, or a port set by hand), is kept from that. `isTracker(pid)` tells a process
+ * that runs and is the tracker; a lock left by one that is gone is taken over.
+ */
+function trackerLock({ dir, pid = process.pid, port, isTracker }) {
+  const file = path.join(dir, 'tracker.lock');
+  const read = () => {
+    try {
+      const v = JSON.parse(fs.readFileSync(file, 'utf8'));
+      return Number.isInteger(v?.pid) ? v : null;
+    } catch {
+      return null;
+    }
+  };
+  return {
+    /** The tracker that holds the folder, as { pid, port }, or null when this one now does. */
+    take() {
+      const held = read();
+      if (held && held.pid !== pid && isTracker(held.pid)) return held;
+      try {
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(file, JSON.stringify({ pid, port }));
+      } catch {
+        // nowhere to leave it: this one goes on without
+      }
+      return null;
+    },
+    /** Lets the folder go, when it is this tracker's. */
+    drop() {
+      if (read()?.pid !== pid) return;
+      try {
+        fs.rmSync(file);
+      } catch {
+        // gone already
+      }
+    },
+  };
+}
+
+/** What a tracker that holds the folder and does not answer gets said. */
+const NOT_ANSWERING = 'Another RumbleTracker is already using this folder but is not answering. Quit it from the tray, '
+  + 'or end RumbleTracker.exe in Task Manager, then start again.';
+
+module.exports = { probe, probeTwice, canListen, findPort, askRunningToShow, trackerRuns, startLock, trackerLock,
+  NOT_ANSWERING, SLOW_PROBE_MS };
