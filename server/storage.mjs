@@ -7,11 +7,6 @@ import { readdir, readFile, stat, statfs, writeFile, rename } from 'node:fs/prom
 // What the launcher knows of the tracker's folder, which it has to know before the server's files are unpacked.
 import folder from '../desktop/launcher/folder.cjs';
 
-const { samePath: same, inside, notWhole, holdsNote, cantWrite, notThere, dropEmpty } = folder;
-
-/** The folder the tracker makes for itself in the one picked; a folder already named so is used as it is. */
-export const homeIn = folder.homeIn;
-
 /** The bytes of the files under a folder; the unpacked program at its top is left out (it is unpacked anew). */
 async function bytesIn(dir, top = true) {
   let sum = 0;
@@ -28,23 +23,11 @@ async function bytesIn(dir, top = true) {
  * with a message for the user when they can't go there. `storage` is { folder, note } from the launcher.
  */
 export async function noteMove(storage, picked) {
-  const given = String(picked || '').trim();
-  if (notWhole(given)) throw new Error(notWhole(given));
-  const home = homeIn(given);
-  const noteDir = path.dirname(storage.note);
-  if (same(home, storage.folder)) throw new Error('The tracker\'s files are already there.');
-  if (inside(home, storage.folder) || inside(storage.folder, home)) {
-    throw new Error('Pick a folder outside the one the files are in now.');
-  }
-  if (holdsNote(home, noteDir)) throw new Error(holdsNote(home, noteDir));
-  if ((await readdir(home).catch(() => [])).length) {
-    throw new Error(`${home} already has files in it. Pick another folder, or empty that one.`);
-  }
-  // the folders that are made for the try: the tracker's own, and those above it that are not there
-  const made = notThere(home);
+  const target = folder.checkTarget(picked, storage);
+  if (target.problem) throw new Error(target.problem);
+  // `made`: the folders made for the try (the tracker's own, and those above it that were not there)
+  const { home, made, undo } = target;
   try {
-    const problem = cantWrite(home);
-    if (problem) throw Object.assign(new Error(problem), { forPlayer: true });
     // the files are copied before the old ones go, so they need their room there, on the same disk too
     const gb = (bytes) => (bytes / 2 ** 30).toFixed(1);
     const needed = await bytesIn(storage.folder);
@@ -62,7 +45,7 @@ export async function noteMove(storage, picked) {
     await writeFile(`${storage.note}.tmp`, JSON.stringify(note, null, 2));
     await rename(`${storage.note}.tmp`, storage.note);
   } catch (e) {
-    dropEmpty(made); // they do not stay
+    undo(); // they do not stay
     // (the reasons above are said as they are; anything else, as a file that couldn't be read, plainly, with why kept)
     if (e.forPlayer) throw e;
     throw Object.assign(new Error('The move couldn\'t be set up. Close other programs and try again, or pick another '

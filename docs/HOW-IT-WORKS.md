@@ -86,15 +86,15 @@ nothing is downloaded.
 
 At start, when its window comes into view and once a day the tracker asks GitHub for the latest release of its
 repository. The request carries nothing about you, and the check can be turned off in **⚙ Settings**. When there's a
-newer version, a pop-up offers:
+newer version, a dialog offers:
 
 - **Download now**: the tracker downloads the release from GitHub, checks the zip and the exe against the checksums
   published with that release, and has the exe replaced and restarted. If the new version fails to start, the previous
   one is put back and started, and says why. The checksums show the download arrived whole; who published it is
   taken on trust from GitHub, as when you download the zip there yourself.
-- **Later**: hides the pop-up until the tracker restarts.
+- **Later**: hides the dialog until the tracker restarts.
 
-An exe you built yourself gets the pop-up without *Download now*: it opens GitHub Releases instead, and the exe is
+An exe you built yourself gets the dialog without *Download now*: it opens GitHub Releases instead, and the exe is
 never replaced by a released one.
 
 ## Notifications

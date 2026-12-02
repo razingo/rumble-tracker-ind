@@ -1,7 +1,8 @@
 // Collection tab: currencies, summary, what's needed next, the upgrade planner, filters, the mini grid and recent
 // changes.
 import { $, store, RULES, MINIS, TAG_ICONS, FAMILIES, state } from './core.js';
-import { iconImage } from './drawer.js';
+import { currencyChip, unitNameForm, keepUnitChoices, allTraits, toggleIn, iconImage,
+  filterChip } from './page-parts.js';
 import { esc, fmt, ago, plural } from './lib/format.js';
 import { isLeaderMini } from './lib/game-rules.js';
 import { passesFilter, shownChoices, factionsOf } from './lib/mini-filter.js';
@@ -35,13 +36,6 @@ const view = {
   traitPickerOpen: false,
   traitSearch: '',
 };
-
-/** A currency chip with its icon, name and balance; the tooltip has the total earned. */
-export function currencyChip(c) {
-  const icon = RULES.currencyIcons?.[c.id];
-  return `<div class="currency" title="${esc(c.name)} · earned all time: ${fmt(c.lifetime)}">${icon
-    ? `<img class="currency-icon" src="/static/${icon}" alt="">` : ''}<span>${esc(c.name)}</span><b>${fmt(c.balance)}</b></div>`;
-}
 
 export function renderCurrencies() {
   // Event tickets, the Ankh (the Calendar's Dungeon card) and the G.R.I.D. currencies are on other tabs.
@@ -86,32 +80,6 @@ export function renderSummary() {
 function lastEventFor(id) {
   for (let i = state.events.length - 1; i >= 0; i--) if (state.events[i].id === id) return state.events[i];
   return null;
-}
-
-/** The select and Save button that say which mini an unknown one is (also in its side panel). */
-export const unitNameForm = (u) => `<select data-unit-name="${u.id}" aria-label="Which mini this is">${miniOptions()}</select>
-  <button class="button" data-unit-save="${u.id}" title="Save which mini this is">Save</button>`;
-
-/** Draws `root` anew with `draw`, and puts back what was chosen in each of its unitNameForm lists, not saved yet. */
-export function keepUnitChoices(root, draw) {
-  const chosen = [...root.querySelectorAll('select[data-unit-name]')].map((s) => [s.dataset.unitName, s.value]);
-  draw();
-  for (const [id, value] of chosen) {
-    const select = root.querySelector(`select[data-unit-name="${CSS.escape(id)}"]`);
-    if (!select || !value) continue;
-    select.value = value;
-    if (select.selectedIndex < 0) select.value = ''; // (that mini has been named meanwhile)
-  }
-}
-
-function miniOptions() {
-  const taken = new Set(state.units.map((u) => u.slug).filter(Boolean));
-  const groups = { Unit: [], Leader: [], Spell: [] };
-  for (const m of MINIS) if (!taken.has(m.slug)) groups[m.category].push(m);
-  return '<option value="">Pick a mini…</option>' + Object.entries(groups)
-    .map(([g, list]) => `<optgroup label="${g}s">${list.map((m) =>
-      `<option value="${m.slug}">${esc(m.name)}</option>`).join('')}</optgroup>`)
-    .join('');
 }
 
 export function renderNeeds() {
@@ -204,17 +172,11 @@ export function renderPlanner() {
   });
 }
 
-const TYPES = [['Unit', 'Units'], ['Leader', 'Leaders'], ['Spell', 'Spells'], ['unknown', 'New minis']];
-
-export function allTraits() {
-  const map = new Map();
-  for (const m of MINIS) for (const t of m.traits) if (!map.has(t.name)) map.set(t.name, t);
-  return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
-}
+const TYPES = [['Unit', 'Units'], ['Leader', 'Leaders'], ['Spell', 'Spells'], ['unknown', 'Not in game data yet']];
 
 /** The factions the Collection is filtered by: the chosen ones that have a filter button. */
 const shownFamilies = () => shownChoices(view.filters.families, FAMILIES);
-/** The types that have a button: "New minis" only while the account has such a mini. */
+/** The types that have a button: "Not in game data yet" only while the account has such a mini. */
 const offeredTypes = () => TYPES.map(([k]) => k).filter((k) => k !== 'unknown' || state.units.some((u) => !u.slug));
 /** The types the Collection is filtered by: the chosen ones that have a button (one that went filters nothing). */
 const shownTypes = () => shownChoices(view.filters.types, offeredTypes());
@@ -243,11 +205,6 @@ const filtersActive = () => shownTypes().length + shownFamilies().length + view.
 
 function saveFilters() { store.set('collectionFilters', view.filters); }
 
-export function toggleIn(list, value) {
-  const i = list.indexOf(value);
-  if (i >= 0) list.splice(i, 1); else list.push(value);
-}
-
 export function renderFilters() {
   const f = view.filters;
   const pool = gridPool();
@@ -255,22 +212,20 @@ export function renderFilters() {
 
   const offered = offeredTypes();
   // (a choice with nothing behind it is dimmed, but stays a button: pressed, it must still turn off)
-  const empty = (n) => (n ? '' : ' empty');
   const typeChips = TYPES
     .filter(([k]) => offered.includes(k))
     .map(([k, label]) => {
       const n = count('types', (m) => (m ? m.category : 'unknown') === k);
-      const tip = k === 'unknown' ? ' title="Minis that aren\'t in the tracker\'s game data yet"' : '';
-      return `<button class="chip${empty(n)}" aria-pressed="${f.types.includes(k)}" data-filter-type="${k}"${tip}>${
-        label}<small>${n}</small></button>`;
+      const title = k === 'unknown' ? 'Minis that aren\'t in the tracker\'s game data yet' : '';
+      return filterChip({ label, on: f.types.includes(k), attrs: { 'data-filter-type': k }, title, count: n, dim: !n });
     })
     .join('');
 
   const famChips = FAMILIES
     .map((fam) => {
       const n = count('families', (m) => !!m && factionsOf(m).includes(fam));
-      return `<button class="chip${empty(n)}" aria-pressed="${f.families.includes(fam)}" data-filter-family="${fam}">${
-        iconImage(TAG_ICONS[fam], fam)}${fam}<small>${n}</small></button>`;
+      return filterChip({ label: `${iconImage(TAG_ICONS[fam], fam)}${fam}`, on: f.families.includes(fam),
+        attrs: { 'data-filter-family': fam }, count: n, dim: !n });
     })
     .join('');
 

@@ -31,7 +31,7 @@ export function withMiniIn(minis, slug, slot) {
 
 /**
  * An army's totals from its slots, each { slug, m: the mini in the game data, u: the account's unit, level }:
- * { avgLevel, avgCost, missing, unknown }. The averages are of the slots that hold a known mini, to one decimal ('–'
+ * { avgLevel, avgCost, missing, unknown }. The averages are of the slots that hold a known mini, to one decimal ('-'
  * with none, and for the level when no level is known); `missing` names the minis the account doesn't own; `unknown`
  * counts the minis the army holds that the game data here doesn't list yet (from a later game patch).
  */
@@ -40,8 +40,8 @@ export function armyTotals(slots) {
   const levels = filled.map((s) => s.level).filter((x) => x != null);
   const average = (values) => (values.reduce((x, y) => x + y, 0) / values.length).toFixed(1);
   return {
-    avgLevel: levels.length ? average(levels) : '–',
-    avgCost: filled.length ? average(filled.map((s) => s.m.cost)) : '–',
+    avgLevel: levels.length ? average(levels) : '-',
+    avgCost: filled.length ? average(filled.map((s) => s.m.cost)) : '-',
     missing: filled.filter((s) => !s.u).map((s) => s.m.name),
     unknown: slots.filter((s) => s.slug && !s.m).length,
   };

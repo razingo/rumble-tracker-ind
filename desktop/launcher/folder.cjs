@@ -389,6 +389,34 @@ function cantWrite(home) {
   }
   return null;
 }
+/**
+ * Whether the tracker's files can move into the folder `picked` (a move asked for in Settings). `current` is
+ * { folder, note }: where the files are now, and the path of the launcher's note. It answers { problem } with a
+ * sentence for the player, or { home, made, undo }: the tracker's folder there, the folders made to try it, and the
+ * function that takes them away again when the move is not set up after all.
+ */
+function checkTarget(picked, current) {
+  const given = String(picked || '').trim();
+  if (notWhole(given)) return { problem: notWhole(given) };
+  const home = homeIn(given);
+  const noteDir = path.dirname(current.note);
+  if (samePath(home, current.folder)) return { problem: "The tracker's files are already there." };
+  if (inside(home, current.folder) || inside(current.folder, home)) {
+    return { problem: 'Pick a folder outside the one the files are in now.' };
+  }
+  if (holdsNote(home, noteDir)) return { problem: holdsNote(home, noteDir) };
+  let files = [];
+  try {
+    files = fs.readdirSync(home);
+  } catch {
+    // not there yet: nothing in it
+  }
+  if (files.length) return { problem: `${home} already has files in it. Pick another folder, or empty that one.` };
+  const made = notThere(home);
+  const problem = cantWrite(home);
+  if (problem) return { problem };
+  return { home, made, undo: () => dropEmpty(made) };
+}
 /** Why the tracker's folder can't be `home`, or null: it must be a folder the tracker can write to. */
 const homeProblem = (home, noteDir) => notWhole(home) || holdsNote(home, noteDir) || cantWrite(home);
 
@@ -590,8 +618,6 @@ async function locate({ now = () => new Date(), ...given }) {
   return { folder: note.folder };
 }
 
-// What the launcher uses (FOLDER_NAME, locate), and what the server uses too (server/storage.mjs, backup.mjs,
-// userdata.mjs). The rest is reached through locate.
-module.exports = {
-  FOLDER_NAME, locate, homeIn, samePath, inside, notThere, dropEmpty, notWhole, holdsNote, cantWrite,
-};
+// What the launcher uses (FOLDER_NAME, locate), and what the server uses too (server/storage.mjs): homeIn, and
+// checkTarget for a move asked for in Settings. The rest is reached through locate.
+module.exports = { FOLDER_NAME, locate, homeIn, checkTarget };

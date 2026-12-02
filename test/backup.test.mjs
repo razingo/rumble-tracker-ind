@@ -4,7 +4,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
-import { buildBackup, restoreBackup, writeDailyBackup, BACKUP_FORMAT } from '../server/backup.mjs';
+import { buildBackup, restoreBackup, writeDailyBackup } from '../server/backup.mjs';
+import playerFiles from '../desktop/launcher/player-files.cjs';
+
+const { BACKUP_FORMAT } = playerFiles;
 import { backupShape } from '../server/userdata.mjs';
 import { testContext, scratchDir } from './helpers.mjs';
 

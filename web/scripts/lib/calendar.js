@@ -46,7 +46,7 @@ export function runView(r, now, activeEvents, { span, when }) {
     running,
     live: running && (activeEvents || []).includes(r.ev.saveId),
     status: r.unknown ? 'Running now' : running ? `Ends in ${span(r.end - now)}` : `Starts in ${span(r.start - now)}`,
-    dates: r.unknown ? 'Outside its usual dates' : `${when(r.start)} – ${when(r.end)}`,
+    dates: r.unknown ? 'Outside its usual dates' : `${when(r.start)} to ${when(r.end)}`,
   };
 }
 

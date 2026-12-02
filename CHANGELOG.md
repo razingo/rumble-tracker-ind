@@ -3,6 +3,25 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.7.7
+
+- Fixed: switching accounts on the Calendar no longer carries an open reward tree and its picks over. A goal can only
+  be set on the account you are looking at.
+- Fixed: a file the tracker can't read (locked by another program) is no longer reported as "no such file", and a game
+  data builder that fails to load is written to the problem list instead of passing silently.
+- Fields that had no name now have one for screen readers and a tooltip: the Armory and Army pool searches, the trait
+  search, the level slider, the warning hours and the quiet hours.
+- Looks: a button that can't be used yet looks that way everywhere (Copy report included), tier buttons, PvP tiles and
+  plan rows answer the mouse, and corner sizes and font sizes follow a short list.
+- Words: no long dashes anywhere (date ranges read "Nov 2 to Dec 6"), the Collection's "New minis" filter is "Not in
+  game data yet", and the update check is described the same way in the app and in the guides. The guide now covers the
+  card flags, the Army right-click, Clear filters and the top bar in its real order.
+- Groundwork: the unused "merge two installs" code and the two files it wrote (device.json and changes.json) are gone;
+  an existing pair can be deleted. The server asks the launcher one question about a new tracker folder instead of
+  using eight of its helpers, and the tabs share a small file of page parts instead of importing each other.
+- Tests for the page's file server, the Collection summary and Needs list, the Army pools, the trait picker and the
+  dialogs, a test that every field has a name, and one that fails on a long dash.
+
 ## 0.7.6
 
 - Fixed: a mini the tracker's game data doesn't have yet can no longer break the Army or the G.R.I.D. tab. It shows
@@ -60,7 +79,7 @@ GitHub release notes.
 - Collection cards: Wildcard and Boost are small icons, so a leader's three flags fit; filter chips with nothing behind
   them are dimmed.
 - Empty screens say what's empty: Progress writes "No coins earned in these 7 days" instead of a flat 0-to-1 chart and
-  marks no row "slowest" without a date, an idle ticket balance shows "–", and empty army slots say to pick a leader.
+  marks no row "slowest" without a date, an idle ticket balance shows "-", and empty army slots say to pick a leader.
 - A fourth polish round: the update banner lines up with the panels, empty description and tag boxes on Armory cards
   stay quiet until used, a reward tree's prices line up and its challenges sit close to their steps, the Backup menu
   shows each backup's time, Settings' scrollbars are thin, and moving with the keyboard shows one gold ring.
@@ -112,7 +131,7 @@ GitHub release notes.
   only at the dash, PvP's coming modifiers sit in columns, a past season's whole row opens it, and "How events repeat"
   reads in two columns.
 - The words on screen are said one way throughout: a mini the game data lacks "isn't in the tracker's game data yet",
-  Pick rather than Choose, Ready to upgrade, Legendary, estimated, 3–2, times as your time with UTC after, and
+  Pick rather than Choose, Ready to upgrade, Legendary, estimated, 3-2, times as your time with UTC after, and
   "Pick 1 of N" for a choice reward on every tab. MAX, BOOST, the card flags, tier buttons, slot heads, costs, the rank
   bar and the window's own buttons have tooltips; the middle one says Restore down when the window is maximized.
 - Fixed: Settings said notifications not wanted while playing are skipped. They wait and arrive once the game closes,

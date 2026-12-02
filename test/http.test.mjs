@@ -26,7 +26,7 @@ test('state, and "unchanged" for a revision the page already has', async () => {
   // what closing the exe's window does comes with every answer, so the page can tell the window at once
   assert.equal(u.closeWindow, ctx.user.appSettings.closeWindow);
   assert.equal(s.closeWindow, ctx.user.appSettings.closeWindow);
-  assert.ok(['ask', 'tray', 'quit'].includes(s.closeWindow));
+  assert.equal(s.closeWindow, 'ask', 'a new install asks');
   // Another account or an old revision gets the full state.
   assert.equal((await api('GET', `/api/state?rev=${s.rev - 1}&for=${ACC}`)).body.unchanged, undefined);
 });

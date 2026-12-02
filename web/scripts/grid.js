@@ -1,7 +1,7 @@
 // G.R.I.D. tab: the current grid, when it refreshes, and which minis are on cooldown. A mini isn't offered again until
 // a number of other minis have been (the numbers are store.json's). The cooldowns come from the grids the
 // tracker has seen (grid_history.json).
-import { currencyChip } from './collection.js';
+import { currencyChip } from './page-parts.js';
 import { $, imageUrl, getJson, RULES, MINIS, BY_SLUG, state, onTablesReload, ui } from './core.js';
 import { cooldownLimits as limitsOf, specialSlugs as specialsOf, gridCooldowns as cooldownsOf } from './lib/planning.js';
 import { SECOND, HOUR, DAY } from './lib/constants.js';

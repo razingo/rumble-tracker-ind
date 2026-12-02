@@ -3,11 +3,11 @@
 import { encodeArmyCode, decodeArmyCode } from './army-code.js';
 import { armyDraft, builder, emptyDraft, boardLeader, draftLeader, saveAsPageCloses } from './army-draft.js';
 import { pools, savePools, matchingSlots, renderPool, renderPoolGrid, updatePool, poolClick, poolFiltered } from './army-pools.js';
-import { toggleIn } from './collection.js';
+import { toggleIn, iconImage } from './page-parts.js';
 import { $, copyText, RULES, BY_SLUG, TAG_ICONS, FAMILY_PAIRS, state } from './core.js';
 import { save } from './data.js';
 import { confirmDialog, alertDialog } from './dialogs.js';
-import { iconImage, openDrawer } from './drawer.js';
+import { openDrawer } from './drawer.js';
 import { armyTotals, nameToSave, moveRefused, boardAfter } from './lib/army.js';
 import { edgeSpeed } from './lib/edge-scroll.js';
 import { esc, plural } from './lib/format.js';
@@ -150,7 +150,7 @@ function armySlot(i, s, leader) {
   const level = u && lv.level != null
     ? `<b>${lv.level}</b>${lv.xpMax ? '<span class="max" title="At the top XP level">MAX</span>' : ''}${lv.boosted
       ? `<span class="max boost" title="Boost slot: plays at XP level ${RULES.maxXpLevel}">BOOST</span>` : ''}`
-    : u ? '<span class="muted">–</span>' : '';
+    : u ? '<span class="muted">-</span>' : '';
   const talentButton = u && talent
     ? `<button class="army-talent${effectivePicks(u).includes(ti) ? '' : ' locked'}" data-army-talent="${i}"
       title="Talent: ${esc(talent.name)} · click to pick another">${iconImage(talent.icon,

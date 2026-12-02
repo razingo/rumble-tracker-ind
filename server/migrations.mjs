@@ -6,7 +6,6 @@
 // must leave data alone that already has the change, as a backup is only restored in parts and its step then runs
 // over files that were not restored too.
 import { newId } from '../web/scripts/lib/ids.js';
-import playerFiles from '../desktop/launcher/player-files.cjs';
 
 export const SCHEMA = 2;
 
@@ -38,6 +37,3 @@ export function migrate(files, from, steps = STEPS) {
   }
   return [...changed];
 }
-
-/** The version a note or a backup names: a whole number from 1, else 1 (player-files.cjs). */
-export const { schemaOf } = playerFiles;

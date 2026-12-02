@@ -1,5 +1,5 @@
 // The side panel for one mini: its stats and talents, which mini a new unit is, and a leader's army slots.
-import { unitNameForm, keepUnitChoices } from './collection.js';
+import { unitNameForm, keepUnitChoices, iconImage } from './page-parts.js';
 import { $, RULES, BY_SLUG, TAG_ICONS, state } from './core.js';
 import { save } from './data.js';
 import { alertDialog } from './dialogs.js';
@@ -14,7 +14,6 @@ import { factionsOf } from './lib/mini-filter.js';
 
 // The item shown in the side panel ({ kind: 'unit', id } or { kind: 'mini', slug }) and the level its stats preview.
 export const panel = { open: null, previewLevel: null };
-export const iconImage = (path, title = '') => (path ? `<img class="icon" src="/static/${path}" alt="" title="${esc(title)}">` : '');
 const tag = (name) => `<span class="tag-pill">${iconImage(TAG_ICONS[name], name)}${esc(name)}</span>`;
 function statRows(m, level) {
   return Object.entries(m.stats).map(([k, v]) => {
@@ -159,7 +158,8 @@ const traitRow = (name, description, icon = '') => `<div class="trait">${icon}<d
 
 function statsSection(m, level) {
   return `<h3>Stats at level <span id="levelOutput">${level}</span></h3>
-    <input type="range" min="1" max="${RULES.maxLevel}" value="${level}" data-preview-level>
+    <input type="range" min="1" max="${RULES.maxLevel}" value="${level}" data-preview-level aria-label="Level"
+      title="Drag to see the stats at another level">
     <table class="stats-table">${statRows(m, level)}</table>`;
 }
 

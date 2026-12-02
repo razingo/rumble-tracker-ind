@@ -1,6 +1,6 @@
 // Redraws (web/scripts/redraw.js): a part of the page drawn again leaves the player where they were. The page here is
 // jsdom's, which has the focus, the caret and the scroll of an element, but no layout: the window's scroll is stood in.
-import { test, after } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakePage } from './helpers.mjs';
 
@@ -206,6 +206,3 @@ test('the list picked in stays the picked one when a redraw puts a new list in i
   requestRedraw();
   assert.equal(drawn, 1);
 });
-
-// the page this file made is closed with it, so no timers or listeners outlive it
-after(() => window.close());

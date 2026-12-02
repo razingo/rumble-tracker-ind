@@ -1,0 +1,53 @@
+// The Collection tab's summary cards and its "Needs your input" list (web/scripts/collection.js), drawn in a page.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fakePage, RULES } from './helpers.mjs';
+
+const window = await fakePage(`<!doctype html><body><div id="currencies"></div><div id="summary"></div>
+  <section id="needs"></section></body>`);
+const { setTables, setState } = await import('../web/scripts/core.js');
+const { renderSummary, renderNeeds, renderCurrencies } = await import('../web/scripts/collection.js');
+const mini = (slug) => ({ slug, name: slug, category: 'Unit', cost: 3, family: 'Horde', role: 'Melee', art: `${slug}.png`,
+  traits: [], talents: [], stats: {} });
+setTables(RULES, { minis: [mini('grunt'), mini('ogre'), mini('wolf')] });
+const unit = (id, slug, more = {}) => ({ id, slug, rarity: 0, level: 3, xpLevel: 1, xp: 0, xpNeeded: 20, stars: 1, talents: 0,
+  talentPicks: [], ...more });
+const doc = window.document;
+const cards = () => Object.fromEntries([...doc.querySelectorAll('#summary .stat-card')]
+  .map((c) => [c.querySelector('.stat-label').textContent, c.querySelector('.stat-value').textContent]));
+
+test('the summary counts the minis owned against the game\'s, and says how many are not in the game data yet', () => {
+  setState({ account: 'acc', currencies: [], events: [], units: [unit('u1', 'grunt'), unit('u2', null)] });
+  renderSummary();
+  assert.equal(cards()['Minis owned'], '2 / 3');
+  assert.match(doc.querySelector('#summary .stat-card').textContent, /1 not in the tracker's game data yet/);
+  setState({ account: 'acc', currencies: [], events: [], units: [unit('u1', 'grunt'), unit('u3', 'ogre')] });
+  renderSummary();
+  assert.match(doc.querySelector('#summary .stat-card').textContent, /all in the tracker's game data/);
+});
+
+test('minis the game data does not have yet are listed to be named, the most recently changed first, and a dozen at most', () => {
+  const unknown = Array.from({ length: 14 }, (_, i) => unit(`n${i}`, null));
+  const events = [{ id: 'n3', t: '2026-05-06T10:00:00Z', kind: 'xp' }];
+  setState({ account: 'acc', currencies: [], events, units: [unit('u1', 'grunt'), ...unknown] });
+  renderNeeds();
+  const needs = doc.querySelector('#needs');
+  assert.equal(needs.hidden, false);
+  assert.match(needs.querySelector('h2').textContent, /Needs your input \(14\)/);
+  assert.equal(needs.querySelectorAll('select[data-unit-name]').length, 12);
+  assert.equal(needs.querySelector('select[data-unit-name]').dataset.unitName, 'n3', 'the one that changed last is first');
+  assert.match(needs.textContent, /and 2 more/);
+  assert.ok(needs.querySelector('select[data-unit-name] option[value="ogre"]'), 'a mini the account has not named is offered');
+  assert.equal(needs.querySelector('select[data-unit-name] option[value="grunt"]'), null, 'one it already has is not');
+});
+
+test('nothing needs naming: the list is hidden, and the currencies the other tabs show are left out', () => {
+  setState({ account: 'acc', events: [], units: [unit('u1', 'grunt')],
+    currencies: [{ id: RULES.currencyIds.arcEnergy, name: 'Arc Energy', balance: 5, lifetime: 9 }, { id: 'tickets', name: 'Tickets',
+      balance: 2, lifetime: 2, slot: 1 }] });
+  renderNeeds();
+  assert.equal(doc.querySelector('#needs').hidden, true);
+  renderCurrencies();
+  assert.equal(doc.querySelectorAll('#currencies .currency').length, 1);
+  assert.match(doc.querySelector('#currencies .currency').title, /Arc Energy · earned all time: 9/);
+});

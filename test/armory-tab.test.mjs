@@ -57,6 +57,3 @@ test('a card of an army deleted meanwhile saves nothing, and says nothing was sa
   assert.equal(saved.length, 0);
   assert.doesNotMatch(doc.querySelector('#tab-armory').textContent, /Saved\./);
 });
-
-// the page this file made is closed with it, so no timers or listeners outlive it
-after(() => window.close());

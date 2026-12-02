@@ -165,8 +165,8 @@ test('an army\'s totals count the minis it holds, and its name when saved is the
     { slug: null, m: null, u: null, level: null },
   ];
   assert.deepEqual(armyTotals(slots), { avgLevel: '10.5', avgCost: '3.0', missing: ['Drake'], unknown: 1 });
-  assert.deepEqual(armyTotals([]), { avgLevel: '–', avgCost: '–', missing: [], unknown: 0 });
-  assert.equal(armyTotals([slots[2]]).avgLevel, '–', 'no level is known of a mini the account does not own');
+  assert.deepEqual(armyTotals([]), { avgLevel: '-', avgCost: '-', missing: [], unknown: 0 });
+  assert.equal(armyTotals([slots[2]]).avgLevel, '-', 'no level is known of a mini the account does not own');
   const name = (o) => nameToSave({ replacing: false, draftName: 'New army', leaderName: 'Tirion', saved: 2, ...o });
   assert.equal(name({ typed: '  My army  ' }), 'My army');
   assert.equal(name({ typed: '' }), 'Tirion army 3');

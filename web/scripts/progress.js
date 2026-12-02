@@ -81,7 +81,7 @@ export function renderProgress() {
   const since = pts[0] ? new Date(pts[0].t) : null;
   const enough = enoughHistory(pts);
   const tile = (label, v, sub) => `<div class="stat-card"><div class="stat-label">${esc(label)}</div>
-    <div class="stat-value">${v == null ? '–' : esc(v)}</div><div class="small">${esc(sub)}</div></div>`;
+    <div class="stat-value">${v == null ? '-' : esc(v)}</div><div class="small">${esc(sub)}</div></div>`;
   const perDay = (v) => (v == null ? null : `${v >= 0 ? '+' : ''}${fmt(Math.round(v))}`);
   const proj = legendaryProjection();
   const slowest = slowestRow(proj);
@@ -89,8 +89,8 @@ export function renderProgress() {
   const dated = proj.some((r) => r.left > 0 && r.days != null && isFinite(r.days));
   const levelsWeek = rateOf((p) => p.lv);
   const row = (r) => `<tr${dated && r === slowest ? ' class="slowest"' : ''}><td>${esc(r.label)}</td>
-    <td class="num">${fmt(Math.round(r.left))}</td><td class="num">${r.rate == null ? '–' : perDayText(r.rate)}</td>
-    <td>${enough || r.left === 0 ? esc(whenText(r.days)) : '–'}</td></tr>`;
+    <td class="num">${fmt(Math.round(r.left))}</td><td class="num">${r.rate == null ? '-' : perDayText(r.rate)}</td>
+    <td>${enough || r.left === 0 ? esc(whenText(r.days)) : '-'}</td></tr>`;
   const earned = (key, color) => barChart(dailyDeltas((p) => lifetimeOf(p, key)), color, currencyName(key));
   const levels = (state.progress?.days || []).slice(-60).map((d) => ({ day: d.day, value: d.lv }));
   page.innerHTML = `

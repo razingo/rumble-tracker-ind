@@ -1,27 +1,24 @@
 // The files the tracker keeps in its data folder of what the player entered and the history the save can't give back,
 // one row each, and how a backup of them is built. The launcher (folder.cjs: the backup kept when it takes over a
-// folder, or on uninstall) and the server (userdata.mjs, backup.mjs, changes.mjs) both read this. docs/DATA-FORMAT.md
+// folder, or on uninstall) and the server (userdata.mjs, backup.mjs) both read this. docs/DATA-FORMAT.md
 // says what each file holds and why it is or isn't the player's.
 //
 // A row: `prop`, the name the server keeps it under; `file`, its name in the data folder; `key`, its name in a backup
-// (null: not in backups); `player`, whether it tells of the player and their accounts, the same wherever the tracker
-// runs (the others belong to this install); `tracked`, whether changes to it are noted (changes.mjs); `label`, what a
-// restore calls it.
+// (null: not in backups); `label`, what a restore calls it.
 const FILES = [
-  { prop: 'names', file: 'names.json', key: 'names', player: true, tracked: true, label: 'names' },
-  { prop: 'talents', file: 'talents.json', key: 'talents', player: true, tracked: true, label: 'talents' },
-  { prop: 'army', file: 'army.json', key: 'army', player: true, tracked: true, label: 'army slots' },
-  { prop: 'armies', file: 'armies.json', key: 'armies', player: true, tracked: true, label: 'saved armies' },
-  { prop: 'drafts', file: 'drafts.json', key: 'drafts', player: false, tracked: false, label: 'the army being edited' },
-  { prop: 'gridHistory', file: 'grid_history.json', key: 'grid_history', player: true, tracked: false, label: 'G.R.I.D. history' },
-  { prop: 'pvpHistory', file: 'pvp_history.json', key: 'pvp_history', player: true, tracked: false, label: 'PvP history' },
-  { prop: 'notifySettings', file: 'notifications.json', key: 'notifications', player: false, tracked: false,
-    label: 'notification settings' },
-  { prop: 'plans', file: 'plans.json', key: 'plans', player: true, tracked: true, label: 'reward goals' },
-  { prop: 'progress', file: 'progress.json', key: 'progress', player: true, tracked: false, label: 'progress history' },
-  { prop: 'appSettings', file: 'settings.json', key: 'settings', player: false, tracked: false,
+  { prop: 'names', file: 'names.json', key: 'names', label: 'names' },
+  { prop: 'talents', file: 'talents.json', key: 'talents', label: 'talents' },
+  { prop: 'army', file: 'army.json', key: 'army', label: 'army slots' },
+  { prop: 'armies', file: 'armies.json', key: 'armies', label: 'saved armies' },
+  { prop: 'drafts', file: 'drafts.json', key: 'drafts', label: 'the army being edited' },
+  { prop: 'gridHistory', file: 'grid_history.json', key: 'grid_history', label: 'G.R.I.D. history' },
+  { prop: 'pvpHistory', file: 'pvp_history.json', key: 'pvp_history', label: 'PvP history' },
+  { prop: 'notifySettings', file: 'notifications.json', key: 'notifications', label: 'notification settings' },
+  { prop: 'plans', file: 'plans.json', key: 'plans', label: 'reward goals' },
+  { prop: 'progress', file: 'progress.json', key: 'progress', label: 'progress history' },
+  { prop: 'appSettings', file: 'settings.json', key: 'settings',
     label: 'the close-window and new-version settings' },
-  { prop: 'sentLog', file: 'notified.json', key: null, player: false, tracked: false, label: 'notifications sent' },
+  { prop: 'sentLog', file: 'notified.json', key: null, label: 'notifications sent' },
 ];
 
 // A backup is one JSON file of this format, with every file that has a backup key under it.

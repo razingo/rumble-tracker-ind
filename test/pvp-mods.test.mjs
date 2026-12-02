@@ -1,8 +1,8 @@
 // The PvP tab's win rate filter (web/scripts/pvp.js), drawn in a page: this season's picks and an open past season's
 // are each their own, and only this season's are kept for the next visit.
-import { test, after } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fakePage, until } from './helpers.mjs';
+import { fakePage, mockFetch, until } from './helpers.mjs';
 
 const window = await fakePage('<!doctype html><body><div id="tab-pvp"></div></body>');
 const DAY = 86400000;
@@ -15,10 +15,7 @@ const PVP = { seasons: [season('s1', now - 80 * DAY, now - 20 * DAY), season('s2
   modifiers: { fog: { name: 'Fog' }, haste: { name: 'Haste' } }, ranks: [{ name: 'Bronze', from: 0 }], victoryPoints: null };
 const match = (season, t, i) => ({ id: `${season}-${i}`, t: iso(t), season, honor: 100, vp: 0, dh: 10, dv: 0, wins: 1 });
 const pastLog = [match('s1', now - 60 * DAY, 1), match('s1', now - 50 * DAY, 2)];
-const realFetch = globalThis.fetch;
-globalThis.fetch = async (url) => new Response(JSON.stringify(String(url).startsWith('/static/pvp.json') ? PVP
-  : { log: pastLog }), { headers: { 'content-type': 'application/json' } });
-after(() => { globalThis.fetch = realFetch; });
+mockFetch((url) => (url.startsWith('/static/pvp.json') ? PVP : { log: pastLog }));
 const { setState, ui } = await import('../web/scripts/core.js');
 const { renderPvp, bindPvp } = await import('../web/scripts/pvp.js');
 ui.tab = 'pvp';
@@ -35,7 +32,7 @@ test('this season\'s matches are listed, with their record', async () => {
   await renderPvp();
   const rows = [...doc.querySelectorAll('.pvp-matches tbody tr')].filter((r) => !r.matches('[data-pvp-past]'));
   assert.equal(rows.length, 2);
-  assert.match(sums()[0], /All matches: 2–0/);
+  assert.match(sums()[0], /All matches: 2-0/);
 });
 
 test('a modifier picked in an open past season filters that season only, and is not kept for next time', async () => {
@@ -52,6 +49,3 @@ test('a modifier picked in an open past season filters that season only, and is 
   assert.match(sums()[1], /^With Fog:/, 'the past season keeps its own');
   assert.match(window.localStorage.getItem('pvpMods') || '', /haste/);
 });
-
-// the page this file made is closed with it, so no timers or listeners outlive it
-after(() => window.close());
