@@ -196,7 +196,7 @@ export function gameVersion(game) {
   const head = lines[0].split('|').map((h) => h.split('!')[0]);
   const column = head.indexOf('Version');
   const unread = () => new BuildError(`The game's version could not be read from ${join(game, '.build.info')}. If the game `
-    + 'is being updated, the tracker looks again later.');
+    + 'is being updated, try again once that is done.');
   if (column < 0 || lines.length < 2) throw unread();
   const active = lines.slice(1).map((l) => l.split('|')).find((c) => c[head.indexOf('Active')] === '1') || lines[1].split('|');
   if (!active[column]) throw unread();
