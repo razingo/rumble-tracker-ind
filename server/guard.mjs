@@ -1,7 +1,7 @@
 // Only the tracker's own page may use the server. Other websites open in the same browser can reach localhost too, so
 // requests are checked with headers that browsers set and pages can't forge. The Host must be this server's address,
-// which stops DNS rebinding. An Origin, when sent, must be ours, and API calls must come from the same site. API
-// writes must be JSON, which a form on another site can't send.
+// which stops DNS rebinding. An Origin, when sent, must be ours, and API calls and every post must come from the same
+// site. API writes must be JSON, which a form on another site can't send.
 
 /** Returns refusal(req, pathname): the reason a request is refused, or null if it is allowed. */
 export function createGuard(port) {
@@ -11,9 +11,13 @@ export function createGuard(port) {
     if (!hosts.has(String(req.headers.host || '').toLowerCase())) return 'The tracker only answers requests for its own address.';
     const origin = req.headers.origin;
     if (origin && !origins.has(origin)) return 'The tracker only answers its own page, not other websites.';
-    if (p.startsWith('/api/')) {
+    const api = p.startsWith('/api/');
+    // (the same for every call that changes something: also the form of the page shown while the game is not found)
+    if (api || req.method !== 'GET') {
       const site = req.headers['sec-fetch-site'];
       if (site && site !== 'same-origin' && site !== 'none') return 'The tracker only answers its own page, not other websites.';
+    }
+    if (api) {
       const json = /^application\/json\b/i.test(req.headers['content-type'] || '');
       if (req.method !== 'GET' && !json) return 'The tracker only accepts JSON here.';
     }

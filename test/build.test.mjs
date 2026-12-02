@@ -263,3 +263,20 @@ test('without what earlier steps left in the working folder, or without the game
     s.cleanup();
   }
 });
+
+test('bundles that can\'t be read are named, and most of them failing stops the table', async () => {
+  const { dataObjects } = await import('../tools/gamedata/game_objects.mjs');
+  const s = scratchDir('rt-bundles-');
+  const warned = [];
+  const warn = console.warn;
+  console.warn = (line) => warned.push(line);
+  try {
+    const bad = ['a.bundle', 'b.bundle'].map((n) => s.file(n, 'not a bundle'));
+    assert.throws(() => dataObjects(bad), /Most of the game's data files could not be read/);
+    assert.match(warned[0], /2 of 2 bundles could not be read: a\.bundle, b\.bundle/);
+    assert.deepEqual(dataObjects([]), {}, 'nothing to read is no failure');
+  } finally {
+    console.warn = warn;
+    s.cleanup();
+  }
+});

@@ -3,6 +3,24 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.7.9
+
+- Fixed: one damaged notification waiting in the log no longer stops all the others from being sent.
+- Safer: the first start no longer uses a `RumbleTracker` folder that holds files of someone else's (Uninstall removes
+  that folder with everything in it), and the uninstall script works out a path in full before it decides what to
+  remove. A network folder is refused for the tracker's files and for the game. The downloaded update is checked
+  against its checksum again right before it is installed, and every post to the tracker must come from its own page.
+- Clearer: reading the save says so when Windows refuses it instead of showing an empty tracker, a reply from GitHub
+  with no release says so in plain words, and the game-data builder names the files it could not read and stops when
+  most of them fail.
+- Page: the tier buttons and the lock in a leader's army slots are named for screen readers, the status line is only
+  rewritten when it changes, a mini the tracker does not know yet has the same name in an army code message as
+  elsewhere, and the two owned-skin marks in a reward tree are worded alike.
+- Tests: the check that no tab imports another tab could not fail and now can, a test says all the workflows use the
+  pinned Node.js, and the account id and date helper that several tests wrote for themselves are shared.
+- Cleaned up: the window program no longer sends a "ready" line nobody read, two comments that described how things
+  used to be are corrected, and two exports that only a test used are private.
+
 ## 0.7.8
 
 - Fixed: a notification that Windows did not show is no longer counted as sent. It is tried again at the next check and

@@ -34,13 +34,14 @@ function armyEditor(u, m) {
       ? `<div class="slot-type">${iconImage(TAG_ICONS.Leader, 'Leader')}Leader</div>`
       : choice.kind === 'locked'
         ? `<div class="slot-type" title="Set by this leader">${iconImage(TAG_ICONS[s.type], s.type)}${esc(s.type)} <span
-          class="lock" aria-label="Set by this leader">🔒</span></div>`
+          class="lock" role="img" aria-label="Set by this leader">🔒</span></div>`
         : `<label class="slot-type">${s.type ? iconImage(TAG_ICONS[s.type], s.type) : ''}
           <select data-army-type="${i}" aria-label="Slot ${i} type">${choice.blank
             ? '<option value="">Type…</option>' : ''}${choice.options.map((o) =>
             `<option ${o === s.type ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
     const tierBtns = A.tiers.map((tt, k) => `<button class="tier-button" style="--type-color:${tt.color}"
       aria-pressed="${k === s.tier}" data-army-tier-slot="${i}" data-army-tier="${k}"
+      aria-label="Slot ${i} tier ${tt.name}"
       title="${tt.name}${tt.bonus ? `: +${plural(tt.bonus, 'level')} for a matching mini` : ''}">${tt.name[0]}</button>`).join('');
     // (a small toggle beside the type, so the Boost slot is as tall as the others)
     const boostCtl = i === A.boostSlot

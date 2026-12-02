@@ -1,7 +1,7 @@
 # The tracker's window and tray icon in one process (Windows Forms, the page in WebView2), started by
 # desktop/launcher.cjs. The window has a title bar of its own, in the page's look. It is built when it's opened and
 # disposed when it's closed, so the tracker in the tray doesn't keep a browser engine running.
-# To the launcher, one line each on standard output: "ready" (tray icon shown), "closed" (the user closed the window),
+# To the launcher, one line each on standard output: "closed" (the user closed the window),
 # "quit" (Quit the tracker), "shutdown" (Windows is signing out or shutting down), "game 1" / "game 0" (whether
 # Warcraft Rumble runs; sent when it changes), "no-webview <reason>" (WebView2 can't run, so instead of the window and
 # tray icon it shows how to install WebView2; for the log), "no-webview-closed" (that was closed: the tracker stops).
@@ -651,7 +651,6 @@ $timer.add_Tick({
 $timer.Start()
 if (Test-WebView) {
   $tray.Visible = $true
-  Say $toLauncher.ready
   if ($env:RT_SHOW -eq '1') { Show-TrackerWindow }
 } else {
   Show-WebViewHelp

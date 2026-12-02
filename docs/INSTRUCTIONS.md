@@ -218,7 +218,8 @@ it right away.
 **The tracker's folder** shows where the tracker keeps everything: your data, what it reads from the game and its
 own program files. The first start asks where to put it. To move it, pick another folder with **Browse…** or type
 one, such as `D:\Games`: the tracker makes a folder named `RumbleTracker` in it, closes, moves its files there and
-starts again. If the move can't be done, the files stay where they were and the tracker says why. It is only in
+starts again. The folder must be on this PC, not a network folder, and a `RumbleTracker` folder already in it must be
+empty. If the move can't be done, the files stay where they were and the tracker says why. It is only in
 `RumbleTracker.exe`.
 
 **Browse…** beside each of the two folders lists the folders of your PC to click through: a click opens a folder,

@@ -94,3 +94,12 @@ test('the panel takes the keyboard when it opens, keeps Tab inside, and gives th
   assert.equal(doc.querySelector('#drawer').hidden, true);
   assert.equal(doc.activeElement, tile, 'the focus is back where it was');
 });
+
+test('a leader\'s slots name their tier buttons and the lock, so a screen reader can say them', () => {
+  setState({ account: 'acc', units: [unit('u7', 'thrall')], currencies: [] });
+  openDrawer({ kind: 'unit', id: 'u7' });
+  const buttons = [...doc.querySelectorAll('.drawer-body .tier-button')];
+  assert.ok(buttons.length, 'the tier buttons are there');
+  for (const b of buttons) assert.match(b.getAttribute('aria-label'), /^Slot \d+ tier \w+$/);
+  for (const lock of doc.querySelectorAll('.drawer-body .lock')) assert.equal(lock.getAttribute('role'), 'img');
+});

@@ -6,6 +6,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const playerFiles = require('./player-files.cjs');
+const picker = require('../picker.cjs');
 
 const FOLDER_NAME = 'RumbleTracker';
 
@@ -371,7 +372,24 @@ function dropShells(gone, kept) {
 // Why a folder can't be the tracker's, each as a sentence for the user, or null. The launcher asks them all of the
 // folder picked at the first start (homeProblem); Settings asks them among its own (server/storage.mjs).
 /** It must be given as a whole path. */
-const notWhole = (home) => (path.isAbsolute(home) ? null : 'Give the whole path of a folder, such as D:\\Games.');
+const notWhole = (home) => picker.wholeProblem(home);
+// What a folder of the tracker's holds (its data, its program's files, the window's data, the exe's own).
+const OWN_FILES = new Set(['data', 'app', 'webview2', 'window', 'RumbleTracker.exe', 'RumbleTracker.exe.old',
+  'RumbleTracker.exe.failed'].map((n) => n.toLowerCase()));
+/**
+ * A folder with a file of someone else's in it can't be the tracker's folder: Uninstall removes that folder with all
+ * that is in it. An empty one is fine, and so is one that holds only what a tracker keeps there.
+ */
+const notOurs = (home) => {
+  let names = [];
+  try {
+    names = fs.readdirSync(home);
+  } catch {
+    // not there yet
+  }
+  return names.some((n) => !OWN_FILES.has(n.toLowerCase()))
+    ? `${home} already has files in it that are not the tracker's. Pick another folder, or empty that one.` : null;
+};
 /** It can't be, or be in, the folder of the note that says where the tracker's folder is. */
 const holdsNote = (home, noteDir) => (samePath(home, noteDir) || inside(home, noteDir)
   ? 'The tracker uses that folder itself. Pick another.' : null);
@@ -418,7 +436,7 @@ function checkTarget(picked, current) {
   return { home, made, undo: () => dropEmpty(made) };
 }
 /** Why the tracker's folder can't be `home`, or null: it must be a folder the tracker can write to. */
-const homeProblem = (home, noteDir) => notWhole(home) || holdsNote(home, noteDir) || cantWrite(home);
+const homeProblem = (home, noteDir) => notWhole(home) || holdsNote(home, noteDir) || notOurs(home) || cantWrite(home);
 
 // Finding the folder at a start (locate): the launcher's talk with the user about where the files are, and the move.
 // What it shows and writes is handed in, as `the`:

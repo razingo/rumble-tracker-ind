@@ -6,7 +6,7 @@ import { DEFAULT_PORT } from '../web/scripts/lib/constants.js';
 
 /**
  * `root` is the app folder (server/, web/, gamedata/) and `data` the user's data folder. Returns the context, to which
- * tables.mjs and userdata.mjs attach the tables and the user's data.
+ * main.mjs sets `tables` and `user` once they are loaded.
  */
 export function createContext({ root, data, port = DEFAULT_PORT, standalone = false, appVersion = null }) {
   const errorLog = createErrorLog();

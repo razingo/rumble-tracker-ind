@@ -53,15 +53,15 @@ const rateLimit = (n, ms) => ({
   },
 });
 
+// What stops or restarts the tracker waits this long after its answer, so the answer reaches the page first.
+const AFTER_ANSWER = 200; // ms
+
 /**
  * deps: { shutdown(reason), notifier: { test }, gameRunning(),
  *   autostart: { get(), set(on) } | null, gameData: { check(), gameFolder() } }.
  * The ones a test leaves out are not used by what it tests.
  * Returns a Map of "METHOD /path" to handler(req, url).
  */
-// What stops or restarts the tracker waits this long after its answer, so the answer reaches the page first.
-const AFTER_ANSWER = 200; // ms
-
 export function createRoutes(ctx, deps) {
   // (`deps.afterAnswer(fn)` runs fn once the answer is on its way: after AFTER_ANSWER, unless a test hands in its own)
   const afterAnswer = deps.afterAnswer || ((fn) => setTimeout(fn, AFTER_ANSWER));

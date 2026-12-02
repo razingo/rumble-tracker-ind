@@ -32,6 +32,12 @@ test('cross-site requests are refused', () => {
   assert.equal(refusal(req({ 'sec-fetch-site': 'cross-site' }), '/'), null);
 });
 
+test('every post must come from the page itself, also the form of the page shown while the game is not found', () => {
+  assert.match(refusal(req({ 'sec-fetch-site': 'cross-site' }, 'POST'), '/game-folder'), /not other websites/);
+  assert.match(refusal(req({ 'sec-fetch-site': 'same-site' }, 'POST'), '/game-folder'), /not other websites/);
+  assert.equal(refusal(req({ 'sec-fetch-site': 'same-origin' }, 'POST'), '/game-folder'), null);
+});
+
 test('API writes must be JSON (a form cannot send it)', () => {
   assert.match(refusal(req({}, 'POST'), '/api/quit'), /only accepts JSON/);
   assert.match(refusal(req({ 'content-type': 'text/plain' }, 'POST'), '/api/quit'), /only accepts JSON/);

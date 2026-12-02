@@ -106,6 +106,21 @@ export function scratchDir(prefix = 'rt-test-') {
     cleanup: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
+/** An account's id as the save names it, and a time as the tracker's files write it. */
+export const ACC = 'a'.repeat(32);
+export const iso = (t) => new Date(t).toISOString();
+
+/**
+ * Timers that don't keep the test running (a page's own timers are left to run out): replaces setTimeout and
+ * setInterval for what the page starts. Returns the function that puts the real ones back.
+ */
+export function quietTimers() {
+  const { setTimeout: realTimeout, setInterval: realInterval } = globalThis;
+  globalThis.setTimeout = (...args) => { const t = realTimeout(...args); t.unref?.(); return t; };
+  globalThis.setInterval = () => 0;
+  return () => Object.assign(globalThis, { setTimeout: realTimeout, setInterval: realInterval });
+}
+
 /** A click on an element of a fakePage, as a user's. */
 export const click = (el) => el.dispatchEvent(new el.ownerDocument.defaultView.MouseEvent('click', { bubbles: true }));
 

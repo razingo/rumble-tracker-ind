@@ -11,8 +11,9 @@ const OUT = process.argv[2] || join(WORK, 'guid_index.json');
 const DIR = process.env.RUMBLE_BUNDLES;
 const all = bundleFiles(DIR);
 const idx = {};
+const unreadable = [];
 for (const p of all) {
-  let b; try { b = readBundle(p); } catch { continue; }
+  let b; try { b = readBundle(p); } catch { unreadable.push(basename(p)); continue; }
   for (const f of b.files) {
     if (f.data.length > 0x10000000 || f.data.indexOf('"guid"') < 0) continue;
     const text = f.data.toString('latin1');
@@ -21,6 +22,12 @@ for (const p of all) {
     }
     for (const m of text.matchAll(/"guid":\s*"([0-9a-f]{32})",\s*"name":\s*"([^"]+)"/g)) idx[m[1]] ||= { name: m[2],
       type: '?', bundle: basename(p) };
+  }
+}
+if (unreadable.length) {
+  console.warn(`${unreadable.length} of ${all.length} bundles could not be read: ${unreadable.join(', ')}`);
+  if (unreadable.length * 2 > all.length) {
+    throw new Error("Most of the game's data files could not be read. The game's files may have changed in a patch.");
   }
 }
 writeFileSync(OUT, JSON.stringify(idx));

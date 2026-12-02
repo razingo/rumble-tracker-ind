@@ -73,12 +73,21 @@ test('no long dash is written in the code, the docs or the words the page says',
   assert.deepEqual(found, []);
 });
 
+/** The tabs among `tabs` that the text of the tab file `text` imports. */
+const importedTabs = (text, tabs) => tabs.filter((other) => new RegExp(String.raw`from '\./${other}\.js'`).test(text));
+
+test('the check for a tab importing another can fail: it sees an import of a tab and nothing else', () => {
+  const tabs = ['army', 'grid'];
+  assert.deepEqual(importedTabs("import { x } from './grid.js'; import { y } from './core.js';", tabs), ['grid']);
+  assert.deepEqual(importedTabs("import { y } from './army-parts.js'; // ./grid.js", tabs), []);
+});
+
 test('no tab of the page imports another tab: what they share is in a module of its own', () => {
-  const tabs = ['collection', 'army', 'armory', 'grid', 'calendar', 'pvp'];
+  const tabs = ['collection', 'army', 'armory', 'grid', 'calendar', 'pvp', 'progress'];
   const found = [];
   for (const tab of tabs) {
     const text = readFileSync(`web/scripts/${tab}.js`, 'utf8');
-    for (const other of tabs) if (other !== tab && new RegExp(`from '\./${other}\.js'`).test(text)) found.push(`${tab} imports ${other}`);
+    for (const other of importedTabs(text, tabs.filter((t) => t !== tab))) found.push(`${tab} imports ${other}`);
   }
   assert.deepEqual(found, []);
 });

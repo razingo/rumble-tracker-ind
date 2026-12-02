@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readVarint, parseMessage, varint, int, embedded } from '../web/scripts/lib/protobuf.js';
 import { parseUnits, parseCurrencies, parseGameBuild, parseOwnedAvatars, compareVersions, diffSnapshots } from '../server/game/model.mjs';
-import { parse as parsePrefs } from '../server/platform/windows/prefs.mjs';
+import { parse as parsePrefs, keyMissing } from '../server/platform/windows/prefs.mjs';
 import { id, hexId, string, fixed64, double } from './helpers.mjs';
 
 test('varints', () => {
@@ -96,4 +96,12 @@ test('changes between two scans', () => {
   assert.equal(of('currency', 'gold').delta, -60);
   assert.deepEqual([of('currency', 'gems').from, of('currency', 'gems').to], [0, 5]);
   assert.equal(diffSnapshots(prev, prev, rules, 't').length, 0);
+});
+
+test('reg.exe failing with code 1 is a game that never ran only when it could not have read the key at all', () => {
+  const code1 = Object.assign(new Error('failed'), { code: 1 });
+  assert.equal(keyMissing(code1, 'ERROR: The system was unable to find the specified registry key or value.', 0), true);
+  assert.equal(keyMissing(code1, 'ERROR: Access is denied.', 0), false, 'a key it may not read is no empty tracker');
+  assert.equal(keyMissing(code1, '', 1), false, 'it had begun to write');
+  assert.equal(keyMissing(Object.assign(new Error('x'), { code: 5 }), '', 0), false);
 });

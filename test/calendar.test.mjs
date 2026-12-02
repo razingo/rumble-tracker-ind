@@ -7,8 +7,8 @@ import { runsBetween, eventsNow, runView, ticketSlots, dailiesLeft, coinBonusPer
 import { rewardPlanner, rewardKey } from '../web/scripts/lib/reward-tree.js';
 import { offerTome, tomePicture, offerTitle, timedOffers, offerGroups, offerTimerWords } from '../web/scripts/lib/shop.js';
 import { DAY, HOUR, MINUTE } from '../web/scripts/lib/constants.js';
+import { iso } from './helpers.mjs';
 const now = Date.UTC(2026, 4, 10, 12);
-const iso = (t) => new Date(t).toISOString();
 const once = (from, to) => ({ kind: 'once', start: iso(now + from), end: iso(now + to) });
 const A = 'a'.repeat(32), C = 'c'.repeat(32);
 const events = {

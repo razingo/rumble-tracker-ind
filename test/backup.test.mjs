@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
-import { buildBackup, restoreBackup, writeDailyBackup } from '../server/backup.mjs';
+import { buildBackup, restoreBackup, writeDailyBackup, replaceContents } from '../server/backup.mjs';
 import playerFiles from '../desktop/launcher/player-files.cjs';
 
 const { BACKUP_FORMAT } = playerFiles;
@@ -86,4 +86,13 @@ test('settings a restored backup left broken are made whole again', async () => 
   } finally {
     await cleanup();
   }
+});
+
+test('a backup holding a key named __proto__ does not change what kind of object the data is', () => {
+  const target = { a: 1 };
+  replaceContents(target, JSON.parse('{"b":2,"__proto__":{"polluted":true}}'));
+  assert.deepEqual(Object.keys(target), ['b']);
+  assert.equal(target.polluted, undefined);
+  assert.equal(Object.getPrototypeOf(target), Object.prototype);
+  assert.equal({}.polluted, undefined);
 });

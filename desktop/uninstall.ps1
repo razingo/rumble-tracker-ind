@@ -27,7 +27,10 @@ if (-not $env:RT_FILES_ONLY) {
 $exe = $env:RT_EXE
 $folder = Split-Path -Parent $exe
 $notices = Join-Path $folder 'THIRD-PARTY-NOTICES'
-$own = @($env:RT_HOME, $env:RT_NOTE, $env:RT_LOCAL) | Where-Object { $_ -and (Split-Path -Leaf $_) -eq 'RumbleTracker' }
+# (a path is first made whole, so that a RumbleTracker\..\Documents is the Documents it names, which is not removed)
+$whole = { param($p) try { [IO.Path]::GetFullPath($p).TrimEnd('\', '/') } catch { $null } }
+$own = @($env:RT_HOME, $env:RT_NOTE, $env:RT_LOCAL) | Where-Object { $_ } | ForEach-Object { & $whole $_ } |
+  Where-Object { $_ -and (Split-Path -Leaf $_) -eq 'RumbleTracker' }
 # What a move of the tracker's folder could not remove yet, as it was in use (the note's list): it goes too, where it
 # is in a folder named RumbleTracker.
 $left = @()
@@ -35,8 +38,9 @@ if ($env:RT_NOTE) {
   try { $left = @((Get-Content -LiteralPath (Join-Path $env:RT_NOTE 'location.json') -Raw | ConvertFrom-Json).clear) } catch {}
 }
 # (whole paths only, as the launcher takes them: desktop/launcher/folder.cjs, soundNote)
-$left = @($left | Where-Object { $_ -is [string] -and [IO.Path]::IsPathRooted($_) -and $_ -match '^([A-Za-z]:)?[\\/]' -and
-  ((Split-Path -Parent $_) -split '[\\/]') -contains 'RumbleTracker' })
+$left = @($left | Where-Object { $_ -is [string] -and [IO.Path]::IsPathRooted($_) -and $_ -match '^([A-Za-z]:)?[\\/]' } |
+  ForEach-Object { & $whole $_ } |
+  Where-Object { $_ -and ((Split-Path -Parent $_) -split '[\\/]') -contains 'RumbleTracker' })
 # (RumbleTracker-launcher: the launcher's pop-up script and fonts, written to the temporary folder to be run)
 $targets = @($own) + $left + @($exe, "$exe.old", "$exe.failed", (Join-Path $env:TEMP 'RumbleTracker-launcher')) +
   @('README.md', 'LICENSE.txt', 'NOTICE.md' | ForEach-Object { Join-Path $folder $_ }) +

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { mkdir, readFile, writeFile, rm } from 'node:fs/promises';
-import { givenGameFolder, setGameFolder, isGameFolder } from '../server/game/folder.mjs';
+import { givenGameFolder, setGameFolder } from '../server/game/folder.mjs';
 import { createGameData } from '../server/gamedata.mjs';
 import { findGame } from '../tools/gamedata/build.mjs';
 import { esc } from '../web/scripts/lib/format.js';
@@ -15,14 +15,13 @@ test('keeps a game folder given by hand, and refuses one that is not the game', 
   try {
     const game = await fakeGame(dir);
     assert.equal(await givenGameFolder(ctx), '');
-    assert.equal(await isGameFolder(game), true);
-    assert.equal(await isGameFolder(dir), false);
     // as pasted from Explorer: in quotes, with a slash at its end
     assert.equal(await setGameFolder(ctx, ` "${game}${path.sep}" `), game);
     assert.equal(await givenGameFolder(ctx), game);
     assert.equal(findGame(await givenGameFolder(ctx)), game);
     await assert.rejects(setGameFolder(ctx, dir), /not the game's folder/);
     await assert.rejects(setGameFolder(ctx, 'Warcraft Rumble'), /whole path/);
+    await assert.rejects(setGameFolder(ctx, String.raw`\\server\share\Warcraft Rumble`), /network folder can't be used/);
     assert.equal(await givenGameFolder(ctx), game, 'a refused folder changes nothing');
     // other settings in the file stay
     const file = path.join(ctx.paths.DATA, 'config.json');

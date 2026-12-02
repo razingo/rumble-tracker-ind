@@ -140,13 +140,20 @@ function render() {
   if (panel.open) renderDrawer();
 }
 
+let statusShown = ''; // the status line as it was last written
 function renderStatus() {
   const el = $('#status');
   if (!state) return;
   const err = state.connError || state.lastError;
   const live = `${state.gameRunning === false ? 'Game closed' : 'Live'} · last read ${ago(state.lastScan)}`;
-  el.className = `status${err ? ' error' : state.gameRunning === false ? ' idle' : ''}`;
-  el.innerHTML = `<span class="dot"></span><span class="status-text">${err ? esc(err) : live}</span>`;
+  const html = `<span class="dot"></span><span class="status-text">${err ? esc(err) : live}</span>`;
+  const cls = `status${err ? ' error' : state.gameRunning === false ? ' idle' : ''}`;
+  // (written only when it changed: writing it each second cancels a text selected in it)
+  if (html + cls !== statusShown) {
+    statusShown = html + cls;
+    el.className = cls;
+    el.innerHTML = html;
+  }
   // (a screen reader is told when a problem comes or goes, not each second as the time since the last read changes)
   const alert = $('#statusAlert');
   if (alert.textContent !== (err || '')) alert.textContent = err || '';

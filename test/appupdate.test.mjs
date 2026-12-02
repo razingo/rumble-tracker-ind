@@ -98,6 +98,12 @@ test('checksums that can\'t be read still offer the new version, to get from Git
   await assert.rejects(latestRelease({ fetchImpl: page }), /GitHub couldn't be reached just now/);
 });
 
+test('an answer of null in place of a release says so in plain words', async () => {
+  const empty = async () => new Response('null');
+  await assert.rejects(latestRelease({ fetchImpl: empty }), (e) => /^The latest release could not be read/.test(e.message)
+    && !/Cannot read/.test(e.message));
+});
+
 test('a download cut on the way says so, and a full disk says so', async (t) => {
   const cut = async () => new Response(new ReadableStream({ start(c) { c.error(new TypeError('terminated')); } }));
   await assert.rejects(downloadUpdate(app, 'unused', { fetchImpl: cut }), (e) =>

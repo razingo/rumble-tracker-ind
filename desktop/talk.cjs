@@ -15,8 +15,7 @@ const PAGE = { ask: 'close?', close: 'close', asking: 'asking', stay: 'stay' };
 const CLOSE_WAIT = 1500;
 
 // Between the window program and the launcher, a line each.
-//   window -> launcher   ready            the tray icon is shown
-//                        closed           the player closed the window
+//   window -> launcher   closed           the player closed the window
 //                        quit             Quit the tracker, from the tray icon's menu
 //                        shutdown         Windows is signing out or shutting down
 //                        gameOn, gameOff  whether Warcraft Rumble runs, sent when that changes
@@ -25,7 +24,7 @@ const CLOSE_WAIT = 1500;
 //   launcher -> window   show             open the window, or bring it to the front
 // The server's own watcher of the game, which runs where there is no window program (from source) or when that one
 // stops reporting, says gameOn and gameOff too (server/platform/windows/watch.mjs).
-const WINDOW = { ready: 'ready', closed: 'closed', quit: 'quit', shutdown: 'shutdown', gameOn: 'game 1', gameOff: 'game 0',
+const WINDOW = { closed: 'closed', quit: 'quit', shutdown: 'shutdown', gameOn: 'game 1', gameOff: 'game 0',
   noWebview: 'no-webview', noWebviewClosed: 'no-webview-closed', show: 'show' };
 
 /**

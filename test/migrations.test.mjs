@@ -11,9 +11,8 @@ import playerFiles from '../desktop/launcher/player-files.cjs';
 
 const { schemaOf } = playerFiles;
 import { loadUserData } from '../server/userdata.mjs';
-import { testContext } from './helpers.mjs';
+import { testContext, ACC } from './helpers.mjs';
 
-const ACC = 'a'.repeat(32);
 const json = async (...parts) => JSON.parse(await readFile(path.join(...parts), 'utf8'));
 /** A saved army as the tracker keeps one, empty. */
 const army = (id, name) => ({ id, name, leader: null, minis: [null, null, null, null, null, null], talents: {}, tags: [] });
