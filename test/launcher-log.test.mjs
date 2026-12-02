@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { createLog, withoutUserName, MAX_LINE } from '../desktop/launcher/log.cjs';
+import { createLog, withoutUserName, withoutPersonal, MAX_LINE } from '../desktop/launcher/log.cjs';
 import { scratchDir } from './helpers.mjs';
 
 const AT = '2026-11-30T12:00:00.000Z';
@@ -127,17 +127,53 @@ test('a line is written as console.log takes it: text, an error with where it ca
     log.open();
     log.write('port', 8765, { running: true }, null);
     log.write(new Error('could not start'));
-    log.write('z'.repeat(MAX_LINE + 25));
+    log.write('z '.repeat(MAX_LINE / 2) + 'z'.repeat(25));
     const written = s.read('tracker.log').split('\n');
     assert.equal(written[0], `${AT} port 8765 {"running":true} null`);
     assert.match(written[1], /^2026-11-30T12:00:00\.000Z Error: could not start$/);
     assert.match(written[2], /^\s+at /, 'the error\'s lines follow');
-    assert.equal(written.at(-2), `${AT} ${'z'.repeat(MAX_LINE)}… (25 more characters)`);
+    assert.equal(written.at(-2), `${AT} ${'z '.repeat(MAX_LINE / 2)}… (25 more characters)`);
     // a log that can't be written to does not stop the tracker
     const lost = logOf();
     lost.use(s.at('no', 'such', 'folder', 'tracker.log'));
     lost.open();
     assert.doesNotThrow(() => lost.write('a line'));
+  } finally {
+    s.cleanup();
+  }
+});
+
+test('the user name is found in every form a path takes in a message', () => {
+  const home = 'C:\\Users\\John Smith', user = 'John Smith';
+  const clean = (text) => withoutPersonal(text, home, user);
+  assert.equal(clean('at file:///C:/Users/John%20Smith/AppData/Local/x.mjs:3:9'), 'at file:///~/AppData/Local/x.mjs:3:9');
+  assert.equal(clean('{"dir":"C:\\\\Users\\\\John Smith\\\\Documents"}'), '{"dir":"~\\\\Documents"}');
+  assert.equal(clean('temp C:\\Users\\JOHNSM~1\\AppData\\Local\\Temp\\x'), 'temp C:\\Users\\<user>\\AppData\\Local\\Temp\\x');
+  assert.equal(clean('D:\\Games\\John%20Smith\\x'), 'D:\\Games\\<user>\\x');
+  // a name with accents, written either way Unicode allows
+  const zoe = (text) => withoutPersonal(text, 'C:\\Users\\Zoë', 'Zoë');
+  assert.equal(zoe('C:\\Users\\Zoe\u0308\\x'), '~\\x');
+  assert.equal(zoe('file:///C:/Users/Zo%C3%AB/x'), 'file:///~/x');
+  assert.equal(zoe('D:\\ZOË\\x'), 'D:\\<user>\\x');
+});
+
+test('the log is cleaned as a report is: ids, e-mails, tokens and long values', () => {
+  const clean = (text) => withoutPersonal(text, 'C:\\Users\\Jo', 'Jo');
+  assert.equal(clean('state_0123456789abcdef0123456789abcdef.json'), 'state_<id>.json');
+  assert.equal(clean('mail a@b.example, token eyJhbGciOiJI.eyJzdWIiOiIx.sig'), 'mail <email>, token <token>');
+  assert.equal(clean(`save ${'A'.repeat(80)}`), 'save <data>');
+  // a longer run of hex is not an id
+  assert.equal(clean('0123456789abcdef0123456789abcdef0'), '0123456789abcdef0123456789abcdef0');
+});
+
+test('what is written to the log is cleaned', () => {
+  const s = scratch();
+  try {
+    const log = logOf();
+    log.use(s.at('tracker.log'));
+    log.open();
+    log.write('account 0123456789abcdef0123456789abcdef failed at file:///C:/Users/Jo%20Doe/x');
+    assert.equal(s.read('tracker.log'), line('account <id> failed at file:///~/x'));
   } finally {
     s.cleanup();
   }

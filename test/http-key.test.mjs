@@ -2,6 +2,7 @@
 // start, which becomes a cookie, and the API answers only requests that carry it.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import { startTracker } from './tracker-server.mjs';
 
 const KEY = 'k'.repeat(32);
@@ -42,4 +43,45 @@ test('the post and folder list of the first-start page want the key, and the cle
   assert.equal((await ask('/game-folder', { 'content-type': 'application/x-www-form-urlencoded' }, 'POST')).status, 403);
   const r = await ask(`//example.com/x?k=${KEY}`);
   assert.match(r.headers.get('location'), /^\/(?!\/)/, 'a path on this server, never a link to another host');
+});
+
+/** A request sent as it is, with no clean-up of its address on the way (as fetch does). */
+function raw(p, headers = {}) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port: ctx.port, path: p, headers: { host: `127.0.0.1:${ctx.port}`, ...headers } },
+      (res) => {
+        let body = '';
+        res.on('data', (d) => { body += d; });
+        res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body }));
+      });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+test('an address that does not parse is refused at once and never reaches the problem list', async () => {
+  ctx.errorLog.clear();
+  for (const p of ['//', '//[', '/%zz']) {
+    const r = await raw(p);
+    assert.equal(r.status, 400, p);
+    assert.ok(r.headers['content-security-policy'], `${p} has the shared headers`);
+  }
+  assert.deepEqual(ctx.errorLog.list(), [], 'nothing a website sends can fill the report');
+});
+
+test('a name Windows reads as another file is no file of the tracker\'s', async () => {
+  const keyed = { cookie: `${cookie()}=${KEY}` };
+  assert.equal((await raw('/index.html', keyed)).status, 200);
+  for (const p of ['/index.html::$DATA', '/index.html.', '/index.html%20', '/styles/style.css.']) {
+    assert.equal((await raw(p, keyed)).status, 404, p);
+  }
+});
+
+test('the key\'s redirect has the shared headers and never names another host', async () => {
+  for (const p of [`/?k=${KEY}`, `/%5Cexample.com?k=${KEY}`, `/%2F%5Cexample.com?k=${KEY}`, `/caf%C3%A9?k=${KEY}`]) {
+    const r = await raw(p);
+    assert.equal(r.status, 302, p);
+    assert.ok(r.headers['content-security-policy'], `${p} has the shared headers`);
+    assert.match(r.headers.location, /^\/(?![\\/])/, `${p}: ${r.headers.location}`);
+  }
 });

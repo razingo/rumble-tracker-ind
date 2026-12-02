@@ -24,14 +24,8 @@ const USER = (() => {
 
 /** Removes personal details from text. `home` and `userName` are this PC's (given by tests). */
 export function clean(text, { home = HOME, userName = USER } = {}) {
-  // (the Windows user name goes as it goes from the log: desktop/launcher/log.cjs)
-  return launcherLog.withoutUserName(String(text ?? ''), home, userName)
-    .replace(/eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*/g, '<token>')                 // JWTs (login / state tokens)
-    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '<email>')
-    .replace(/\b[0-9a-f]{32}\b/gi, '<id>')                                  // account, save and unit IDs
-    .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, '<id>')
-    .replace(/[A-Za-z0-9+/=_-]{60,}/g, '<data>')                              // base64 save values
-    .slice(0, MAX_MESSAGE * 4);
+  // (the same cleaning as the log's: desktop/launcher/log.cjs)
+  return launcherLog.withoutPersonal(text, home, userName).slice(0, MAX_MESSAGE * 4);
 }
 
 /**

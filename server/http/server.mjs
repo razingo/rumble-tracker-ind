@@ -4,7 +4,7 @@ import http from 'node:http';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import { requestPath } from '../guard.mjs';
-import { createBasics, send, serveFile } from './basics.mjs';
+import { createBasics, send, serveFile, withTimeLimits } from './basics.mjs';
 import { createRoutes } from './routes.mjs';
 
 // What the page is told when something went wrong in the tracker
@@ -17,12 +17,14 @@ export function createHttpServer(ctx, deps) {
 
   const routes = createRoutes(ctx, deps);
 
-  return http.createServer(async (req, res) => {
+  return withTimeLimits(http.createServer(async (req, res) => {
     try {
-      const url = new URL(req.url, 'http://localhost');
+      // The address is checked before anything else reads it: one that does not parse is refused here and never
+      // reaches the problem list, as any website can send one to this PC.
       const p = requestPath(req.url);
-      if (p === null) return send(res, 400, { error: 'The address is not valid.' }); // a malformed % escape
+      if (p === null) return send(res, 400, { error: 'The address is not valid.' });
       if (await basics(req, res, p)) return undefined;
+      const url = new URL(req.url, 'http://localhost'); // (it parses: requestPath read it the same way)
       const route = routes.get(`${req.method} ${p}`);
       if (route) {
         const [status, body, headers] = await route(req, url);
@@ -52,5 +54,5 @@ export function createHttpServer(ctx, deps) {
       if (failed) ctx.errorLog.add('server', `${req.method} ${req.url?.split('?')[0]}: ${e.message}`);
       send(res, e.status || 500, { error: failed ? FAILED : e.message });
     }
-  });
+  }));
 }
