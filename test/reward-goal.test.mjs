@@ -5,13 +5,12 @@ import assert from 'node:assert/strict';
 import { goalRun, goalOver, goalFor, liveGoals, openingPicks } from '../web/scripts/lib/reward-goal.js';
 import { cleanPlan } from '../server/rules.mjs';
 import { dueNotifications, defaultSettings } from '../server/notifications/notify.mjs';
-import { testContext } from './helpers.mjs';
+import { testContext, iso } from './helpers.mjs';
 
 // a fair every month from the 1st, for a week, at 16:00 UTC
 const fair = { id: 'Fair', name: 'The Fair', currency: 'ticket', schedule: { kind: 'date', every: 'month', fromYear: 2026, month: 1,
   day: 1, hourUtc: 16, days: 7 } };
 const at = (m, d, h = 12) => Date.UTC(2026, m - 1, d, h);
-const iso = (t) => new Date(t).toISOString();
 
 test('a goal belongs to the run it was set in, or the next when set between runs', () => {
   assert.deepEqual(goalRun({ set: iso(at(11, 3)) }, fair, at(11, 4)), { start: at(11, 1, 16), end: at(11, 8, 16) });

@@ -24,7 +24,7 @@ const FILES = Object.fromEntries(playerFiles.FILES.map((f) => [f.prop, f.file]))
 
 // Backup key to property. Backups hold everything the player entered and the history the save can't give back; the
 // scan snapshots in state/ are left out, as the next scan rebuilds them.
-export const BACKUP_KEYS = Object.fromEntries(playerFiles.FILES.filter((f) => f.key).map((f) => [f.key, f.prop]));
+const BACKUP_KEYS = Object.fromEntries(playerFiles.FILES.filter((f) => f.key).map((f) => [f.key, f.prop]));
 /** What a restore calls each part of a backup, by backup key. */
 export const BACKUP_LABELS = Object.fromEntries(playerFiles.FILES.filter((f) => f.key).map((f) => [f.key, f.label]));
 

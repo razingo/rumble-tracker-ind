@@ -90,7 +90,8 @@ newer version, a dialog offers:
 
 - **Download now**: the tracker downloads the release from GitHub, checks the zip and the exe against the checksums
   published with that release, and has the exe replaced and restarted. If the new version fails to start, the previous
-  one is put back and started, and says why. The checksums show the download arrived whole; who published it is
+  one is put back and started, and says why. The exe is checked against its checksum once more just before it is copied
+  into place, and one that changed on the disk meanwhile is not installed. The checksums show the download arrived whole; who published it is
   taken on trust from GitHub, as when you download the zip there yourself.
 - **Later**: hides the dialog until the tracker restarts.
 
@@ -134,6 +135,10 @@ files, game data and window data are made fresh, and the backups in it stay. A n
 finds there. A tracker that brings data of its own keeps its own. The backups it found go into
 `data\backups\pre_existing`, so none of them has the name of one of its own, and the data it found is saved there
 too as one more file (`found-<date>.json`). *Backup → Import backup…* reads all of them.
+
+A `RumbleTracker` folder that holds anything but what the tracker keeps there (its `data`, `app`, `webview2` and `window`
+folders and its exe) is not used, and neither is a network folder (`\servershare`): the first start says so and asks
+again. Uninstall removes the tracker's folder with all that is in it, so it must hold nothing of anyone else's.
 
 If the folder is not there when the tracker starts (its disk is not connected, or the folder was moved, renamed or
 deleted), the tracker does not make a new one by itself. It asks: try again, pick a folder, or quit. In a folder you

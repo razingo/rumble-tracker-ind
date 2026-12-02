@@ -6,9 +6,8 @@ import assert from 'node:assert/strict';
 import { state, setState, ui, onTablesReload, MINIS } from '../web/scripts/core.js';
 import { refresh, save, loadTables, onState, nextRefreshMs } from '../web/scripts/data.js';
 import { SECOND, MINUTE, SCAN_MS } from '../web/scripts/lib/constants.js';
-import { mockFetch } from './helpers.mjs';
+import { mockFetch, ACC } from './helpers.mjs';
 
-const ACC = 'a'.repeat(32);
 const tracker = {
   asked: [], // every request, as "METHOD /path?query"
   state: null, // what /api/state answers: a state, or a function of the question's query

@@ -31,9 +31,9 @@ test('a program\'s output is heard a whole line at a time, however it arrives', 
   const stream = new PassThrough();
   const heard = [];
   talk.eachLine(stream, (line) => heard.push(line));
-  for (const piece of ['re', 'ady\r\nga', 'me 1\n', '\n  closed  \nhalf']) stream.write(piece);
+  for (const piece of ['qu', 'it\r\nga', 'me 1\n', '\n  closed  \nhalf']) stream.write(piece);
   await settle();
-  assert.deepEqual(heard, ['ready', 'game 1', '', 'closed'], 'a line not ended yet waits for its end');
+  assert.deepEqual(heard, ['quit', 'game 1', '', 'closed'], 'a line not ended yet waits for its end');
   stream.write(' a line\n');
   await settle();
   assert.equal(heard.at(-1), 'half a line');

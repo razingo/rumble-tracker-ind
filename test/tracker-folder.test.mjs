@@ -119,6 +119,16 @@ test('a folder the tracker can\'t use is asked about again, with the reason', ()
   assert.ok(fs.existsSync(r.folder));
 }));
 
+test('a folder of other files, and a network folder, are not taken as the tracker\'s at the first start', () => inScratch(async (s) => {
+  // (Uninstall removes a folder named RumbleTracker with all that is in it, so one that is no tracker's is not used)
+  s.file('mine/RumbleTracker/holiday.jpg');
+  const r = await start(s, [`ok ${s.at('mine')}`, String.raw`ok \\server\share\games`, `ok ${s.at('fine')}`]);
+  assert.match(r.shown[1].RT_PROBLEM, /already has files in it that are not the tracker's/);
+  assert.match(r.shown[2].RT_PROBLEM, /network folder can't be used/);
+  assert.equal(r.folder, s.at('fine', 'RumbleTracker'));
+  assert.deepEqual(fs.readdirSync(s.at('mine', 'RumbleTracker')), ['holiday.jpg'], 'what was there is as it was');
+}));
+
 test('the first start since there is a choice copies the data and the window\'s data into the one folder', () => inScratch(async (s) => {
   for (const f of ['roaming/RumbleTracker/names.json', 'roaming/RumbleTracker/backups/b.json',
     'roaming/RumbleTracker/gamedata/minis.json', 'local/RumbleTracker/app/v1/main.mjs', 'local/RumbleTracker/window/old.txt',

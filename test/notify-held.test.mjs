@@ -54,6 +54,16 @@ test('a held "ready to upgrade" that is no longer due (upgraded meanwhile) is no
   assert.deepEqual(user.sentLog.pending, []);
 });
 
+test('a held notification with a countdown but nothing to count it in is left out, and the others go', async () => {
+  const { n, clock, shown, user } = notifier('01:00', '02:00');
+  clock.now = at(5, 12);
+  user.sentLog.pending = [{ type: 'eventEnding', key: 'a', title: 'Ends in 1 hour', body: 'x', until: end, ends: end },
+    { type: 'eventStart', key: 'evStart:ev:1', title: 'Some Event has started', body: 'y', until: end }];
+  await n.tick();
+  assert.deepEqual(shown, ['Some Event has started']);
+  assert.deepEqual(user.sentLog.pending, []);
+});
+
 test('fresh: true until a time, with a countdown worked out at the time asked', () => {
   const n = { type: 'eventEnding', title: 'x', template: 'It ends in {left}', until: 100 * HOUR, ends: 100 * HOUR };
   assert.equal(fresh(n, 99 * HOUR).title, 'It ends in 1 hour');

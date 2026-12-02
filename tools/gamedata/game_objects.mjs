@@ -22,16 +22,20 @@ export function jsonObjectAt(text, i, limit) {
 
 /**
  * The game's data objects in the bundle files given, as { guid: { type, ...the object } } (type: its name without
- * "Gryphon.Data."). A bundle or an object that can't be read is passed over. `wanted(type)` picks the types,
+ * "Gryphon.Data."). An object that can't be read is passed over, and so is a bundle, but those are named on the
+ * error output, and when more than half of the bundles can't be read it stops (a game patch that packs its files in a
+ * new way would otherwise give a table with most of the game missing). `wanted(type)` picks the types,
  * `limit` is the longest an object's text may be and `maxFile` the largest file looked into; `into` adds to objects
  * read earlier, and `bundle` puts the name of the bundle each came from on it.
  */
 export function dataObjects(files, { wanted = () => true, limit = 3e6, maxFile = 3e8, into = {}, bundle = false } = {}) {
+  const unreadable = [];
   for (const p of files) {
     let b;
     try {
       b = readBundle(p);
     } catch {
+      unreadable.push(p.split(/[\\/]/).pop());
       continue;
     }
     const from = bundle ? { bundle: p.split(/[\\/]/).pop() } : null;
@@ -49,6 +53,12 @@ export function dataObjects(files, { wanted = () => true, limit = 3e6, maxFile =
           // not plain JSON
         }
       }
+    }
+  }
+  if (unreadable.length) {
+    console.warn(`${unreadable.length} of ${files.length} bundles could not be read: ${unreadable.join(', ')}`);
+    if (unreadable.length * 2 > files.length) {
+      throw new Error("Most of the game's data files could not be read. The game's files may have changed in a patch.");
     }
   }
   return into;

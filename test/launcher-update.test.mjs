@@ -8,7 +8,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import update from '../desktop/launcher/update.cjs';
 import { packApp } from '../tools/pack-app.mjs';
+import { createHash } from 'node:crypto';
 import { scratchDir } from './helpers.mjs';
+
+const sum = (text) => createHash('sha256').update(text).digest('hex');
 
 const scratch = () => scratchDir('rt-update-');
 const APP = [['package.json', Buffer.from('{"version":"1.2.3"}')], ['server/main.mjs', Buffer.from('export const a = 1;\n')],
@@ -129,7 +132,7 @@ test('an update puts the new exe in the old one\'s place, keeps the old one besi
     s.file('RumbleTracker.exe.old', 'a version from before');
     const { start, started } = starter();
     assert.equal(update.hasPrevious(target), true);
-    await update.updateTo({ target, exe, version: '2.0.0', args: ['--after-update=1:8765'], start, say: quiet });
+    await update.updateTo({ target, exe, version: '2.0.0', sha256: sum('version 2'), args: ['--after-update=1:8765'], start, say: quiet });
     assert.equal(s.read('RumbleTracker.exe'), 'version 2');
     assert.equal(s.read('RumbleTracker.exe.old'), 'version 1');
     assert.equal(s.read('download', 'RumbleTracker.exe'), 'version 2', 'the download stays');
@@ -151,7 +154,8 @@ test('an update that can\'t be made leaves the exe as it was, and says why', asy
     const said = [];
     // the new exe is not there to copy
     const none = starter();
-    await assert.rejects(update.updateTo({ target, exe: s.at('download', 'missing.exe'), version: '2.0.0', args: [],
+    await assert.rejects(update.updateTo({ target, exe: s.at('download', 'missing.exe'), version: '2.0.0', sha256: sum('version 2'),
+      args: [],
       start: none.start, say: (line) => said.push(line) }), /could not be replaced\. Download version 2\.0\.0/);
     assert.equal(s.read('RumbleTracker.exe'), 'version 1');
     assert.equal(s.has('RumbleTracker.exe.old'), false);
@@ -159,7 +163,7 @@ test('an update that can\'t be made leaves the exe as it was, and says why', asy
     // the new exe can't be started
     const exe = s.file('download/RumbleTracker.exe', 'version 2');
     const broken = starter('spawn UNKNOWN');
-    await assert.rejects(update.updateTo({ target, exe, version: '2.0.0', args: [], start: broken.start,
+    await assert.rejects(update.updateTo({ target, exe, version: '2.0.0', sha256: sum('version 2'), args: [], start: broken.start,
       say: (line) => said.push(line) }), /could not be started\. Download it from GitHub Releases/);
     assert.equal(s.read('RumbleTracker.exe'), 'version 1');
     assert.equal(s.has('RumbleTracker.exe.old'), false);

@@ -4,10 +4,11 @@ import { cachedTable, BY_SLUG } from './core.js';
 import { codeTable as tableOf, encodeArmy, decodeArmy, NoLeader } from './lib/army-code.js';
 import { ownedUnit, talentIndex } from './units.js';
 import { plural } from './lib/format.js';
+import { newMiniName } from './lib/game-rules.js';
 
 const codeTable = cachedTable('/static/army_code_minis.json', 'the army code table', { parse: tableOf });
 
-const nameOf = (slug) => BY_SLUG.get(slug)?.name || slug;
+const nameOf = (slug) => BY_SLUG.get(slug)?.name || newMiniName(slug);
 const listed = (names) => (names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
 /** The code of army `d`: { code, note }, `note` naming the minis left out, or ''. Throws with words for the player. */

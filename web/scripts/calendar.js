@@ -255,7 +255,7 @@ function treeGrid(ev, rewards, planner, plan, look) {
     const solo = planner.cheapest([k]).cost;
     const title = `${r0.label}${look.swapNote(r0)}${r0.requireAll
       ? ' · needs all linked rewards above' : ''}${solo < Infinity ? ` · cheapest path ${fmt(solo)} tickets` : ''}`;
-    const badge = r.swappedFrom ? '<span class="tree-tag owned" title="You own this, so you get its replacement">Owned</span>'
+    const badge = r.swappedFrom ? '<span class="tree-tag owned" title="You own this, so you get its replacement.">Owned</span>'
       : r0.fallback && r0.kind === 'skin' ? '<span class="tree-tag maybe" title="Owned skins aren\'t in the save: if you own '
         + 'it, you get its replacement">?</span>' : '';
     const cls = `tree-node${r0.kind === 'avatar' || r0.kind === 'skin' ? ' cosmetic' : ''}${onPath.has(k)

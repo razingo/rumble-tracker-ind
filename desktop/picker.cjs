@@ -33,6 +33,7 @@ const WORDS = {
   use: 'Use this folder',
   cancel: 'Cancel',
   notWhole: 'Give the whole path of a folder, such as D:\\Games.',
+  network: 'Pick a folder on this PC. A network folder can\'t be used.',
   noFolder: 'There is no folder {path}.',
   cantLook: 'Windows does not let the tracker open {path}. Pick another folder.',
   openFirst: 'Open the folder the new one goes into first.',
@@ -46,8 +47,14 @@ const WORDS = {
 /** One of the WORDS with its {...} filled in from `values`. */
 const say = (words, values = {}) => words.replace(/\{(\w+)\}/g, (all, name) => (name in values ? String(values[name]) : all));
 
+/** Why a typed path can't be a folder here (not whole, or on the network), as a sentence, or null. */
+const wholeProblem = (dir) => {
+  if (!/^([A-Za-z]:)?[\\/]/.test(dir)) return WORDS.notWhole;
+  return /^[\\/]{2}/.test(dir) ? WORDS.network : null;
+};
+
 /** What the launcher's picker is handed (RT_PICKER), as JSON. */
 const pickerForScripts = () => JSON.stringify({ notShown: NOT_SHOWN, badName: BAD_NAME, nameMax: NAME_MAX, places: PLACES,
   words: WORDS });
 
-module.exports = { NOT_SHOWN, BAD_NAME, NAME_MAX, PLACES, WORDS, say, pickerForScripts };
+module.exports = { NOT_SHOWN, BAD_NAME, NAME_MAX, PLACES, WORDS, say, wholeProblem, pickerForScripts };

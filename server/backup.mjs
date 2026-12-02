@@ -18,10 +18,13 @@ export const buildBackup = (files, now = new Date(), schema = SCHEMA) => playerF
 export const isBackup = (backup) => Boolean(backup && backup.format === BACKUP_FORMAT && backup.data
   && typeof backup.data === 'object');
 
-/** Replaces an object's contents in place (other code holds references to it). */
+/**
+ * Replaces an object's contents in place (other code holds references to it). A key named __proto__ (a file read from
+ * JSON can have one as an own key) is left out: copying it would change what kind of object the target is.
+ */
 export function replaceContents(target, source) {
   for (const k of Object.keys(target)) delete target[k];
-  Object.assign(target, source);
+  for (const [k, v] of Object.entries(source)) if (k !== '__proto__') target[k] = v;
 }
 
 /**

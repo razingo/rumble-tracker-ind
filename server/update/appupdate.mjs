@@ -49,6 +49,9 @@ export async function latestRelease({ fetchImpl = fetch } = {}) {
   } catch (e) {
     throw plain(LATER, e);
   }
+  if (!release || typeof release !== 'object') {
+    throw plain('The latest release could not be read. The tracker checks again later.', 'GitHub answered with no release');
+  }
   const version = String(release.tag_name || '').replace(/^v/, '');
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('The latest release has no version number.');
   const zip = `RumbleTracker-${version}-win-x64.zip`;

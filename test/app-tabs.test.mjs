@@ -1,14 +1,13 @@
 // The page as a whole (web/scripts/app.js), booted from the real web/index.html: only the open tab is drawn, and a
 // tab opened later is drawn then, from the state the page already has.
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fakePage, RULES, until, mockFetch, click } from './helpers.mjs';
+import { fakePage, RULES, until, mockFetch, click, ACC, quietTimers } from './helpers.mjs';
 
-const window = await fakePage(readFileSync('web/index.html', 'utf8'), 'http://localhost:8765/#collection');
+const window = await fakePage(readFileSync(new URL('../web/index.html', import.meta.url), 'utf8'), 'http://localhost:8765/#collection');
 window.HTMLElement.prototype.scrollIntoView = () => {};
 window.CSS.escape ??= (s) => String(s);
-const ACC = 'a'.repeat(32);
 const state = { rev: 1, account: ACC, accounts: [{ id: ACC, label: 'Main', name: '', units: 1 }], units: [], currencies: [],
   plans: {}, armies: [], armyTags: [], changes: [], activeEvents: [], problems: 0, update: {}, appVersion: '1.0.0', gameRunning: false,
   lastScan: null, lastError: null, dataStatus: { dataVersion: 'd1' }, standalone: false };
@@ -16,9 +15,7 @@ const tables = { '/static/rules.json': RULES, '/static/minis.json': { minis: [] 
   rotations: [] }, '/static/store.json': { offers: {}, gridRarity: {}, xpBoosts: {} } };
 mockFetch((url) => (url.startsWith('/api/state') ? state : tables[url.split('?')[0]] ?? {}), false);
 // (the page's timers are left to run out: none of them keeps the test running)
-const timeout = globalThis.setTimeout;
-globalThis.setTimeout = (...args) => { const t = timeout(...args); t.unref?.(); return t; };
-globalThis.setInterval = () => 0;
+after(quietTimers());
 const { boot } = await import('../web/scripts/app.js');
 
 test('the open tab is drawn, the others wait until they are opened', async () => {

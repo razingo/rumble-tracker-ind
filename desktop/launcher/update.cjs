@@ -78,11 +78,18 @@ const hasPrevious = (target) => fs.existsSync(oldExe(target));
 /**
  * Replaces the running exe (`target`) with a newer one (`exe`, of `version`) and starts that with `args`. `start` is
  * (file, args) => the started program, as child_process.spawn gives it. Resolves once the new one has started.
- * Rejects with a sentence for the user when the file can't be replaced or the new one can't be started; the exe that
- * was there is back in its place then. `say` gets the lines for the log.
+ * `sha256` is the checksum the download was checked against: the file is checked against it again here, as it has
+ * been on the disk since, and one that changed is not installed. Rejects with a sentence for the user when the file
+ * can't be replaced or the new one can't be started; the exe that was there is back in its place then. `say` gets
+ * the lines for the log.
  */
-function updateTo({ target, exe, version, args, start, say = console.log }) {
+function updateTo({ target, exe, version, sha256, args, start, say = console.log }) {
   try {
+    if (crypto.createHash('sha256').update(fs.readFileSync(exe)).digest('hex') !== sha256) {
+      say(`App update: ${exe} is not the file that was checked`);
+      return Promise.reject(new Error(`The downloaded update changed before it was installed, so it was not installed. `
+        + `Download version ${version} from GitHub Releases instead.`));
+    }
     fs.rmSync(oldExe(target), { force: true });
     fs.renameSync(target, oldExe(target));
     try {

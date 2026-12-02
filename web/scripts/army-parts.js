@@ -37,7 +37,7 @@ export function tagEditor(tags, { attrs, removeAttr, listId, suggestions, cls = 
     ? `<datalist id="${listId}">${suggestions.filter((t) => !tags.some((x) =>
       x.toLowerCase() === t.toLowerCase())).map((t) => `<option value="${esc(t)}">`).join('')}</datalist>`
     : '';
-  return `<div class="tag-editor${cls ? ` ${cls}` : ''}" aria-label="Tags">${chips}
+  return `<div class="tag-editor${cls ? ` ${cls}` : ''}" role="group" aria-label="Tags">${chips}
     <input ${attributes(attrs)} list="${listId}" maxlength="${LIMITS.tag}"
       placeholder="${esc(tags.length ? 'Add a tag' : placeholder)}">
     ${list}

@@ -104,7 +104,7 @@ export function createTrackerUpdate(ctx, { onNews = () => {}, shutdown = () => {
           ctx.bump();
           // A moment for the page to show it, then the launcher swaps the exe and this instance stops cleanly.
           await new Promise((r) => setTimeout(r, applyDelay));
-          await host.applyUpdate({ exe, version: app.version });
+          await host.applyUpdate({ exe, version: app.version, sha256: app.exeSha256 });
           shutdown(`App update: restarting as ${app.version}`);
         } catch (e) {
           fail(e.message, e.cause?.message);

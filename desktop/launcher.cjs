@@ -295,7 +295,7 @@ async function waitForExit(pid) {
 // App updates
 // The server downloads and verifies the new exe (server/update/appupdate.mjs), and it is swapped in for this one
 // (launcher/update.cjs) and started: it waits for this instance to stop.
-const applyUpdate = ({ exe, version }) => update.updateTo({ target: process.execPath, exe, version,
+const applyUpdate = ({ exe, version, sha256 }) => update.updateTo({ target: process.execPath, exe, version, sha256,
   args: [`--after-update=${process.pid}:${PORT}`], start: startApart });
 
 /** Quit from the tray, or Windows shutting down. As with Quit on the page, the scan and writes finish first. */

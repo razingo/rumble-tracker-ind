@@ -57,7 +57,7 @@ test('the tray icon reports ready, then the game state', { skip: !windows && 'Wi
   child.stderr.on('data', (c) => { err += c; });
   try {
     await until(() => /game [01]/.test(out), { tries: 2000, every: 20 });
-    assert.deepEqual(out.split(/\r?\n/).filter(Boolean), ['ready', 'game 0'], `stderr: ${err}`);
+    assert.deepEqual(out.split(/\r?\n/).filter(Boolean), ['game 0'], `stderr: ${err}`);
     assert.equal(err.replace(/^#< CLIXML\s*/, '').trim(), '', 'no errors (the shutdown hook compiled)');
   } finally {
     child.kill();

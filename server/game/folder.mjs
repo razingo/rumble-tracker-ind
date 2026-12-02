@@ -16,7 +16,7 @@ const readConfig = (ctx) => readFile(configFile(ctx), 'utf8').then((t) => JSON.p
 const clean = (dir) => String(dir || '').trim().replace(/^"(.*)"$/, '$1').replace(/[\\/]+$/, '');
 
 /** Whether `dir` is the game's folder: it holds the game's files. */
-export const isGameFolder = (dir) => stat(path.join(dir, 'Data', 'StreamingAssets', 'Bundles')).then((s) => s.isDirectory(), () => false);
+const isGameFolder = (dir) => stat(path.join(dir, 'Data', 'StreamingAssets', 'Bundles')).then((s) => s.isDirectory(), () => false);
 
 /** The folder given by hand, or '' when there is none. */
 export async function givenGameFolder(ctx) {
@@ -30,7 +30,8 @@ export async function givenGameFolder(ctx) {
  */
 export async function checkGameFolder(given) {
   const dir = clean(given);
-  if (dir && !path.isAbsolute(dir)) throw new Error(picker.WORDS.notWhole);
+  const why = dir && picker.wholeProblem(dir);
+  if (why) throw new Error(why);
   if (dir && !(await isGameFolder(dir))) {
     throw new Error(`${dir} is not the game's folder: it should be the one that holds WarcraftRumble.exe and Data.`);
   }

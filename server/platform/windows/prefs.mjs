@@ -18,7 +18,15 @@ const WANTED = {
 // "<account>_prod-actual_<entry>"=hex:0a,1b,... (REG_BINARY in a .reg file)
 const REG_LINE = /^"([0-9a-f]{32})_prod-actual_([^"\\]+)"=hex:([0-9a-fA-F,]*)$/;
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const DENIED = /denied/i; // (reg.exe's "Access is denied"; another language's wording is taken as a missing key)
+
+/**
+ * Whether reg.exe's failure means the game has never run on this PC: without the key it exits with code 1 before it
+ * connects. Code 1 is also what it gives when it may not read the key, which is no empty tracker.
+ */
+export const keyMissing = (err, stderr, connections) => err.code === 1 && !connections && !DENIED.test(String(stderr));
+
+const sleep =(ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * Reads the key, retrying: reg.exe fails transiently when the game rewrites its save during the read.
@@ -59,8 +67,7 @@ function queryOnce() {
       if (settled || !exited || open > 0) return;
       const { err, stderr } = exited;
       if (err) {
-        // Without the key, the game has never run on this PC.
-        if (err.code === 1 && !connections) return finish(resolve, {});
+        if (keyMissing(err, stderr, connections)) return finish(resolve, {});
         const detail = String(stderr || err.message).split(/\r?\n/).filter(Boolean).pop();
         return finish(reject, new Error(`Could not read the game's saved data (${detail}).`));
       }

@@ -5,9 +5,9 @@ import assert from 'node:assert/strict';
 import { standing, roadProgress, endRewards, pvpView, seasonName, seasonSummaries, seasonSpan }
   from '../web/scripts/lib/pvp-season.js';
 import { DAY } from '../web/scripts/lib/constants.js';
+import { iso } from './helpers.mjs';
 
 const now = Date.UTC(2026, 4, 10, 12);
-const iso = (t) => new Date(t).toISOString();
 const pvp = {
   ranks: [{ id: 'r0', name: 'Unranked', from: 0 }, { id: 'r1', name: 'Bronze', from: 1000 }, { id: 'r2', name: 'Silver', from: 3000 },
     { id: 'r3', name: 'Gold', from: 6000 }, { id: 'r4', name: 'Champion', from: 9000 }],

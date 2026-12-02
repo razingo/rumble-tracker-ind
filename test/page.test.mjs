@@ -198,9 +198,9 @@ test('an army code reads back as the army it was made from', async (t) => {
     talents: { lead: 1, a: 0, b: 0 } }, note: '' });
   // a mini this PC's game data doesn't know yet is named as left out
   assert.match((await encodeArmyCode({ ...army, minis: ['a', 'new-mini', null, null, null, null] })).note,
-    /^Left out new-mini: it isn't in the tracker's game data yet.$/);
+    /^Left out New mini new-mini: it isn't in the tracker's game data yet.$/);
   await assert.rejects(encodeArmyCode({ ...army, leader: 'new-leader' }),
-    /new-leader can't go in a code: it isn't in the tracker's game data yet/);
+    /New mini new-lead can't go in a code: it isn't in the tracker's game data yet/);
   await assert.rejects(encodeArmyCode({ ...army, leader: null }), /Pick a leader first/);
 });
 

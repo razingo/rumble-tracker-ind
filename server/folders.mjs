@@ -24,7 +24,8 @@ export async function listFolders(dir, system) {
   if (!given) {
     return { path: '', parent: null, folders: (await system.roots()).map((root) => ({ name: root, path: root })), places };
   }
-  if (!path.isAbsolute(given)) throw new Error(WORDS.notWhole);
+  const why = picker.wholeProblem(given);
+  if (why) throw new Error(why);
   const at = path.resolve(given);
   let entries;
   try {
