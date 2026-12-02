@@ -37,8 +37,9 @@ export function renderDataBanner() {
 }
 
 /**
- * The pop-up for a new tracker version. Download now has the exe download, check and install it and restart; from
- * source, or without download checksums, it opens GitHub Releases instead. Later hides it until the tracker restarts.
+ * The pop-up for a new tracker version. Download now has the exe download, check and install it and restart, and the
+ * download can be cancelled; one that failed can be tried again. From source, or without signed checksums, it opens
+ * GitHub Releases instead, and says why when the exe would otherwise install it. Later hides it for a day.
  */
 let updateShown = null; // what the dialog shows now, so it is only redrawn when that changes
 export function renderUpdate() {
@@ -56,26 +57,36 @@ export function renderUpdate() {
   if (!u) return;
   const pct = u.total ? Math.min(100, Math.floor((u.done / u.total) * 100)) : null;
   // (version and state first: the restart check above reads the state from it)
-  const key = `${u.version}:${u.state}:${u.auto}:${u.error || ''}:${pct}:${u.state === 'downloading' && !u.total
-    ? megabytes(u.done) : ''}`;
+  const key = `${u.version}:${u.state}:${u.auto}:${u.manual || ''}:${u.error || ''}:${pct}:${u.state === 'downloading' && !u.total
+    ? megabytes(u.done) : ''}:${!!state?.gameRunning}`;
   if (key !== updateShown) {
     updateShown = key;
     const head = `<div class="dialog-head"><h2>Version ${esc(u.version)} is available</h2></div>`;
+    const later = '<button class="chip" data-update-later title="Hide this for a day, or until a newer version">Later</button>';
     let body;
     if (u.state === 'downloading') {
       const progress = pct != null ? `${pct}% (${megabytes(u.done)} of ${megabytes(u.total)} MB)` : `${megabytes(u.done || 0)} MB`;
       body = `<p>Downloading the new version… ${progress}</p>
         <div class="bar" role="progressbar" aria-label="Download" aria-valuemin="0" aria-valuemax="100"${
-  pct != null ? ` aria-valuenow="${pct}"` : ''}><span style="width:${pct ?? 0}%"></span></div>`;
-    } else if (u.state === 'restarting') body = '<p>Installing. The tracker restarts in a moment and this window reloads by itself.</p>';
-    else {
-      const canInstall = u.auto && u.state !== 'failed';
-      body = `${u.state === 'failed' ? `<p class="text-warn">The update didn't work: ${esc(u.error || 'unknown error')}</p>` : ''}
-        <p>${canInstall ? 'The tracker can download and install it now, then restart. Your data is kept.'
-          : 'Download it from GitHub Releases, or build it; your data is kept.'}</p>
-        <div class="dialog-actions dialog-foot"><button class="chip" data-update-later
-          title="Hide this until the tracker starts again">Later</button><button class="button" data-update-now>${canInstall
-          ? 'Download now' : 'Open GitHub Releases'}</button></div>`;
+  pct != null ? ` aria-valuenow="${pct}"` : ''}><span style="width:${pct ?? 0}%"></span></div>
+        <div class="dialog-actions dialog-foot"><button class="chip" data-update-cancel>Cancel</button></div>`;
+    } else if (u.state === 'restarting') {
+      // (with the game running, the tracker finishes its last read of the save before it stops, which can take a while)
+      body = `<p>Installing. The tracker restarts in a moment and this window reloads by itself.</p>${state?.gameRunning
+        ? '<p class="muted small">Waiting for the tracker to finish its last read of your game.</p>' : ''}`;
+    }
+    else if (u.state === 'failed' && u.auto) {
+      // (a failed download or install: it can be tried again, or the new version had from GitHub)
+      body = `<p class="text-warn">The update didn't work: ${esc(u.error || 'unknown error')}</p>
+        <div class="dialog-actions dialog-foot">${later}<button class="chip" data-update-releases>Open GitHub Releases</button>
+        <button class="button" data-update-now>Try again</button></div>`;
+    } else {
+      const why = u.manual ? `<p>${esc(u.manual)}</p>` : '';
+      body = `${why}
+        <p>${u.auto ? 'The tracker can download and install it now, then restart. Your data is kept.'
+        : 'Download it from GitHub Releases, or build it; your data is kept.'}</p>
+        <div class="dialog-actions dialog-foot">${later}<button class="button" ${u.auto ? 'data-update-now' : 'data-update-releases'}>${
+  u.auto ? 'Download now' : 'Open GitHub Releases'}</button></div>`;
     }
     dlg.innerHTML = `<div class="dialog-form">${head}<div class="dialog-card">${body}</div></div>`;
   }
@@ -83,13 +94,9 @@ export function renderUpdate() {
   if (!dlg.open && !document.querySelector('dialog[open]')) dlg.showModal();
 }
 
+/** Download now, or Try again after a failure. */
 async function updateNow() {
-  const u = state?.update;
-  if (!u) return;
-  if (!u.auto || u.state === 'failed') {
-    openExternal(RELEASES_URL);
-    return updateLater();
-  }
+  if (!state?.update?.auto) return openReleases();
   try {
     await post('/api/update', {});
   } catch (e) {
@@ -98,6 +105,18 @@ async function updateNow() {
   // (whether it started or not: the state says what the update does now, and is asked for at its pace)
   await refresh();
   keepRefreshing();
+}
+function openReleases() {
+  openExternal(RELEASES_URL);
+  return updateLater();
+}
+async function updateCancel() {
+  try {
+    await post('/api/update/cancel', {});
+  } catch {
+    // it finished, or the server is gone: the state says which
+  }
+  await refresh();
 }
 async function updateLater() {
   try {
@@ -114,11 +133,14 @@ export function bindUpdate() {
   dlg.addEventListener('click', (e) => {
     if (e.target.closest('[data-update-now]')) updateNow();
     if (e.target.closest('[data-update-later]')) updateLater();
+    if (e.target.closest('[data-update-releases]')) openReleases();
+    if (e.target.closest('[data-update-cancel]')) updateCancel();
   });
-  // Esc means Later, unless the update is already under way.
+  // Esc means Later, or Cancel while it downloads; once it installs, it can't be stopped.
   dlg.addEventListener('cancel', (e) => {
     e.preventDefault();
     const st = state?.update?.state;
-    if (st !== 'downloading' && st !== 'restarting') updateLater();
+    if (st === 'downloading') updateCancel();
+    else if (st !== 'restarting') updateLater();
   });
 }

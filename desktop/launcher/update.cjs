@@ -126,13 +126,14 @@ const hasPrevious = (target) => fs.existsSync(oldExe(target));
 
 /**
  * Replaces the running exe (`target`) with a newer one (`exe`, of `version`) and starts that with `args`. `start` is
- * (file, args) => the started program, as child_process.spawn gives it. Resolves once the new one has started.
+ * (file, args) => the started program, as child_process.spawn gives it. Resolves once the new one has started, and
+ * with `runs(child)` (resolving to true or false) once the new one says it runs.
  * `sha256` is the checksum the download was checked against: the file is checked against it again here, as it has
  * been on the disk since, and one that changed is not installed. Rejects with a sentence for the user when the file
  * can't be replaced or the new one can't be started; the exe that was there is back in its place then. `say` gets
  * the lines for the log.
  */
-function updateTo({ target, exe, version, sha256, args, start, say = console.log }) {
+function updateTo({ target, exe, version, sha256, args, start, runs = null, say = console.log }) {
   try {
     // (the bytes that are checked are the bytes that are written: the file is read once)
     const bytes = fs.readFileSync(exe);
@@ -171,24 +172,67 @@ function updateTo({ target, exe, version, sha256, args, start, say = console.log
     return Promise.reject(new Error(`The program file could not be replaced. Download version ${version} from GitHub `
       + 'Releases instead.'));
   }
+  /** Puts the exe that was there back in its place. */
+  const putBack = () => {
+    try {
+      fs.rmSync(target, { force: true });
+      fs.renameSync(oldExe(target), target);
+    } catch {
+      // keep what is there
+    }
+  };
   return new Promise((resolve, reject) => {
     const child = start(target, args);
-    child.once('spawn', () => {
+    child.once('spawn', async () => {
       child.unref();
+      // Started is not yet running: a blocked file or a missing part can end it before its own code runs. It says
+      // it runs as its first step (`runs` waits for that), and one that doesn't is ended and the old exe put back.
+      if (runs && !(await runs(child))) {
+        say(`App update: ${version} was started but did not say it runs`);
+        try {
+          child.kill();
+        } catch {
+          // it ended by itself
+        }
+        putBack();
+        reject(new Error('The new version did not start, so this version keeps running. Try again, or download it from '
+          + 'GitHub Releases.'));
+        return;
+      }
       say(`App update: started ${version}`);
       resolve();
     });
     child.once('error', (e) => {
       say(`App update: could not start the new version: ${e.message}`);
-      try {
-        fs.rmSync(target, { force: true });
-        fs.renameSync(oldExe(target), target);
-      } catch {
-        // keep what is there
-      }
+      putBack();
       reject(new Error('The new version could not be started. Download it from GitHub Releases instead.'));
     });
   });
+}
+
+/**
+ * What an exe started by an update does first, and what the exe that started it waits for: a note in `dir` named by
+ * the old one's process id. waitForRun resolves to whether it came within `ms`.
+ */
+const runNote = (dir, oldPid) => path.join(dir, `update-runs-${oldPid}`);
+function sayItRuns(dir, oldPid) {
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(runNote(dir, oldPid), String(process.pid));
+  } catch {
+    // the old one then puts itself back after its wait
+  }
+}
+async function waitForRun(dir, oldPid, { ms = 60_000, every = 250 } = {}) {
+  const note = runNote(dir, oldPid);
+  for (let waited = 0; waited <= ms; waited += every) {
+    if (fs.existsSync(note)) {
+      fs.rmSync(note, { force: true });
+      return true;
+    }
+    await new Promise((r) => setTimeout(r, every));
+  }
+  return false;
 }
 
 /**
@@ -213,4 +257,4 @@ function removeLeftovers(target) {
   }
 }
 
-module.exports = { renameWhenFree, unpack, hasPrevious, updateTo, restorePrevious, removeLeftovers };
+module.exports = { renameWhenFree, unpack, hasPrevious, updateTo, restorePrevious, removeLeftovers, sayItRuns, waitForRun };

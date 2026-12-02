@@ -18,24 +18,30 @@ const show = (u, more = {}) => {
 test('a new version offers Download now; without checksums or from source, GitHub Releases', () => {
   assert.match(show(update()), /Version 9\.9\.9 is available .*Later *Download now/);
   assert.match(show(update({ auto: false })), /Download it from GitHub Releases, or build it.*Open GitHub Releases/);
+  // why an exe that installs updates can't install this one
+  assert.match(show(update({ auto: false, manual: 'This release isn\'t signed with the tracker\'s release key.' })),
+    /isn't signed with the tracker's release key\. Download it from GitHub Releases/);
 });
 
-test('downloading shows the progress and no buttons; Later doesn\'t hide it', () => {
-  assert.match(show(update({ state: 'downloading', done: 5e6, total: 2e7 })), /Downloading the new version… 25%/);
+test('downloading shows the progress and Cancel only; Later doesn\'t hide it', () => {
+  assert.match(show(update({ state: 'downloading', done: 5e6, total: 2e7 })), /Downloading the new version… 25%.*Cancel/);
   assert.equal(dlg.querySelector('[data-update-later]'), null);
+  assert.ok(dlg.querySelector('[data-update-cancel]'));
   assert.ok(show(update({ state: 'downloading', later: true })), 'still shown while it downloads');
 });
 
 test('restarting stays shown, also while the tracker is briefly gone', () => {
   assert.match(show(update({ state: 'restarting' })), /Installing\. The tracker restarts in a moment/);
+  assert.match(show(update({ state: 'restarting' }), { gameRunning: true }), /finish its last read of your game/);
   assert.ok(show(update({ state: 'restarting' }), { connError: 'gone' }), 'the server restarting is no reason to close it');
   assert.ok(show(null, { connError: 'gone' }), 'nor is an answer without the update while it is gone');
   assert.equal(show(null), null, 'once it answers again, there is nothing to show');
 });
 
-test('a failed update says why and offers GitHub Releases; Later hides it', () => {
+test('a failed update says why and offers Try again and GitHub Releases; Later hides it', () => {
   assert.match(show(update({ state: 'failed', error: 'The download was damaged.' })),
-    /The update didn't work: The download was damaged\. .* Later *Open GitHub Releases/);
+    /The update didn't work: The download was damaged\. .*Later *Open GitHub Releases *Try again/);
+  assert.ok(dlg.querySelector('[data-update-now]'), 'Try again downloads it again');
   // (the text and the button agree: it does not say it can install what the button sends to GitHub)
   assert.doesNotMatch(show(update({ state: 'failed', error: 'x' })), /can download and install it now/);
   assert.equal(show(update({ state: 'failed', later: true })), null);

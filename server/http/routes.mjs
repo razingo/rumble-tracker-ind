@@ -223,9 +223,9 @@ export function createRoutes(ctx, deps) {
       await ctx.appUpdate.checkIfDue();
       return [200, { ok: true }];
     },
-    // Later in the update pop-up hides it until the tracker restarts.
+    // Later in the update pop-up hides it for a day, or until a newer version.
     'POST /api/update/later': async () => {
-      ctx.appUpdate.later();
+      await ctx.appUpdate.later();
       return [200, { ok: true }];
     },
   }));
@@ -240,6 +240,7 @@ export function createRoutes(ctx, deps) {
       return [200, { ok: true }];
     });
     routes.set('POST /api/update', async () => ctx.appUpdate.start());
+    routes.set('POST /api/update/cancel', async () => ctx.appUpdate.cancel());
     // The tracker's folder in Settings: the move is noted, then the tracker restarts and moves its files
     routes.set('POST /api/storage', async (req) => {
       const { folder } = await readBody(req);

@@ -38,6 +38,7 @@ export function createContext({ root, data, port = DEFAULT_PORT, standalone = fa
     // A newer version of the tracker (update/tracker-update.mjs; main.mjs makes the one that notifies and stops)
     appUpdate: null,
     official: false, // a released exe, which may replace itself with a newer release
+    testBuild: false, // an exe built for trying the update by hand (update/tracker-update.mjs, updateSources)
     // A file of the player's was moved aside as damaged: automatic backups pause until the problems are cleared or a
     // backup is restored (lifecycle.mjs).
     dataDamaged: false,

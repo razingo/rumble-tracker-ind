@@ -14,7 +14,8 @@
     "check-pins": "node tools/check-pins.mjs",
     "fetch-python": "node tools/fetch-python.mjs",
     "fetch-webview2": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/fetch-webview2.ps1",
-    "build-release": "node tools/build-release.mjs"
+    "build-release": "node tools/build-release.mjs",
+    "sign-release": "node tools/sign-release.mjs"
   },
   "engines": {
     "node": ">=22"

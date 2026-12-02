@@ -13,3 +13,4 @@ export const autostart = null;
 export const openFolder = () => {};
 export const roots = async () => ['/'];
 export const places = async () => [];
+export const internetProxy = async () => null;

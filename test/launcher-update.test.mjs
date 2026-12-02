@@ -307,3 +307,39 @@ test('an unpack that fails leaves no half written folder, and earlier ones are s
     s.cleanup();
   }
 });
+
+test('the old exe stops only once the new one says it runs; one that does not is ended and the old one put back', async () => {
+  const s = scratch();
+  try {
+    const target = s.file('RumbleTracker.exe', 'version 1');
+    const exe = s.file('download/RumbleTracker.exe', 'version 2');
+    const notes = s.at('notes');
+    // a new version that says it runs, as its launcher does first
+    const ok = starter();
+    const told = update.updateTo({ target, exe, version: '2.0.0', sha256: sum('version 2'), args: [], start: ok.start, say: quiet,
+      runs: () => update.waitForRun(notes, 4242, { ms: 1000, every: 5 }) });
+    setTimeout(() => update.sayItRuns(notes, 4242), 20);
+    await told;
+    assert.equal(s.read('RumbleTracker.exe'), 'version 2');
+    assert.equal(fs.existsSync(path.join(notes, 'update-runs-4242')), false, 'the note is taken away once read');
+    // one that never says so
+    fs.writeFileSync(target, 'version 1');
+    fs.rmSync(`${target}.old`, { force: true });
+    const silent = starter();
+    let killed = false;
+    const said = [];
+    await assert.rejects(update.updateTo({ target, exe, version: '2.0.0', sha256: sum('version 2'), args: [],
+      start: (file, args) => {
+        const child = silent.start(file, args);
+        child.kill = () => { killed = true; };
+        return child;
+      }, say: (l) => said.push(l), runs: () => update.waitForRun(notes, 4243, { ms: 30, every: 5 }) }),
+    /did not start, so this version keeps running/);
+    assert.equal(killed, true);
+    assert.equal(s.read('RumbleTracker.exe'), 'version 1', 'the old exe is back in its place');
+    assert.equal(s.has('RumbleTracker.exe.old'), false);
+    assert.match(said.join('\n'), /did not say it runs/);
+  } finally {
+    s.cleanup();
+  }
+});

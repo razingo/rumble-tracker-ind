@@ -64,6 +64,10 @@ const afterUpdate = (() => {
   const m = /^--after-update=(\d+):(\d+)$/.exec(process.argv.slice(2).find((a) => a.startsWith('--after-update=')) || '');
   return m ? { pid: Number(m[1]), port: Number(m[2]) } : null;
 })();
+// The first thing a version started by an update does: it says it runs, and the old one stops only then
+// (launcher/update.cjs). Before anything else, as anything else may fail; a failure after this is rolled back below.
+const RUN_NOTES = path.join(os.tmpdir(), 'RumbleTracker-launcher');
+if (afterUpdate) update.sayItRuns(RUN_NOTES, afterUpdate.pid);
 // --restart=<pid>: started by the tracker itself, to move its files (Settings); waits for that instance (pid) to stop
 const restartOf = Number(/^--restart=(\d+)$/.exec(process.argv.slice(2).find((a) => a.startsWith('--restart=')) || '')?.[1]) || null;
 const LOCAL = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
@@ -290,8 +294,13 @@ const askToShow = () => start.askRunningToShow(PORT);
 const unpack = () => update.unpack(Buffer.from(sea.getAsset('app.bin')), path.join(HOME, 'app'));
 
 /** Waits up to 30 s for a process to stop. */
+/**
+ * Waits up to 2 minutes for the instance this one takes over from to stop (after an update it finishes its last read
+ * of the game first, which can take a while while the game runs). One still running after that keeps running: the
+ * start then finds it on its port and hands over to it.
+ */
 async function waitForExit(pid) {
-  for (let i = 0; i < 150; i++) {
+  for (let i = 0; i < 600; i++) {
     try {
       process.kill(pid, 0);
     } catch {
@@ -299,13 +308,14 @@ async function waitForExit(pid) {
     }
     await sleep(200);
   }
+  console.log(`The tracker before (process ${pid}) did not stop within 2 minutes, so it keeps running`);
 }
 
 // App updates
 // The server downloads and verifies the new exe (server/update/appupdate.mjs), and it is swapped in for this one
 // (launcher/update.cjs) and started: it waits for this instance to stop.
 const applyUpdate = ({ exe, version, sha256 }) => update.updateTo({ target: process.execPath, exe, version, sha256,
-  args: [`--after-update=${process.pid}:${PORT}`], start: startApart });
+  args: [`--after-update=${process.pid}:${PORT}`], start: startApart, runs: () => update.waitForRun(RUN_NOTES, process.pid) });
 
 /** Quit from the tray, or Windows shutting down. As with Quit on the page, the scan and writes finish first. */
 let quitting = false;
