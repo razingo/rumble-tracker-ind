@@ -13,8 +13,13 @@ export function renderDataBanner() {
   const el = $('#dataBanner');
   const d = state?.dataStatus;
   if (!el) return;
-  el.hidden = !(d?.stale || d?.reading);
+  el.hidden = !(d?.stale || d?.reading || (d?.folderWrong && d?.canRead));
   if (el.hidden) return;
+  if (d.folderWrong && !d.reading) {
+    el.innerHTML = `<b>The tracker can't find Warcraft Rumble.</b> The game's folder it uses does not hold the game, so
+      the game data can't be read again after a game patch. Give the right folder in Settings, under Warcraft Rumble's folder.`;
+    return;
+  }
   if (d.readingForTracker && !d.stale) {
     el.innerHTML = `<b>The tracker was updated.</b> This version reads its game data again from your game install, in
       the background; this page picks it up when it is done.`;

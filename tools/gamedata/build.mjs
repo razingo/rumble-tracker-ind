@@ -37,6 +37,14 @@ const PACKAGES = ['UnityPy==1.25.4', 'Pillow==13.0.0']; // (the versions the exe
 const { priority } = osConstants;
 const AT_ONCE = Math.max(2, Math.min(4, availableParallelism() - 1)); // steps running side by side
 const PROGRAM_MINUTES = 10; // a program still running by then hangs: it is stopped and its step fails
+const SCRIPT_MINUTES = 10; // the same for a table step's script
+// An image step fails, and the build with it, when it wrote none of its images, or this share of them is missing: the
+// game's files changed so that the art is not found, and the data there is stays. Fewer missing are left out (the
+// page shows a stand-in for each).
+const IMAGES_MISSING = 0.1;
+// What a table step says when it could not read some of the game's bundles: the data is then marked partial
+// (gamedata.json), and read again at the next check
+const PARTIAL = /\d+ of \d+ bundles could not be read/;
 // The steps, each described once, in the order they are started in. Everything the build knows of a step is here:
 //   name       what the player is shown while it runs
 //   needs      the steps it waits for (steps that do not wait for each other run side by side)
@@ -157,10 +165,21 @@ const PYTHONS = ['3.14', '3.13', '3.12', '3.11']; // the versions the packages a
 export class BuildError extends Error {}
 const noGame = (message) => Object.assign(new BuildError(message), { needsFolder: true });
 
-/** The game's folder: the one given, RUMBLE_GAME_DIR, or the install location Windows has for it. Null if none. */
-export function findGame(given) {
-  const dir = given || process.env.RUMBLE_GAME_DIR;
-  if (dir) return dir;
+/**
+ * The game's folder: the one given, RUMBLE_GAME_DIR, or the install location Windows has for it, the first that holds
+ * the game (its .build.info). When none does, the one given (or RUMBLE_GAME_DIR), so the build says what is wrong with
+ * it; null when there is none at all.
+ */
+export function findGame(given, { installed = installLocation } = {}) {
+  const set = given || process.env.RUMBLE_GAME_DIR || null;
+  if (set && existsSync(join(set, '.build.info'))) return set;
+  // (a folder given that holds no game, as after the game moved: where Windows has it installed now)
+  const dir = installed();
+  if (dir && existsSync(join(dir, '.build.info'))) return dir;
+  return set || dir;
+}
+/** Where Windows has the game installed, or null. */
+function installLocation() {
   for (const key of ['HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Warcraft Rumble',
     'HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Warcraft Rumble']) {
     const r = spawnSync(REG, ['query', key, '/v', 'InstallLocation'], { encoding: 'utf8', windowsHide: true });
@@ -171,12 +190,17 @@ export function findGame(given) {
 }
 const bundlesOf = (game) => join(game, 'Data', 'StreamingAssets', 'Bundles');
 
-/** The installed game's version, from the Version column of .build.info. */
+/** The installed game's version, from the Version column of .build.info. A file without one throws a BuildError. */
 export function gameVersion(game) {
   const lines = readFileSync(join(game, '.build.info'), 'utf8').trim().split(/\r?\n/);
   const head = lines[0].split('|').map((h) => h.split('!')[0]);
+  const column = head.indexOf('Version');
+  const unread = () => new BuildError(`The game's version could not be read from ${join(game, '.build.info')}. If the game `
+    + 'is being updated, the tracker looks again later.');
+  if (column < 0 || lines.length < 2) throw unread();
   const active = lines.slice(1).map((l) => l.split('|')).find((c) => c[head.indexOf('Active')] === '1') || lines[1].split('|');
-  return active[head.indexOf('Version')];
+  if (!active[column]) throw unread();
+  return active[column];
 }
 
 /**
@@ -186,7 +210,7 @@ export function gameVersion(game) {
  * the game here, data that exists stays as it is.
  */
 export function stepsDue(game, stamp) {
-  if (!stamp?.steps || !stamp.hashes) return 'all';
+  if (!stamp?.steps || !stamp.hashes || stamp.partial) return 'all';
   if (!game || !existsSync(join(game, '.build.info'))) return [];
   if (stamp.gameBuild !== gameVersion(game)) return 'all';
   const now = stepVersions();
@@ -201,7 +225,7 @@ process.once('exit', () => { for (const child of programs) child.kill(); });
  * Runs a program to its end; resolves with its output's lines, rejects when it fails or is not done after `minutes`
  * (it is stopped then). `background`: low priority.
  */
-export function runProgram(cmd, args, env, { background = false, minutes = PROGRAM_MINUTES } = {}) {
+export function runProgram(cmd, args, env, { background = false, minutes = PROGRAM_MINUTES, keepOnTimeout = false } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, args, { cwd: HERE, env, windowsHide: true });
     programs.add(child);
@@ -217,21 +241,31 @@ export function runProgram(cmd, args, env, { background = false, minutes = PROGR
     const name = basename(args.find((a) => /\.py$/.test(a)) || cmd);
     child.on('close', (code) => {
       if (code === 0 && !late) resolve(out.trim().split(/\r?\n/));
+      // (what it made before it was stopped is kept: the rest counts as missing)
+      else if (late && keepOnTimeout && out.trim()) resolve([...out.trim().split(/\r?\n/), `STOPPED after ${minutes} minutes`]);
       else if (late) reject(new Error(`${name} was not done after ${minutes} minutes and was stopped.`));
       else reject(new Error(`${name} failed:\n${lastLines(out)}`));
     });
   });
 }
-/** Runs a script (a file path) in a thread of its own (inside the exe there is no node to start). */
-function runScript(file, args, env) {
+/**
+ * Runs a script (a file path) in a thread of its own (inside the exe there is no node to start). One not done after
+ * `minutes` is stopped, and fails.
+ */
+export function runScript(file, args, env, { minutes = SCRIPT_MINUTES } = {}) {
   return new Promise((resolve, reject) => {
     const worker = new Worker(pathToFileURL(file), { argv: args, env, stdout: true, stderr: true });
-    let out = '';
+    let out = '', late = false;
+    const limit = setTimeout(() => { late = true; worker.terminate(); }, minutes * 60000);
     worker.stdout.on('data', (d) => { out += d; });
     worker.stderr.on('data', (d) => { out += d; });
     worker.on('error', (e) => reject(new Error(`${basename(file)} failed: ${e.message}`)));
-    worker.on('exit', (code) => (code === 0 ? resolve(out.trim().split(/\r?\n/))
-      : reject(new Error(`${basename(file)} failed:\n${lastLines(out)}`))));
+    worker.on('exit', (code) => {
+      clearTimeout(limit);
+      if (late) reject(new Error(`${basename(file)} was not done after ${minutes} minutes and was stopped.`));
+      else if (code === 0) resolve(out.trim().split(/\r?\n/));
+      else reject(new Error(`${basename(file)} failed:\n${lastLines(out)}`));
+    });
   });
 }
 
@@ -402,6 +436,15 @@ export function closeWork(work) {
   rmSync(join(work, STARTED), { force: true });
 }
 
+/** Throws when an image step wrote none of its `listed` images, or more than IMAGES_MISSING of them are `missing`. */
+export function checkImages(step, listed, missing) {
+  if (!listed) return;
+  if (missing >= listed) throw new Error(`The images of "${step}" were not found in the game's files.`);
+  if (missing > IMAGES_MISSING * listed) {
+    throw new Error(`${missing} of the ${listed} images of "${step}" were not found in the game's files.`);
+  }
+}
+
 /**
  * Throws when the tables in `dir` are plainly broken: a game patch may change the game's files so that a builder
  * finds nothing and still ends well. Then the read fails, and the data the tracker had stays. Only what no patch
@@ -409,6 +452,7 @@ export function closeWork(work) {
  * mini before the installed game has it), a mini without a name or portrait, an empty table, no level rules.
  */
 const MINIS_FOUND = 0.9; // the share of the known minis a read must find
+
 export function checkTables(dir) {
   const read = (file) => JSON.parse(readFileSync(join(dir, file), 'utf8'));
   const size = (x) => (Array.isArray(x) ? x.length : x && typeof x === 'object' ? Object.keys(x).length : 0);
@@ -419,6 +463,9 @@ export function checkTables(dir) {
     if (!minis.length || minis.length < MINIS_FOUND * known) problems.push(`${minis.length} minis, where ${known} are known`);
     const bare = minis.filter((m) => !m.name || !m.art);
     if (bare.length) problems.push(`${bare.length} minis without a name or portrait (${bare.slice(0, 3).map((m) => m.slug).join(', ')})`);
+    // (the portraits they name are there: a few may be missing, and the page shows a stand-in for them)
+    const noArt = minis.filter((m) => m.art && !existsSync(join(dir, m.art)));
+    if (noArt.length > IMAGES_MISSING * minis.length) problems.push(`${noArt.length} minis whose portrait is missing`);
     const rules = read('rules.json');
     if (!size(rules.xpToNext) || !size(rules.rarityUpgrade)) problems.push('no level or upgrade rules');
     if (!size(read('army_code_minis.json').shortIds)) problems.push('no army code numbers');
@@ -484,8 +531,10 @@ export async function buildGameData({ game = findGame(), out, work, due = 'all',
       .map((n) => `${dir}/${n.endsWith('.png') ? n : `${n}.webp`}`);
     for (const file of leftBy(made, step.name, now)) rmSync(join(out, file), { force: true });
     made[step.name] = now;
-    return startProgram(await py(), ['-I', join(HERE, IMAGE_SCRIPT), join(out, dir), listFile, size,
-      ...(prefer ? [prefer] : [])], env, QUIET);
+    const lines = await startProgram(await py(), ['-I', join(HERE, IMAGE_SCRIPT), join(out, dir), listFile, size,
+      ...(prefer ? [prefer] : [])], env, { ...QUIET, keepOnTimeout: true });
+    checkImages(step.name, now.length, now.filter((file) => !existsSync(join(out, file))).length);
+    return lines;
   };
   // The steps with work of their own (a step's `does`)
   const own = {
@@ -526,15 +575,19 @@ export async function buildGameData({ game = findGame(), out, work, due = 'all',
       ?? (made[step] || []).map((f) => join(out, f)));
     return hashes[step] !== last;
   };
-  const missing = (await runSteps(steps, { onStep, log, only, ran: hashed, follows: FOLLOWS, apart: APART,
-    remade: (step) => STARTS_FROM[step] || [] }))
-    .filter((l) => /NOT FOUND/.test(l)).map((l) => l.trim());
+  const lines = await runSteps(steps, { onStep, log, only, ran: hashed, follows: FOLLOWS, apart: APART,
+    remade: (step) => STARTS_FROM[step] || [] });
+  const missing = lines.filter((l) => /NOT FOUND/.test(l)).map((l) => l.trim());
+  if (missing.length) log(`${missing.length} images the game files did not have`);
+  // (some of the game's bundles could not be read: what they hold is missing, and the next check reads it all again)
+  const partial = lines.some((l) => PARTIAL.test(l)) || undefined;
+  if (partial) log('Some of the game\'s files could not be read: the game data is read again at the next check');
 
   checkTables(out);
   // the stamp: what the tracker reads to know the data is whole, and what a later build goes by
   const dataVersion = new Date().toISOString();
-  writeFileSync(stampFile, JSON.stringify({ format: 3, gameBuild: build, dataVersion, steps: stepVersions(), made, hashes }, null, 1)
-    + '\n');
+  writeFileSync(stampFile, JSON.stringify({ format: 3, gameBuild: build, dataVersion, steps: stepVersions(), made, hashes,
+    partial }, null, 1) + '\n');
   closeWork(work);
   onStep(ran.length, ran.length, 'Done');
   return { gameBuild: build, steps: ran, missing };

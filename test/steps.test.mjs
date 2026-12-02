@@ -243,6 +243,9 @@ test('tables a broken read left are refused, a normal patch\'s are not', async (
         'rules.json': { xpToNext: { 1: 2 }, rarityUpgrade: [{ to: 1 }] }, 'army_code_minis.json': { shortIds: { 1: 'footman' } },
         ...tables };
       for (const [file, value] of Object.entries(all)) await writeFile(path.join(dir, file), JSON.stringify(value));
+      // (the portraits the minis name)
+      await mkdir(path.join(dir, 'art'), { recursive: true });
+      for (const m of all['minis.json'].minis) if (m.art && !m.noArt) await writeFile(path.join(dir, m.art), 'art');
     };
     await write({});
     checkTables(dir);
@@ -258,6 +261,16 @@ test('tables a broken read left are refused, a normal patch\'s are not', async (
     await write({ 'unit_ids.json': { units: { a1: 'footman', b2: 'ghoul' } } });
     await write({ 'minis.json': { minis: [mini('footman'), { slug: 'ghoul', name: 'Ghoul' }] } });
     assert.throws(() => checkTables(dir), /1 minis without a name or portrait \(ghoul\)/);
+    // a portrait or two missing is no broken read; most of them missing is
+    await rm(path.join(dir, 'art'), { recursive: true, force: true });
+    await write({ 'unit_ids.json': { units: Object.fromEntries(ten.map((s, i) => [`id${i}`, s])) },
+      'minis.json': { minis: ten.map((s, i) => ({ ...mini(s), noArt: i > 0 })) } });
+    assert.throws(() => checkTables(dir), /9 minis whose portrait is missing/);
+    await rm(path.join(dir, 'art'), { recursive: true, force: true });
+    await write({ 'unit_ids.json': { units: Object.fromEntries(ten.map((s, i) => [`id${i}`, s])) },
+      'minis.json': { minis: ten.map((s, i) => ({ ...mini(s), ...(i ? {} : { noArt: true }) })) } });
+    checkTables(dir);
+    await write({ 'unit_ids.json': { units: { a1: 'footman', b2: 'ghoul' } } });
     await write({ 'events.json': { events: [] }, 'pvp.json': {} });
     assert.throws(() => checkTables(dir), /no events; no PvP ranks/);
     // the rules and the army code numbers are read from the game too

@@ -126,10 +126,10 @@ export function writeJson(p, value, { compact = false } = {}) {
 
 /**
  * Puts the folder `from` in the place of `to`. The old one is moved aside first and only deleted once the new one is
- * there, so a failure leaves the old one where it was. A scanner or a closing window may hold a file for a moment:
- * a move that is refused for that is tried again for a few seconds.
+ * there and `check()` passed, so a failure leaves the old one where it was (and the new one back in `from`). A scanner
+ * or a closing window may hold a file for a moment: a move that is refused for that is tried again for a few seconds.
  */
-export async function replaceFolder(from, to) {
+export async function replaceFolder(from, to, { check = async () => {} } = {}) {
   const move = (a, b) => renameRetry(a, b, 21);
   const old = `${to}-old`;
   await rm(old, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
@@ -137,6 +137,13 @@ export async function replaceFolder(from, to) {
   try {
     await move(from, to);
   } catch (e) {
+    if (had) await move(old, to).catch(() => {});
+    throw e;
+  }
+  try {
+    await check();
+  } catch (e) {
+    await move(to, from).catch(() => {});
     if (had) await move(old, to).catch(() => {});
     throw e;
   }

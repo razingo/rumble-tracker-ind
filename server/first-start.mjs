@@ -17,14 +17,15 @@ const { WORDS } = picker; // (the words on a folder picker, the same on every on
 
 /**
  * The server of that page, not listening yet. `page` is what it shows and gamedata.mjs changes ({ done, total, label,
- * error, noGame, folderError }); onFolder(dir) takes a folder given on the page and throws what was wrong with it.
+ * error, noGame, folderError, stopped }); onFolder(dir) takes a folder given on the page and throws what was wrong with
+ * it; onRetry() is its Try again button, once the reads stopped by themselves.
  */
-export function createFirstStartPage(ctx, { page, showWindow, onFolder }) {
+export function createFirstStartPage(ctx, { page, showWindow, onFolder, onRetry = () => {} }) {
     const stepsText = () => (page.total
       ? `${page.done} of ${page.total} steps done${page.label ? ` · now: ${page.label}` : ''}` : 'Starting');
     const steps = () => esc(stepsText());
     // What the page shows now, apart from its progress: when it changes, the page loads itself again
-    const kind = () => (page.error ? `error ${page.noGame ? 'no game' : ''}` : 'reading');
+    const kind = () => (page.error ? `error ${page.noGame ? 'no game' : page.stopped ? 'stopped' : ''}` : 'reading');
     // What every page here has around it. They look like the tracker's page (web/styles/style.css): its fonts, served
     // from its folder, and its colors, buttons and fields, in a panel with the steel frame the tracker's panels have.
     // The page with the bar asks for its progress each second and changes the bar and the line under it (FOLLOW),
@@ -93,7 +94,10 @@ ${at.places.length ? `<p style="margin:0 0 8px;text-align:left;font-size:14px">$
 ${page.folderError ? `<p style="color:var(--warn)">${esc(page.folderError)}</p>` : ''}
 <p><button style="${BUTTON}">${esc(WORDS.use)}</button> &nbsp; <a href="/browse" style="${LINK}">Browse…</a>
  &nbsp; <a href="/" style="${LINK}">Look again</a></p></form>` : '';
-      return frame(`${page.error ? `<p>${esc(page.error)}</p>${ask || '<p style="opacity:.7">Trying again every 15 seconds.</p>'}`
+      const again = page.stopped ? `<form method="post" action="/retry" style="margin-top:16px">
+<p style="opacity:.7">It did not work three times in a row, so the tracker stopped trying.</p>
+<button style="${BUTTON}">Try again</button></form>` : '<p style="opacity:.7">Trying again every 15 seconds.</p>';
+      return frame(`${page.error ? `<p>${esc(page.error)}</p>${ask || again}`
     : `<p>Reading the game data from your Warcraft Rumble install…</p>
 <div style="height:16px;border-radius:8px;background:var(--field);border:1px solid var(--field-line);overflow:hidden">
 <div id="bar" style="height:100%;width:max(${pct}%,3%);border-radius:8px;background:${GOLD};transition:width .8s"></div></div>
@@ -133,6 +137,13 @@ ${page.folderError ? `<p style="color:var(--warn)">${esc(page.folderError)}</p>`
           res.writeHead(303, { ...SECURITY_HEADERS, location: '/' });
           res.end();
         });
+        return;
+      }
+      // Try again, once the reads stopped by themselves
+      if (req.method === 'POST' && p === '/retry') {
+        if (page.stopped) onRetry();
+        res.writeHead(303, { ...SECURITY_HEADERS, location: '/' });
+        res.end();
         return;
       }
       // the folders to find the game's in, while the page asks for its folder

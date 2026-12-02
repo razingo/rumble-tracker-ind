@@ -137,14 +137,6 @@ function rewardImg(r, ev) {
   const src = art ? `/static/${art}` : r.icon ? imageUrl('rewards', r.icon) : eventIcon(ev);
   return `<img class="${art ? 'mini-art' : ''}" src="${esc(src)}" alt="" data-image-fallback="${esc(eventIcon(ev))}">`;
 }
-// An image that fails falls back once to data-image-fallback (the CSP blocks inline handlers).
-document.addEventListener('error', (e) => {
-  const img = e.target;
-  if (!(img instanceof HTMLImageElement) || !img.dataset.imageFallback) return;
-  const fallback = img.dataset.imageFallback;
-  delete img.dataset.imageFallback;
-  img.src = fallback;
-}, true);
 /** The event's challenges, which pay its tickets, collapsed at first. */
 function renderChallenges(ev) {
   const groups = ev.challenges || [];
