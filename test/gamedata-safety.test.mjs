@@ -134,6 +134,8 @@ test('the first start stops trying after a few failures, and Try again starts it
       { every: 20 });
     assert.equal(builder.builds, FIRST_READ_TRIES);
     assert.match(html, /action="\/retry"/);
+    // (the page follows its state without the progress bar, which it has not: no reload each second for that)
+    assert.match(html, /if\(bar\)bar\.style\.width/);
     await new Promise((r) => setTimeout(r, 50));
     assert.equal(builder.builds, FIRST_READ_TRIES, 'no more tries by itself');
     builder.fail = null;

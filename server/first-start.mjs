@@ -40,11 +40,13 @@ export function createFirstStartPage(ctx, { page, showWindow, onFolder, onRetry 
   box-shadow:inset 0 0 0 2px var(--steel-in),0 3px 0 rgb(0 0 0 / 50%),0 16px 40px rgb(0 0 0 / 55%)"><h1 style="${DISPLAY};
   color:var(--gold-1);font-size:26px;letter-spacing:.3px;margin:0 0 12px">${APP_NAME}</h1>
 ${inner}</main>${follow ? `<script>${FOLLOW}</script>` : ''}</body></html>`;
-    // (the page's one script: fixed text, so the page's policy allows it by its hash and no other)
+    // (the page's one script: fixed text, so the page's policy allows it by its hash and no other. A page without the
+    // bar, one that says what went wrong, only waits for its state to change: it must not reload for the bar missing)
     const FOLLOW = `(function(){var then=document.body.getAttribute('data-state');function look(){
 fetch('/first-start.json',{cache:'no-store'}).then(function(r){return r.json()}).then(function(s){
 if(s.state!==then){location.reload();return}
-document.getElementById('bar').style.width=Math.max(s.pct,3)+'%';document.getElementById('steps').textContent=s.steps;
+var bar=document.getElementById('bar'),steps=document.getElementById('steps');
+if(bar)bar.style.width=Math.max(s.pct,3)+'%';if(steps)steps.textContent=s.steps;
 setTimeout(look,1000)}).catch(function(){location.reload()})}setTimeout(look,1000)})();`;
     const FOLLOW_HASH = `sha256-${createHash('sha256').update(FOLLOW).digest('base64')}`;
     const DISPLAY = 'font-family:var(--display);font-weight:400';
