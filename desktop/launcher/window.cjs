@@ -13,7 +13,7 @@ const MAX_RESTARTS = 3;
 const RESTART_SPAN = 10 * 60 * 1000;
 
 /**
- * Returns { open(show), show() } for the window program.
+ * Returns { open(show), pid(), show() } for the window program.
  * `start(show)` starts it and returns the program as child_process.spawn gives it, with its input, output and error
  * output as pipes; with `show` the window opens right away. `on` says what is done about what it reports:
  * closed(), quit(reason), game(running), cantStart(message), and gaveUp() once it has stopped more than MAX_RESTARTS
@@ -63,6 +63,8 @@ function keepWindow({ start, on, quitting, say = console.log, now = Date.now }) 
   return {
     /** Starts the window program; `show` opens the window right away. */
     open,
+    /** The window program's process ID while it runs, else null (the pop-ups show on its window's screen). */
+    pid: () => program?.pid ?? null,
     /** Opens the window or brings it to the front. */
     show() {
       if (program) program.stdin.write(`${WINDOW.show}\n`);

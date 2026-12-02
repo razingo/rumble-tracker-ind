@@ -242,8 +242,9 @@ const popups = createPopups({
   }),
   start: (args, options) => spawn(POWERSHELL, args, options),
   files: popupSources,
+  // (RT_OWNER: the window program, whose window's screen the pop-ups show on)
   env: () => ({ ...process.env, RT_TITLE: TITLE, RT_EXE: process.execPath, RT_LOOK: lookForScripts(),
-    RT_PICKER: pickerForScripts() }),
+    RT_PICKER: pickerForScripts(), RT_OWNER: String(windowProgram.pid() ?? '') }),
   say: (line) => console.log(line),
 });
 
@@ -410,6 +411,8 @@ async function warnShared() {
     if (done === 'move') restart();
   } catch (e) {
     console.log(`Looking at who can change the tracker's folder failed: ${e.message}`);
+  } finally {
+    host?.setLauncherAsking(false);
   }
 }
 
@@ -508,6 +511,8 @@ const main = () => runStart({
     update.removeLeftovers(process.execPath); // (the previous exe, kept since an update, and a rolled-back one)
     // not needed right away, so it doesn't slow down the window opening
     setTimeout(integrate, INTEGRATE_DELAY);
+    // (the page holds back its pop-up of a new version until this has looked, and asked when it has to)
+    host?.setLauncherAsking(true);
     setTimeout(warnShared, INTEGRATE_DELAY);
   },
 });

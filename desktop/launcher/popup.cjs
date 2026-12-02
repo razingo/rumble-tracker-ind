@@ -36,6 +36,9 @@ if ($env:RT_KIND -eq 'ask') {
   [Console]::Out.Write('ok')
 }`;
 
+// How long a wait goes on before its pop-up shows
+const WAIT_SHOWN_AFTER = 1500;
+
 /**
  * The pop-ups, as { show, wait }. Handed in:
  *   run(args, options)    runs PowerShell to its end and resolves to what it wrote
@@ -66,9 +69,12 @@ function createPopups({ run, start, files, env, say = () => {} }) {
     return said(psArgs(PLAIN_POPUP), options);
   }
 
-  /** Shows the pop-up that asks to wait. It stays until the `close` returned is called. */
-  function wait(head, text) {
-    const [args, options] = startOf('wait', head, text);
+  /**
+   * Shows the pop-up that asks to wait, once `after` ms have gone by: a wait that is over sooner shows nothing, rather
+   * than a pop-up that flashes. It stays until the `close` returned is called. (`now` is the time, for the tests.)
+   */
+  function wait(head, text, { after = WAIT_SHOWN_AFTER, now = Date.now } = {}) {
+    const [args, options] = startOf('wait', head, text, { RT_SHOW_AT: String(now() + after) });
     const shown = start(args, { ...options, stdio: 'ignore' });
     return { close: () => shown.kill() };
   }
@@ -76,4 +82,4 @@ function createPopups({ run, start, files, env, say = () => {} }) {
   return { show, wait };
 }
 
-module.exports = { createPopups, psArgs, PS_RUN_FILE, PLAIN_POPUP };
+module.exports = { createPopups, psArgs, PS_RUN_FILE, PLAIN_POPUP, WAIT_SHOWN_AFTER };

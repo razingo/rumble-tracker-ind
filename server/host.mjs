@@ -55,6 +55,11 @@ export const host = {
   windowClosed() { windowClosedListener?.(); },
   onWindowClosed(fn) { windowClosedListener = fn; },
 
+  // While the launcher looks at the tracker's folder after the start, and asks about it in a pop-up of its own when it
+  // has to (the folder warning), the page holds back its own pop-up of a new version, so the two don't come at once.
+  launcherAsking: false,
+  setLauncherAsking(on) { this.launcherAsking = !!on; },
+
   // The app ID notifications are sent under and the link a click opens, once the launcher has registered them.
   setNotificationIdentity(next) { identity = { ...identity, ...next }; },
   notificationIdentity() { return identity; },

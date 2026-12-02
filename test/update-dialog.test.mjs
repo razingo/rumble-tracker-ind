@@ -57,6 +57,15 @@ test('the download\'s bar says how far it is to a screen reader', () => {
   assert.equal(dlg.querySelector('[role="progressbar"]').hasAttribute('aria-valuenow'), false, 'no size, no percent');
 });
 
+test('the pop-up waits while the tracker looks at and asks about its folder, and comes once that is done', () => {
+  show(null); // (closes it)
+  assert.equal(show(update(), { launcherAsking: true }), null);
+  assert.match(show(update(), { launcherAsking: false }), /Version 9\.9\.9 is available/);
+  assert.equal(show(update(), { launcherAsking: true }), null, 'one already open closes meanwhile');
+  assert.ok(show(update({ state: 'downloading' }), { launcherAsking: true }), 'a download under way stays shown');
+  show(null, { launcherAsking: false });
+});
+
 test('the pop-up does not open over another dialog, and comes once that is closed', () => {
   show(null); // (closes it)
   const other = window.document.createElement('dialog');

@@ -47,7 +47,8 @@ export function renderUpdate() {
   const u = state?.update;
   // Keep showing it while the tracker restarts and the server is briefly gone.
   const busy = u && (u.state === 'downloading' || u.state === 'restarting');
-  const show = u && (busy || !u.later);
+  // (not while the tracker asks about its folder in a pop-up of its own: it comes once that is answered)
+  const show = u && (busy || (!u.later && !state?.launcherAsking));
   const wasRestarting = updateShown?.split(':')[1] === 'restarting'; // (what it showed: see the key below)
   if (!show && !(wasRestarting && state?.connError)) {
     if (dlg.open) dlg.close();

@@ -74,6 +74,26 @@ test('the pop-up that asks to wait stays until it is closed', () => {
   assert.deepEqual(p.ran, [], 'nothing is waited for');
 });
 
+test('the pop-up that asks to wait is told to show only once the wait has gone on a moment', () => {
+  const p = popups();
+  p.wait('Getting ready', 'Unpacking.', { now: () => 1000 });
+  assert.equal(p.started[0].options.env.RT_SHOW_AT, String(1000 + popup.WAIT_SHOWN_AFTER));
+  assert.ok(popup.WAIT_SHOWN_AFTER >= 1000 && popup.WAIT_SHOWN_AFTER <= 3000, 'a moment: not a flash, not long');
+  p.wait('Moving', 'A few minutes.', { after: 0, now: () => 5 });
+  assert.equal(p.started[1].options.env.RT_SHOW_AT, '5');
+});
+
+test('the pop-ups show on the screen of the tracker\'s window, or where the mouse is', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const script = await readFile(new URL('../desktop/popup.ps1', import.meta.url), 'utf8');
+  assert.match(script, /Get-Process -Id \(\[int\]\$env:RT_OWNER\)[^\n]*\)\.MainWindowHandle/);
+  assert.match(script, /Screen\]::FromHandle\(\$owner\)/);
+  assert.match(script, /Screen\]::FromPoint\(\[System\.Windows\.Forms\.Cursor\]::Position\)/);
+  // (placed before it shows: after the checks that build it off the screen)
+  assert.ok(script.indexOf('$f.StartPosition = \'Manual\'') > script.indexOf('if ($env:RT_CHECK)'));
+  assert.ok(script.indexOf('RT_SHOW_AT') < script.indexOf('$f.ShowDialog()'));
+});
+
 test('PowerShell is given a script as text it can\'t misread', () => {
   const args = popup.psArgs('Write-Output "é $x"');
   assert.deepEqual(args.slice(0, 6), ['-NoProfile', '-NonInteractive', '-Sta', '-ExecutionPolicy', 'Bypass', '-EncodedCommand']);
