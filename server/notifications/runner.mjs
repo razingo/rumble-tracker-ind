@@ -22,6 +22,14 @@ const LOG_MAX = 50; // the notifications kept in the log; Settings shows the las
 export function createNotifier(ctx, { gameRunning, toast = platform.showNotification, now: clock = Date.now }) {
   const u = () => ctx.user;
 
+  // Whether the last notification could not be shown: that is told of once, in the log and in Report a problem.
+  let failing = false;
+  function noteFailing(stamp, n) {
+    failing = true;
+    u().sentLog.log.push({ t: stamp, type: n.type, title: n.title, body: n.body, delivered: false });
+    ctx.errorLog?.add('notification', 'Windows did not show a notification. It is tried again at the next check.');
+  }
+
   async function save() {
     const log = u().sentLog;
     const cutoff = clock() - REMEMBERED_DAYS * DAY; // (a key that old may be told of again)
@@ -87,13 +95,20 @@ export function createNotifier(ctx, { gameRunning, toast = platform.showNotifica
     // More than two of one kind are combined into one notification.
     const byType = new Map();
     for (const n of batch) (byType.get(n.type) || byType.set(n.type, []).get(n.type)).push(n);
+    const failed = []; // (Windows didn't show it: it waits for the next check instead of being counted as sent)
     for (const [type, items] of byType) {
-      const toSend = items.length > 2 ? [combined(type, items)] : items;
-      for (const n of toSend) {
-        const ok = await toast(n.title, n.body);
-        log.log.push({ t: stamp, type: n.type, title: n.title, body: n.body, delivered: ok });
+      const combine = items.length > 2;
+      for (const n of combine ? [combined(type, items)] : items) {
+        if (await toast(n.title, n.body)) {
+          failing = false;
+          log.log.push({ t: stamp, type: n.type, title: n.title, body: n.body, delivered: true });
+        } else {
+          failed.push(...(combine ? items : [n]));
+          if (!failing) noteFailing(stamp, n);
+        }
       }
     }
+    log.pending = [...waiting, ...failed].slice(-HELD_MAX);
     await save();
   }
 

@@ -3,7 +3,6 @@ import path from 'node:path';
 import { createErrorLog } from './report.mjs';
 import { readJson, isRecord } from './store.mjs';
 import { DEFAULT_PORT } from '../web/scripts/lib/constants.js';
-import { createTrackerUpdate } from './update/tracker-update.mjs';
 
 /**
  * `root` is the app folder (server/, web/, gamedata/) and `data` the user's data folder. Returns the context, to which
@@ -54,6 +53,5 @@ export function createContext({ root, data, port = DEFAULT_PORT, standalone = fa
       },
     }),
   };
-  ctx.appUpdate = createTrackerUpdate(ctx);
   return ctx;
 }

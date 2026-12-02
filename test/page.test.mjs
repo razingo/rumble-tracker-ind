@@ -9,7 +9,7 @@ import { fmt, esc, span, spanWords, ago, localDay, when, dayOnly, titleCase, plu
 import { seasonAt, rankOf, nextRank, setAt, record, streak, matchesWithMods, modifierStats, withModifiers,
   winRateSeries } from '../web/scripts/lib/pvp-season.js';
 import { setTables, setState, getJson, post, FAMILIES } from '../web/scripts/core.js';
-import { RULES } from './helpers.mjs';
+import { RULES, mockFetch } from './helpers.mjs';
 import { nextUpgrade, xpToMax, armyOf, totalLevel, diamondSlots, remainingToLegendary, effectivePicks,
   unitName, gridRarityOf } from '../web/scripts/units.js';
 
@@ -168,48 +168,40 @@ test('a G.R.I.D. slot\'s rarity comes from its store name and the rules', () => 
   assert.deepEqual(gridRarityOf(undefined), { index: -1, label: '' });
 });
 
-test('requests turn failures into messages the page can show', async () => {
-  const realFetch = globalThis.fetch;
-  const answer = (status, body) => async () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status });
-  try {
-    globalThis.fetch = answer(200, { ok: 1 });
-    assert.deepEqual(await getJson('/x', 'the thing'), { ok: 1 });
-    globalThis.fetch = answer(404, 'nope');
-    await assert.rejects(getJson('/x', 'the thing'),
-      (e) => e.status === 404 && /Could not load the thing\. Please try again/.test(e.message));
-    globalThis.fetch = answer(400, { error: 'That name is too long.' });
-    await assert.rejects(post('/x', {}), /That name is too long\./);
-    globalThis.fetch = answer(200, 'not json');
-    await assert.rejects(getJson('/x', 'the thing'), /the tracker's answer was damaged/);
-    globalThis.fetch = async () => { throw new TypeError('Failed to fetch'); };
-    await assert.rejects(post('/x', {}), /The tracker isn't responding/);
-  } finally {
-    globalThis.fetch = realFetch;
-  }
+test('requests turn failures into messages the page can show', async (t) => {
+  let reply = null; // what the tracker answers now
+  const answer = (status, body) => { reply = () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }); };
+  mockFetch(() => reply(), t);
+  answer(200, { ok: 1 });
+  assert.deepEqual(await getJson('/x', 'the thing'), { ok: 1 });
+  answer(404, 'nope');
+  await assert.rejects(getJson('/x', 'the thing'),
+    (e) => e.status === 404 && /Could not load the thing\. Please try again/.test(e.message));
+  answer(400, { error: 'That name is too long.' });
+  await assert.rejects(post('/x', {}), /That name is too long\./);
+  answer(200, 'not json');
+  await assert.rejects(getJson('/x', 'the thing'), /the tracker's answer was damaged/);
+  reply = () => { throw new TypeError('Failed to fetch'); };
+  await assert.rejects(post('/x', {}), /The tracker isn't responding/);
 });
 
-test('an army code reads back as the army it was made from', async () => {
+test('an army code reads back as the army it was made from', async (t) => {
   const { encodeArmyCode, decodeArmyCode } = await import('../web/scripts/army-code.js');
-  const realFetch = globalThis.fetch;
-  globalThis.fetch = async () => new Response(JSON.stringify({ prefix: 'rumblo:', shortIds: { 5: 'lead', 300: 'a', 7: 'b' } }));
-  try {
-    setTables(RULES, { minis: [{ slug: 'lead', talents: [{}, {}] }, { slug: 'a', talents: [{}] }, { slug: 'b', talents: [] }] });
-    setState({ units: [] });
-    const army = { leader: 'lead', minis: ['a', null, 'b', null, null, null], talents: { lead: 1 } };
-    // lib/army-code.js has the code's own cases; here the round trip once, and the wrapper's words
-    const { code, note } = await encodeArmyCode(army);
-    assert.equal(note, '');
-    assert.deepEqual(await decodeArmyCode(code), { army: { leader: 'lead', minis: ['a', 'b', null, null, null, null],
-      talents: { lead: 1, a: 0, b: 0 } }, note: '' });
-    // a mini this PC's game data doesn't know yet is named as left out
-    assert.match((await encodeArmyCode({ ...army, minis: ['a', 'new-mini', null, null, null, null] })).note,
-      /^Left out new-mini: it isn't in the tracker's game data yet.$/);
-    await assert.rejects(encodeArmyCode({ ...army, leader: 'new-leader' }),
-      /new-leader can't go in a code: it isn't in the tracker's game data yet/);
-    await assert.rejects(encodeArmyCode({ ...army, leader: null }), /Pick a leader first/);
-  } finally {
-    globalThis.fetch = realFetch;
-  }
+  mockFetch(() => ({ prefix: 'rumblo:', shortIds: { 5: 'lead', 300: 'a', 7: 'b' } }), t);
+  setTables(RULES, { minis: [{ slug: 'lead', talents: [{}, {}] }, { slug: 'a', talents: [{}] }, { slug: 'b', talents: [] }] });
+  setState({ units: [] });
+  const army = { leader: 'lead', minis: ['a', null, 'b', null, null, null], talents: { lead: 1 } };
+  // lib/army-code.js has the code's own cases; here the round trip once, and the wrapper's words
+  const { code, note } = await encodeArmyCode(army);
+  assert.equal(note, '');
+  assert.deepEqual(await decodeArmyCode(code), { army: { leader: 'lead', minis: ['a', 'b', null, null, null, null],
+    talents: { lead: 1, a: 0, b: 0 } }, note: '' });
+  // a mini this PC's game data doesn't know yet is named as left out
+  assert.match((await encodeArmyCode({ ...army, minis: ['a', 'new-mini', null, null, null, null] })).note,
+    /^Left out new-mini: it isn't in the tracker's game data yet.$/);
+  await assert.rejects(encodeArmyCode({ ...army, leader: 'new-leader' }),
+    /new-leader can't go in a code: it isn't in the tracker's game data yet/);
+  await assert.rejects(encodeArmyCode({ ...army, leader: null }), /Pick a leader first/);
 });
 
 test('the faction filters are the game data\'s list, and game data without one gives none', () => {

@@ -47,7 +47,7 @@ async function request(url, options, what) {
   }
   const data = await r.json().catch(() => null);
   if (!r.ok) {
-    const message = data?.error || `Could not ${what}. Please try again.`;
+    const message = data?.error || `Could not ${what}. Please try again; if it keeps happening, Report a problem has the details.`;
     throw Object.assign(new Error(message), { status: r.status });
   }
   if (data === null) throw new Error(`Could not ${what}: the tracker's answer was damaged. Please try again.`);
@@ -115,6 +115,31 @@ export const setState = (s) => { state = s; };
 const tableResets = [];
 export const onTablesReload = (fn) => { tableResets.push(fn); };
 export const resetTableCaches = () => { for (const fn of tableResets) fn(); };
+/**
+ * A game table a tab loads once and keeps until the game data is read again. Returns load(), which resolves to the
+ * table. `keep(table)` is told of it when it is loaded (and of null when it is dropped), for a tab that reads it as it
+ * draws; `parse` makes what is kept from what the file holds.
+ */
+export function cachedTable(url, what, { parse = (x) => x, keep = () => {} } = {}) {
+  let table = null, loading = null; // (what is loading is shared by those who ask meanwhile)
+  onTablesReload(() => { table = loading = null; keep(null); });
+  return async () => {
+    if (table) return table;
+    const mine = (loading ??= getJson(url, what).then(parse));
+    try {
+      const got = await mine;
+      if (loading === mine) {
+        table = got;
+        loading = null;
+        keep(got);
+      }
+      return got;
+    } catch (e) {
+      if (loading === mine) loading = null; // (asked for again next time)
+      throw e;
+    }
+  };
+}
 // The selected account and tab, kept between visits; each tab keeps its own state.
 export const ui = {
   account: store.get('account', null),

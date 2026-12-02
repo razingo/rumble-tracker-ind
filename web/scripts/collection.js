@@ -101,7 +101,7 @@ export function renderNeeds() {
   const needs = $('#needs');
   needs.hidden = rows.length === 0;
   redraw(needs, () => keepUnitChoices(needs, () => {
-    needs.innerHTML = rows.length ? `<h2>Needs your input (${unknownUnits.length})</h2><p class="muted small">These get
+    needs.innerHTML = rows.length ? `<h2>Not in game data yet (${unknownUnits.length})</h2><p class="muted small">These get
       their names by themselves once the tracker reads the new game data. Until then, you can pick which mini each one
       is.</p>${rows.join('')}` : '';
   }));
@@ -246,7 +246,7 @@ export function renderFilters() {
           ${picker}
         </div>
         <button class="chip clear-filters" data-filter-clear ${filtersActive() ? '' : 'disabled'}
-          title="Show every mini again">✕ Clear filters</button>
+          title="Show every mini again"><span aria-hidden="true">✕</span> Clear filters</button>
       </div>`;
   });
 }
@@ -268,7 +268,7 @@ function cardForUnit(u) {
   const up = nextUpgrade(u);
   const slots = talentSlots(u);
   const flags = [];
-  if (up?.ready) flags.push('<span class="flag good upgrade" title="Ready to upgrade">UPG</span>');
+  if (up?.ready) flags.push('<span class="flag good upgrade" title="Ready to upgrade now: it has the stars it needs">Upgrade ready</span>');
   if (u.talents < slots) {
     flags.push('<span class="flag good" title="A talent slot is free: buy a talent in the G.R.I.D.">Talent slot open</span>');
   }
@@ -314,7 +314,7 @@ function armyStrip(u) {
 
 /** A mini not owned: an owned card's layout, its bars empty, greyed out (art.css). */
 function cardForMissing(m) {
-  const note = `Not owned${state.units.some((u) => !u.slug) ? ', or it\'s one of the minis under Needs your input' : ''}`;
+  const note = `Not owned${state.units.some((u) => !u.slug) ? ', or it\'s one of the minis under Not in game data yet' : ''}`;
   return `<button class="card missing ${frameCls(m)}${isLeaderMini(m) ? ' leader' : ''}" data-mini-open="${m.slug}"
     title="${esc(note)}">
     <img class="art" src="/static/${m.art}" alt="" loading="lazy">

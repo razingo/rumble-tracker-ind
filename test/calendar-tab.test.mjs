@@ -2,7 +2,7 @@
 // on the goal's rewards, its header names the goal with one Remove, and other rewards picked offer to replace it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fakePage, RULES, until } from './helpers.mjs';
+import { fakePage, RULES, until, mockFetch, click } from './helpers.mjs';
 import { DAY } from '../web/scripts/lib/constants.js';
 
 const window = await fakePage('<!doctype html><body><div id="tab-calendar"></div></body>');
@@ -16,14 +16,15 @@ const tables = { '/static/events.json': { currencies: { A: 'a'.repeat(32) }, eve
   '/static/store.json': { offers: {}, gridRarity: {}, xpBoosts: {} } };
 const saved = [];
 let current = {}; // what the tracker answers when the page asks for its state again (after a save)
-globalThis.fetch = async (url, options) => {
+const asked = mockFetch((url, options) => {
   if (options?.method === 'POST') {
     saved.push(JSON.parse(options.body));
-    return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    return { ok: true };
   }
-  if (String(url).startsWith('/api/state')) return new Response(JSON.stringify(current), { status: 200 });
-  return new Response(JSON.stringify(tables[String(url).split('?')[0]] ?? {}), { status: 200 });
-};
+  if (url.startsWith('/api/state')) return current;
+  return tables[url.split('?')[0]] ?? {};
+});
+const stateAsks = () => asked.filter((a) => a.url.startsWith('/api/state')).length;
 const { setTables, setState: setPageState, ui } = await import('../web/scripts/core.js');
 const { renderCalendar, bindCalendar } = await import('../web/scripts/calendar.js');
 setTables(RULES, { minis: [] });
@@ -37,7 +38,6 @@ bindCalendar();
 globalThis.setInterval = interval;
 ui.tab = 'calendar';
 
-const click = (el) => el.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
 const button = (text) => [...page.querySelectorAll('button')].find((b) => b.textContent.includes(text));
 
 test('a tree with a goal opens on the goal\'s rewards, says it once, and offers to replace it for other rewards', async () => {
@@ -56,16 +56,22 @@ test('a tree with a goal opens on the goal\'s rewards, says it once, and offers 
   click(tree.querySelector('[data-tree-pick="0-1"]'));
   await until(() => button('Replace goal'));
   assert.match(button('Replace goal').textContent, /Replace goal \(was Tome\)/);
+  const before = stateAsks();
   click(button('Replace goal'));
   await until(() => saved.length);
   assert.deepEqual(saved[0], { account: 'acc', eventId: 'faire', plan: { cost: 20, label: 'Gems', picks: ['0-1'] } });
-  await new Promise((r) => setTimeout(r, 100)); // (the page asks for the state again after a save: let that answer land)
+  // (the page asks for the state again after a save: let that answer land before the next test)
+  await until(() => stateAsks() > before);
+  await new Promise((r) => setImmediate(r));
 });
 
 test('another account does not inherit the open tree or its picks, so a goal can only be saved to the account in view', async () => {
+  // (another account first, which closes a tree the test before left open)
+  setState({ account: 'before', units: [], currencies: [], activeEvents: ['e1'], plans: {} });
+  await renderCalendar();
   setState({ account: 'acc', units: [], currencies: [], activeEvents: ['e1'], plans: {} });
   await renderCalendar();
-  if (!page.querySelector('#calendarTree')) click(page.querySelector('[data-calendar-tree="faire"]')); // (the test before left it open)
+  click(page.querySelector('[data-calendar-tree="faire"]'));
   await until(() => page.querySelector('#calendarTree'));
   click(page.querySelector('#calendarTree [data-tree-pick="0-1"]'));
   await until(() => page.querySelector('[data-tree-goal="set"]'));

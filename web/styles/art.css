@@ -48,7 +48,7 @@ body {
 .panel > h2:not(:only-child), .section-head, .planner-head { padding-bottom: 9px; background: var(--section-line); }
 .panel.grid-head > h2, .panel.armory-toolbar > .section-head { padding-bottom: 0; background: none; }
 .planner h3 { color: #ffe3a8; }
-.plan-row:hover { background: rgb(255 220 160 / 8%); }
+.plan-row:hover { background: var(--hover-tint); }
 .events li { border-top-color: rgb(255 220 160 / 12%); }
 .note { background: rgb(14 12 22 / 60%); border-color: rgb(255 220 160 / 15%); }
 

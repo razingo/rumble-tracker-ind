@@ -4,13 +4,6 @@ import assert from 'node:assert/strict';
 import { fakePage, until } from './helpers.mjs';
 
 const window = await fakePage('<!doctype html><body><dialog id="messageDialog"></dialog></body>');
-// (jsdom has no dialogs: they open, and close with the value of the button pressed)
-window.HTMLDialogElement.prototype.showModal = function showModal() { this.open = true; };
-window.HTMLDialogElement.prototype.close = function close(value) {
-  this.open = false;
-  if (value !== undefined) this.returnValue = value;
-  this.dispatchEvent(new window.Event('close'));
-};
 const { showDialog, confirmDialog, alertDialog } = await import('../web/scripts/dialogs.js');
 const dlg = window.document.querySelector('#messageDialog');
 const press = (label) => [...dlg.querySelectorAll('button')].find((b) => b.textContent === label).click();

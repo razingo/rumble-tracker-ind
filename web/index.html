@@ -15,13 +15,13 @@
     <div class="topbar-row topbar-main">
       <h1 class="brand">Rumble Collection Tracker <span class="tag" id="appVersion" hidden></span></h1>
       <nav class="tabs" role="tablist" aria-label="Sections">
-        <button class="tab" role="tab" data-tab="collection" aria-controls="tab-collection">Collection</button>
-        <button class="tab" role="tab" data-tab="army" aria-controls="tab-army">Army</button>
-        <button class="tab" role="tab" data-tab="armory" aria-controls="tab-armory">Armory</button>
-        <button class="tab" role="tab" data-tab="grid" aria-controls="tab-grid">G.R.I.D.</button>
-        <button class="tab" role="tab" data-tab="calendar" aria-controls="tab-calendar">Calendar</button>
-        <button class="tab" role="tab" data-tab="pvp" aria-controls="tab-pvp">PvP</button>
-        <button class="tab" role="tab" data-tab="progress" aria-controls="tab-progress">Progress</button>
+        <button class="tab" role="tab" id="tabbutton-collection" data-tab="collection" aria-controls="tab-collection">Collection</button>
+        <button class="tab" role="tab" id="tabbutton-army" data-tab="army" aria-controls="tab-army">Army</button>
+        <button class="tab" role="tab" id="tabbutton-armory" data-tab="armory" aria-controls="tab-armory">Armory</button>
+        <button class="tab" role="tab" id="tabbutton-grid" data-tab="grid" aria-controls="tab-grid">G.R.I.D.</button>
+        <button class="tab" role="tab" id="tabbutton-calendar" data-tab="calendar" aria-controls="tab-calendar">Calendar</button>
+        <button class="tab" role="tab" id="tabbutton-pvp" data-tab="pvp" aria-controls="tab-pvp">PvP</button>
+        <button class="tab" role="tab" id="tabbutton-progress" data-tab="progress" aria-controls="tab-progress">Progress</button>
       </nav>
       <div class="account">
         <label for="account">Account</label>
@@ -32,14 +32,16 @@
     </div>
     <div class="topbar-row topbar-actions">
       <a class="coffee-button" href="https://buymeacoffee.com/razingo" target="_blank" rel="noopener noreferrer"
-        title="The tracker is free: this is a voluntary way to support it">☕ Buy me a coffee</a>
+        title="The tracker is free: this is a voluntary way to support it"><span aria-hidden="true">☕</span> Buy me a coffee</a>
       <div id="status" class="status">Connecting…</div>
+      <div id="statusAlert" class="sr-only" role="status"></div>
       <span class="topbar-spacer"></span>
       <button class="chip report-button" id="reportButton" aria-haspopup="dialog"
-        title="Report a bug or ask for something; a red dot means the tracker noted an error">🐞 Report a problem</button>
+        title="Report a bug or ask for something; a red dot means the tracker noted an error">
+        <span aria-hidden="true">🐞</span> Report a problem</button>
       <button class="chip" id="settingsButton" aria-haspopup="dialog"
       title="Start with Windows, closing the window, new versions, the game's folder, the tracker's folder, notifications and uninstalling"
-      >⚙ Settings</button>
+      ><span aria-hidden="true">⚙</span> Settings</button>
       <div class="backup">
         <button class="chip" id="backupButton" aria-haspopup="menu" aria-expanded="false"
           title="Save or restore everything you entered">Backup ▾</button>
@@ -52,20 +54,20 @@
         </div>
         <input type="file" id="backupFile" accept="application/json,.json" hidden>
       </div>
-      <button class="chip" id="quitButton" title="Stop the tracker" hidden>⏻ Quit</button>
+      <button class="chip" id="quitButton" title="Stop the tracker" hidden><span aria-hidden="true">⏻</span> Quit</button>
     </div>
   </header>
 
   <div id="dataBanner" class="data-banner" role="status" hidden></div>
 
-  <main id="tab-army" class="army-page" hidden></main>
-  <main id="tab-armory" class="armory-page" hidden></main>
-  <main id="tab-calendar" class="calendar-page" hidden></main>
-  <main id="tab-pvp" class="pvp-page" hidden></main>
-  <main id="tab-grid" class="grid-page" hidden></main>
-  <main id="tab-progress" class="progress-page" hidden></main>
+  <main id="tab-army" class="army-page" role="tabpanel" aria-labelledby="tabbutton-army" hidden></main>
+  <main id="tab-armory" class="armory-page" role="tabpanel" aria-labelledby="tabbutton-armory" hidden></main>
+  <main id="tab-calendar" class="calendar-page" role="tabpanel" aria-labelledby="tabbutton-calendar" hidden></main>
+  <main id="tab-pvp" class="pvp-page" role="tabpanel" aria-labelledby="tabbutton-pvp" hidden></main>
+  <main id="tab-grid" class="grid-page" role="tabpanel" aria-labelledby="tabbutton-grid" hidden></main>
+  <main id="tab-progress" class="progress-page" role="tabpanel" aria-labelledby="tabbutton-progress" hidden></main>
 
-  <main id="tab-collection" class="layout">
+  <main id="tab-collection" class="layout" role="tabpanel" aria-labelledby="tabbutton-collection">
     <section class="panel recent" aria-label="Recent changes">
       <div class="section-head"><h2>Recent changes</h2><span class="muted small" id="eventsCount"></span></div>
       <ol id="events" class="events"></ol>

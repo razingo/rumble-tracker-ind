@@ -1,17 +1,11 @@
 // Game army codes for the Army tab and the Armory: the code table loaded once, what an army's minis use as talents,
 // and the words for what a code left out. The codes themselves: lib/army-code.js.
-import { getJson, BY_SLUG, onTablesReload } from './core.js';
+import { cachedTable, BY_SLUG } from './core.js';
 import { codeTable as tableOf, encodeArmy, decodeArmy, NoLeader } from './lib/army-code.js';
 import { ownedUnit, talentIndex } from './units.js';
 import { plural } from './lib/format.js';
 
-let CODE_TABLE = null;
-onTablesReload(() => { CODE_TABLE = null; });
-
-async function codeTable() {
-  CODE_TABLE ??= tableOf(await getJson('/static/army_code_minis.json', 'the army code table'));
-  return CODE_TABLE;
-}
+const codeTable = cachedTable('/static/army_code_minis.json', 'the army code table', { parse: tableOf });
 
 const nameOf = (slug) => BY_SLUG.get(slug)?.name || slug;
 const listed = (names) => (names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);

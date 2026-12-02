@@ -5,15 +5,11 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { fakePage, until } from './helpers.mjs';
+import { fakePage, until, mockFetch } from './helpers.mjs';
 
 const SCRIPTS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'web', 'scripts');
 await fakePage('<!doctype html><body><div id="status"></div></body>', 'http://localhost:8765/#collection');
-const asked = [];
-globalThis.fetch = async (url) => {
-  asked.push(String(url));
-  return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
-};
+const asked = mockFetch(() => ({})); // (what the tracker was asked)
 // (anything a module started while loading has asked by the time the work queued now is done)
 const tick = () => new Promise((done) => { setImmediate(done); });
 

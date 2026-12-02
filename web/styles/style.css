@@ -7,6 +7,11 @@
   --gem-2: #1f63c9;
   --gem-edge: #0d2c66;
   --shadow: 0 2px 0 rgb(0 0 0 / 35%), 0 8px 22px rgb(0 0 0 / 35%);
+  --pop-shadow: 0 10px 30px rgb(0 0 0 / 45%); /* the floating boxes: menus, pop-ups and the trait picker */
+  --hover-tint: rgb(255 220 160 / 7%); /* a tile or row under the pointer */
+  --layer-panel: 20; /* the layers, lowest first: a slot's pop-up, the mini panel, a menu, a picker */
+  --layer-menu: 30;
+  --layer-picker: 40;
   --rarity-0: #9aa0a6;
   --rarity-1: #43a95a;
   --rarity-2: #3b7fd9;
@@ -173,22 +178,25 @@ button { cursor: pointer; }
 
 /* Backup menu */
 .backup { position: relative; }
+/* The floating boxes look alike: the menu, the talent pop-up and the trait picker */
+.backup-menu, .talent-popup, .trait-popup {
+  background: var(--panel-2);
+  border: 2px solid var(--trim);
+  border-radius: 12px;
+  box-shadow: var(--pop-shadow);
+}
 .backup-menu {
   position: absolute;
   right: 0;
   top: calc(100% + 6px);
-  z-index: 30;
+  z-index: var(--layer-menu);
   width: 250px;
-  border-radius: 10px;
-  box-shadow: 0 10px 30px rgb(0 0 0 / 35%);
   padding: 6px;
   display: flex;
   flex-direction: column;
   gap: 2px;
   /* the top bar keeps its own items on one line */
   white-space: normal;
-  background: var(--panel-2);
-  border: 2px solid var(--trim);
 }
 .backup-menu a, .backup-menu button { display: block; text-align: left; padding: 7px 10px; border-radius: 10px;
   border: 0; background: transparent; color: inherit; text-decoration: none; font-weight: 600; }
@@ -431,7 +439,7 @@ button:disabled, .chip:disabled { opacity: .5; cursor: default; }
 .army-missed ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
 .army-help > .small { font-size: 12px; line-height: 1.45; }
 .army-head-right { justify-self: end; display: flex; gap: 8px; align-items: center; }
-.army-slot:has(.talent-popup) { z-index: 20; }
+.army-slot:has(.talent-popup) { z-index: var(--layer-panel); }
 .army-slot.no-synergy .army-slot-head .icon { filter: grayscale(1); opacity: .55; }
 .army-talent.locked { opacity: .45; }
 .talent-popup {
@@ -442,16 +450,12 @@ button:disabled, .chip:disabled { opacity: .5; cursor: default; }
   transform: translateX(-50%);
   width: 280px;
   max-width: 90vw;
-  border-radius: 12px;
-  box-shadow: 0 10px 30px rgb(0 0 0 / 45%);
   padding: 8px;
-  background: var(--panel-2);
-  border: 2px solid var(--trim);
 }
 .talent-popup-title { font-weight: 700; font-size: 13px; margin: 2px 4px 6px; }
 .talent-option { display: grid; grid-template-columns: 36px 1fr; gap: 8px; align-items: start; width: 100%; text-align: left;
   background: transparent; border: 1px solid transparent; border-radius: 10px; padding: 6px; }
-.talent-option:hover { background: var(--panel-2); }
+.talent-option:hover { background: var(--chip); }
 .talent-option.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .talent-option.locked img { opacity: .5; }
 .talent-option img { width: 36px; height: 36px; border-radius: 6px; }
@@ -485,8 +489,7 @@ button:disabled, .chip:disabled { opacity: .5; cursor: default; }
 .trait-popup.with-counts { width: 320px; } /* fits the counts */
 /* Trait picker, floating under its button */
 .trait-anchor { position: relative; display: inline-flex; }
-.trait-popup { position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; width: 290px; padding: 10px;
-  background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 34px rgb(0 0 0 / 55%); }
+.trait-popup { position: absolute; top: calc(100% + 6px); left: 0; z-index: var(--layer-picker); width: 290px; padding: 10px; }
 .trait-popup-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .trait-popup .trait-search { width: 100%; margin-bottom: 6px; }
 .trait-list { max-height: 300px; overflow: auto; display: grid; gap: 1px; scrollbar-width: thin; }
@@ -736,12 +739,13 @@ button:disabled, .chip:disabled { opacity: .5; cursor: default; }
 .tree-wrap { position: relative; max-width: 620px; margin: 6px auto 0; }
 .tree-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .tree-lines line { stroke: rgb(0 0 0 / 55%); stroke-width: 5; vector-effect: non-scaling-stroke; stroke-linecap: round; }
-/* Nodes are placed by their column center (left %) and row (118 px), as treeGrid in calendar.js sets them. */
-.tree-grid { position: relative; height: calc(var(--rows) * 118px); }
+/* Nodes are placed by their column center (left %) and their row, in rows of --tree-row, as treeGrid in calendar.js
+   sets them. */
+.tree-grid { --tree-row: 118px; position: relative; height: calc(var(--rows) * var(--tree-row)); }
 .tree-node {
   position: absolute;
   width: 96px;
-  height: 118px;
+  height: var(--tree-row);
   transform: translateX(-50%);
   display: grid;
   justify-items: center;
@@ -1110,7 +1114,7 @@ p.picker-list { padding: 12px; }
 .events li:first-child { border-top: 0; }
 .events time { flex: none; width: 150px; color: var(--muted); font-size: 12px; }
 
-.drawer { position: fixed; inset: 0; z-index: 20; }
+.drawer { position: fixed; inset: 0; z-index: var(--layer-panel); }
 .drawer-backdrop { position: absolute; inset: 0; background: rgb(0 0 0 / 35%); }
 .drawer-body {
   position: absolute;
@@ -1209,7 +1213,7 @@ p.picker-list { padding: 12px; }
 .pvp-matches td { height: 33px; white-space: nowrap; }
 .pvp-past-row { cursor: pointer; }
 .panel .panel { border: 0; box-shadow: none; background: rgb(0 0 0 / 18%); border-radius: 10px; }
-.pvp-past-row:hover td, .pvp-past-row:focus-visible td { background: rgb(255 220 160 / 7%); }
+.pvp-past-row:hover td, .pvp-past-row:focus-visible td { background: var(--hover-tint); }
 /* (its list scrolls, which would cut a ring drawn outside the row: this one is drawn inside it) */
 .pvp-past-row:focus-visible { outline: 2px solid var(--gold-1); outline-offset: -2px; }
 .pvp-past-row .season-name { color: var(--gold-1); font-weight: 800; }
@@ -1368,4 +1372,10 @@ select:focus, input:focus, textarea:focus { outline: 2px solid var(--gold-2); ou
 
 /* Hover: the tiles that act when clicked answer the pointer as the chips do */
 .tier-button:hover:not(:disabled), .pvp-stat:hover, .plan-row:hover { border-color: var(--trim); }
-.pvp-stat:hover, .plan-row:hover { background-color: rgb(255 220 160 / 7%); }
+.pvp-stat:hover, .plan-row:hover { background-color: var(--hover-tint); }
+
+/* Text only a screen reader reads */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%);
+  white-space: nowrap;
+}

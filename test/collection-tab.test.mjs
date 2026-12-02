@@ -1,4 +1,4 @@
-// The Collection tab's summary cards and its "Needs your input" list (web/scripts/collection.js), drawn in a page.
+// The Collection tab's summary cards and its "Not in game data yet" list (web/scripts/collection.js), drawn in a page.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakePage, RULES } from './helpers.mjs';
@@ -33,7 +33,7 @@ test('minis the game data does not have yet are listed to be named, the most rec
   renderNeeds();
   const needs = doc.querySelector('#needs');
   assert.equal(needs.hidden, false);
-  assert.match(needs.querySelector('h2').textContent, /Needs your input \(14\)/);
+  assert.match(needs.querySelector('h2').textContent, /Not in game data yet \(14\)/);
   assert.equal(needs.querySelectorAll('select[data-unit-name]').length, 12);
   assert.equal(needs.querySelector('select[data-unit-name]').dataset.unitName, 'n3', 'the one that changed last is first');
   assert.match(needs.textContent, /and 2 more/);

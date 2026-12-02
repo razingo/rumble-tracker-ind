@@ -2,7 +2,7 @@
 // are each their own, and only this season's are kept for the next visit.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fakePage, mockFetch, until } from './helpers.mjs';
+import { fakePage, mockFetch, until, click } from './helpers.mjs';
 
 const window = await fakePage('<!doctype html><body><div id="tab-pvp"></div></body>');
 const DAY = 86400000;
@@ -25,7 +25,6 @@ setState({ account: 'acc', pvp: { season: 's2', honor: 100, vp: 0 },
     { season: 's2', wins: 2, losses: 0, honor: 100, vp: 0 }] });
 bindPvp();
 const doc = window.document;
-const click = (el) => el.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
 const sums = () => [...doc.querySelectorAll('.pvp-stat-sum')].map((s) => s.textContent.replace(/\s+/g, ' ').trim());
 
 test('this season\'s matches are listed, with their record', async () => {

@@ -104,9 +104,21 @@ function shown(what, { changed } = {}) {
   renderReportBadge();
 }
 
-// Each tab's page, apart from Collection, which render() always redraws
-const TAB_PAGES = { army: renderArmy, armory: renderArmory, calendar: renderCalendar, pvp: renderPvp, grid: renderGridTab,
-  progress: renderProgress };
+/** The Collection tab, which is made of several parts. */
+function renderCollectionTab() {
+  if (!state) return;
+  renderCurrencies();
+  renderSummary();
+  renderNeeds();
+  renderPlanner();
+  renderFilters();
+  renderGrid();
+  renderEvents();
+}
+
+// Each tab's page: only the one that is open is drawn, and a tab opened later is drawn then
+const TAB_PAGES = { collection: renderCollectionTab, army: renderArmy, armory: renderArmory, calendar: renderCalendar,
+  pvp: renderPvp, grid: renderGridTab, progress: renderProgress };
 
 function setTab(tab) {
   ui.tab = tab;
@@ -125,13 +137,6 @@ function render() {
   renderDataBanner();
   renderAccounts();
   TAB_PAGES[ui.tab]?.();
-  renderCurrencies();
-  renderSummary();
-  renderNeeds();
-  renderPlanner();
-  renderFilters();
-  renderGrid();
-  renderEvents();
   if (panel.open) renderDrawer();
 }
 
@@ -142,6 +147,9 @@ function renderStatus() {
   const live = `${state.gameRunning === false ? 'Game closed' : 'Live'} · last read ${ago(state.lastScan)}`;
   el.className = `status${err ? ' error' : state.gameRunning === false ? ' idle' : ''}`;
   el.innerHTML = `<span class="dot"></span><span class="status-text">${err ? esc(err) : live}</span>`;
+  // (a screen reader is told when a problem comes or goes, not each second as the time since the last read changes)
+  const alert = $('#statusAlert');
+  if (alert.textContent !== (err || '')) alert.textContent = err || '';
 }
 
 let accountsShown = ''; // the account list as it was last written

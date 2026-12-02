@@ -3,6 +3,24 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.7.8
+
+- Fixed: a notification that Windows did not show is no longer counted as sent. It is tried again at the next check and
+  told of once in Report a problem. A save the tracker can't read now says so in plain words.
+- Keyboard and screen readers: the mini's side panel takes the focus when it opens, keeps Tab inside it and gives the
+  focus back to the mini when it closes. The tabs and their pages are marked as such, a problem with the save is read
+  out when it appears, and the icons on buttons are skipped by screen readers.
+- Looks: the menu, the talent pop-up and the trait picker are drawn from one recipe, hovering over a talent option now
+  shows, and hover tints, shadows and layers come from named values.
+- Words: "UPG" reads "Upgrade ready", the Collection's list of minis to name is "Not in game data yet", and a PvP change
+  with no matching wins and losses is flagged "No reason found". A request the tracker could not answer says where to
+  look. The guide follows.
+- Faster: only the tab you are looking at is drawn when the tracker's data changes. A tab you open is drawn then.
+- Groundwork: the first-start page, the armory file and the Army tab's shared parts and dragging each have a file of their
+  own, the four copies of the code that loads a game table are one, and a test fails if a tab imports another tab.
+- Tests: every test uses one fake network and one page setup, waits for what it needs instead of a fixed time, and the
+  Windows toast, the monthly check of pinned software, the page's tabs and the side panel's focus are tested.
+
 ## 0.7.7
 
 - Fixed: switching accounts on the Calendar no longer carries an open reward tree and its picks over. A goal can only

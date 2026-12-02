@@ -1,7 +1,7 @@
 // Calendar tab: the event schedules from gamedata/events.json and the events the save reports as running.
-import { $, imageUrl, getJson, RULES, BY_SLUG, TAG_ICONS, state, onTablesReload, ui } from './core.js';
+import { $, imageUrl, cachedTable, RULES, BY_SLUG, TAG_ICONS, state, ui } from './core.js';
 import { save } from './data.js';
-import { STORE, loadStore } from './grid.js';
+import { STORE, loadStore } from './shop-table.js';
 import { SECOND, DAY } from './lib/constants.js';
 import { MONTH_NAMES, runsBetween as allRuns, eventsNow, ticketSlots as slotsShown, dailiesLeft, coinBonusPercent,
   rewardLook as lookFor, treeTotals as totalsOf, rewardPlan, nextPicks, timelineWindow, eventRows, monthSpans, barEdges,
@@ -16,18 +16,13 @@ import { rotationAt, rotationName } from './lib/schedule.js';
 import { redraw } from './redraw.js';
 
 let EVENTS = null; // { currencies: { A|B|C: saveId }, rotations: [...], events: [...] }
-onTablesReload(() => { EVENTS = null; });
+const loadEvents = cachedTable('/static/events.json', 'the event schedule', { keep: (t) => { EVENTS = t; } });
 // How far the timeline is shifted (in days), the event whose reward tree is open, and the rewards picked in it.
 const view = { offset: 0, tree: null, picks: [] };
 // The event's ticket icon in events/, named by events.json
 const eventIcon = (ev) => `/static/events/${ev.icon || 'generic'}.webp`;
 const TIMELINE_DAYS = 35; // centered on today
 const TIMELINE_RANGE = 120; // slider range in days, each way
-async function loadEvents() {
-  if (EVENTS) return EVENTS;
-  EVENTS = await getJson('/static/events.json', 'the event schedule');
-  return EVENTS;
-}
 
 // What the tab shows is worked out in lib/calendar.js and lib/shop.js, from the tables, the state and the time: the
 // code here draws it.
@@ -197,7 +192,7 @@ function treeTotals(ev, rewards) {
 function goalLine(ev) {
   const goal = state?.plans?.[ev.id];
   if (!goal) return '';
-  return `<p class="tree-goal-line">🔔 Goal: <b>${esc(goal.label)}</b>, ${fmt(goal.cost)} tickets
+  return `<p class="tree-goal-line"><span aria-hidden="true">🔔</span> Goal: <b>${esc(goal.label)}</b>, ${fmt(goal.cost)} tickets
     <button class="chip small-chip" data-tree-goal="clear" title="Stop the notification for this goal">Remove</button></p>`;
 }
 
@@ -206,13 +201,13 @@ function goalButton(ev, plan) {
   const goal = state?.plans?.[ev.id];
   if (goalFor(goal, plan)) { // (the rewards picked now: reward-goal.js; the goal line above has Remove)
     return `<span class="chip small-chip"
-      title="You'll get a notification when you have ${fmt(goal.cost)} tickets">🔔 Goal set</span>`;
+      title="You'll get a notification when you have ${fmt(goal.cost)} tickets"><span aria-hidden="true">🔔</span> Goal set</span>`;
   }
   const label = plan.targets.length === 1 ? plan.targets[0].label : `${plan.targets.length} rewards`;
   // (an event has one goal: a goal for other rewards takes its place, which the button says)
   return `<button class="chip small-chip" data-tree-goal="set" data-tree-cost="${plan.cost}"
-    data-tree-label="${esc(label)}" title="Get a notification when you have ${fmt(plan.cost)} tickets">🔔 ${goal
-      ? `Replace goal (was ${esc(goal.label)})` : 'Notify me when I have enough tickets'}</button>`;
+    data-tree-label="${esc(label)}" title="Get a notification when you have ${fmt(plan.cost)} tickets"><span aria-hidden="true">🔔</span>
+      ${goal ? `Replace goal (was ${esc(goal.label)})` : 'Notify me when I have enough tickets'}</button>`;
 }
 
 /** The cheapest path to the picked rewards, with what it costs against the tickets the player has and can collect. */
@@ -266,7 +261,7 @@ function treeGrid(ev, rewards, planner, plan, look) {
     const cls = `tree-node${r0.kind === 'avatar' || r0.kind === 'skin' ? ' cosmetic' : ''}${onPath.has(k)
       ? ' on-path' : ''}${picked.has(k) ? ' target' : ''}`;
     return `<div class="${cls}" data-tree-pick="${k}" role="button" tabindex="0" aria-pressed="${picked.has(k)}"
-      style="left:${(r0.col / cols) * 100}%;top:${r0.row * 118}px" title="${esc(title)}">
+      style="left:${(r0.col / cols) * 100}%;top:calc(${r0.row} * var(--tree-row))" title="${esc(title)}">
       <div class="tree-icon">${rewardImg(r, ev)}${badge}</div>
       <div class="tree-amt">${look.amountText(r)}</div>
       ${r0.cost != null ? `<div class="tree-cost">${fmt(r0.cost)}<img src="${eventIcon(ev)}" alt=""></div>` : ''}

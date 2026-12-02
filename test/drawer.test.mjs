@@ -2,12 +2,10 @@
 // when a change can't be saved.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { fakePage, RULES, until } from './helpers.mjs';
+import { fakePage, RULES, until, mockFetch } from './helpers.mjs';
 
 const window = await fakePage(`<!doctype html><body><aside id="drawer" hidden><div class="drawer-body"></div></aside>
   <dialog id="messageDialog"></dialog></body>`);
-// (jsdom has no dialogs: they only need to open and close)
-window.HTMLDialogElement.prototype.showModal = function showModal() { this.open = true; };
 const { setTables, setState } = await import('../web/scripts/core.js');
 const { openDrawer, bindDrawer } = await import('../web/scripts/drawer.js');
 
@@ -39,9 +37,7 @@ test('every talent owned: gold ticks in place of boxes that can\'t be changed', 
 });
 
 test('a slot type that could not be saved goes back to the saved one', async (t) => {
-  const real = globalThis.fetch;
-  globalThis.fetch = async () => new Response(JSON.stringify({ error: 'Refused.' }), { status: 400 });
-  t.after(() => { globalThis.fetch = real; });
+  mockFetch(() => new Response(JSON.stringify({ error: 'Refused.' }), { status: 400 }), t);
   setState({ account: 'acc', units: [unit('u3', 'thrall')], currencies: [], rev: 1 });
   openDrawer({ kind: 'unit', id: 'u3' });
   const select = () => doc.querySelector('[data-army-type="4"]');
@@ -54,9 +50,7 @@ test('a slot type that could not be saved goes back to the saved one', async (t)
 });
 
 test('a talent tick that could not be saved goes back, and the player is told', async (t) => {
-  const real = globalThis.fetch;
-  globalThis.fetch = async () => new Response(JSON.stringify({ error: 'The game is running.' }), { status: 400 });
-  t.after(() => { globalThis.fetch = real; });
+  mockFetch(() => new Response(JSON.stringify({ error: 'The game is running.' }), { status: 400 }), t);
   const dlg = doc.querySelector('#messageDialog');
   dlg.open = false;
   dlg.dispatchEvent(new window.Event('close')); // (the one the test before left open)
@@ -70,8 +64,33 @@ test('a talent tick that could not be saved goes back, and the player is told', 
   assert.equal(boxes()[0].checked, true, 'the saved tick is shown again');
 });
 
-test('a mini still waiting under Needs your input is named in the not-owned note', () => {
+test('a mini still waiting under Not in game data yet is named in the not-owned note', () => {
   setState({ account: 'acc', units: [unit('u5', null, { slug: null })], currencies: [] });
   openDrawer({ kind: 'mini', slug: 'footmen' });
-  assert.match(doc.querySelector('.drawer-body').textContent, /still waiting under Needs your input/);
+  assert.match(doc.querySelector('.drawer-body').textContent, /still waiting under Not in game data yet/);
+});
+
+test('the panel takes the keyboard when it opens, keeps Tab inside, and gives the focus back when it closes', () => {
+  doc.querySelector('#messageDialog').open = false; // (the one the test before left open)
+  // (a panel the tests before left open)
+  doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  const tile = doc.createElement('button');
+  tile.textContent = 'tile';
+  doc.body.prepend(tile);
+  tile.focus();
+  setState({ account: 'acc', units: [unit('u6', 'footmen')], currencies: [] });
+  openDrawer({ kind: 'unit', id: 'u6' });
+  const body = doc.querySelector('.drawer-body');
+  assert.equal(doc.activeElement, body.querySelector('[data-close]'), 'the close button has the focus');
+  const key = (init) => doc.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
+  const inside = [...body.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),'
+    + 'textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')];
+  inside.at(-1).focus();
+  key({ key: 'Tab' });
+  assert.equal(doc.activeElement, inside[0], 'Tab from the last control goes to the first');
+  key({ key: 'Tab', shiftKey: true });
+  assert.equal(doc.activeElement, inside.at(-1), 'Shift+Tab from the first goes to the last');
+  key({ key: 'Escape' });
+  assert.equal(doc.querySelector('#drawer').hidden, true);
+  assert.equal(doc.activeElement, tile, 'the focus is back where it was');
 });

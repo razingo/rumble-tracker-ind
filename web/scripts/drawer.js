@@ -128,9 +128,9 @@ function talentsSection(u, m) {
   const owned = mine ? mine.owned : 0;
   // (which note: lib/mini-panel.js)
   const note = {
-    // (Needs your input is named only while something waits there, as on the Collection's card)
+    // (Not in game data yet is named only while something waits there, as on the Collection's card)
     notOwned: `<div class="note">You don't own this mini${state.units.some((x) => !x.slug)
-      ? ', or your copy is still waiting under Needs your input' : ''}.</div>`,
+      ? ', or your copy is still waiting under Not in game data yet' : ''}.</div>`,
     all: '<div class="note">You own every talent for this mini, so they\'re all ticked automatically.</div>',
     noneYet: '<div class="note">No talents bought yet. A slot is open, and talents appear in the G.R.I.D.</div>',
     locked: '<div class="note">No talents bought yet. Upgrade to Uncommon to unlock the first slot.</div>',
@@ -209,15 +209,44 @@ export function renderDrawer() {
   drawer.hidden = false;
 }
 
+// What had the focus when the panel opened, so that closing it gives the focus back there
+let opener = null;
 export function openDrawer(open) {
+  if (!panel.open) opener = document.activeElement;
   panel.open = open;
   panel.previewLevel = null;
   renderDrawer();
+  // The keyboard goes into the panel: its close button first
+  const body = $('.drawer-body');
+  if (!body.contains(document.activeElement)) (body.querySelector('[data-close]') || body).focus();
 }
 function closeDrawer() {
   panel.open = null;
   closings++;
   $('#drawer').hidden = true;
+  if (opener?.isConnected) opener.focus();
+  opener = null;
+}
+
+const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),'
+  + '[tabindex]:not([tabindex="-1"])';
+/** Tab and Shift+Tab stay inside the panel while it is open, as the page behind it is out of reach. */
+function keepFocusInside(e) {
+  if (e.key !== 'Tab' || !panel.open || document.querySelector('dialog[open]')) return;
+  const body = $('.drawer-body');
+  const inside = [...body.querySelectorAll(FOCUSABLE)].filter((el) => !el.closest('[hidden]'));
+  if (!inside.length) return;
+  const first = inside[0], last = inside.at(-1);
+  if (!body.contains(document.activeElement)) {
+    e.preventDefault();
+    first.focus();
+  } else if (e.shiftKey && document.activeElement === first) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
 }
 
 async function saveUnitName(id, select) {
@@ -240,6 +269,7 @@ export function bindDrawer() {
   });
   // (on the way down, so the panel takes Esc before anything else that closes with it, whichever was set up first;
   // a window open over the panel closes first)
+  document.addEventListener('keydown', keepFocusInside);
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !panel.open || document.querySelector('dialog[open]')) return;
     e.preventDefault();

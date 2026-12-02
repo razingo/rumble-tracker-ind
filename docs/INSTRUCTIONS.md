@@ -52,7 +52,7 @@ show how much Arc Energy and how many cores every mini still needs to reach Lege
 slots need. **Closest to next step** picks the minis nearest to their next level and their next rarity, with what's
 still missing.
 
-On the cards, small flags say what needs you: **UPG** when a mini can be upgraded now, **Talent slot open** when a
+On the cards, small flags say what needs you: **Upgrade ready** when a mini can be upgraded now, **Talent slot open** when a
 slot is free to fill in the G.R.I.D., **Check talents**, a Wildcard icon on a leader whose army has a Wildcard slot,
 and a Boost icon on one whose army has a Boost slot. Hover a flag to read it in full.
 
@@ -60,7 +60,8 @@ Further down, filter the grid of minis by type (units, leaders, spells, and *Not
 in the tracker's game data yet), faction and traits (*Clear filters* puts them all back), and use *Show* (owned, or
 owned + not owned) and *Sort*. *Neutral* holds the minis of no faction, and those of a faction the tracker doesn't
 know yet. With *Owned + not owned*, the minis you don't own are greyed out after yours. Click a mini for its details: level, XP, stars and rarity, the next upgrade and its cost, traits and
-talents, and its stats, which the slider shows at any level.
+talents, and its stats, which the slider shows at any level. The details open in a side panel: with the keyboard, Tab
+stays inside it, Esc closes it and the focus goes back to the mini you opened it from.
 
 A leader's details also hold its **Army slots**: the leader's own slot on top, then the top and bottom rows. Copy each
 slot's type and tier (Bronze to Diamond) and the Boost (⚡ on the last slot) from the game's Army screen: the Army tab plays minis at the levels these give, and the Valor count above comes from them.
@@ -70,7 +71,7 @@ Two things need you now and then:
 - **Talents.** The save only says *how many* talents a mini has, not which ones. Tick the ones you picked in the mini's
   details; *Talents to check* counts the minis still waiting for that, and those with more ticked than they have (as
   after restoring an older backup), and their cards say **Check talents**.
-- **Needs your input** appears when your save has a mini the tracker can't name yet, usually a brand-new one right
+- **Not in game data yet** appears when your save has a mini the tracker can't name yet, usually a brand-new one right
   after a patch. It gets its name by itself once the tracker has read the new game data; until then you can pick
   which mini it is.
 
@@ -164,7 +165,7 @@ days).
 **Wins and losses** has this season's record, today's and your current streak. The game doesn't save match results, so
 the tracker works them out from changes in honor and Victory Points. Matches played while it isn't running still
 count once it sees the change. A result is marked *estimated* when a change fits more than one combination of wins and
-losses. When no combination explains a change, it is listed as *unexplained* under **Honor this season**, where you
+losses. When no combination explains a change, it is flagged *No reason found* under **Honor this season**, where you
 can mark it as a *Win* or a *Loss* yourself (*Undo* takes that back). Until you play your first match of a new
 season, your save still holds last season's numbers: the record and the matches are then last season's, with its
 name on them.
@@ -178,7 +179,7 @@ ends, so claim its rewards in the game before then. **Season-end rewards** shows
 the season ends, and what the next rank would pay.
 
 **Past seasons** lists every earlier season the tracker saw, with its wins and losses, your rank at the end and the
-Victory Points you reached, and how many of its changes are still unexplained. Click one to see its honor, matches
+Victory Points you reached, and how many of its changes have no reason found. Click one to see its honor, matches
 (which you can mark as a *Win* or a *Loss* there too) and win rate, and *Back to this season* to close it.
 
 ## Progress

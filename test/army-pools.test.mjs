@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 import { fakePage, mockFetch, RULES, until } from './helpers.mjs';
 
 const window = await fakePage('<!doctype html><body><div id="tab-army"></div><dialog id="messageDialog"></dialog></body>');
-window.HTMLDialogElement.prototype.showModal = function show() { this.open = true; };
 mockFetch(() => ({ ok: true, unchanged: true, rev: 1 }));
 const { setTables, setState, ui } = await import('../web/scripts/core.js');
 const { renderArmy, bindArmy } = await import('../web/scripts/army.js');
