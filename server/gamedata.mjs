@@ -15,6 +15,7 @@ import { briefError } from './report.mjs';
 import { createFirstStartPage } from './first-start.mjs';
 import { replaceFolder } from './store.mjs';
 import { createTables } from './tables.mjs';
+import { host } from './host.mjs';
 import { givenGameFolder, setGameFolder } from './game/folder.mjs';
 import { SECOND, HOUR } from '../web/scripts/lib/constants.js';
 
@@ -32,10 +33,11 @@ const UNREAD = 'The game data could not be read. If this started with a game pat
 /**
  * The game data's part of the tracker: firstRead() before the tables are loaded, check() whenever a newer game may be
  * there. `builder` is tools/gamedata/build.mjs (given by tests; an app folder without it, as in tests, builds nothing);
- * `showWindow` brings the exe's window to the front (given by tests); `retryMs`, the first start's wait between reads.
+ * `showWindow` brings the exe's window to the front (given by tests); `retryMs`, the first start's wait between reads;
+ * `quit` stops the tracker from the first start's Quit button (given by tests).
  * ctx.gameData tells the page what is going on: { canBuild, reading, forTracker, error, folderWrong }.
  */
-export async function createGameData(ctx, { builder, showWindow, retryMs = RETRY_MS } = {}) {
+export async function createGameData(ctx, { builder, showWindow, retryMs = RETRY_MS, quit = quitNow } = {}) {
   const { paths, errorLog } = ctx;
   // (an app folder without the builder builds nothing; one whose builder fails to load says why, in the log)
   builder ??= await import(pathToFileURL(path.join(paths.ROOT, 'tools', 'gamedata', 'build.mjs')).href).catch((e) => {
@@ -80,7 +82,7 @@ export async function createGameData(ctx, { builder, showWindow, retryMs = RETRY
     let game = await findGame();
     let retryNow = () => {}; // cuts the wait before the next try short
     let tries = 0; // failed reads in a row
-    const boot = createFirstStartPage(ctx, { page, showWindow, onRetry: () => retryNow(), onFolder: async (dir) => {
+    const boot = createFirstStartPage(ctx, { page, showWindow, onRetry: () => retryNow(), onQuit: quit, onFolder: async (dir) => {
       game = await setGameFolder(ctx, dir) || await findGame();
       tries = 0;
       retryNow();
@@ -209,6 +211,17 @@ export async function createGameData(ctx, { builder, showWindow, retryMs = RETRY
   const gameFolder = async () => (builder ? await findGame() || '' : '');
 
   return { firstRead, check, discard, gameFolder };
+}
+
+/**
+ * Stops the tracker during the first start, as Quit in the tray does then: nothing of the player's is open yet, so
+ * there is nothing to finish first.
+ */
+function quitNow() {
+  if (!host.quit('Quit from the first start')) {
+    console.log('Quit from the first start');
+    process.exit(0);
+  }
 }
 
 /** Whether `dir` holds game data that was read whole: its stamp, gamedata.json, which a read writes last. */

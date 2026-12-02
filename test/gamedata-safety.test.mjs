@@ -126,7 +126,8 @@ test('the first start stops trying after a few failures, and Try again starts it
     const builder = builderFor('C:\\game', { 'rules.json': '{}', 'minis.json': '{"minis":[]}',
       'gamedata.json': stamp('2.0.0.1') });
     builder.fail = 'The game\'s files could not be opened.';
-    const gameData = await createGameData(ctx, { builder, retryMs: 5 });
+    let quits = 0;
+    const gameData = await createGameData(ctx, { builder, retryMs: 5, quit: () => { quits++; } });
     const reading = gameData.firstRead();
     const base = `http://localhost:${ctx.port}`;
     let html = '';
@@ -138,6 +139,10 @@ test('the first start stops trying after a few failures, and Try again starts it
     assert.match(html, /if\(bar\)bar\.style\.width/);
     await new Promise((r) => setTimeout(r, 50));
     assert.equal(builder.builds, FIRST_READ_TRIES, 'no more tries by itself');
+    assert.match(html, /formaction="\/quit"/, 'and a Quit button');
+    const form = { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: '' };
+    assert.match(await (await fetch(`${base}/quit`, form)).text(), /The tracker has stopped/);
+    await until(() => quits === 1);
     builder.fail = null;
     assert.equal((await fetch(`${base}/retry`, { method: 'POST', redirect: 'manual',
       headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: '' })).status, 303);

@@ -1291,6 +1291,16 @@ select:focus, input:focus, textarea:focus { outline: var(--focus-ring); outline-
 }
 @keyframes boost-shine { 0%, 60% { left: -60%; } 100% { left: 130%; } }
 @media (prefers-reduced-motion: reduce) { .flag.boost::after { animation: none; display: none; } }
+/* The arrows of a restore's message: green and clockwise for a restore, amber and back for its undo. They turn twice
+   when the message opens, then stay. */
+.restore-turn { width: 26px; height: 26px; flex: none; margin-right: 10px; fill: none; stroke: var(--good);
+  stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; animation: restore-turn .9s ease-out 2; }
+.restore-turn.back { stroke: var(--rarity-4); transform: scaleX(-1); }
+.dialog-head:has(.restore-turn) { justify-content: flex-start; }
+@keyframes restore-turn { to { rotate: 360deg; } }
+.restore-turn.back { animation-name: restore-turn-back; }
+@keyframes restore-turn-back { to { rotate: -360deg; } }
+@media (prefers-reduced-motion: reduce) { .restore-turn { animation: none; } }
 
 /* Wildcard badge to match, a violet gem */
 .flag.wild .icon { padding: 1px; background: rgb(0 0 0 / 30%); }

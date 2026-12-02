@@ -16,14 +16,14 @@ export const ENTER_STAYS = '<button disabled hidden></button>';
  * return value reads as button 0, so Cancel goes first). `message` is plain text, where a blank line starts a new
  * paragraph. `buttons` are [{ label, value, primary, danger }]. The dialog is named by its title, and the main button
  * has the focus; where a button is dangerous (it deletes or quits), the first button that is neither it nor the main
- * one, Cancel, has it.
+ * one, Cancel, has it. `icon` is a picture beside the title, as markup the page makes (never text from data).
  */
-export function showDialog({ title, message, buttons }) {
+export function showDialog({ title, message, buttons, icon = '' }) {
   const run = () => new Promise((resolve) => {
     const dlg = $('#messageDialog');
     const paragraphs = String(message || '').split(/\n\s*\n/).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
     dlg.innerHTML = `<form method="dialog" class="dialog-form">
-      ${title ? `<div class="dialog-head"><h2 id="messageDialogTitle">${esc(title)}</h2></div>` : ''}
+      ${title ? `<div class="dialog-head">${icon}<h2 id="messageDialogTitle">${esc(title)}</h2></div>` : ''}
       ${message ? `<div class="message-body dialog-card">${paragraphs}</div>` : ''}
       <div class="message-actions">${buttons.map((b, i) => `<button value="${i}"
         class="${b.primary ? 'button' : 'chip'}${b.danger ? ' danger' : ''}">${esc(b.label)}</button>`).join('')}</div>

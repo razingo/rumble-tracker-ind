@@ -18,9 +18,10 @@ const { WORDS } = picker; // (the words on a folder picker, the same on every on
 /**
  * The server of that page, not listening yet. `page` is what it shows and gamedata.mjs changes ({ done, total, label,
  * error, noGame, folderError, stopped }); onFolder(dir) takes a folder given on the page and throws what was wrong with
- * it; onRetry() is its Try again button, once the reads stopped by themselves.
+ * it; onRetry() is its Try again button, once the reads stopped by themselves, and onQuit() its Quit button, which
+ * stops the tracker.
  */
-export function createFirstStartPage(ctx, { page, showWindow, onFolder, onRetry = () => {} }) {
+export function createFirstStartPage(ctx, { page, showWindow, onFolder, onRetry = () => {}, onQuit = () => {} }) {
     const stepsText = () => (page.total
       ? `${page.done} of ${page.total} steps done${page.label ? ` · now: ${page.label}` : ''}` : 'Starting');
     const steps = () => esc(stepsText());
@@ -98,7 +99,8 @@ ${page.folderError ? `<p style="color:var(--warn)">${esc(page.folderError)}</p>`
  &nbsp; <a href="/" style="${LINK}">Look again</a></p></form>` : '';
       const again = page.stopped ? `<form method="post" action="/retry" style="margin-top:16px">
 <p style="opacity:.7">It did not work three times in a row, so the tracker stopped trying.</p>
-<button style="${BUTTON}">Try again</button></form>` : '<p style="opacity:.7">Trying again every 15 seconds.</p>';
+<button style="${BUTTON}">Try again</button> &nbsp; <button formaction="/quit" style="${LINK};font:inherit;cursor:pointer"
+  title="Stop the tracker">Quit</button></form>` : '<p style="opacity:.7">Trying again every 15 seconds.</p>';
       return frame(`${page.error ? `<p>${esc(page.error)}</p>${ask || again}`
     : `<p>Reading the game data from your Warcraft Rumble install…</p>
 <div style="height:16px;border-radius:8px;background:var(--field);border:1px solid var(--field-line);overflow:hidden">
@@ -139,6 +141,13 @@ ${page.folderError ? `<p style="color:var(--warn)">${esc(page.folderError)}</p>`
           res.writeHead(303, { ...SECURITY_HEADERS, location: '/' });
           res.end();
         });
+        return;
+      }
+      // Quit, once the reads stopped by themselves: the page says so, then the tracker stops
+      if (req.method === 'POST' && p === '/quit' && page.stopped) {
+        res.writeHead(200, PAGE);
+        res.end(frame('<p>The tracker has stopped. You can close this window.</p>'));
+        res.on('finish', () => setTimeout(onQuit, 200));
         return;
       }
       // Try again, once the reads stopped by themselves

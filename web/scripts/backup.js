@@ -43,8 +43,9 @@ async function restoreBackup(what, restore, undos = 0) {
     }
     // (an undo puts back what was there before: a second one puts back the restore again)
     const undone = undos % 2 === 1;
-    // (said plainly which data is there now: a restore and its undo look much alike otherwise)
-    const again = await showDialog({ title: undone ? 'Restore undone' : 'Backup restored',
+    // (said plainly which data is there now: a restore and its undo look much alike otherwise. The arrows turn
+    // clockwise and green for a restore, back and amber for an undo)
+    const again = await showDialog({ title: undone ? 'Restore undone' : 'Backup restored', icon: restoreIcon(undone),
       message: undone ? `Your data is back as it was before the restore: ${named(r.restored)}. Redo restore brings the `
         + `backup's data back.${notes}`
         : `Your data is now the backup's: ${named(r.restored)}. Undo restore puts back what you had a moment ago.${notes}`,
@@ -55,6 +56,10 @@ async function restoreBackup(what, restore, undos = 0) {
     alertDialog(err.message, { title: 'Not restored' });
   }
 }
+
+/** Turning arrows beside a restore's title: green and clockwise for a restore, amber and back for its undo. */
+const restoreIcon = (back) => `<svg class="restore-turn${back ? ' back' : ''}" viewBox="0 0 24 24" aria-hidden="true">
+  <path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>`;
 
 /** The automatic backups in the Backup menu. */
 async function renderBackupList() {
