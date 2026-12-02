@@ -29,7 +29,7 @@ export function eventsNow(events, activeEvents, now, { days = 60, upcoming = 8 }
   const running = soon.filter((r) => r.start <= now && now < r.end).sort((a, b) => a.end - b.end);
   for (const id of activeEvents || []) {
     if (running.some((r) => r.ev.saveId === id)) continue;
-    const ev = events.events.find((e) => e.saveId === id);
+    const ev = events?.events?.find((e) => e.saveId === id);
     if (ev) running.push({ ev, start: now, end: now, unknown: true });
   }
   return { running, upcoming: soon.filter((r) => r.start > now).sort((a, b) => a.start - b.start).slice(0, upcoming) };

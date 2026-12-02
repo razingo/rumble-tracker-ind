@@ -2,7 +2,7 @@
 // (server/game/model.mjs), and the registry export (server/platform/windows/prefs.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readVarint, parseMessage, varint, int, embedded } from '../web/scripts/lib/protobuf.js';
+import { readVarint, parseMessage, varint, int, embedded, numberOf } from '../web/scripts/lib/protobuf.js';
 import { parseUnits, parseCurrencies, parseGameBuild, parseOwnedAvatars, compareVersions, diffSnapshots } from '../server/game/model.mjs';
 import { parse as parsePrefs, keyMissing } from '../server/platform/windows/prefs.mjs';
 import { id, hexId, string, fixed64, double } from './helpers.mjs';
@@ -21,7 +21,21 @@ test('reads every wire type and rejects malformed input', () => {
   assert.equal(buf.subarray(f[1].start, f[1].end).toString(), 'hi');
   assert.equal(f[2].u64, 9n);
   assert.throws(() => parseMessage(Buffer.from([0x00])), /invalid field number/);
-  assert.throws(() => parseMessage(Buffer.from([0x0b])), /unsupported wire type/);
+  assert.throws(() => parseMessage(Buffer.from([0x0e])), /unsupported wire type 6/);
+  // a group is skipped whole, nested ones too; one that does not end is no message
+  const group = Buffer.from([0x0b, 0x08, 0x01, 0x13, 0x14, 0x0c, 0x10, 0x07]); // 1: group { 1: 1, 2: group {} }, 2: 7
+  assert.deepEqual(parseMessage(group).map((x) => [x.fn, x.value]), [[2, 7n]]);
+  assert.throws(() => parseMessage(Buffer.from([0x0b, 0x08, 0x01])), /group runs past/);
+  assert.throws(() => parseMessage(Buffer.from([0x0c])), /unsupported wire type 4/);
+  // a varint of more than 10 bytes is no number
+  assert.throws(() => readVarint(Buffer.alloc(12, 0xff), 0), /longer than any number/);
+  // a negative number, written as a 10-byte varint, reads back as itself
+  assert.equal(numberOf(parseMessage(int(1, -5))[0]), -5);
+  // odd bytes throw, never hang
+  for (let i = 0; i < 2000; i++) {
+    const junk = Buffer.from(Array.from({ length: 1 + (i % 40) }, (_, k) => (i * 31 + k * 17) & 0xff));
+    try { parseMessage(junk); } catch { /* (an error is what junk should give) */ }
+  }
   assert.throws(() => parseMessage(Buffer.from([0x12, 0x05, 0x00])), /runs past its own length/);
 });
 
@@ -78,6 +92,18 @@ test('the registry export: only the wanted entries, and of two versions of one t
   assert.deepEqual(Object.keys(read), [acc]);
   assert.deepEqual(Object.fromEntries(Object.entries(read[acc]).map(([k, v]) => [k, v.toString()])),
     { commerce: 'new', currencies: 'two' });
+  assert.deepEqual(read.unmatched, [acc], 'entries, but none for the collection');
+  // of two with one version, the one named last, in whatever order the export lists them
+  for (const order of [[line('CommerceState_v7_h1', 'a'), line('CommerceState_v7_h2', 'b')],
+    [line('CommerceState_v7_h2', 'b'), line('CommerceState_v7_h1', 'a')]]) {
+    assert.equal(parsePrefs(order.join('\r\n'))[acc].commerce.toString(), 'b');
+  }
+  // a value that is not whole is a failed read, not a short one
+  const hex = (bytes) => `"${acc}_prod-actual_CommerceState_v7_h1"=hex:${bytes}`;
+  assert.throws(() => parsePrefs(hex('41,42,43')), /not whole/, 'base64 cut off');
+  assert.throws(() => parsePrefs(hex('41,42,2a,44')), /not whole/, 'a character base64 has not');
+  assert.throws(() => parsePrefs(`"${acc}_prod-actual_CommerceState_v7_h1"=hex:4`), /cut off/);
+  assert.deepEqual(parsePrefs(hex('')).unmatched, [acc]);
 });
 
 test('changes between two scans', () => {
@@ -94,8 +120,19 @@ test('changes between two scans', () => {
   assert.deepEqual([of('unit_rarity', 'b').to, of('unit_talent', 'b').to, of('unit_stars', 'b').to], [1, 1, 2]);
   assert.ok(of('unit_new', 'c'));
   assert.equal(of('currency', 'gold').delta, -60);
-  assert.deepEqual([of('currency', 'gems').from, of('currency', 'gems').to], [0, 5]);
+  // a currency the last read didn't have: what it holds is no gain
+  assert.deepEqual([of('currency', 'gems').from, of('currency', 'gems').to, of('currency', 'gems').back], [null, 5, true]);
   assert.equal(diffSnapshots(prev, prev, rules, 't').length, 0);
+  // what is gone is said, and going down too
+  const gone = diffSnapshots(cur, { units: [u('a', { xpLevel: 1, xp: 5 }), u('b', { talents: 0, rarity: 0 })],
+    currencies: [{ id: 'gold', balance: 40 }] }, rules, 't');
+  const g = (type, id) => gone.find((e) => e.type === type && e.id === id);
+  assert.ok(g('unit_gone', 'c'));
+  assert.deepEqual([g('currency', 'gems').gone, g('currency', 'gems').from], [true, 5]);
+  assert.equal(g('unit_xp', 'a').gained, -10);
+  // XP counted another way, with the same XP in all, is no change
+  assert.equal(diffSnapshots({ units: [u('a', { xpLevel: 2, xp: 0 })], currencies: [] },
+    { units: [u('a', { xpLevel: 1, xp: 10 })], currencies: [] }, rules, 't').length, 0);
 });
 
 test('reg.exe failing with code 1 is a game that never ran only when it could not have read the key at all', () => {

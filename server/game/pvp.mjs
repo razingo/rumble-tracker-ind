@@ -42,6 +42,8 @@ export function inferMatches(prev, cur, rules, maxMatches = 12) {
   const { loss, wins } = vpValues(rules);
   // (rules with a match that pays nothing can't tell how many were played: any number would fit)
   if (!(loss > 0) || !wins.every((w) => w > 0)) return null;
+  // (more than maxMatches can pay is no change to look into: the search would go on for ever)
+  if (dv > maxMatches * Math.max(loss, ...wins)) return null;
   // Every (losses, wins per band) with total VP = dv, fewest matches first.
   const found = [];
   const search = (left, i, counts) => {
@@ -50,7 +52,8 @@ export function inferMatches(prev, cur, rules, maxMatches = 12) {
       if (left % loss === 0) found.push({ losses: left / loss, wins: counts.reduce((a, b) => a + b, 0) });
       return;
     }
-    for (let n = 0; n * wins[i] <= left; n++) search(left - n * wins[i], i + 1, [...counts, n]);
+    const played = counts.reduce((a, b) => a + b, 0);
+    for (let n = 0; n * wins[i] <= left && played + n <= maxMatches; n++) search(left - n * wins[i], i + 1, [...counts, n]);
   };
   search(dv, 0, []);
   if (!found.length) return null;

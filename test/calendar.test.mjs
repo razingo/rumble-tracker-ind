@@ -214,3 +214,8 @@ test('a card shows a run as the list decided it: one the game runs outside its d
   assert.deepEqual([runView(later, now, [later.ev.saveId], words).running, runView(later, now, [later.ev.saveId], words).live],
     [false, false], 'not running yet: not live, whatever the save lists');
 });
+
+test('without the events table, nothing runs and nothing throws', () => {
+  assert.deepEqual(eventsNow(null, ['abc'], Date.now()), { running: [], upcoming: [] });
+  assert.deepEqual(ticketSlots(null, [], Date.now()), []);
+});

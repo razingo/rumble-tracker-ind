@@ -70,7 +70,7 @@ function renderRotations(now) {
   return `<section class="panel">
     <div class="section-head"><h2>Dungeons, raids &amp;
     sieges</h2><span class="muted small">Rotations from the game files</span></div>
-    <div class="cal-cards">${(EVENTS.rotations || []).map(card).join('')}</div>
+    <div class="cal-cards">${(EVENTS?.rotations || []).map(card).join('')}</div>
   </section>`;
 }
 
@@ -396,7 +396,7 @@ function renderTimelineBody(now) {
         <div class="cal-row-label"><img src="${eventIcon(row.ev)}" alt=""><span>${esc(row.ev.name || row.ev.id)}</span></div>
         <div class="cal-track" style="--event-color:var(--event-${esc(row.ev.family)}, var(--event-default))">
           ${row.runs.map((r) => eventBar(w, r, now)).join('')}${nowLine}</div>`).join('')}
-      ${(EVENTS.rotations || []).map((rot) => rotationRow(w, rot, now, nowLine)).join('')}
+      ${(EVENTS?.rotations || []).map((rot) => rotationRow(w, rot, now, nowLine)).join('')}
     </div>`;
 }
 
@@ -439,7 +439,7 @@ export async function renderCalendar() {
   const now = Date.now();
   const { running, upcoming } = eventsNow(EVENTS, state?.activeEvents, now);
 
-  const treeEv = view.tree && EVENTS.events.find((e) => e.id === view.tree);
+  const treeEv = view.tree && EVENTS?.events?.find((e) => e.id === view.tree);
   // (the one goal button keeps the focus, whether it sets the goal or removes it; the challenge list stays open)
   redraw(page, () => {
     page.innerHTML = `
@@ -487,7 +487,7 @@ async function setGoal(button) {
 async function toggleTree(id) {
   view.tree = id && view.tree !== id ? id : null;
   // (a tree with a goal opens on the goal's rewards: lib/reward-goal.js)
-  const ev = view.tree && EVENTS?.events.find((e) => e.id === view.tree);
+  const ev = view.tree && EVENTS?.events?.find((e) => e.id === view.tree);
   view.picks = ev ? openingPicks(state?.plans?.[ev.id], (ev.rewards || []).map(rewardKey)) : [];
   await renderCalendar();
   if (view.tree) $('#calendarTree')?.scrollIntoView({ behavior: 'smooth', block: 'start' });

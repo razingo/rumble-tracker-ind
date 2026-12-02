@@ -30,7 +30,12 @@ test('a change that can not be saved is undone in memory too, unless another cam
     ['Main', undefined, undefined, undefined, 'ask']);
   // a change that waits for the one before it to fail is kept: the later one is what the player last did
   let fail = true;
-  u.save = async (key) => { if (fail) { fail = false; await new Promise((r) => setTimeout(r, 20)); throw new Error('busy'); } return save(key); };
+  u.save = async (key) => {
+    if (!fail) return save(key);
+    fail = false;
+    await new Promise((r) => setTimeout(r, 20));
+    throw new Error('busy');
+  };
   const first = u.setAccountName(ACC, 'First');
   const second = u.setAccountName(ACC, 'Second');
   await assert.rejects(first, /busy/);
@@ -107,7 +112,8 @@ test('data a newer tracker wrote is used as it is: what this one takes for wrong
 
 test('data of an older tracker is kept as it was before anything puts it right', async (t) => {
   const armies = { [ACC]: [{ id: 'x', name: 'Army', minis: 'not a list', talents: {} }] };
-  const { ctx, cleanup } = await testContext({ files: { 'armies.json': armies, 'pvp_history.json': { [ACC]: [{ t: 't', season: 's' }] } } });
+  const { ctx, cleanup } = await testContext({ files: { 'armies.json': armies,
+    'pvp_history.json': { [ACC]: [{ t: 't', season: 's' }] } } });
   t.after(cleanup);
   const kept = await readJson(path.join(ctx.paths.BACKUPS, `rumble-tracker-backup-before-data-v${SCHEMA}.json`));
   assert.deepEqual(kept.data.armies, armies, 'the army as it was, not as it was put right');

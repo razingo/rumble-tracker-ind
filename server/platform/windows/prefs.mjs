@@ -102,25 +102,39 @@ function queryOnce() {
   });
 }
 
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
+
 /**
  * Parses the REG_BINARY values of a .reg export. Where a game patch left an entry there in two versions (…_v6_… and
- * …_v7_…), the higher one is read.
+ * …_v7_…), the higher one is read; of two with the same version (…_v7_h1… and …_v7_h2…), the one named last. A value
+ * that is not whole hex of base64 (caught mid-write) throws, which is a failed read. The result's `unmatched` (not
+ * listed by Object.entries) names the accounts the save has entries of but none for the collection: a game patch
+ * that renamed them.
  */
 export function parse(text) {
-  const result = {}, versions = {};
+  const result = {}, versions = {}, accounts = new Set();
+  const named = [];
   for (const line of text.replace(/\\\r?\n\s*/g, '').split(/\r?\n/)) {
     const m = REG_LINE.exec(line);
-    if (!m) continue;
-    const [, account, entry, hexList] = m;
+    if (m) named.push(m);
+  }
+  // (by name, so which of two with one version is read doesn't depend on the order the export lists them in)
+  const key = (m) => `${m[1]} ${m[2]}`;
+  named.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+  for (const [, account, entry, hexList] of named) {
+    accounts.add(account);
     const hex = hexList.replace(/,/g, '');
     const kind = Object.keys(WANTED).find((k) => WANTED[k].test(entry));
     if (!kind) continue;
     const version = Number(/_v(\d+)_h\d+$/.exec(entry)[1]), seen = (versions[account] ??= {});
     if (version < (seen[kind] ?? 0)) continue;
     seen[kind] = version;
+    if (hex.length % 2) throw new Error(`The save's ${kind} value is cut off.`);
     // The value is null-terminated base64 of a protobuf message.
     const b64 = Buffer.from(hex, 'hex').toString('latin1').replace(/\0+$/, '');
+    if (b64.length % 4 || !BASE64.test(b64)) throw new Error(`The save's ${kind} value is not whole.`);
     (result[account] ??= {})[kind] = Buffer.from(b64, 'base64');
   }
+  Object.defineProperty(result, 'unmatched', { value: [...accounts].filter((a) => !result[a]?.units) });
   return result;
 }

@@ -2,7 +2,7 @@
 // endRewards, seasonName, seasonSummaries, seasonSpan), from a PvP table and the save's numbers handed in.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { standing, roadProgress, endRewards, pvpView, seasonName, seasonSummaries, seasonSpan }
+import { standing, setAt, roadProgress, endRewards, pvpView, seasonName, seasonSummaries, seasonSpan }
   from '../web/scripts/lib/pvp-season.js';
 import { DAY } from '../web/scripts/lib/constants.js';
 import { iso } from './helpers.mjs';
@@ -27,8 +27,8 @@ test('the save\'s numbers count for the season that runs only once the account h
   // the save still has last season's numbers: they are stale
   const old = standing(pvp, { season: 'save-1', honor: 8000, vp: 900 }, now);
   assert.deepEqual([old.season.id, old.mySeason.id, old.stale], ['s2', 's1', true]);
-  // a season the table doesn't have (the save is ahead of the game data): not stale, as nothing says so
-  assert.deepEqual(standing(pvp, { season: 'unknown', honor: 1, vp: 1 }, now), { season, mySeason: null, stale: false });
+  // a season the table doesn't have while one it has runs: an older one, so its numbers are stale too
+  assert.deepEqual(standing(pvp, { season: 'unknown', honor: 1, vp: 1 }, now), { season, mySeason: null, stale: true });
   assert.deepEqual(standing(pvp, null, now), { season, mySeason: null, stale: false });
   // between seasons there is none to be stale against
   const between = standing(pvp, mine, now + 60 * DAY);
@@ -100,4 +100,10 @@ test('a season\'s charts span its dates, or its readings where the game data has
   assert.deepEqual(seasonSpan(pvp.seasons[0], [{ t: t(-30) }], now), { start: now - 40 * DAY, end: now - 10 * DAY });
   assert.deepEqual(seasonSpan(null, [{ t: t(-60) }, { t: t(-50) }], now), { start: now - 60 * DAY, end: now - 50 * DAY });
   assert.deepEqual(seasonSpan(null, [], now), { start: now, end: now });
+});
+
+test('the last modifier set of a season ends with the season', () => {
+  const t0 = Date.parse(season.start);
+  const pvpOne = { ...pvp, seasons: [{ ...season, rotation: { start: season.start, periodDays: 1000, sets: [['a']] } }] };
+  assert.equal(setAt(pvpOne, t0 + DAY).end, Date.parse(season.end));
 });
