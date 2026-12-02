@@ -60,10 +60,15 @@ test('a version is unpacked once, and a newer one takes the older one\'s place',
   const s = scratch();
   try {
     const first = update.unpack(packApp(APP, '1.2.3').blob, s.at('app'));
-    // (a file removed by hand shows it: the folder that is complete is used as it is)
+    // a folder that is complete is used as it is
+    assert.equal(update.unpack(packApp(APP, '1.2.3').blob, s.at('app')).dir, first.dir);
+    // but one with a file gone, or cut short, is unpacked again
     fs.rmSync(path.join(first.dir, 'package.json'));
     assert.equal(update.unpack(packApp(APP, '1.2.3').blob, s.at('app')).dir, first.dir);
-    assert.equal(fs.existsSync(path.join(first.dir, 'package.json')), false);
+    assert.equal(fs.readFileSync(path.join(first.dir, 'package.json'), 'utf8'), '{"version":"1.2.3"}');
+    fs.writeFileSync(path.join(first.dir, 'server', 'main.mjs'), 'cut');
+    update.unpack(packApp(APP, '1.2.3').blob, s.at('app'));
+    assert.equal(fs.readFileSync(path.join(first.dir, 'server', 'main.mjs'), 'utf8'), 'export const a = 1;\n');
     // the same version with another file in it is another build: a folder of its own
     const other = update.unpack(packApp([...APP, ['extra.txt', Buffer.from('x')]], '1.2.3').blob, s.at('app'));
     assert.notEqual(other.dir, first.dir);
@@ -142,6 +147,22 @@ test('an update puts the new exe in the old one\'s place, keeps the old one besi
     update.removeLeftovers(target);
     assert.equal(s.has('RumbleTracker.exe.old'), false);
     assert.equal(update.hasPrevious(target), false);
+  } finally {
+    s.cleanup();
+  }
+});
+
+test('a download that is not the file that was checked is not installed', async () => {
+  const s = scratch();
+  try {
+    const target = s.file('RumbleTracker.exe', 'version 1');
+    const exe = s.file('download/RumbleTracker.exe', 'version 2 but changed');
+    const { start, started } = starter();
+    await assert.rejects(update.updateTo({ target, exe, version: '2.0.0', sha256: sum('version 2'), args: [], start, say: quiet }),
+      /changed before it was installed/);
+    assert.equal(s.read('RumbleTracker.exe'), 'version 1');
+    assert.equal(s.has('RumbleTracker.exe.old'), false);
+    assert.equal(started.length, 0);
   } finally {
     s.cleanup();
   }

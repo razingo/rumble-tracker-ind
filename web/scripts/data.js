@@ -40,6 +40,9 @@ export const LIVE_FIELDS = ['lastScan', 'lastError', 'problems', 'gameRunning', 
 // An answer that comes in after a later request was made is left out: it was asked before the account was switched
 // or a backup restored, and would put the page back to what it showed then.
 let asked = 0;
+let failure = null; // why the tracker did not answer while the page has no state yet (the status line says it)
+/** Why the tracker did not answer when the page has nothing to show yet, or null. */
+export const noAnswer = () => failure;
 /**
  * Asks the tracker for its state and takes it over. With `fresh`, what the page has is let go of first, so the whole
  * state is asked for whatever its revision (after a restore, or for another account).
@@ -75,12 +78,14 @@ export async function refresh({ fresh = false } = {}) {
     if (mine !== asked) return;
     const changed = !state || s.rev !== state.rev || s.account !== state.account;
     setState(s);
+    failure = null;
     ui.account = s.account;
     state.connError = null;
     tell('new', { changed });
   } catch (e) {
     if (mine !== asked) return;
     if (state) state.connError = e.message;
+    else failure = e.message;
     tell('error');
   }
 }

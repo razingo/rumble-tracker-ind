@@ -1,11 +1,12 @@
-import { mkdir, writeFile, rename, readdir, rm, stat, readFile } from 'node:fs/promises';
+import { mkdir, rename, readdir, rm, stat, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import playerFiles from '../desktop/launcher/player-files.cjs';
 import { localDay } from '../web/scripts/lib/format.js';
 import { SCHEMA } from './migrations.mjs';
+import { writeSynced, tmpNameFor } from './store.mjs';
 
 // A backup is one JSON file with everything the player entered and the history the save can't give back. The launcher
-// makes one too, of a folder it takes over or on uninstall, so both build it with desktop/launcher/player-files.cjs.
+// makes one too, of a folder it takes over, so both build it with desktop/launcher/player-files.cjs.
 const { BACKUP_FORMAT } = playerFiles;
 
 /**
@@ -70,9 +71,14 @@ export async function writeDailyBackup(dir, files, { now = new Date(), keepDays 
 async function writeBackupFile(dir, name, files, now) {
   await mkdir(dir, { recursive: true });
   const file = path.join(dir, name);
-  const tmp = `${file}.${process.pid}.tmp`;
-  await writeFile(tmp, JSON.stringify(buildBackup(files, now)));
-  await rename(tmp, file);
+  const tmp = tmpNameFor(file);
+  try {
+    await writeSynced(tmp, JSON.stringify(buildBackup(files, now)));
+    await rename(tmp, file);
+  } catch (e) {
+    await rm(tmp, { force: true }).catch(() => {});
+    throw e;
+  }
   return file;
 }
 

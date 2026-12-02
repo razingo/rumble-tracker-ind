@@ -3,6 +3,36 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.7.10
+
+- Safer: in the exe the window is opened with a key made at each start, which becomes a cookie, and the tracker's API
+  answers only requests that carry it, so another program on the PC can no longer use it as if it were the page. The
+  window's address is now `http://127.0.0.1:<port>/`, and the view settings kept per address start over once. A page
+  opened by hand in a browser while the exe runs shows but gets no data.
+- Safer: the release's signing is a job of its own that runs nothing from the repository, and the Node.js it builds with
+  and the Python packages the exe carries are checked against pinned SHA-256s. A new folder made on a network path is
+  refused, and Uninstall removes the README, license and notice files next to the exe only where the release's notices
+  folder is there with them.
+- Fixed: an update is written from the same bytes that were checked, and an unpacked program folder with a file gone or
+  cut short is unpacked again at the next start. A backup that fails to write leaves no temporary file, two backups at
+  the same moment no longer share one, and files are flushed to the disk before they are swapped in, so a power cut
+  can't leave an empty one. A notification with a control character or a half emoji is cleaned instead of being
+  refused and tried again for ever.
+- Fixed: the status line says so when the tracker does not answer at the first load, instead of staying on
+  "Connecting". The update banner and the guide say the retry comes in about an hour and a half, and a failed update no
+  longer says it can download and install it now. A goal that can't be saved says so.
+- Keyboard and clarity: Esc closes the Backup menu and gives the focus back to its button, and a click outside it closes
+  it. Esc on the "Backup restored" message no longer undoes the restore; OK comes first. A leader's slots are named
+  "Leader slot" or by their type for screen readers, Save for a mini that is not named yet stays off until a mini is
+  picked, and buttons do not light up on hover when they are off. The Report a problem button says what its red dot
+  means, and the Upgrade ready tip says what it needs.
+- Tests: a fixed army code written out byte by byte checks both ways, the restore tests read the files back, the check
+  that a settings restore does one update check waits for a second one to show, and the launcher's first port is tested
+  against the page's.
+- Cleaned up: an account's `lastChange` time, saved but never read, is no longer written. Comments that described a
+  removed install ID, a backup on uninstall and a way of naming a PvP entry that does not exist are corrected, and the
+  notification settings use the one account ID rule.
+
 ## 0.7.9
 
 - Fixed: one damaged notification waiting in the log no longer stops all the others from being sent.

@@ -22,7 +22,7 @@ export function renderDataBanner() {
   }
   const now = d.reading ? 'The tracker is reading the new game data from your game install now; this page picks it up when it is done.'
     // (what went wrong is in Report a problem's details, not here)
-    : d.readError ? `Reading the new game data did not work; the tracker tries again within the hour. If it keeps
+    : d.readError ? `Reading the new game data did not work; the tracker tries again in about an hour and a half. If it keeps
       failing, a newer version of the tracker may be able to read it, and Report a problem has the details.`
       : d.canRead ? 'The tracker reads the new game data from your game install shortly.'
         : 'Run npm run build-gamedata to read the new game data.';
@@ -63,12 +63,13 @@ export function renderUpdate() {
         <div class="bar"><span style="width:${pct ?? 0}%"></span></div>`;
     } else if (u.state === 'restarting') body = '<p>Installing. The tracker restarts in a moment and this window reloads by itself.</p>';
     else {
+      const canInstall = u.auto && u.state !== 'failed';
       body = `${u.state === 'failed' ? `<p class="text-warn">The update didn't work: ${esc(u.error || 'unknown error')}</p>` : ''}
-        <p>${u.auto ? 'The tracker can download and install it now, then restart. Your data is kept.'
+        <p>${canInstall ? 'The tracker can download and install it now, then restart. Your data is kept.'
           : 'Download it from GitHub Releases, or build it; your data is kept.'}</p>
         <div class="dialog-actions dialog-foot"><button class="chip" data-update-later
-          title="Hide this until the tracker starts again">Later</button><button class="button" data-update-now>${u.auto
-          && u.state !== 'failed' ? 'Download now' : 'Open GitHub Releases'}</button></div>`;
+          title="Hide this until the tracker starts again">Later</button><button class="button" data-update-now>${canInstall
+          ? 'Download now' : 'Open GitHub Releases'}</button></div>`;
     }
     dlg.innerHTML = `<div class="dialog-form">${head}<div class="dialog-card">${body}</div></div>`;
   }

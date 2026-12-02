@@ -8,7 +8,7 @@ import { DEFAULT_PORT } from '../web/scripts/lib/constants.js';
  * `root` is the app folder (server/, web/, gamedata/) and `data` the user's data folder. Returns the context, to which
  * main.mjs sets `tables` and `user` once they are loaded.
  */
-export function createContext({ root, data, port = DEFAULT_PORT, standalone = false, appVersion = null }) {
+export function createContext({ root, data, port = DEFAULT_PORT, standalone = false, appVersion = null, key = null }) {
   const errorLog = createErrorLog();
   const ctx = {
     paths: {
@@ -22,6 +22,7 @@ export function createContext({ root, data, port = DEFAULT_PORT, standalone = fa
       BACKUPS: path.join(data, 'backups'),     // automatic backups
     },
     port, standalone, appVersion,
+    key, // the exe's window key: the API answers only requests that carry it (guard.mjs); null from source
     // Recent errors for Report a problem, without personal details and kept in memory only.
     errorLog,
     // The revision of what the page shows. It starts from the clock, so a restarted server never repeats one.
@@ -29,7 +30,7 @@ export function createContext({ root, data, port = DEFAULT_PORT, standalone = fa
     bump() { ctx.rev++; },
     tables: null,
     user: null,
-    accounts: new Map(), // account id -> { snapshot, events, lastChange, activeEvents, shop, pvp, … } (state/<id>.json)
+    accounts: new Map(), // account id -> { snapshot, events, activeEvents, shop, pvp, … } (state/<id>.json)
     scan: { lastScan: null, lastError: null, lastErrorLog: null, gameBuild: null, scanning: false },
     // Reading the game data from the game install (gamedata.mjs): whether this tracker can, whether a read runs in
     // the background now (forTracker: because the tracker changed, not the game), and why the last one failed.

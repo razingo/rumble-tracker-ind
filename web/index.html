@@ -48,9 +48,9 @@
         <div class="backup-menu" id="backupMenu" role="menu" hidden>
           <a role="menuitem" href="/api/backup" download title="Save everything you entered to a file">Export backup</a>
           <button role="menuitem" id="backupImport" title="Restore a backup file you saved">Import backup…</button>
-          <p class="small muted">What you entered, plus G.R.I.D., PvP and progress history.</p>
-          <div class="backup-head">Restore an automatic backup</div>
-          <div id="backupList"></div>
+          <p class="small muted" role="presentation">What you entered, plus G.R.I.D., PvP and progress history.</p>
+          <div class="backup-head" role="presentation">Restore an automatic backup</div>
+          <div id="backupList" role="presentation"></div>
         </div>
         <input type="file" id="backupFile" accept="application/json,.json" hidden>
       </div>

@@ -11,10 +11,12 @@ export const ACC = hexId(1, 1), UNIT = hexId(0xa, 0xb), OTHER = hexId(0xc, 0xd);
 /**
  * Starts a server: resolves to { ctx, api(method, path, body, headers), base, calls, github, stop() }. `calls` notes
  * what the tracker asked of the PC (quit reasons, update checks, Start with Windows); `github` is what the update
- * checks are answered with (a version, or an error) and the clock they go by.
+ * checks are answered with (a version, or an error) and the clock they go by. With a `key` the server wants it as the
+ * cookie, as in the exe.
  */
-export async function startTracker() {
+export async function startTracker({ key = null } = {}) {
   const { ctx, cleanup } = await testContext({ standalone: true });
+  ctx.key = key; // (the exe's window key: with one, the API answers only requests that carry its cookie)
   const calls = { quit: [], checks: 0, autostart: false };
   const github = { version: '1.0.0', error: null, now: Date.now() };
   ctx.accounts.set(ACC, { snapshot: { units: [{ id: UNIT, level: 1 }], currencies: [] }, events: [] });

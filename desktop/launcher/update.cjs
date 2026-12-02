@@ -30,6 +30,19 @@ function renameWhenFree(from, to, wait = waitHere) {
 }
 
 /**
+ * Whether every file of the app is in its folder at the size it was packed with. Cheap enough for every start, and
+ * it catches a file that was deleted or cut short (a scanner's quarantine, a full disk), which would otherwise be
+ * found only when the app failed to start. A folder that fails this is unpacked again.
+ */
+function isWhole(dir, index) {
+  try {
+    return index.files.every(([rel, , size]) => fs.statSync(path.join(dir, ...rel.split('/'))).size === size);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Unpacks the app (`blob`, as tools/pack-app.mjs packs it) into a folder of its version in `base`, once per version,
  * and returns { dir, index }. Every file is checked against its checksum; the folder appears only when all of them
  * are written, and the folders of other versions are removed then.
@@ -38,7 +51,7 @@ function unpack(blob, base) {
   const indexLen = blob.readUInt32LE(0);
   const index = JSON.parse(blob.subarray(4, 4 + indexLen).toString('utf8'));
   const dir = path.join(base, `${index.version}-${index.hash.slice(0, 12)}`);
-  if (fs.existsSync(path.join(dir, '.complete'))) return { dir, index };
+  if (fs.existsSync(path.join(dir, '.complete')) && isWhole(dir, index)) return { dir, index };
   // (the files are stored deflated together)
   const data = index.deflated ? zlib.inflateSync(blob.subarray(4 + indexLen)) : blob.subarray(4 + indexLen);
 
@@ -85,7 +98,9 @@ const hasPrevious = (target) => fs.existsSync(oldExe(target));
  */
 function updateTo({ target, exe, version, sha256, args, start, say = console.log }) {
   try {
-    if (crypto.createHash('sha256').update(fs.readFileSync(exe)).digest('hex') !== sha256) {
+    // (the bytes that are checked are the bytes that are written: the file is read once)
+    const bytes = fs.readFileSync(exe);
+    if (crypto.createHash('sha256').update(bytes).digest('hex') !== sha256) {
       say(`App update: ${exe} is not the file that was checked`);
       return Promise.reject(new Error(`The downloaded update changed before it was installed, so it was not installed. `
         + `Download version ${version} from GitHub Releases instead.`));
@@ -93,7 +108,7 @@ function updateTo({ target, exe, version, sha256, args, start, say = console.log
     fs.rmSync(oldExe(target), { force: true });
     fs.renameSync(target, oldExe(target));
     try {
-      fs.copyFileSync(exe, target);
+      fs.writeFileSync(target, bytes);
     } catch (e) {
       fs.renameSync(oldExe(target), target);
       throw e;

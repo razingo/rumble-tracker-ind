@@ -1,7 +1,7 @@
 // The player's JSON files. Writes to one file are queued and go through a unique temporary file, so saves can't
 // collide. A damaged file, or one that holds something else than the tracker keeps in it, is moved aside instead of
 // stopping the tracker.
-import { readFile, writeFile, rename, rm, copyFile } from 'node:fs/promises';
+import { readFile, open, rename, rm, copyFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const queues = new Map(); // path -> promise of the last queued write
@@ -9,6 +9,23 @@ const queues = new Map(); // path -> promise of the last queued write
 /** The current time for a file name, as in 2026-11-20T01-30-00-000Z. */
 const fileTimestamp = () => new Date().toISOString().replace(/[:.]/g, '-');
 let tmpCounter = 0;
+
+/**
+ * Writes `body` to a new file `p` and flushes it to the disk before returning, so a rename that follows can't leave
+ * an empty file after a power cut. Files this small cost nothing to flush.
+ */
+export async function writeSynced(p, body) {
+  const file = await open(p, 'w');
+  try {
+    await file.writeFile(body);
+    await file.sync();
+  } finally {
+    await file.close();
+  }
+}
+
+/** A name for a temporary file beside `p`, new on every call. */
+export const tmpNameFor = (p) => `${p}.${process.pid}-${++tmpCounter}.tmp`;
 
 /** Whether a value read from a file is an object with named parts: not null, a list, a number or text. */
 export const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -56,9 +73,9 @@ export async function keepCopy(p) {
 export function writeJson(p, value) {
   const body = JSON.stringify(value, null, 2) + '\n'; // the value as it is now, even if the write waits
   const run = async () => {
-    const tmp = `${p}.${process.pid}-${++tmpCounter}.tmp`;
+    const tmp = tmpNameFor(p);
     try {
-      await writeFile(tmp, body);
+      await writeSynced(tmp, body);
       await rename(tmp, p);
     } catch (e) {
       await rm(tmp, { force: true }).catch(() => {});

@@ -83,7 +83,6 @@ export function createScanner(ctx, { readPrefs }) {
     const events = acc.snapshot ? diffSnapshots(acc.snapshot, cur, rules, now).map(named) : [];
     if (events.length) {
       acc.events = [...acc.events, ...events].slice(-MAX_EVENTS);
-      acc.lastChange = now;
       changed = true;
     }
     acc.snapshot = cur;

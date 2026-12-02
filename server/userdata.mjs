@@ -208,7 +208,7 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
       await u.save('armies');
       return kept;
     },
-    /** The player's own result for an unexplained PvP entry, named by { id } or { t }. False when not allowed. */
+    /** The player's own result for an unexplained PvP entry, named by its id. False when not allowed. */
     async setPvpResult(account, id, result) {
       const entry = (u.pvpHistory[account] || []).find((e) => e.id === id);
       if (!manualResult(entry, result)) return false;

@@ -34,7 +34,7 @@ jobs:
       - name: WebView2 libraries
         run: npm run fetch-webview2
 
-      # jsdom, the page the tests of web/scripts/redraw.js draw into (a release holds none of it)
+      # jsdom, the page the tests of the page's scripts draw into (a release holds none of it)
       - name: Test packages
         run: npm ci
 

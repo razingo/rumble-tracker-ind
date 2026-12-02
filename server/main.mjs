@@ -36,6 +36,7 @@ const ctx = createContext({
   data: path.resolve(host.options.dataDir || process.env.RUMBLE_DATA_DIR || path.join(ROOT, 'data')),
   port: Number(host.options.port || process.env.PORT || DEFAULT_PORT),
   standalone: STANDALONE,
+  key: host.options.key || null,
   appVersion: PACKAGE.version || null,
 });
 // a released exe (tools/build-release.mjs marks the ones GitHub builds) may replace itself with a newer release

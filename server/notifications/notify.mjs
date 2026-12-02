@@ -2,6 +2,7 @@
 // it is sent once; the server tracks sent keys, applies quiet hours and delivers them (runner.mjs). What is true of an
 // account's game (its tickets, a mini ready to upgrade, the free gift) is asked of the rules the page asks too
 // (web/scripts/lib/game-rules.js), so a notification says what the page shows.
+import { isId } from '../rules.mjs';
 import { occurrences, rotationAt, rotationName } from '../../web/scripts/lib/schedule.js';
 import { goalOver } from '../../web/scripts/lib/reward-goal.js';
 import { APP_NAME, DAY, HOUR } from '../../web/scripts/lib/constants.js';
@@ -59,7 +60,7 @@ export function cleanSettings(s) {
   const time = (v, fb) => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : fb);
   const out = {
     enabled: typeof s?.enabled === 'boolean' ? s.enabled : d.enabled,
-    account: typeof s?.account === 'string' && /^[0-9a-f]{32}$/.test(s.account) ? s.account : null,
+    account: isId(s?.account) ? s.account : null,
     types: {},
     quiet: { on: !!s?.quiet?.on, from: time(s?.quiet?.from, d.quiet.from), to: time(s?.quiet?.to, d.quiet.to) },
   };

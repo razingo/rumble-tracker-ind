@@ -23,6 +23,12 @@ $toast = [Windows.UI.Notifications.ToastNotification]::new($xml)
 [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($env:RT_APP).Show($toast)
 `;
 
+/**
+ * Text for a toast: control characters taken out (XML refuses most of them) and cut to `max` characters without
+ * splitting an emoji, which XML refuses half of.
+ */
+export const toastText = (text, max) => Array.from(String(text).replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ')).slice(0, max).join('');
+
 /** Shows a notification. Resolves to true if Windows accepted it. `run` and `system` are given by tests. */
 export function showToast(title, body, { run = execFile, system = process.platform } = {}) {
   if (system !== 'win32') return Promise.resolve(false);
@@ -31,7 +37,7 @@ export function showToast(title, body, { run = execFile, system = process.platfo
     run(POWERSHELL, powershellArgs(SCRIPT), {
       windowsHide: true,
       timeout: 15 * SECOND,
-      env: { ...process.env, RT_TITLE: String(title).slice(0, 120), RT_BODY: String(body).slice(0, 400),
+      env: { ...process.env, RT_TITLE: toastText(title, 120), RT_BODY: toastText(body, 400),
         RT_ATTR: APP_NAME, RT_APP: id.appId || POWERSHELL_APP_ID, RT_LAUNCH: id.launch || '' },
     }, (err) => resolve(!err));
   });

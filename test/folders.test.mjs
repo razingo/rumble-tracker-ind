@@ -61,6 +61,7 @@ test('a new folder is made in the one that is open, under a name Windows takes',
     await assert.rejects(makeFolder(s.dir, ''), /Give the new folder a name/);
     await assert.rejects(makeFolder('', 'x'), /Open the folder/);
     await assert.rejects(makeFolder('Games', 'x'), /Open the folder/);
+    await assert.rejects(makeFolder(String.raw`\\server\share`, 'x'), /network folder/);
     for (const bad of ['a\\b', 'a/b', '..', 'what?', 'a:b', 'dot.', 'x'.repeat(FOLDER_NAME_MAX + 1)]) {
       await assert.rejects(makeFolder(s.dir, bad), /name/, bad);
     }

@@ -39,3 +39,13 @@ test('a code from newer game data keeps the minis this PC knows, and says how ma
   assert.throws(() => decodeArmy(table, led), /leader isn't in the tracker's game data yet/);
   assert.throws(() => decodeArmy(table, 'rumblo:!!!'), /Not a Warcraft Rumble army code/);
 });
+
+test('a code built by hand, byte by byte, is what the tracker makes and reads (not only its own round trip)', () => {
+  // leader 5, its talent 0; a mini numbered 300 (a two byte number: AC 02) and one numbered 7, each with talent 0
+  const bytes = '08 05  10 00  1a 05 08 ac 02 10 00  1a 04 08 07 10 00'.replace(/ /g, '');
+  const golden = `rumblo:${Buffer.from(bytes, 'hex').toString('base64')}`;
+  assert.equal(golden, 'rumblo:CAUQABoFCKwCEAAaBAgHEAA=');
+  assert.equal(encodeArmy(table, army, talentOf(army.talents)).code, golden);
+  assert.deepEqual(decodeArmy(table, golden), { army: { leader: 'lead', minis: ['a', 'b', null, null, null, null],
+    talents: { lead: 2, a: 0, b: 0 } }, unknown: 0 });
+});

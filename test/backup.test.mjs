@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile, rm, mkdir } from 'node:fs/promises';
 import { buildBackup, restoreBackup, writeDailyBackup, replaceContents } from '../server/backup.mjs';
 import playerFiles from '../desktop/launcher/player-files.cjs';
 
@@ -95,4 +95,22 @@ test('a backup holding a key named __proto__ does not change what kind of object
   assert.equal(target.polluted, undefined);
   assert.equal(Object.getPrototypeOf(target), Object.prototype);
   assert.equal({}.polluted, undefined);
+});
+
+test('a backup that can\'t be written leaves no temporary file, and two at once do not share one', async () => {
+  const s = scratchDir('rt-backup-tmp-');
+  try {
+    const files = { names: { accounts: {}, units: {} } };
+    const when = new Date('2026-11-19T10:00:00');
+    // two at the same moment both end whole
+    await Promise.all([writeDailyBackup(s.dir, files, { now: when }), writeDailyBackup(s.dir, files, { now: when })]);
+    assert.deepEqual(await readdir(s.dir), ['rumble-tracker-backup-2026-11-19.json']);
+    // today's name taken by a folder: the rename fails, and the temporary file is not left behind
+    await rm(path.join(s.dir, 'rumble-tracker-backup-2026-11-19.json'));
+    await mkdir(path.join(s.dir, 'rumble-tracker-backup-2026-11-19.json', 'x'), { recursive: true });
+    await assert.rejects(writeDailyBackup(s.dir, files, { now: when }));
+    assert.deepEqual(await readdir(s.dir), ['rumble-tracker-backup-2026-11-19.json']);
+  } finally {
+    s.cleanup();
+  }
 });

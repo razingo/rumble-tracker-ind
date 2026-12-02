@@ -8,6 +8,7 @@ import { DAMAGE_TAGS } from '../web/scripts/lib/army-slots.js';
 import { BACKUP_LABELS } from '../server/userdata.mjs';
 import playerFiles from '../desktop/launcher/player-files.cjs';
 import { liveState } from '../server/state.mjs';
+import { DEFAULT_PORT } from '../web/scripts/lib/constants.js';
 import { fakePage } from './helpers.mjs';
 
 test('every damage type the game-data builder writes is one the page turns into a slot type', () => {
@@ -90,4 +91,10 @@ test('no tab of the page imports another tab: what they share is in a module of 
     for (const other of importedTabs(text, tabs.filter((t) => t !== tab))) found.push(`${tab} imports ${other}`);
   }
   assert.deepEqual(found, []);
+});
+
+test('the launcher\'s first port is the one the page and the server default to', () => {
+  const launcher = readFileSync(new URL('../desktop/launcher.cjs', import.meta.url), 'utf8');
+  const first = /RUMBLE_FIRST_PORT \|\| (\d+)/.exec(launcher)?.[1];
+  assert.equal(Number(first), DEFAULT_PORT);
 });

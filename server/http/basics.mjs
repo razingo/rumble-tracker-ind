@@ -7,7 +7,7 @@
 // Also here: how a file and an answer in JSON are sent, with the headers every answer has.
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { createGuard } from '../guard.mjs';
+import { createGuard, keyCookieName } from '../guard.mjs';
 import { host } from '../host.mjs';
 import look from '../../desktop/look.cjs';
 
@@ -69,12 +69,22 @@ export async function serveFile(req, res, base, rel) {
  * (`p` is the request's path). `showWindow` is what brings the exe's window to the front.
  */
 export function createBasics(ctx, { showWindow = () => host.showWindow() } = {}) {
-  const refusal = createGuard(ctx.port);
+  const refusal = createGuard(ctx.port, ctx.key);
   return async function basics(req, res, p) {
     const refused = refusal(req, p);
     if (refused) {
       send(res, 403, { error: refused });
       return true;
+    }
+    // The window's first request carries the key in its address: it is kept as a cookie, and the address is cleaned.
+    if (ctx.key && req.method === 'GET' && !p.startsWith('/api/')) {
+      const url = new URL(req.url, 'http://localhost');
+      if (url.searchParams.get('k') === ctx.key) {
+        res.writeHead(302, { location: p === '/' ? '/' : url.pathname, 'cache-control': 'no-store',
+          'set-cookie': `${keyCookieName(ctx.port)}=${ctx.key}; Path=/; HttpOnly; SameSite=Strict` });
+        res.end();
+        return true;
+      }
     }
     if (req.method === 'GET' && p === '/styles/look.css') {
       res.writeHead(200, { ...SECURITY_HEADERS, 'content-type': TYPES['.css'], 'cache-control': 'no-cache' });

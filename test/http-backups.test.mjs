@@ -2,7 +2,10 @@
 // Through real requests to a tracker's server (test/tracker-server.mjs).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
+import { readFile } from 'node:fs/promises';
 import { until } from './helpers.mjs';
+import { flushWrites } from '../server/store.mjs';
 import { startTracker, ACC } from './tracker-server.mjs';
 
 let ctx, api, base, calls, stop;
@@ -23,6 +26,11 @@ test('a backup downloads as a file and restores; a part that holds something els
   assert.equal(res.body.labels.pvp_history, 'PvP history', 'with what the page calls each part');
   assert.equal(ctx.user.names.accounts[ACC], 'Main');
   assert.deepEqual(res.body.incomplete, []);
+  // and it is the files that hold it, not only the memory: a part put in the wrong file would come back wrong
+  await flushWrites();
+  const onDisk = async (file) => JSON.parse(await readFile(path.join(ctx.paths.DATA, file), 'utf8'));
+  assert.equal((await onDisk('names.json')).accounts[ACC], 'Main');
+  assert.deepEqual((await onDisk('pvp_history.json'))[ACC], backup.data.pvp_history[ACC]);
   assert.equal((await api('POST', '/api/restore', { backup: { format: 'x' } })).status, 400);
   // a part that holds something else for an account is restored without it, and the answer says which part
   const armies = ctx.user.armies[ACC];
@@ -77,5 +85,6 @@ test('a restore that brings settings does what a change in Settings does', async
   await restore({ settings: { closeWindow: 'ask', checkUpdates: true } });
   // (the check is not awaited by the request; a stray one from the first restore would make this one too many)
   await until(() => calls.checks >= before + 1);
+  await new Promise((done) => setTimeout(done, 50)); // (time for a second one to show itself)
   assert.equal(calls.checks, before + 1, 'a check, which also forgets a version found when they are turned off');
 });
