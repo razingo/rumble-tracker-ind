@@ -208,8 +208,12 @@ if ($cache -and -not (Test-Path -LiteralPath $cache)) {
     Remove-Item -ErrorAction SilentlyContinue -LiteralPath $made, "$cache.tmp"
   }
 }
-if ($cache -and (Test-Path -LiteralPath $cache)) { Add-Type -LiteralPath $cache }
-else { Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition $helpers }
+$loaded = $false
+if ($cache -and (Test-Path -LiteralPath $cache)) {
+  # (a copy that was cut short or taken away by a security program is removed, and the helpers are compiled in memory)
+  try { Add-Type -LiteralPath $cache; $loaded = $true } catch { Remove-Item -ErrorAction SilentlyContinue -LiteralPath $cache }
+}
+if (-not $loaded) { Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition $helpers }
 [RtMenuColors]::Dark = Get-Hue 'panel-2'; [RtMenuColors]::Line = Get-Hue 'line'
 [RtMenuColors]::Over = Get-Hue 'chip'; [RtMenuColors]::Edge = Get-Hue 'chip-edge'
 [RtEndSession]::Word = $toLauncher.shutdown

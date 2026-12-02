@@ -59,11 +59,10 @@ export const backupFileName = (day) => `rumble-tracker-backup-${day}.json`;
 /** Writes today's backup into `dir` and deletes those older than KEEP_DAYS. Returns the file's path. */
 export async function writeDailyBackup(dir, files, { now = new Date(), keepDays = KEEP_DAYS } = {}) {
   const file = await writeBackupFile(dir, backupFileName(localDay(now)), files, now);
-  const oldest = localDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (keepDays - 1)));
-  for (const n of await readdir(dir)) {
-    const m = DAILY.exec(n);
-    if (m && m[1] < oldest) await rm(path.join(dir, n), { force: true });
-  }
+  // The newest ones by their names are kept, not those within so many days of the clock: a clock that jumped ahead once
+  // would make every earlier backup look old and delete them all. The one just written always stays.
+  const daily = (await readdir(dir)).filter((n) => DAILY.test(n)).sort().reverse();
+  for (const n of daily.slice(keepDays)) if (path.join(dir, n) !== file) await rm(path.join(dir, n), { force: true });
   return file;
 }
 

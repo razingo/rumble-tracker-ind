@@ -31,6 +31,15 @@ test('the API answers only a request with the key, apart from the launcher\'s ow
   // the page itself is not secret, only what it asks for
   assert.equal((await ask('/')).status, 200);
   // the launcher's look at a port, and a second start asking for the window, come without it
-  assert.equal((await ask('/api/report')).status, 200);
+  const probe = await ask('/api/report');
+  assert.deepEqual(Object.keys(await probe.json()).sort(), ['appVersion', 'repo'], 'and is told no more than who it is');
+  assert.equal((await ask('/api/report', { cookie: `${cookie()}=${KEY}` })).status, 200);
   assert.equal((await ask('/api/show-window', { 'content-type': 'application/json' }, 'POST')).status, 200);
+});
+
+test('the post and folder list of the first-start page want the key, and the cleaned address stays on this server', async () => {
+  assert.equal((await ask('/browse?dir=C:/', {})).status, 403);
+  assert.equal((await ask('/game-folder', { 'content-type': 'application/x-www-form-urlencoded' }, 'POST')).status, 403);
+  const r = await ask(`//example.com/x?k=${KEY}`);
+  assert.match(r.headers.get('location'), /^\/(?!\/)/, 'a path on this server, never a link to another host');
 });

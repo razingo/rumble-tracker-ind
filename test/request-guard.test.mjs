@@ -64,3 +64,19 @@ test('with a key, the API wants it as the cookie of its port, and the launcher\'
   assert.equal(keyed(req(json, 'POST'), '/api/show-window'), null);
   assert.match(keyed(req({}, 'POST'), '/api/report'), /its own window|JSON/, 'only the look at a port is open');
 });
+
+test('with a key, every post and the folder list of the first-start page want it too, and a request says whether it had it', () => {
+  const keyed = createGuard(8765, 'secret-key');
+  const own = { cookie: 'rt-key-8765=secret-key' };
+  assert.match(keyed(req({ 'sec-fetch-site': 'same-origin' }, 'POST'), '/game-folder'), /its own window/);
+  assert.match(keyed(req({}), '/browse'), /its own window/);
+  const mine = req(own, 'POST');
+  assert.equal(keyed(mine, '/game-folder'), null);
+  assert.equal(mine.keyed, true);
+  const other = req({});
+  assert.equal(keyed(other, '/api/report'), null);
+  assert.equal(other.keyed, false, 'the open look at a port knows it came without the key');
+  const none = req({});
+  assert.equal(createGuard(8765)(none, '/api/state'), null);
+  assert.equal(none.keyed, true, 'with no key (from source) every request counts');
+});

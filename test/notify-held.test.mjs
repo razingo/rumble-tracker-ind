@@ -10,7 +10,7 @@ const at = (day, h, m = 0) => new Date(2026, 4, day, h, m).getTime();
 const end = at(7, 1); // the event ends at 01:00, local time
 
 /** A notifier with quiet hours `from`-`to`, one event ending at `end`, and its clock and the toasts shown. */
-function notifier(from, to) {
+function notifier(from, to, gameRunning = async () => false) {
   const settings = defaultSettings();
   settings.quiet = { on: true, from, to };
   const events = { events: [{ id: 'ev', name: 'Some Event',
@@ -21,7 +21,7 @@ function notifier(from, to) {
     accounts: new Map(), scan: { lastScan: 'x' }, appUpdate: { newVersion: null } };
   const clock = { now: at(6, 23, 30) };
   const shown = [];
-  const n = createNotifier(ctx, { gameRunning: async () => false, now: () => clock.now,
+  const n = createNotifier(ctx, { gameRunning, now: () => clock.now,
     toast: async (title, body) => { shown.push(title); return true; } });
   return { n, clock, shown, user };
 }
@@ -97,4 +97,23 @@ test('a notification Windows did not show is tried again, told of once, and coun
   assert.deepEqual(user.sentLog.pending, []);
   await n.tick();
   assert.equal(shown.length, 1, 'and not again');
+});
+
+test('a check made while one is still going joins it: the waiting list is written once, and the next check runs anew', async () => {
+  let release, asked = 0;
+  const gate = new Promise((done) => { release = done; });
+  const { n, clock, shown } = notifier('01:00', '02:00', () => {
+    asked++;
+    return gate.then(() => false);
+  });
+  clock.now = at(6, 23, 30);
+  const first = n.tick(), second = n.tick();
+  assert.equal(first, second, 'the same check');
+  release(true);
+  await first;
+  assert.equal(asked, 1);
+  assert.equal(shown.length, 1);
+  const later = n.tick();
+  assert.notEqual(later, first, 'once it is over, a check starts a new one');
+  await later;
 });

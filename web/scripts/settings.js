@@ -100,7 +100,7 @@ function generalSection() {
       <p class="muted small">Asks GitHub for the tracker's latest version when the tracker starts, when its window comes
         into view, and once a day. Nothing about you is sent.${general.checkUpdates ? lastCheck() : ''}</p>`;
   return `${autostart}${close}${updates}${gameFolderSection()}${storageSection()}<span class="dialog-message small"
-    data-setting-message></span>`;
+    data-setting-message role="status"></span>`;
 }
 
 /** One notification type: on or off, its warning time if it has one, and whether it is sent while playing. */
@@ -147,7 +147,7 @@ function notificationsSection() {
     </div>
     <div class="dialog-actions"><button type="button" class="chip" data-notify-test
       title="Check that Windows shows the tracker's notifications">Send a test notification</button><span
-      class="dialog-message small"></span></div>`;
+      class="dialog-message small" role="status"></span></div>`;
 }
 
 /** The latest notifications sent, and whether Windows took them. */

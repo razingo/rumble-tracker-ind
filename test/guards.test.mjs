@@ -2,13 +2,16 @@
 // of the player's files that the launcher and the server both read.
 import { test } from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { DAMAGE_TYPES } from '../tools/gamedata/transforms.mjs';
 import { DAMAGE_TAGS } from '../web/scripts/lib/army-slots.js';
 import { BACKUP_LABELS } from '../server/userdata.mjs';
 import playerFiles from '../desktop/launcher/player-files.cjs';
 import { liveState } from '../server/state.mjs';
-import { DEFAULT_PORT } from '../web/scripts/lib/constants.js';
+import { DEFAULT_PORT, REPO } from '../web/scripts/lib/constants.js';
 import { fakePage } from './helpers.mjs';
 
 test('every damage type the game-data builder writes is one the page turns into a slot type', () => {
@@ -57,20 +60,30 @@ test('every field on the page has a name a screen reader and a tooltip can use',
   assert.deepEqual(unnamed, []);
 });
 
-test('no long dash is written in the code, the docs or the words the page says', () => {
-  const skip = new Set(['node_modules', '.git', 'dist', 'screenshots', 'package-lock.json']);
-  const found = [];
-  const walk = (dir) => {
-    for (const e of readdirSync(dir, { withFileTypes: true })) {
-      if (skip.has(e.name)) continue;
-      const file = `${dir}/${e.name}`;
-      if (e.isDirectory()) walk(file);
-      else if (/\.(mjs|cjs|js|css|html|md|json|ps1|yml)$/.test(e.name) && /[\u2013\u2014]/.test(readFileSync(file, 'utf8'))) {
-        found.push(file);
+/** The repository's own files: git's list (with files not yet added), else a walk of the folder. */
+function ownFiles(root) {
+  try {
+    const out = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], { cwd: root, encoding: 'utf8' });
+    return out.split('\0').filter(Boolean);
+  } catch {
+    const skip = new Set(['node_modules', '.git', 'dist', 'screenshots', 'package-lock.json']);
+    const all = [];
+    const walk = (dir) => {
+      for (const e of readdirSync(path.join(root, dir), { withFileTypes: true })) {
+        if (skip.has(e.name)) continue;
+        const rel = dir ? `${dir}/${e.name}` : e.name;
+        if (e.isDirectory()) walk(rel); else all.push(rel);
       }
-    }
-  };
-  walk('.');
+    };
+    walk('');
+    return all;
+  }
+}
+
+test('no long dash is written in the code, the docs or the words the page says', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const found = ownFiles(root).filter((f) => !/(^|\/)package-lock\.json$|^screenshots\//.test(f)
+    && /\.(mjs|cjs|js|css|html|md|json|ps1|yml)$/.test(f) && /[\u2013\u2014]/.test(readFileSync(path.join(root, f), 'utf8')));
   assert.deepEqual(found, []);
 });
 
@@ -93,8 +106,19 @@ test('no tab of the page imports another tab: what they share is in a module of 
   assert.deepEqual(found, []);
 });
 
-test('the launcher\'s first port is the one the page and the server default to', () => {
+
+test('the launcher takes its first port from the default, reads RUMBLE_PORT and not the shell\'s PORT, and drops test switches', () => {
   const launcher = readFileSync(new URL('../desktop/launcher.cjs', import.meta.url), 'utf8');
-  const first = /RUMBLE_FIRST_PORT \|\| (\d+)/.exec(launcher)?.[1];
+  const first = new RegExp(String.raw`RUMBLE_FIRST_PORT\)\s*\|\|\s*(\d+)`).exec(launcher)?.[1];
   assert.equal(Number(first), DEFAULT_PORT);
+  assert.match(launcher, /process\.env\.RUMBLE_PORT/);
+  assert.doesNotMatch(launcher, /process\.env\.PORT\b/);
+  for (const name of ['RT_CHECK', 'RT_SHOT', 'RT_FILES_ONLY']) assert.ok(launcher.includes(`'${name}'`), `${name} is not passed on`);
+});
+
+test('the launcher knows its own tracker by the repository the page names, and the link type passes no text on', () => {
+  const launcher = readFileSync(new URL('../desktop/launcher.cjs', import.meta.url), 'utf8');
+  assert.ok(launcher.includes(`|| '${REPO}'`), 'the repository in launcher.cjs is REPO of web/scripts/lib/constants.js');
+  const integration = readFileSync(new URL('../desktop/integration.ps1', import.meta.url), 'utf8');
+  assert.doesNotMatch(integration, /--open|%1/, 'the text of a rumble-tracker: link is not an argument of the exe');
 });

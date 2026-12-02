@@ -77,7 +77,8 @@ function armyToolbar(d) {
       <button class="chip" data-army-action="import" title="Load the army from the code in the box">Import code</button>
       <button class="chip" data-army-action="export" title="Copy this army's code, to paste in the game">Copy code</button>
     </span>
-    ${builder.codeMsg ? `<span class="small ${builder.codeMsg.ok ? 'text-good' : 'text-warn'}">${esc(builder.codeMsg.text)}</span>` : ''}
+    ${builder.codeMsg ? `<span class="small ${builder.codeMsg.ok ? 'text-good' : 'text-warn'}" role="status">${
+      esc(builder.codeMsg.text)}</span>` : ''}
   </div>`;
 }
 
@@ -104,8 +105,9 @@ function armySlot(i, s, leader) {
     : u ? '<span class="muted">-</span>' : '';
   const talentButton = u && talent
     ? `<button class="army-talent${effectivePicks(u).includes(ti) ? '' : ' locked'}" data-army-talent="${i}"
-      title="Talent: ${esc(talent.name)} · click to pick another">${iconImage(talent.icon,
-      talent.name).replace('class="icon"', 'class="icon talent-icon"')}</button>`
+      title="Talent: ${esc(talent.name)}${effectivePicks(u).includes(ti) ? '' : ' (not ticked as owned)'} · click to pick another"
+      >${iconImage(talent.icon,
+      talent.name, 'talent-icon')}</button>`
     : '';
   return `<div class="${cls}" data-army-drop-slot="${i}" style="--rarity-color:${u ? rarityColor(u.rarity) : 'var(--line)'}">
     <div class="army-slot-head${typeIcon ? ' has-icon' : ''}" title="${typeLabel ? `${esc(typeLabel)} · ${tier.name}${tier.bonus

@@ -93,8 +93,12 @@ if ($cache -and -not (Test-Path -LiteralPath $cache)) {
     Remove-Item -ErrorAction SilentlyContinue -LiteralPath $made, "$cache.tmp"
   }
 }
-if ($cache -and (Test-Path -LiteralPath $cache)) { Add-Type -LiteralPath $cache }
-else { Add-Type -TypeDefinition $helpers }
+$loaded = $false
+if ($cache -and (Test-Path -LiteralPath $cache)) {
+  # (a copy that was cut short or taken away by a security program is removed, and the helpers are compiled in memory)
+  try { Add-Type -LiteralPath $cache; $loaded = $true } catch { Remove-Item -ErrorAction SilentlyContinue -LiteralPath $cache }
+}
+if (-not $loaded) { Add-Type -TypeDefinition $helpers }
 
 $exe = $env:RT_EXE
 try {
@@ -107,7 +111,7 @@ try {
   New-Item -Path "$key\shell\open\command" -Force | Out-Null
   Set-Item -Path $key -Value 'URL:Rumble Collection Tracker'
   New-ItemProperty -Path $key -Name 'URL Protocol' -Value '' -Force | Out-Null
-  Set-Item -Path "$key\shell\open\command" -Value ('"' + $exe + '" --open "%1"')
+  Set-Item -Path "$key\shell\open\command" -Value ('"' + $exe + '"')
   'protocol'
 } catch { [Console]::Error.WriteLine("protocol: $_") }
 if ($env:RT_REFRESH -eq '1') {

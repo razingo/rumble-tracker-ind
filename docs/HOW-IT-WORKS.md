@@ -25,8 +25,8 @@ browser or stay in the tray: closing that window stops it, and once WebView2 is 
 window's own WebView2 data (cache, zoom) is kept apart from your browser's, in `webview2` in the tracker's folder.
 
 The window opens the page at `http://127.0.0.1:<port>/` with a key made at each start in its address. The server turns
-it into a cookie and the page's requests carry it; the API answers nothing without it, so another program on the PC can't
-use the tracker as if it were the page. This also means the page in an ordinary browser tab, opened by hand while the exe
+it into a cookie and the page's requests carry it; the API, every write (the buttons of the first-start page too) and the
+folder browser answer nothing without it, so another program on the PC can't use the tracker as if it were the page. This also means the page in an ordinary browser tab, opened by hand while the exe
 runs, shows but gets no data. (From source, with `npm start`, there is no key and a browser tab works.)
 
 ## The tray icon
@@ -44,7 +44,7 @@ backup and saves everything first.
 
 - when the tracker starts, every 24 hours while it runs, and when it stops;
 - one file per day (a later backup on the same day replaces it);
-- files older than 7 days are deleted.
+- only the 7 most recent days are kept (the older files are deleted).
 
 They hold everything you entered (names, talents, army slots, armies, the army being edited, reward goals, settings)
 and the history the save can't give back (G.R.I.D., PvP and progress). Restore one from **Backup → Restore an automatic backup** on the page.
@@ -53,7 +53,7 @@ and the history the save can't give back (G.R.I.D., PvP and progress). Restore o
 Just before any restore, what you had is written to `data\backups\rumble-tracker-backup-before-restore.json`, which
 the next restore replaces. *Undo restore* restores that file (keeping what it replaces the same way, so an undo can be
 undone too). The day's automatic backup can't do this: it is written again with the restored data when the tracker
-stops.
+stops. Two restores never run at once (the second is told to wait), and one that fails part-way puts back what you had.
 
 Every file the tracker writes is written to a temporary name, flushed to the disk and then renamed into place, so a crash
 or a power cut leaves the old file or the new one, never an empty one. A backup that can't be written leaves no
@@ -167,7 +167,7 @@ What each data file holds is described in [The tracker's data files](DATA-FORMAT
 | `data` | Your data: what you entered, the history, settings, the game data read from your game install (`gamedata`, with the reading's working files in `gamedata-build`), the game's folder if you gave one (`config.json`), automatic backups (`backups`), a downloaded update (`update`, removed once installed) and the log (`tracker.log`, `tracker.previous.log`) |
 | `data\state` | The last read of each account's save (rebuilt by the next read; not in backups) |
 | `%TEMP%\RumbleTracker-launcher` | The script and the two fonts of the pop-ups the tracker shows before its window can open (the folder question, a message that it can't start), written again at each use. While the tracker starts, also `starting.lock`, so that a second start does not ask or move files too; it brings the first one's question to the front and leaves an empty file, `show`, so the first one opens its window once it runs. After a new version that could not start, `restored.txt` holds the reason until the previous version has shown it. Removed by Uninstall |
-| `app` | The program's files, unpacked from the exe once per version. At each start every file is looked at for its size, and a folder with a file gone or cut short is unpacked again |
+| `app` | The program's files, unpacked from the exe once per version. At each start every file is looked at for its size, and a folder with a file gone or cut short is unpacked again. An unpack that fails removes what it wrote, and the pop-up says whether the disk is full or a security program blocked it |
 | `webview2` | The window's WebView2 data (Microsoft Edge WebView2 shows the page). The files there are WebView2's own (cache, settings); the tracker stores nothing of yours in it, and deleting the folder only resets the window |
 
 ## Uninstalling

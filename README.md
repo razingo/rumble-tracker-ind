@@ -126,7 +126,7 @@ Start `RumbleTracker.exe` from a Command Prompt or a shortcut to use these:
 - **No window at start** (just the tray icon): `RumbleTracker.exe --background` (what *Start with Windows* uses).
 - **Port:** the tracker uses port 8765 (its window opens http://127.0.0.1:8765), or the next free port up to 8784 if
   another program has it. To
-  use one specific port: `set PORT=8800` before starting the exe.
+  use one specific port: `set RUMBLE_PORT=8800` before starting the exe (from source, `PORT` works too).
 - **The game's folder**, if the tracker doesn't find the game: `set RUMBLE_GAME_DIR=D:\Games\Warcraft Rumble` before
   starting the exe, or the field in **⚙ Settings**.
 
@@ -165,7 +165,7 @@ Environment variables for development and testing:
 | Variable | What it does |
 |---|---|
 | `RUMBLE_DATA_DIR` | The data folder, instead of `data/` (from source) or `data` in the tracker's folder (exe) |
-| `PORT` | One fixed port; `RUMBLE_FIRST_PORT` moves the range of 20 ports the exe tries instead |
+| `RUMBLE_PORT` | One fixed port (the exe does not read `PORT`); `RUMBLE_FIRST_PORT` moves the range of 20 ports the exe tries instead |
 | `RUMBLE_GAME_DIR` | The game's folder, when Windows has no install entry for it |
 | `RUMBLE_PYTHON` | The Python the image steps use, instead of the private one or one found on this PC |
 | `RUMBLE_ISSUES_REPO` | The repository *Report a problem* opens issues in, as `owner/name` |
@@ -194,7 +194,8 @@ Environment variables for development and testing:
 **Security.** The server listens on 127.0.0.1 only and answers only the tracker's own page: requests for another host
 name, from another website, or API writes that aren't JSON are refused. In the exe the window is opened with a key made
 at each start, which becomes a cookie, and the API answers only requests that carry it, so another program on the PC
-can't use it (the launcher's own two calls, a look at the port and "show your window", are the only ones without it;
+can't use it (the launcher's own two calls, a look at the port, which says only the version, and "show your window", are
+the only ones without it;
 from source with `npm start` there is no key). The page runs under a strict content security
 policy (only its own scripts, no inline script, network requests only to the local server), so keep page code free of
 inline event handlers.

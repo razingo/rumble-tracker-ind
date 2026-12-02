@@ -1,7 +1,8 @@
 // Only the tracker's own page may use the server. Other websites open in the same browser can reach localhost too, so
 // requests are checked with headers that browsers set and pages can't forge. The Host must be this server's address,
 // which stops DNS rebinding. An Origin, when sent, must be ours, and API calls and every post must come from the same
-// site. API writes must be JSON, which a form on another site can't send.
+// site when the browser says where it comes from (a program that is not a browser can leave that out, which is what
+// the key below is for). API writes must be JSON, which a form on another site can't send.
 // In the exe the window is opened with a key made at each start, which becomes a cookie, and the API answers only a
 // request that carries it: another program on the PC can send the headers above, but it does not have the key.
 import { timingSafeEqual } from 'node:crypto';
@@ -16,15 +17,16 @@ const cookieOf = (req, name) => {
   }
   return '';
 };
-const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+export const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
-// What may be asked without the key: the launcher's look at a port (is a tracker there), and a second start asking the
-// running one to show its window.
+// What may be asked without the key: the launcher's look at a port (is a tracker there, which then answers only its
+// repository and version), and a second start asking the running one to show its window.
 const OPEN = new Set(['GET /api/report', 'POST /api/show-window']);
 
 /**
- * Returns refusal(req, pathname): the reason a request is refused, or null if it is allowed. With a `key`, the API
- * answers only requests that carry it as their cookie.
+ * Returns refusal(req, pathname): the reason a request is refused, or null if it is allowed. With a `key`, the API,
+ * every post and the first-start page's folder list answer only requests that carry it as their cookie; `req.keyed`
+ * says whether this one did (true when there is no key).
  */
 export function createGuard(port, key = null) {
   const hosts = new Set([`localhost:${port}`, `127.0.0.1:${port}`, `[::1]:${port}`]);
@@ -39,7 +41,8 @@ export function createGuard(port, key = null) {
       const site = req.headers['sec-fetch-site'];
       if (site && site !== 'same-origin' && site !== 'none') return 'The tracker only answers its own page, not other websites.';
     }
-    if (api && key && !OPEN.has(`${req.method} ${p}`) && !same(cookieOf(req, keyCookieName(port)), key)) {
+    req.keyed = !key || same(cookieOf(req, keyCookieName(port)), key);
+    if (!req.keyed && (api || req.method !== 'GET' || p === '/browse') && !OPEN.has(`${req.method} ${p}`)) {
       return 'The tracker only answers its own window.';
     }
     if (api) {

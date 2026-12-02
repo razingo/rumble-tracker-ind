@@ -41,3 +41,10 @@ test('what the release downloads is held to a SHA-256: Node.js, Python\'s packag
   assert.match(job('attest'), /id-token: write/);
   assert.doesNotMatch(job('attest'), /checkout|npm /, 'the job that signs runs nothing from the repository');
 });
+
+test('the one package published as source is copied from its hash-checked file, and no build tool runs for it', () => {
+  const fetched = readFileSync('tools/fetch-python.mjs', 'utf8');
+  assert.match(fetched, /for \(const spec of FROM_SOURCE\) await fromSource\(spec\)/);
+  assert.doesNotMatch(fetched, /install\([^)]*python-source/, 'pip does not build it');
+  assert.match(readFileSync('tools/python-source.txt', 'utf8'), /^tpk_ar==[\d.]+ \\\n\s+--hash=sha256:[0-9a-f]{64}/m);
+});

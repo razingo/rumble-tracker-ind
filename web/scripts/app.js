@@ -14,7 +14,7 @@ import { confirmDialog, alertDialog } from './dialogs.js';
 import { panel, renderDrawer, bindDrawer } from './drawer.js';
 import { renderGridTab, bindGridTab } from './grid.js';
 import { SECOND } from './lib/constants.js';
-import { esc, ago } from './lib/format.js';
+import { esc, ago, plural } from './lib/format.js';
 import { LIMITS } from './lib/limits.js';
 import { renderProgress } from './progress.js';
 import { renderPvp, bindPvp } from './pvp.js';
@@ -163,7 +163,7 @@ let accountsShown = ''; // the account list as it was last written
 function renderAccounts() {
   const sel = $('#account');
   const options = state.accounts.map((a) => `<option value="${a.id}"
-    ${a.id === state.account ? 'selected' : ''}>${esc(a.label)} (${a.units} minis)</option>`).join('')
+    ${a.id === state.account ? 'selected' : ''}>${esc(a.label)} (${plural(a.units, 'mini')})</option>`).join('')
     || '<option>No Rumble data found on this PC</option>';
   // (written only when it changed: writing it closes the list while it is open)
   if (options !== accountsShown) sel.innerHTML = accountsShown = options;

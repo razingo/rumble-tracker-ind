@@ -65,7 +65,7 @@ function renderReportDialog(msg = '') {
     : 'For a screenshot, press <b>Win+Shift+S</b>, select an area, then paste it into the issue on GitHub with <b>Ctrl+V</b>.'}</p>
     </div>
     <div class="report-actions">
-      <span class="dialog-message small">${esc(msg)}</span>
+      <span class="dialog-message small" role="status">${esc(msg)}</span>
       ${d?.errors ? '<button type="button" class="chip" data-report-clear title="Forget the errors noted so '
         + 'far">Clear errors</button>' : ''}
       <button type="button" class="chip" data-report-copy ${d ? '' : 'disabled'}

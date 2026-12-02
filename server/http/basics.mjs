@@ -7,7 +7,7 @@
 // Also here: how a file and an answer in JSON are sent, with the headers every answer has.
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { createGuard, keyCookieName } from '../guard.mjs';
+import { createGuard, keyCookieName, same } from '../guard.mjs';
 import { host } from '../host.mjs';
 import look from '../../desktop/look.cjs';
 
@@ -79,8 +79,9 @@ export function createBasics(ctx, { showWindow = () => host.showWindow() } = {})
     // The window's first request carries the key in its address: it is kept as a cookie, and the address is cleaned.
     if (ctx.key && req.method === 'GET' && !p.startsWith('/api/')) {
       const url = new URL(req.url, 'http://localhost');
-      if (url.searchParams.get('k') === ctx.key) {
-        res.writeHead(302, { location: p === '/' ? '/' : url.pathname, 'cache-control': 'no-store',
+      if (same(url.searchParams.get('k') || '', ctx.key)) {
+        // (to a path on this server, never to another host: a path that starts with two slashes names one)
+        res.writeHead(302, { location: `/${p.replace(/^\/+/, '')}`, 'cache-control': 'no-store',
           'set-cookie': `${keyCookieName(ctx.port)}=${ctx.key}; Path=/; HttpOnly; SameSite=Strict` });
         res.end();
         return true;

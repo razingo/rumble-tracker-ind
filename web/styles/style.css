@@ -9,6 +9,8 @@
   --shadow: 0 2px 0 rgb(0 0 0 / 35%), 0 8px 22px rgb(0 0 0 / 35%);
   --pop-shadow: 0 10px 30px rgb(0 0 0 / 45%); /* the floating boxes: menus, pop-ups and the trait picker */
   --hover-tint: rgb(255 220 160 / 7%); /* a tile or row under the pointer */
+  --page-width: 1280px; /* the page's column; the top bar, banner and foot line up with it */
+  --stone-line: #4a4266; /* the border of the pills, bars and tiles */
   --layer-panel: 20; /* the layers, lowest first: a slot's pop-up, the mini panel, a menu, a picker */
   --layer-menu: 30;
   --layer-picker: 40;
@@ -34,7 +36,7 @@
 html { min-height: 100%; }
 /* The page's minimum width. Narrower windows scroll sideways, and the exe's window keeps to it (desktop/window.ps1). */
 body {
-  min-width: 1280px;
+  min-width: var(--page-width);
   margin: 0;
   color: var(--ink);
   font: 600 var(--size-text)/1.45 var(--text);
@@ -70,11 +72,10 @@ button { cursor: pointer; }
   padding: 10px 20px;
 }
 .topbar-row { display: flex; flex-wrap: nowrap; align-items: center; gap: 16px; white-space: nowrap;
-  width: 100%; max-width: 1240px; margin: 0 auto; } /* aligned with the page column */
+  width: 100%; max-width: calc(var(--page-width) - 40px); margin: 0 auto; } /* aligned with the page column */
 .topbar-main > * { flex: none; }
 .topbar-main > .account { margin-left: auto; flex: 0 1 auto; min-width: 0; }
 /* a label for screen readers only */
-.topbar .account label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .topbar-actions { gap: 10px; }
 /* Only the text is cut short, so the light and its glow stay whole. */
 .topbar-actions .status { margin-left: 8px; min-width: 0; display: flex; align-items: center; }
@@ -119,14 +120,15 @@ button { cursor: pointer; }
 .account-name .pencil { color: var(--muted); font-size: 14px; }
 #accountLabel { width: 100%; min-width: 0; }
 #accountLabel:not(:hover, :focus) { background: transparent; border-color: transparent; box-shadow: none; }
-.status { margin-left: auto; color: var(--muted); font-size: 13px; }
+.status { color: var(--muted); font-size: 13px; }
 .status.error { color: var(--warn); }
 .status.error .dot { background: var(--warn); }
 .status.idle .dot { background: var(--muted); }
 .update-dialog { width: min(480px, calc(100vw - 32px)); }
 .update-dialog p { margin: 0; }
 
-.layout { max-width: 1280px; margin: 0 auto; padding: 20px; }
+/* Every tab is one column of this width (the class page); a tab's own rules add what is only its own */
+.page { max-width: var(--page-width); margin: 0 auto; padding: 20px; }
 .panel {
   padding: 14px 16px;
   margin-bottom: 16px;
@@ -138,7 +140,7 @@ button { cursor: pointer; }
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  border: 2px solid #4a4266;
+  border: 2px solid var(--stone-line);
   border-radius: 999px;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 8%), 0 2px 0 rgb(0 0 0 / 35%);
 }
@@ -237,11 +239,10 @@ button { cursor: pointer; }
 }
 
 /* Army tab */
-.army-page { margin: 0 auto; padding: 20px; max-width: 1280px; }
 .army-toolbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .army-toolbar label { display: flex; gap: 6px; align-items: center; color: var(--muted); }
 /* A control that can't be used yet looks it, whatever it is made of */
-button:disabled, .chip:disabled { opacity: .5; cursor: default; }
+:is(button, input, select, textarea):disabled, .chip:disabled { opacity: .5; cursor: default; }
 .chip.danger { color: #ffb38a; }
 .army-meta { flex-basis: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .army-meta textarea {
@@ -291,7 +292,7 @@ button:disabled, .chip:disabled { opacity: .5; cursor: default; }
   padding: 4px 14px;
   font-variant-numeric: tabular-nums;
   background: var(--track);
-  border: 2px solid #4a4266;
+  border: 2px solid var(--stone-line);
   box-shadow: inset 0 2px 4px rgb(0 0 0 / 45%);
 }
 .army-stat .hex { color: #9a5bd6; font-size: 22px; }
@@ -430,8 +431,7 @@ button:disabled, .chip:disabled { opacity: .5; cursor: default; }
 }
 .army-slot-foot .max.boost { color: #3fd0c0; }
 .army-talent { border: 0; background: transparent; padding: 0; }
-.talent-icon { width: 28px !important; height: 28px !important; border-radius: 6px !important; padding: 0 !important;
-  background: none !important; }
+.army-talent .talent-icon { width: 28px; height: 28px; border-radius: 6px; padding: 0; background: none; border: 2px solid #1d1036; }
 /* only a hint, as matching a slot is optional */
 .army-notes { margin: 0 0 8px; padding-left: 18px; color: #e9c35a; font-size: 13px; }
 /* the minis that miss their slot's bonus: a heading and one short row each */
@@ -444,7 +444,7 @@ button:disabled, .chip:disabled { opacity: .5; cursor: default; }
 .army-talent.locked { opacity: .45; }
 .talent-popup {
   position: absolute;
-  z-index: 10;
+  z-index: var(--layer-menu);
   left: 50%;
   bottom: 46px;
   transform: translateX(-50%);
@@ -481,7 +481,7 @@ button:disabled, .chip:disabled { opacity: .5; cursor: default; }
 .pool-head h2 { margin: 0; }
 .pool-head-tools { flex: 1; display: flex; gap: 6px; justify-content: flex-end; min-width: 0; }
 .pool-search { flex: 1; min-width: 0; max-width: 240px; }
-.pool-filters { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 10px; }
+.pool-filters, .pool-filters { margin-bottom: 10px; }
 .pool-filters-rows { flex-direction: column; align-items: stretch; gap: 6px; }
 /* A filter choice with nothing behind it (pressed, it stays clear to see, so it can be turned off) */
 .chip.empty:not([aria-pressed="true"]) { opacity: .45; }
@@ -543,7 +543,6 @@ button:disabled, .chip:disabled { opacity: .5; cursor: default; }
 .army-slot-body[draggable="true"] { cursor: grab; }
 
 /* Armory tab */
-.armory-page { max-width: 1280px; margin: 0 auto; padding: 20px; }
 /* title, search, files; the tag filters sit under the search field, from its left edge */
 .armory-toolbar { display: grid; grid-template-columns: auto minmax(220px, 420px) 1fr; gap: 10px 14px; align-items: center; }
 #armorySearch { width: 100%; }
@@ -596,9 +595,6 @@ button:disabled, .chip:disabled { opacity: .5; cursor: default; }
 
 /* Calendar tab */
 .calendar-page {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 20px;
   display: grid;
   gap: 16px;
   --event-default: #7a7f9e;
@@ -761,7 +757,7 @@ button:disabled, .chip:disabled { opacity: .5; cursor: default; }
   display: grid;
   place-items: center;
   background: radial-gradient(circle at 50% 35%, #3a3550, #17142a 70%);
-  border: 3px solid #4a4466;
+  border: 3px solid var(--stone-line);
   box-shadow: 0 3px 0 rgb(0 0 0 / 50%), inset 0 0 0 2px rgb(0 0 0 / 40%);
   position: relative;
 }
@@ -831,7 +827,7 @@ button:disabled, .chip:disabled { opacity: .5; cursor: default; }
 .cal-rules li img { width: 26px; height: 26px; object-fit: contain; }
 
 /* Progress tab */
-.progress-page { max-width: 1280px; margin: 0 auto; padding: 20px; display: grid; gap: 16px; }
+.progress-page { display: grid; gap: 16px; }
 .progress-page > .panel, .progress-charts > .panel { margin: 0; }
 .progress-page .summary { margin: 0; }
 .progress-head { display: grid; gap: 4px; }
@@ -925,9 +921,11 @@ p.picker-list { padding: 12px; }
 .notify-log li { display: grid; grid-template-columns: 112px 1fr; gap: 0 8px; align-items: baseline; }
 
 /* The note about the game data, and the page's foot */
-.site-foot { max-width: 1280px; margin: 8px auto 24px; padding: 0 20px; font-size: 12px; color: var(--muted); text-align: center; }
+.site-foot { max-width: var(--page-width); margin: 8px auto 24px; padding: 0 20px; font-size: 12px; color: var(--muted);
+  text-align: center; }
 /* (as wide as the panels under it: the page's column less its padding) */
-.data-banner { width: calc(100% - 40px); max-width: 1240px; margin: 14px auto 0; padding: 10px 16px; border-radius: 12px;
+.data-banner { width: calc(100% - 40px); max-width: calc(var(--page-width) - 40px); margin: 14px auto 0; padding: 10px 16px;
+  border-radius: 12px;
   background: linear-gradient(180deg, rgb(255 154 98 / 16%), rgb(255 154 98 / 8%)), var(--panel);
   border: 1px solid rgb(255 154 98 / 45%); border-top: 3px solid rgb(255 154 98 / 70%); color: var(--ink); font-size: 14px;
   box-shadow: 0 3px 0 rgb(0 0 0 / 35%); }
@@ -945,7 +943,7 @@ p.picker-list { padding: 12px; }
 .shop-group:first-of-type { margin-top: 2px; }
 
 /* G.R.I.D. tab */
-.grid-page { max-width: 1280px; margin: 0 auto; padding: 20px; display: grid; gap: 16px; }
+.grid-page { display: grid; gap: 16px; }
 .grid-page > .panel, .grid-layout > .panel { margin: 0; }
 .grid-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .grid-head h2 { margin: 0; }
@@ -1061,7 +1059,7 @@ p.picker-list { padding: 12px; }
 }
 .chip .icon { width: 20px; height: 20px; padding: 2px; margin-left: -6px; }
 
-.filters { position: relative; }
+.filters { position: relative; z-index: 1; } /* (its pickers open over the cards under it) */
 .filter-row { display: flex; gap: 10px; align-items: center; padding: 4px 0; }
 .filter-label { width: 64px; flex: none; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
 .segmented { display: inline-flex; gap: 2px; }
@@ -1126,7 +1124,7 @@ p.picker-list { padding: 12px; }
   padding: 20px 22px 40px;
   /* stone with gold trim */
   background: linear-gradient(180deg, #2a3050 0%, #20253f 100%);
-  border: 2px solid #4b4466;
+  border: 2px solid var(--stone-line);
   border-top-color: #6a5a7a;
   border-left: 3px solid var(--trim);
   box-shadow: inset 0 0 0 2px rgb(0 0 0 / 25%), inset 0 1px 0 rgb(255 255 255 / 8%), var(--shadow);
@@ -1171,7 +1169,7 @@ p.picker-list { padding: 12px; }
 .quit-page h1 { margin-bottom: 8px; }
 
 /* PvP tab */
-.pvp-page { max-width: 1280px; margin: 0 auto; padding: 20px; display: grid; gap: 16px; }
+.pvp-page { display: grid; gap: 16px; }
 .pvp-page > .panel { margin: 0; }
 .pvp-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
 .pvp-card { display: grid; gap: 6px; align-content: start; padding: 12px 14px; } /* (framed as the panels: art.css) */
@@ -1213,11 +1211,10 @@ p.picker-list { padding: 12px; }
 .pvp-matches td { height: 33px; white-space: nowrap; }
 .pvp-past-row { cursor: pointer; }
 .panel .panel { border: 0; box-shadow: none; background: rgb(0 0 0 / 18%); border-radius: 10px; }
-.pvp-past-row:hover td, .pvp-past-row:focus-visible td { background: var(--hover-tint); }
-/* (its list scrolls, which would cut a ring drawn outside the row: this one is drawn inside it) */
-.pvp-past-row:focus-visible { outline: 2px solid var(--gold-1); outline-offset: -2px; }
-.pvp-past-row .season-name { color: var(--gold-1); font-weight: 800; }
-.pvp-past-row[aria-pressed="true"] .season-name::after { content: " ▾"; }
+.pvp-past-row:hover td, .pvp-past-row:focus-within td { background: var(--hover-tint); }
+.pvp-past-row .season-name { color: var(--gold-1); font-weight: 800; background: none; border: 0; padding: 0; font: inherit;
+  cursor: pointer; }
+.pvp-past-row .season-name[aria-pressed="true"]::after { content: " ▾"; }
 .pvp-road { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 14px; }
 .pvp-step { display: flex; align-items: center; gap: 10px; padding: 4px 8px; border-radius: 10px; opacity: .65; }
 .pvp-step.got { opacity: 1; background: color-mix(in srgb, var(--good) 14%, transparent); }
@@ -1267,9 +1264,8 @@ select, input, textarea, .tag-editor, .army-meta textarea, .armory-desc {
 }
 select:focus, input:focus, textarea:focus { outline: 2px solid var(--gold-2); outline-offset: 1px; }
 /* Moving with the keyboard: one gold ring on every button, in place of the browser's own (the mouse shows none).
-   A card lifts as on hover, and its ring follows its frame (art.css). */
-:is(button, a, [role="button"], [role="menuitem"], summary):focus-visible { outline: 2px solid var(--gold-1); outline-offset: 2px; }
-.card:focus-visible { outline: none; }
+   A card lifts as on hover as well (art.css). */
+:is(button, a, [role="button"], summary):focus-visible { outline: 2px solid var(--gold-1); outline-offset: 2px; }
 
 /* Currencies & summary */
 .currency b, .stat-card .stat-value, .army-stat, .card .level, .pool-level, .army-slot-foot b, .armory-mini b, .to-go {
@@ -1320,8 +1316,6 @@ select:focus, input:focus, textarea:focus { outline: 2px solid var(--gold-2); ou
 /* a gray medallion when the mini doesn't match the slot type */
 .army-slot.no-synergy .army-slot-head .medal { filter: grayscale(1) brightness(.7); border-color: #9aa0ad;
   box-shadow: 0 2px 0 rgb(0 0 0 / 35%); }
-.army-slot-head.has-icon .army-slot-label { position: absolute; width: 1px; height: 1px; overflow: hidden;
-  clip-path: inset(50%); } /* icon only */
 .army-slot-head .army-slot-label { font-size: 13px; color: #1d2140; text-shadow: none; }
 .army-slot.tier-0 .army-slot-head .army-slot-label { color: var(--ink); }
 .army-slot-head .boost-mark { position: absolute; right: 8px; top: 6px; font-size: 18px; filter: drop-shadow(0 1px 0 #000); }
@@ -1362,7 +1356,6 @@ select:focus, input:focus, textarea:focus { outline: 2px solid var(--gold-2); ou
 
 /* purple footer bar */
 .army-slot.empty .army-slot-foot { background: #1c2140; }
-.army-talent .talent-icon { border: 2px solid #1d1036 !important; }
 
 /* Misc */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -1374,8 +1367,8 @@ select:focus, input:focus, textarea:focus { outline: 2px solid var(--gold-2); ou
 .tier-button:hover:not(:disabled), .pvp-stat:hover, .plan-row:hover { border-color: var(--trim); }
 .pvp-stat:hover, .plan-row:hover { background-color: var(--hover-tint); }
 
-/* Text only a screen reader reads */
-.sr-only {
+/* Text only a screen reader reads (a label an icon says, a flag's word on a card, a slot's name beside its icon) */
+.sr-only, .topbar .account label, .card .flag-word, .army-slot-head.has-icon .army-slot-label {
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%);
   white-space: nowrap;
 }

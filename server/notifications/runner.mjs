@@ -38,7 +38,7 @@ export function createNotifier(ctx, { gameRunning, toast = platform.showNotifica
     await u().save('sentLog');
   }
 
-  async function tick() {
+  async function run() {
     const { notifySettings: settings, sentLog: log } = u();
     if (!settings.enabled) return;
     const now = clock();
@@ -122,6 +122,11 @@ export function createNotifier(ctx, { gameRunning, toast = platform.showNotifica
     await save();
     return ok;
   }
+
+  // One check at a time: a slow toast can outlast the 30 seconds, and a second check running beside it would write its
+  // own list of waiting notifications over the first's. A call made meanwhile gets the check that is running.
+  let running = null;
+  const tick = () => (running ??= run().finally(() => { running = null; }));
 
   return { tick, test };
 }

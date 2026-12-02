@@ -4,13 +4,13 @@
 // 1. Python's "embeddable package" from python.org (version and SHA-256 pinned).
 // 2. The packages the image steps use, in pinned versions, from PyPI into its Lib\site-packages. They are fetched with
 //    a Python on this PC (any 3.x; only its pip is used), as ready-made builds for the pinned Python. Each file pip
-//    takes must have the SHA-256 listed in tools/python-wheels.txt and python-source.txt (--require-hashes). The one
-//    package built from source needs pip's own build tools, which pip fetches unchecked.
+//    takes must have the SHA-256 listed in tools/python-wheels.txt (--require-hashes). The one package published as
+//    source is plain Python: it is downloaded from PyPI, checked against python-source.txt and copied, never built.
 // 3. An empty stand-in for fmod_toolkit: UnityPy imports it for audio, which the tracker never reads, and the real
 //    package carries FMOD's own libraries, which are not ours to pass on.
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -61,9 +61,39 @@ const install = (...a) => {
   if (r.status !== 0) fail('pip could not fetch the packages (see above).');
 };
 const listed = (name) => path.join(ROOT, 'tools', name);
+/** Puts the pure Python package `spec` ("name==version") in site-packages from its source file, checked by SHA-256. */
+async function fromSource(spec) {
+  const [name, version] = spec.split('==');
+  const block = readFileSync(listed('python-source.txt'), 'utf8').split(/\n(?=\S)/).find((b) => b.startsWith(`${spec} `));
+  const wanted = [...(block || '').matchAll(/--hash=sha256:([0-9a-f]{64})/g)].map((m) => m[1]);
+  if (!wanted.length) fail(`python-source.txt has no hash for ${spec}.`);
+  const listing = await (await fetch(`https://pypi.org/pypi/${name}/${version}/json`)).json();
+  const file = listing.urls.find((u) => u.filename.endsWith('.tar.gz') && wanted.includes(u.digests.sha256));
+  if (!file) fail(`PyPI lists no source file of ${spec} with a hash in python-source.txt.`);
+  const bytes = Buffer.from(await (await fetch(file.url)).arrayBuffer());
+  if (createHash('sha256').update(bytes).digest('hex') !== file.digests.sha256) {
+    fail(`the download of ${spec} does not have its listed SHA-256.`);
+  }
+  const work = mkdtempSync(path.join(os.tmpdir(), 'rt-source-'));
+  try {
+    writeFileSync(path.join(work, 'source.tar.gz'), bytes);
+    if (spawnSync(TAR, ['-xzf', 'source.tar.gz'], { cwd: work }).status !== 0) fail(`could not unpack ${spec}.`);
+    const root = path.join(work, `${name}-${version}`);
+    cpSync(path.join(root, name), path.join(site, name), { recursive: true });
+    const info = path.join(site, `${name}-${version}.dist-info`);
+    mkdirSync(path.join(info, 'licenses'), { recursive: true });
+    cpSync(path.join(root, 'LICENSE'), path.join(info, 'licenses', 'LICENSE'));
+    writeFileSync(path.join(info, 'METADATA'), `Metadata-Version: 2.4\nName: ${name}\nVersion: ${version}\n`);
+    writeFileSync(path.join(info, 'top_level.txt'), `${name}\n`);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
 install('--only-binary=:all:', '--python-version', VERSION.split('.').slice(0, 2).join('.'), '--platform', 'win_amd64',
   '--implementation', 'cp', '--abi', TAG, '--abi', 'abi3', '--abi', 'none', '--require-hashes', '-r', listed('python-wheels.txt'));
-install('--require-hashes', '-r', listed('python-source.txt'));
+// The package published as source is plain Python, so it is not built: its file from PyPI is checked against the hash
+// listed, and the package folder is copied out of it. No pip and no build tool runs for it.
+for (const spec of FROM_SOURCE) await fromSource(spec);
 
 // 3. the stand-in
 mkdirSync(path.join(site, 'fmod_toolkit'));

@@ -58,6 +58,6 @@ test('Esc on the dialog after a restore is OK: it does not undo the restore', as
   dlg.returnValue = '';
   dlg.close();
   await until(() => !dlg.open);
-  await new Promise((r) => setTimeout(r, 30));
+  for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); // (turns for an undo, were there one)
   assert.deepEqual(posted, ['/api/restore'], 'nothing was undone');
 });

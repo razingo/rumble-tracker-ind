@@ -85,6 +85,31 @@ test('a restore that brings settings does what a change in Settings does', async
   await restore({ settings: { closeWindow: 'ask', checkUpdates: true } });
   // (the check is not awaited by the request; a stray one from the first restore would make this one too many)
   await until(() => calls.checks >= before + 1);
-  await new Promise((done) => setTimeout(done, 50)); // (time for a second one to show itself)
+  for (let i = 0; i < 5; i++) await new Promise((done) => setImmediate(done)); // (turns for a second one to show itself)
   assert.equal(calls.checks, before + 1, 'a check, which also forgets a version found when they are turned off');
+});
+
+test('a second restore while one runs is refused, and one that fails part-way puts back what the player had', async () => {
+  ctx.user.names.accounts[ACC] = 'Mine';
+  const backup = await (await fetch(`${base}/api/backup`)).json();
+  backup.data.names.accounts[ACC] = 'From the file';
+  // the first restore stops at its save, as a disk that is full would, and the second asks meanwhile
+  const real = ctx.user.save;
+  let stop, failed;
+  const hold = new Promise((done) => { stop = done; });
+  ctx.user.save = async (prop) => {
+    await hold;
+    throw new Error('disk full');
+  };
+  const first = api('POST', '/api/restore', { backup });
+  await until(() => ctx.user.names.accounts[ACC] === 'From the file');
+  const second = await api('POST', '/api/restore', { backup });
+  assert.equal(second.status, 409);
+  ctx.user.save = real;
+  stop();
+  failed = await first;
+  assert.equal(failed.status, 500);
+  assert.equal(ctx.user.names.accounts[ACC], 'Mine', 'the page and the files agree on what the player had');
+  assert.equal((await api('POST', '/api/restore', { backup })).status, 200, 'and a restore can be made again');
+  ctx.errorLog.clear();
 });

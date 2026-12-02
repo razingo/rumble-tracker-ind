@@ -51,7 +51,7 @@ test('with every port taken, or not on Windows, the start stops before anything 
   assert.equal(await taken.go(), 'no port');
   assert.equal(taken.did.length, 2);
   assert.match(taken.did[1], /^stop: Other programs are using every port the tracker can use \(8765-8766\)\. Restart the PC/);
-  assert.match(portsTaken([9000]), /port 9000 \(set with PORT\)/, 'a port a developer set is named');
+  assert.match(portsTaken([9000]), /port 9000 \(set with RUMBLE_PORT\)/, 'a port a developer set is named');
   const elsewhere = starting({ onWindows: false });
   assert.equal(await elsewhere.go(), 'not on Windows');
   assert.deepEqual(elsewhere.did, ['stop: Rumble Collection Tracker runs on Windows only.']);
@@ -77,6 +77,12 @@ test('the program\'s files or the server failing stops the start, and asks for a
   assert.deepEqual(unpack.did.slice(-2).map((x) => x.split(':')[0]), ['log', 'stop (roll back)']);
   assert.match(unpack.did.at(-2), /The program file is damaged \(server\/main\.mjs\)/, 'the detail goes to the log');
   assert.match(unpack.did.at(-1), /couldn't unpack its files\. Download RumbleTracker\.exe again/);
+  // what the player is told follows the cause where there is one to act on
+  for (const [code, words] of [['ENOSPC', /disk is full/], ['EPERM', /security program/], ['EBUSY', /security program/]]) {
+    const failing = starting({ unpack: () => { throw Object.assign(new Error('x'), { code }); } });
+    await failing.go();
+    assert.match(failing.did.at(-1), words, code);
+  }
   const server = starting({ startServer: async () => { server.did.push('start server'); return 'The tracker could not start: boom'; } });
   assert.equal(await server.go(), 'server failed');
   assert.deepEqual(server.did.slice(-2), ['start server', 'stop (roll back): The tracker could not start: boom']);

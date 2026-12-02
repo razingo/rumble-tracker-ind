@@ -55,18 +55,27 @@ function unpack(blob, base) {
   // (the files are stored deflated together)
   const data = index.deflated ? zlib.inflateSync(blob.subarray(4 + indexLen)) : blob.subarray(4 + indexLen);
 
-  const tmp = `${dir}.tmp-${process.pid}`;
-  fs.rmSync(tmp, { recursive: true, force: true });
-  for (const [rel, offset, size, sha] of index.files) {
-    const buf = data.subarray(offset, offset + size);
-    if (crypto.createHash('sha256').update(buf).digest('hex') !== sha) {
-      throw new Error(`The program file is damaged (${rel}). Please download it again.`);
-    }
-    const target = path.join(tmp, ...rel.split('/'));
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(target, buf);
+  // What an earlier try that stopped half way left goes first (each try has a name of its own, by its process).
+  fs.mkdirSync(base, { recursive: true });
+  for (const name of fs.readdirSync(base)) {
+    if (/\.tmp-\d+$/.test(name)) fs.rmSync(path.join(base, name), { recursive: true, force: true });
   }
-  fs.writeFileSync(path.join(tmp, '.complete'), `${index.version} ${index.hash}\n`);
+  const tmp = `${dir}.tmp-${process.pid}`;
+  try {
+    for (const [rel, offset, size, sha] of index.files) {
+      const buf = data.subarray(offset, offset + size);
+      if (crypto.createHash('sha256').update(buf).digest('hex') !== sha) {
+        throw new Error(`The program file is damaged (${rel}). Please download it again.`);
+      }
+      const target = path.join(tmp, ...rel.split('/'));
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, buf);
+    }
+    fs.writeFileSync(path.join(tmp, '.complete'), `${index.version} ${index.hash}\n`);
+  } catch (e) {
+    fs.rmSync(tmp, { recursive: true, force: true }); // (a full disk is not made worse by what was written so far)
+    throw e;
+  }
   fs.rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
   renameWhenFree(tmp, dir);
   // Remove older versions. One may still be running, so this is best effort.
@@ -83,6 +92,7 @@ function unpack(blob, base) {
 }
 
 const oldExe = (exe) => `${exe}.old`; // the previous version, kept since an update until the new one runs
+const newExe = (exe) => `${exe}.new`; // a new version being written, before it takes the place of the old one
 const failedExe = (exe) => `${exe}.failed`; // a new version that could not start, set aside
 
 /** Whether the exe at `target` has its previous version beside it (it is the new one of an update). */
@@ -105,12 +115,28 @@ function updateTo({ target, exe, version, sha256, args, start, say = console.log
       return Promise.reject(new Error(`The downloaded update changed before it was installed, so it was not installed. `
         + `Download version ${version} from GitHub Releases instead.`));
     }
+    // The new exe is written whole beside the old one first (a full disk or a power cut then leaves the old one where
+    // it is), and only then are the names swapped: two renames.
+    const beside = newExe(target);
+    try {
+      const file = fs.openSync(beside, 'w');
+      try {
+        fs.writeFileSync(file, bytes);
+        fs.fsyncSync(file);
+      } finally {
+        fs.closeSync(file);
+      }
+    } catch (e) {
+      fs.rmSync(beside, { force: true });
+      throw e;
+    }
     fs.rmSync(oldExe(target), { force: true });
     fs.renameSync(target, oldExe(target));
     try {
-      fs.writeFileSync(target, bytes);
+      fs.renameSync(beside, target);
     } catch (e) {
       fs.renameSync(oldExe(target), target);
+      fs.rmSync(beside, { force: true });
       throw e;
     }
   } catch (e) {
@@ -152,7 +178,7 @@ function restorePrevious({ target, args, start }) {
 
 /** Once a version runs: removes the previous exe (kept since an update) and a rolled-back one. */
 function removeLeftovers(target) {
-  for (const f of [oldExe(target), failedExe(target)]) {
+  for (const f of [oldExe(target), failedExe(target), newExe(target)]) {
     try {
       fs.rmSync(f, { force: true });
     } catch {
