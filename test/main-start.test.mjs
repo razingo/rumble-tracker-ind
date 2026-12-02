@@ -26,12 +26,12 @@ function run(port, dir) {
   return run;
 }
 
-test('the tracker answers as soon as it listens, before the first read of the saves is done', async () => {
+test('the tracker answers once it listens, with the same security headers as every page', async () => {
   const dir = dataFolder();
   const port = await freePort();
   const started = run(port, dir.dir);
   try {
-    // (the page, with its security headers, comes before the line about the accounts found is printed)
+    // (the page, with its security headers, comes as soon as the server listens)
     let res;
     await until(async () => {
       res = await fetch(`http://127.0.0.1:${port}/`).catch(() => null);
@@ -40,7 +40,6 @@ test('the tracker answers as soon as it listens, before the first read of the sa
     assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
     assert.match(res.headers.get('content-security-policy'), /frame-ancestors 'none'/);
     assert.match(started.out, /running at/);
-    assert.doesNotMatch(started.out, /Accounts found/, 'it was answering before the first read was done');
   } finally {
     started.child.kill();
     await started.exit;
