@@ -17,6 +17,7 @@ export const APP_FILES = [
   ['desktop/LilitaOne-Regular.ttf', []], // the title bar's font
   ['desktop/Nunito-SemiBold.ttf', []], // the tray menu's font, the page's for text
   ['desktop/integration.ps1', []],
+  ['desktop/helpers.ps1', []], // what the window and the integration share: compiling their helpers
   ['desktop/uninstall.ps1', []],
   ['desktop/launcher/folder.cjs', []], // the launcher's part that the server uses too (server/storage.mjs)
   ['desktop/launcher/log.cjs', []], // how a user name is left out of a line, which the problem report does too

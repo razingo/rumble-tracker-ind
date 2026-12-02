@@ -317,14 +317,20 @@ const stillToClear = (clear, to) => (clear || []).filter((p) => !samePath(p, to)
 
 /**
  * A note as the tracker writes it, whatever the file holds (it may have been changed by hand): the folders it names
- * are whole paths, and of what it lists to remove only whole paths inside a folder named as the tracker's own count,
- * as when uninstalling (desktop/uninstall.ps1). Anything else is left out, so a note that names no folder is asked
- * about like a first start, and nothing outside the tracker's folders is ever removed.
+ * are whole paths, and of what it lists to remove only whole paths right in a folder named as the tracker's own, or in
+ * its data folder, count, as when uninstalling (desktop/uninstall.ps1). Anything else is left out, so a note that
+ * names no folder is asked about like a first start, and nothing outside the tracker's folders is ever removed.
  */
 function soundNote(note) {
   if (!note || typeof note !== 'object' || Array.isArray(note)) return {};
   const whole = (p) => typeof p === 'string' && path.isAbsolute(p);
-  const own = (p) => whole(p) && path.dirname(path.resolve(p)).toLowerCase().split(path.sep).includes(FOLDER_NAME.toLowerCase());
+  // (what a move leaves: something right in a folder named as the tracker's, or in its data folder)
+  const named = (p, name) => path.basename(p).toLowerCase() === name.toLowerCase();
+  const own = (p) => {
+    if (!whole(p)) return false;
+    const parent = path.dirname(path.resolve(p));
+    return named(parent, FOLDER_NAME) || (named(parent, 'data') && named(path.dirname(parent), FOLDER_NAME));
+  };
   const out = { ...note };
   for (const key of ['folder', 'moveTo']) if (!whole(out[key])) delete out[key];
   // (a move starts from the folder the note names: only the first one, from before there was a choice, has none)

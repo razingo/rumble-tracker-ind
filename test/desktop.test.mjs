@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, execFile } from 'node:child_process';
-import { readFileSync, existsSync, mkdirSync, writeFileSync, symlinkSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, mkdirSync, writeFileSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { POWERSHELL } from '../server/platform/windows/system.mjs';
 import look from '../desktop/look.cjs';
@@ -31,9 +31,11 @@ test("the window builds with WebView2 and keeps its compiled helpers, and says w
   const scratch = scratchDir('rt-helpers-');
   try {
     const env = { RT_TITLE: 'Test', RT_EXE: process.execPath, RT_PARENT: String(process.pid), RT_CHECK: '1', RT_LIB: LIB,
-      RT_CACHE: scratch.at('window-helpers.dll') };
+      RT_CACHE: scratch.at('helpers') };
     assert.equal((await run(env)).trim(), 'built');
-    assert.ok(existsSync(env.RT_CACHE), 'compiled into RT_CACHE');
+    const kept = readdirSync(env.RT_CACHE);
+    assert.equal(kept.filter((f) => /^window-[0-9a-f]{16}\.dll$/.test(f)).length, 1, 'compiled into RT_CACHE');
+    assert.ok(kept.some((f) => f.endsWith('.dll.sha256')), 'with the checksum it had');
     // loaded from there the next time, here without the libraries
     const without = await run({ ...env, RT_LIB: path.join(LIB, 'missing') });
     assert.match(without, /^webview: /);
@@ -73,11 +75,11 @@ test("uninstalling removes the data, the program files and the zip's files, and 
       'picked/RumbleTracker/data/backups/b.json', 'picked/RumbleTracker/app/v/x.mjs', 'picked/mine.txt',
       'zip/RumbleTracker.exe', 'zip/README.md', 'zip/THIRD-PARTY-NOTICES/Node.js-LICENSE.txt', 'other/RumbleTracker.exe',
       'other/mine.txt', 'other/README.md', 'custom/names.json', 'old/RumbleTracker/data/state/s.json',
-      'old/RumbleTracker/webview2/c', 'old/keep.txt']) file(f);
+      'old/RumbleTracker/webview2/c', 'old/keep.txt', 'old2/RumbleTracker/Saves/my.txt']) file(f);
     // (what a move left in the old folder is in the note; only what is in a RumbleTracker folder goes)
     writeFileSync(path.join(dir, 'appdata', 'RumbleTracker', 'location.json'), JSON.stringify({ folder: 'x', clear: [
       path.join(dir, 'old', 'RumbleTracker', 'data', 'state'), path.join(dir, 'old', 'RumbleTracker', 'webview2'),
-      path.join(dir, 'old', 'keep.txt')] }));
+      path.join(dir, 'old', 'keep.txt'), path.join(dir, 'old2', 'RumbleTracker', 'Saves', 'my.txt')] }));
     // the tracker's folder in the one the player picked, and the note of where it is
     const env = { RT_FILES_ONLY: '1', RT_PARENT: '0', RT_HOME: path.join(dir, 'picked', 'RumbleTracker') };
     // (the usual place in %LOCALAPPDATA% goes too, with what an earlier version left there)
@@ -87,6 +89,7 @@ test("uninstalling removes the data, the program files and the zip's files, and 
       .filter((f) => existsSync(path.join(dir, f))), [], 'all removed');
     assert.deepEqual([existsSync(path.join(dir, 'old', 'RumbleTracker')), existsSync(path.join(dir, 'old', 'keep.txt'))],
       [false, true], 'what a move left behind goes with its folder, and nothing outside a RumbleTracker folder');
+    assert.ok(existsSync(path.join(dir, 'old2', 'RumbleTracker', 'Saves', 'my.txt')), 'nor a folder the player made in one');
     // (run again with nothing there: none of the folders has to exist)
     await run({ ...env, RT_NOTE: path.join(dir, 'appdata', 'RumbleTracker'), RT_LOCAL: path.join(dir, 'local', 'RumbleTracker'),
       RT_EXE: path.join(dir, 'zip', 'RumbleTracker.exe') }, 'uninstall.ps1');
@@ -126,21 +129,28 @@ test('the integration script\'s helpers compile, and are kept where it is told',
   const cut = script.indexOf('\n$exe = $env:RT_EXE');
   assert.ok(cut > 0, 'the script has changed: where its helpers end is not found');
   const helpersOnly = `${script.slice(0, cut)}\n[RtIntegration].Assembly.Location; 'compiled'`;
+  const RT_HELPERS = path.join(DESKTOP, 'helpers.ps1');
   const { at, cleanup } = scratchDir('rt-helpers-');
   const run = (env) => new Promise((resolve, reject) => {
     execFile(POWERSHELL, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded(helpersOnly)],
-      { windowsHide: true, env: { ...process.env, ...env } }, (e, stdout, stderr) => (e ? reject(new Error(stderr || e.message))
+      { windowsHide: true, env: { ...process.env, RT_HELPERS, ...env } }, (e, stdout, stderr) => (e ? reject(new Error(stderr || e.message))
         : resolve(stdout)));
   });
   try {
     // (a folder with brackets in its name, which Add-Type can't write to by itself)
-    const cache = at('a [b]', 'integration-helpers.dll');
-    mkdirSync(path.dirname(cache));
+    const cache = at('a [b]');
     assert.match(await run({ RT_CACHE: '' }), /compiled/, 'without a place to keep them');
     assert.match(await run({ RT_CACHE: cache }), /compiled/);
-    assert.ok(existsSync(cache), 'compiled into RT_CACHE');
+    const dll = readdirSync(cache).find((f) => /^integration-[0-9a-f]{16}\.dll$/.test(f));
+    assert.ok(dll, 'compiled into RT_CACHE');
     // (by the file's name: Windows may spell the temporary folder another way; helpers compiled in memory have no file)
-    assert.ok((await run({ RT_CACHE: cache })).includes(path.basename(cache)), 'loaded from there the next time');
+    assert.ok((await run({ RT_CACHE: cache })).includes(dll), 'loaded from there the next time');
+    // one that was changed since is not loaded: it is compiled again
+    const changed = readFileSync(path.join(cache, dll));
+    changed[changed.length - 1] ^= 1;
+    writeFileSync(path.join(cache, dll), changed);
+    assert.match(await run({ RT_CACHE: cache }), /compiled/);
+    assert.notDeepEqual(readFileSync(path.join(cache, dll)), changed, 'compiled again over the changed one');
   } finally {
     cleanup();
   }

@@ -3,8 +3,8 @@
 # - the rumble-tracker: link type, which starts the exe: clicking a notification opens the tracker;
 # - after an update (RT_REFRESH=1), asks Explorer to redraw the exe's icon (it caches icons by path).
 # Writes "shortcut", "protocol" and "icon" lines for what succeeded; errors go to standard error.
-# Environment: RT_EXE (the exe), RT_AUMID (app ID), RT_TITLE (shortcut name), RT_REFRESH, RT_CACHE (where to keep the
-# compiled helpers below).
+# Environment: RT_EXE (the exe), RT_AUMID (app ID), RT_TITLE (shortcut name), RT_REFRESH, RT_CACHE (the folder to keep
+# the compiled helpers below in) and RT_HELPERS (desktop/helpers.ps1, which compiles them).
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $helpers = @'
@@ -77,28 +77,10 @@ public static class RtIntegration {
   }
 }
 '@
-# Compiling the helpers takes a moment, so they are compiled once per start into RT_CACHE (in the unpacked app), as
-# desktop/window.ps1 does with its own
-$cache = $env:RT_CACHE
-if ($cache -and -not (Test-Path -LiteralPath $cache)) {
-  # (compiled in the temporary folder, then moved: Add-Type can't write to a path with [ or ] in it)
-  $made = Join-Path ([IO.Path]::GetTempPath()) "RumbleTracker-integration-$PID.dll"
-  try {
-    Add-Type -TypeDefinition $helpers -OutputAssembly $made -OutputType Library
-    [IO.File]::Copy($made, "$cache.tmp", $true)
-    [IO.File]::Move("$cache.tmp", $cache)
-  } catch {
-    # not kept: compiled in memory below
-  } finally {
-    Remove-Item -ErrorAction SilentlyContinue -LiteralPath $made, "$cache.tmp"
-  }
-}
-$loaded = $false
-if ($cache -and (Test-Path -LiteralPath $cache)) {
-  # (a copy that was cut short or taken away by a security program is removed, and the helpers are compiled in memory)
-  try { Add-Type -LiteralPath $cache; $loaded = $true } catch { Remove-Item -ErrorAction SilentlyContinue -LiteralPath $cache }
-}
-if (-not $loaded) { Add-Type -TypeDefinition $helpers }
+# compiled once and kept in the user's temporary folder, as desktop/window.ps1 does with its own (desktop/helpers.ps1)
+$helpersScript = if ($env:RT_HELPERS) { $env:RT_HELPERS } else { Join-Path (Split-Path -Parent $env:RT_SCRIPT) 'helpers.ps1' }
+. ([ScriptBlock]::Create([IO.File]::ReadAllText($helpersScript)))
+Use-Helpers 'integration' $helpers
 
 $exe = $env:RT_EXE
 try {

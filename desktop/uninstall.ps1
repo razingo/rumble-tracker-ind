@@ -31,7 +31,8 @@ $whole = { param($p) try { [IO.Path]::GetFullPath($p).TrimEnd('\', '/') } catch 
 $own = @($env:RT_HOME, $env:RT_NOTE, $env:RT_LOCAL) | Where-Object { $_ } | ForEach-Object { & $whole $_ } |
   Where-Object { $_ -and (Split-Path -Leaf $_) -eq 'RumbleTracker' }
 # What a move of the tracker's folder could not remove yet, as it was in use (the note's list): it goes too, where it
-# is in a folder named RumbleTracker.
+# is what a move leaves, something right in a folder named RumbleTracker or in its data folder. A folder the player
+# made deeper inside is never in it (desktop/launcher/folder.cjs keeps the same rule).
 $left = @()
 if ($env:RT_NOTE) {
   try { $left = @((Get-Content -LiteralPath (Join-Path $env:RT_NOTE 'location.json') -Raw | ConvertFrom-Json).clear) } catch {}
@@ -39,11 +40,17 @@ if ($env:RT_NOTE) {
 # (whole paths only, as the launcher takes them: desktop/launcher/folder.cjs, soundNote)
 $left = @($left | Where-Object { $_ -is [string] -and [IO.Path]::IsPathRooted($_) -and $_ -match '^([A-Za-z]:)?[\\/]' } |
   ForEach-Object { & $whole $_ } |
-  Where-Object { $_ -and ((Split-Path -Parent $_) -split '[\\/]') -contains 'RumbleTracker' })
+  Where-Object {
+    $parent = Split-Path -Parent $_
+    $_ -and ((Split-Path -Leaf $parent) -eq 'RumbleTracker' -or
+      ((Split-Path -Leaf $parent) -eq 'data' -and (Split-Path -Leaf (Split-Path -Parent $parent)) -eq 'RumbleTracker'))
+  })
 # (README.md, LICENSE.txt and NOTICE.md go only where the release's notices folder is beside the exe: they are the
 # release's own files there, and in a folder of the player's own they may be theirs)
-# (RumbleTracker-launcher: the launcher's pop-up script and fonts, written to the temporary folder to be run)
-$targets = @($own) + $left + @($exe, "$exe.old", "$exe.failed", "$exe.new", (Join-Path $env:TEMP 'RumbleTracker-launcher')) +
+# (RumbleTracker-launcher: the launcher's pop-up script and fonts, written to the temporary folder to be run;
+# RumbleTracker-helpers: what the window and the integration compiled)
+$targets = @($own) + $left + @($exe, "$exe.old", "$exe.failed", "$exe.new", (Join-Path $env:TEMP 'RumbleTracker-launcher'),
+  (Join-Path $env:TEMP 'RumbleTracker-helpers')) +
   @(if (Test-Path -LiteralPath $notices) { 'README.md', 'LICENSE.txt', 'NOTICE.md' | ForEach-Object { Join-Path $folder $_ } }) +
   @('Node.js-LICENSE.txt', 'WebView2-LICENSE.txt', 'WebView2-NOTICE.txt', 'Font-LilitaOne-OFL.txt', 'Font-Nunito-OFL.txt',
     'Python-LICENSE.txt', 'UnityPy-LICENSE.txt', 'Pillow-LICENSE.txt', 'lz4-LICENSE.txt', 'Brotli-LICENSE.txt',
@@ -68,7 +75,7 @@ function Remove-Links($path) {
     try { [IO.Directory]::Delete($link) } catch { try { [IO.File]::Delete($link) } catch {} }
   }
 }
-# What could not be removed is said in a file in the temporary folder (nothing here has a window to say it in).
+# What could not be removed is written to a file in the temporary folder, and said in a message box at the end.
 $failed = @{}
 # The window's WebView2 processes can take a moment to let go of their files, so locked ones are tried again.
 for ($i = 0; $i -lt 30; $i++) {
@@ -86,6 +93,15 @@ for ($i = 0; $i -lt 30; $i++) {
 if ($failed.Count) {
   $log = Join-Path $env:TEMP 'RumbleTracker-uninstall.log'
   try { $failed.GetEnumerator() | ForEach-Object { "$($_.Key): $($_.Value)" } | Set-Content -Encoding UTF8 -LiteralPath $log } catch {}
+  if (-not $env:RT_FILES_ONLY) {
+    $list = @($failed.Keys | Sort-Object | Select-Object -First 10) -join "`n"
+    $more = if ($failed.Count -gt 10) { "`n(and $($failed.Count - 10) more)" } else { '' }
+    try {
+      Add-Type -AssemblyName System.Windows.Forms
+      [void][System.Windows.Forms.MessageBox]::Show(('The tracker was removed, but these could not be, as another program ' +
+        "had them open. You can delete them yourself:`n`n$list$more`n`nThe details are in $log"), $env:RT_TITLE, 'OK', 'Warning')
+    } catch {}
+  }
 }
 # (the folders that list's files were in: the old data folder and the old RumbleTracker folder, once empty)
 $shells = foreach ($t in $left) {

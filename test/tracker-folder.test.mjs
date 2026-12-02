@@ -458,16 +458,19 @@ test('a note changed by hand names no folder that is not a whole path, and lists
     });
   }
   await inScratch(async (s) => {
-    for (const f of ['home/RumbleTracker/data/names.json', 'home/RumbleTracker/data/old.log', 'docs/mine.txt']) s.file(f);
+    for (const f of ['home/RumbleTracker/data/names.json', 'home/RumbleTracker/data/old.log', 'docs/mine.txt',
+      'home/RumbleTracker/Saves/mine.txt']) s.file(f);
     const home = s.at('home', 'RumbleTracker');
-    // what is listed to remove: a list, and of it only whole paths inside a RumbleTracker folder
+    // what is listed to remove: a list, and of it only whole paths right in a RumbleTracker folder or its data folder
+    // (a folder the player made in it is not what a move leaves)
     s.setNote({ folder: home, clear: path.join(home, 'data', 'names.json') });
     assert.equal((await start(s)).folder, home);
     assert.deepEqual(s.note(), { folder: home });
     s.setNote({ folder: home, clear: [path.join(home, 'data', 'old.log'), s.dir, s.at('docs'), s.at('docs', 'mine.txt'), home,
-      'data', 7, null] });
+      'data', 7, null, path.join(home, 'Saves', 'mine.txt')] });
     assert.equal((await start(s)).folder, home);
-    assert.deepEqual(s.files(), ['docs/mine.txt', 'home/RumbleTracker/data/names.json', 'roaming/RumbleTracker/location.json']);
+    assert.deepEqual(s.files(), ['docs/mine.txt', 'home/RumbleTracker/Saves/mine.txt', 'home/RumbleTracker/data/names.json',
+      'roaming/RumbleTracker/location.json']);
     // a move that names no whole paths is no move; the folders made for one are a list of whole paths, or none
     s.setNote({ folder: home, moving: { from: 7, to: home }, made: 'E:\\' });
     const r = await start(s);

@@ -105,7 +105,8 @@ function standIns({ change = {}, fail = null, ran = [], starting = () => {} } = 
     },
     program: async (command, args) => {
       assert.equal(command, 'python-for-the-test');
-      const [, script, to, list] = args;
+      assert.deepEqual(args.slice(0, 2), ['-I', '-B'], 'isolated, and writing no bytecode beside the scripts');
+      const [, , script, to, list] = args;
       ran.push(path.basename(script));
       if (path.basename(script) === 'extract_event_icons.py') write(path.join(to, 'generic.webp'), 'icon');
       else if (path.basename(script) === 'make_card_frames.py') write(path.join(list, 'frame-common.webp'), 'frame');

@@ -69,29 +69,76 @@ test('a file of the program that was changed on the disk since is unpacked again
   }
 });
 
-test('the bundled Python is checked by its size only, as it is most of the bytes', () => {
+test('the bundled Python goes into a folder of its own, which versions with the same Python share', () => {
   const s = scratch();
   try {
-    const files = [...APP, ['tools/gamedata/python/python.exe', Buffer.from('MZ-python')]];
-    const first = update.unpack(packApp(files, '1.2.3').blob, s.at('app'));
-    const py = path.join(first.dir, 'tools', 'gamedata', 'python', 'python.exe');
-    fs.writeFileSync(py, 'MZ-pythox'); // (the same length: not looked for)
-    update.unpack(packApp(files, '1.2.3').blob, s.at('app'));
-    assert.equal(fs.readFileSync(py, 'utf8'), 'MZ-pythox');
+    const files = [...APP, ['tools/gamedata/python/python.exe', Buffer.from('MZ-python')],
+      ['tools/gamedata/python/Lib/site.py', Buffer.from('# site')]];
+    let slow = 0;
+    const first = update.unpack(packApp(files, '1.2.3').blob, s.at('app'), { slow: () => slow++ });
+    assert.match(path.basename(first.python), /^python-[0-9a-f]{12}$/);
+    assert.equal(fs.readFileSync(path.join(first.python, 'python.exe'), 'utf8'), 'MZ-python');
+    assert.ok(fs.existsSync(path.join(first.python, 'Lib', 'site.py')));
+    assert.ok(!fs.existsSync(path.join(first.dir, 'tools', 'gamedata', 'python')), 'not in the version\'s folder');
+    assert.equal(slow, 1, 'the slow part is told of, so the start can say so');
+    // a newer version with the same Python keeps it, and does not unpack it again
+    const next = update.unpack(packApp([...files, ['web/new.js', Buffer.from('x')]], '1.2.4').blob, s.at('app'),
+      { slow: () => slow++ });
+    assert.equal(next.python, first.python);
+    assert.equal(slow, 1);
+    assert.deepEqual(fs.readdirSync(s.at('app')).sort(), [path.basename(next.dir), path.basename(next.python)].sort());
+    // its files are checked by their checksums too, at the same size
+    fs.writeFileSync(path.join(next.python, 'python.exe'), 'MZ-pythox');
+    update.unpack(packApp([...files, ['web/new.js', Buffer.from('x')]], '1.2.4').blob, s.at('app'), { slow: () => slow++ });
+    assert.equal(fs.readFileSync(path.join(next.python, 'python.exe'), 'utf8'), 'MZ-python');
+    assert.equal(slow, 2);
+    // another Python takes a folder of its own, and the one no version uses goes
+    const other = update.unpack(packApp([...APP, ['tools/gamedata/python/python.exe', Buffer.from('MZ-newer')]], '1.2.5').blob,
+      s.at('app'));
+    assert.notEqual(other.python, first.python);
+    assert.equal(fs.existsSync(first.python), false);
+    // an app without a Python has none
+    assert.equal(update.unpack(packApp(APP, '1.2.6').blob, s.at('app')).python, null);
   } finally {
     s.cleanup();
   }
 });
 
-test('what the windows compiled and kept is removed at the next start', () => {
+test('a file put in the program\'s folder since, as another program could, has it unpacked again', () => {
   const s = scratch();
   try {
-    const first = update.unpack(packApp(APP, '1.2.3').blob, s.at('app'));
-    const caches = ['window-helpers.dll', 'integration-helpers.dll'].map((n) => path.join(first.dir, 'desktop', n));
-    fs.mkdirSync(path.join(first.dir, 'desktop'), { recursive: true });
-    for (const c of caches) fs.writeFileSync(c, 'MZ');
-    update.unpack(packApp(APP, '1.2.3').blob, s.at('app'));
-    assert.deepEqual(caches.map((c) => fs.existsSync(c)), [false, false]);
+    const files = [...APP, ['tools/gamedata/python/python.exe', Buffer.from('MZ-python')]];
+    const first = update.unpack(packApp(files, '1.2.3').blob, s.at('app'));
+    // (as the window's helpers were kept here before 0.7.14, or a library planted beside a script)
+    fs.mkdirSync(path.join(first.dir, 'desktop'));
+    fs.writeFileSync(path.join(first.dir, 'desktop', 'window-helpers.dll'), 'MZ');
+    fs.writeFileSync(path.join(first.python, 'evil.pth'), 'import x');
+    update.unpack(packApp(files, '1.2.3').blob, s.at('app'));
+    assert.equal(fs.existsSync(path.join(first.dir, 'desktop', 'window-helpers.dll')), false);
+    assert.equal(fs.existsSync(path.join(first.python, 'evil.pth')), false);
+  } finally {
+    s.cleanup();
+  }
+});
+
+test('a script is checked right before it runs, and one changed since the start is written again from the exe', () => {
+  const s = scratch();
+  try {
+    const files = [...APP, ['desktop/window.ps1', Buffer.from('# the window\n')]];
+    const { blob } = packApp(files, '1.2.3');
+    const app = update.unpack(blob, s.at('app'));
+    const said = [];
+    const file = update.freshFile(app.dir, app.index, blob, 'desktop/window.ps1', (l) => said.push(l));
+    assert.equal(file, path.join(app.dir, 'desktop', 'window.ps1'));
+    assert.deepEqual(said, [], 'as it was: nothing to do');
+    fs.writeFileSync(file, '# changed\n');
+    assert.equal(update.freshFile(app.dir, app.index, blob, 'desktop/window.ps1', (l) => said.push(l)), file);
+    assert.equal(fs.readFileSync(file, 'utf8'), '# the window\n');
+    assert.match(said[0], /desktop\/window\.ps1 had changed since the start/);
+    fs.rmSync(file);
+    update.freshFile(app.dir, app.index, blob, 'desktop/window.ps1', quiet);
+    assert.equal(fs.readFileSync(file, 'utf8'), '# the window\n', 'and one that was removed');
+    assert.throws(() => update.freshFile(app.dir, app.index, blob, 'desktop/other.ps1', quiet), /not one of the program/);
   } finally {
     s.cleanup();
   }

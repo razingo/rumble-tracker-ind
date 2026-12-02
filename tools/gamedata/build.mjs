@@ -32,7 +32,10 @@ import { REG } from '../../server/platform/windows/system.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SEED = join(HERE, 'seed');
-const OWN_PYTHON = join(HERE, 'python', 'python.exe');
+// (the exe unpacks its Python into a folder of its own, which versions with the same Python share, and names it in
+// RT_PYTHON: desktop/launcher/update.cjs)
+const OWN_PYTHON_DIR = process.env.RT_PYTHON || join(HERE, 'python');
+const OWN_PYTHON = join(OWN_PYTHON_DIR, 'python.exe');
 const PACKAGES = ['UnityPy==1.25.4', 'Pillow==13.0.0']; // (the versions the exe's own Python has: tools/fetch-python.mjs)
 const { priority } = osConstants;
 const AT_ONCE = Math.max(2, Math.min(4, availableParallelism() - 1)); // steps running side by side
@@ -136,7 +139,7 @@ export const APART = Object.fromEntries(STEPS.filter((step) => step.images).map(
  * or Pillow may read an image differently.
  */
 function pythonVersions() {
-  const file = join(HERE, 'python', 'versions.json');
+  const file = join(OWN_PYTHON_DIR, 'versions.json');
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
 }
 /** `settings` with the tools' versions added for the steps that use them: { step: [its own settings, the tools] }. */
@@ -531,7 +534,7 @@ export async function buildGameData({ game = findGame(), out, work, due = 'all',
       .map((n) => `${dir}/${n.endsWith('.png') ? n : `${n}.webp`}`);
     for (const file of leftBy(made, step.name, now)) rmSync(join(out, file), { force: true });
     made[step.name] = now;
-    const lines = await startProgram(await py(), ['-I', join(HERE, IMAGE_SCRIPT), join(out, dir), listFile, size,
+    const lines = await startProgram(await py(), ['-I', '-B', join(HERE, IMAGE_SCRIPT), join(out, dir), listFile, size,
       ...(prefer ? [prefer] : [])], env, { ...QUIET, keepOnTimeout: true });
     checkImages(step.name, now.length, now.filter((file) => !existsSync(join(out, file))).length);
     return lines;
@@ -541,7 +544,7 @@ export async function buildGameData({ game = findGame(), out, work, due = 'all',
     python: () => async () => { await py(); return []; },
     eventIcons: (step) => async () => {
       rmSync(join(out, 'events'), { recursive: true, force: true });
-      const lines = await startProgram(await py(), ['-I', join(HERE, step.script), join(out, 'events')], env, QUIET);
+      const lines = await startProgram(await py(), ['-I', '-B', join(HERE, step.script), join(out, 'events')], env, QUIET);
       made[step.name] = listed('events');
       return lines;
     },
@@ -552,8 +555,9 @@ export async function buildGameData({ game = findGame(), out, work, due = 'all',
       for (const e of readdirSync(join(out, 'ui'), { withFileTypes: true }).filter((x) => mine.test(x.name))) {
         rmSync(join(out, 'ui', e.name));
       }
-      await startProgram(await py(), ['-I', join(HERE, IMAGE_SCRIPT), slots, join(HERE, 'frame_sprites.json'), FRAME_SIZE], env, QUIET);
-      const lines = await startProgram(await py(), ['-I', join(HERE, 'make_card_frames.py'), slots, join(out, 'ui')], env, QUIET);
+      await startProgram(await py(), ['-I', '-B', join(HERE, IMAGE_SCRIPT), slots, join(HERE, 'frame_sprites.json'), FRAME_SIZE], env,
+        QUIET);
+      const lines = await startProgram(await py(), ['-I', '-B', join(HERE, 'make_card_frames.py'), slots, join(out, 'ui')], env, QUIET);
       rmSync(slots, { recursive: true, force: true }); // (only needed to cut the frames from)
       made[step.name] = listed('ui', mine);
       return lines;

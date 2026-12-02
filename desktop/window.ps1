@@ -11,13 +11,14 @@
 # lets the window close after CLOSE_WAIT.
 # Environment: RT_TITLE, RT_AUMID (app ID for the taskbar), RT_PAGE (the page's address), RT_DATA (data folder), RT_EXE
 # (icon), RT_PARENT (tracker process id), RT_GAME (the game's process name), RT_LIB (folder with the WebView2
-# libraries), RT_PROFILE (WebView2's data folder), RT_CACHE (where to keep the compiled helpers below), RT_SHOW ("1":
-# open the window right away), RT_CHECK (build everything without showing it, for the tests; RT_SHOT with it is a
-# file to save a picture of the tray icon's menu in), RT_FONT (the title
+# libraries), RT_PROFILE (WebView2's data folder), RT_CACHE (the folder to keep the compiled helpers below in) and
+# RT_HELPERS (desktop/helpers.ps1, which compiles them), RT_SHOW ("1": open the window right away), RT_CHECK (build
+# everything without showing it, for the tests; RT_SHOT with it is a file to save a picture of the tray icon's menu
+# in), RT_FONT (the title
 # bar's font file; Segoe UI without it), RT_FONT_TEXT (the tray menu's font file, the page's for text), RT_LOOK (the
 # tracker's look, as desktop/look.cjs gives it to a script: the colors by name and the sizes of text in points), RT_TALK
 # (the words named above and how long a page is waited for, as desktop/talk.cjs gives them to a script: this file
-# writes none of them out).
+# writes none of them out). RUMBLE_WINDOW_DEBUG=1 turns the browser's own tools back on (devtools, its menu and keys).
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -192,29 +193,10 @@ public class RtMenuRenderer : ToolStripProfessionalRenderer {
   }
 }
 '@
-# Compiling the helpers takes a moment, so they are compiled once per start into RT_CACHE (in the unpacked app, where
-# the launcher removes a copy left from an earlier start: only what this start compiled is loaded)
-$cache = $env:RT_CACHE
-if ($cache -and -not (Test-Path -LiteralPath $cache)) {
-  # (compiled in the temporary folder, then moved: Add-Type can't write to a path with [ or ] in it)
-  $made = Join-Path ([IO.Path]::GetTempPath()) "RumbleTracker-helpers-$PID.dll"
-  try {
-    Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition $helpers -OutputAssembly $made `
-      -OutputType Library
-    [IO.File]::Copy($made, "$cache.tmp", $true)
-    [IO.File]::Move("$cache.tmp", $cache)
-  } catch {
-    # not kept: compiled in memory below
-  } finally {
-    Remove-Item -ErrorAction SilentlyContinue -LiteralPath $made, "$cache.tmp"
-  }
-}
-$loaded = $false
-if ($cache -and (Test-Path -LiteralPath $cache)) {
-  # (a copy that was cut short or taken away by a security program is removed, and the helpers are compiled in memory)
-  try { Add-Type -LiteralPath $cache; $loaded = $true } catch { Remove-Item -ErrorAction SilentlyContinue -LiteralPath $cache }
-}
-if (-not $loaded) { Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition $helpers }
+# compiled once and kept in the user's temporary folder (desktop/helpers.ps1)
+$helpersScript = if ($env:RT_HELPERS) { $env:RT_HELPERS } else { Join-Path (Split-Path -Parent $env:RT_SCRIPT) 'helpers.ps1' }
+. ([ScriptBlock]::Create([IO.File]::ReadAllText($helpersScript)))
+Use-Helpers 'window' $helpers @('System.Windows.Forms', 'System.Drawing')
 [RtMenuColors]::Dark = Get-Hue 'panel-2'; [RtMenuColors]::Line = Get-Hue 'line'
 [RtMenuColors]::Over = Get-Hue 'chip'; [RtMenuColors]::Edge = Get-Hue 'chip-edge'
 [RtEndSession]::Word = $toLauncher.shutdown
@@ -314,6 +296,8 @@ function Add-Caption($f) {
     $e.Graphics.DrawLine($titlePen, 0, ($s.Height - 1), $s.Width, ($s.Height - 1))
   })
   $script:captionTips = New-Object System.Windows.Forms.ToolTip
+  # (gone with the window: one is made for each window, and the tracker may open many over weeks)
+  $f.add_Disposed({ if ($script:captionTips) { $script:captionTips.Dispose(); $script:captionTips = $null } })
   $button = {
     param($sign, $tip, $over)
     $b = New-Object System.Windows.Forms.Button
@@ -351,7 +335,7 @@ function Add-Caption($f) {
     # (maximized, the middle button puts the window back: it says so)
     $tip = if ($full) { 'Restore down' } else { 'Maximize' }
     $s.Controls[1].Tag.AccessibleName = $tip
-    $captionTips.SetToolTip($s.Controls[1].Tag, $tip)
+    if ($script:captionTips) { $script:captionTips.SetToolTip($s.Controls[1].Tag, $tip) }
   })
 }
 
@@ -407,6 +391,17 @@ function New-TrackerWindow {
     }
     $core = $s.CoreWebView2
     $core.Settings.IsStatusBarEnabled = $false
+    # Only the tracker's page shows here, so the browser's own tools are off: no devtools, no saved form entries or
+    # passwords, and no browser keys (F5 still reloads: the page does that itself, web/scripts/app.js). Its menu shows
+    # only in text fields, for copy and paste. RUMBLE_WINDOW_DEBUG=1 turns them back on.
+    $debug = $env:RUMBLE_WINDOW_DEBUG -eq '1'
+    $core.Settings.AreDevToolsEnabled = $debug
+    $core.Settings.IsGeneralAutofillEnabled = $false
+    $core.Settings.IsPasswordAutosaveEnabled = $false
+    $core.Settings.AreBrowserAcceleratorKeysEnabled = $debug
+    if (-not $debug) {
+      $core.add_ContextMenuRequested({ param($c, $m) if (-not $m.ContextMenuTarget.IsEditable) { $m.Handled = $true } })
+    }
     $core.add_DocumentTitleChanged({ param($c) $script:form.Text = $c.DocumentTitle })
     # The window shows only the tracker's page. Links meant for a new window (window.open, target=_blank) and any other
     # site open in the default browser, and only when they're web links.
@@ -603,7 +598,8 @@ foreach ($item in @($open, $folder, $quit)) {
 }
 $open.ForeColor = Get-Hue 'gold-1'
 $open.add_Click({ Show-TrackerWindow })
-$folder.add_Click({ Start-Process explorer.exe -ArgumentList ('"' + $env:RT_DATA + '"') })
+# (Explorer by its full path, not the first explorer.exe the search path finds)
+$folder.add_Click({ Start-Process (Join-Path $env:SystemRoot 'explorer.exe') -ArgumentList ('"' + $env:RT_DATA + '"') })
 $quit.add_Click({ $tray.Visible = $false; Say $toLauncher.quit; [System.Windows.Forms.Application]::Exit() })
 $tray.add_MouseClick({ param($s, $e) if ($e.Button -eq 'Left') { Show-TrackerWindow } })
 $tray.ContextMenuStrip = $menu
