@@ -28,7 +28,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { Worker } from 'node:worker_threads';
 import { createHash } from 'node:crypto';
 import { availableParallelism, setPriority, constants as osConstants } from 'node:os';
-import { REG } from '../../server/platform/windows/system.mjs';
+import { REG, pythonPrograms } from '../../server/platform/windows/system.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SEED = join(HERE, 'seed');
@@ -286,7 +286,11 @@ async function python(work, log) {
   // The packages come ready-made only for released Python versions, so those are tried first, newest first; a
   // version too new for them is passed over for the next one.
   let found = false, why = '';
-  for (const [cmd, a] of [...PYTHONS.map((v) => ['py', [`-${v}`]]), ['py', ['-3']], ['python', []]]) {
+  // (each by its full path: a python.exe in the current folder is never run)
+  const { py: launcher, python: onPath } = pythonPrograms();
+  const tries = [...(launcher ? [...PYTHONS.map((v) => [launcher, [`-${v}`]]), [launcher, ['-3']]] : []),
+    ...(onPath ? [[onPath, []]] : [])];
+  for (const [cmd, a] of tries) {
     rmSync(venv, { recursive: true, force: true });
     if (spawnSync(cmd, [...a, '-m', 'venv', venv], { windowsHide: true }).status !== 0 || !existsSync(exe)) continue;
     found = true;
@@ -422,6 +426,16 @@ async function outputHash(paths) {
  * The files an image step clears before it runs again: what it made last time (`made`: { step: [files] }), but a file
  * it no longer lists (`now`) that another step made too. Two steps may share a picture, and that one is still shown.
  */
+/**
+ * Whether a name from the game (or from the lists the steps make of it) may be a file's name: letters, digits, dots,
+ * dashes, underscores and spaces inside, and no way out of its folder (no slashes, no "..", no name of a drive or a
+ * device). The image scripts check the same (SAFE_NAME in tools/gamedata/*.py).
+ */
+export const safeName = (name) => typeof name === 'string' && /^[A-Za-z0-9_-][A-Za-z0-9 ._-]*$/.test(name)
+  && !/[ .]$/.test(name) && !name.includes('..') && name.length <= 240;
+/** Whether `file` is "<folder>/<safe name>", as what an image step made is noted: one that may be removed. */
+const safeMade = (file) => typeof file === 'string' && file.split('/').length === 2 && file.split('/').every(safeName);
+
 export function leftBy(made, step, now) {
   const others = new Set(Object.entries(made).filter(([name]) => name !== step).flatMap(([, files]) => files));
   return (made[step] || []).filter((f) => now.includes(f) || !others.has(f));
@@ -530,9 +544,10 @@ export async function buildGameData({ game = findGame(), out, work, due = 'all',
     const [dir, list, size, prefer] = step.images;
     const listFile = join(existsSync(join(HERE, list)) ? HERE : work, list);
     const names = JSON.parse(readFileSync(listFile, 'utf8'));
-    const now = (Array.isArray(names) ? names : Object.keys(names))
+    // (a name that is not a safe file name is left out: the script skips it too)
+    const now = (Array.isArray(names) ? names : Object.keys(names)).filter(safeName)
       .map((n) => `${dir}/${n.endsWith('.png') ? n : `${n}.webp`}`);
-    for (const file of leftBy(made, step.name, now)) rmSync(join(out, file), { force: true });
+    for (const file of leftBy(made, step.name, now)) if (safeMade(file)) rmSync(join(out, file), { force: true });
     made[step.name] = now;
     const lines = await startProgram(await py(), ['-I', '-B', join(HERE, IMAGE_SCRIPT), join(out, dir), listFile, size,
       ...(prefer ? [prefer] : [])], env, { ...QUIET, keepOnTimeout: true });
