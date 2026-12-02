@@ -42,9 +42,11 @@ test('when Windows refuses Start with Windows, nothing else changes', async (t) 
 
 test('when a file can not be written after Windows took the change, Windows goes back to what it was', async (t) => {
   const { ctx, did, settings } = await exe(t);
-  ctx.user.setAppSetting = async () => { throw new Error('disk full'); };
-  await assert.rejects(settings.change({ startWithWindows: true, closeWindow: 'tray' }), /disk full/);
+  ctx.user.save = async () => { throw new Error('disk full'); };
+  await assert.rejects(settings.change({ startWithWindows: true, closeWindow: 'tray', checkUpdates: false }), /disk full/);
   assert.equal(did.autostart, false);
+  // and the settings in memory are what the file still holds
+  assert.deepEqual([ctx.user.appSettings.closeWindow, ctx.user.appSettings.checkUpdates], ['ask', true]);
 });
 
 test('a change that is right is kept whole, and sets off what it should', async (t) => {
@@ -56,8 +58,15 @@ test('a change that is right is kept whole, and sets off what it should', async 
   assert.deepEqual([r.view.startWithWindows, r.view.closeWindow, r.view.checkUpdates, r.view.gameFolder], [true, 'quit', false, game]);
   assert.equal(await givenGameFolder(ctx), game, 'kept without its quotes and last slash');
   assert.deepEqual([did.updateChecks, did.gameChecks], [1, 1]);
-  // a setting of the wrong kind, or one Settings doesn't have, is left out
-  assert.equal((await settings.change({ checkUpdates: 'yes', other: 1 })).view.checkUpdates, false);
+  // a setting of the wrong kind is refused; one Settings doesn't have is left out
+  assert.deepEqual(await settings.change({ checkUpdates: 'yes' }), { status: 400, error: 'That is not a choice for this setting.' });
+  assert.equal((await settings.change({ other: 1 })).view.checkUpdates, false);
+  // the close-window and new-version settings go in one write
+  let writes = 0;
+  const save = ctx.user.save;
+  ctx.user.save = (key) => { writes++; return save(key); };
+  await settings.change({ closeWindow: 'tray', checkUpdates: true });
+  assert.equal(writes, 1);
 });
 
 test('from source, the settings of the exe are none', async (t) => {

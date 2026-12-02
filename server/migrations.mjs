@@ -14,7 +14,8 @@ export function giveIds(byAccount) {
   let changed = false;
   for (const list of Object.values(byAccount || {})) {
     for (const entry of Array.isArray(list) ? list : []) {
-      if (entry.id) continue;
+      // (an entry that is no object is left for the load to drop: dropBadParts in userdata.mjs)
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry) || entry.id) continue;
       entry.id = newId();
       changed = true;
     }

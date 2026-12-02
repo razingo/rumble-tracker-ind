@@ -28,6 +28,7 @@ export function createHttpServer(ctx, deps) {
         const [status, body, headers] = await route(req, url);
         return send(res, status, body, headers);
       }
+      if (p.startsWith('/api/')) return send(res, 404, { error: 'The tracker has no such address.' });
       if (req.method !== 'GET') return send(res, 405, { error: 'The tracker doesn\'t accept this kind of request here.' });
       if (p.startsWith('/static/')) {
         // What the tracker read from the game comes first, then what npm run build-gamedata left in gamedata/.

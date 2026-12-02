@@ -1,7 +1,7 @@
 // The API: one handler per "METHOD /path", each returning [status, body] and optionally extra headers. The routes
 // that act on the exe (quitting, updates, screenshots, moving the tracker's folder, uninstalling) exist only when the
 // server runs inside it.
-import { buildBackup, listDailyBackups, readDailyBackup, backupFileName, beforeRestoreInfo, readBeforeRestore }
+import { buildBackup, listDailyBackups, loadDailyBackup, backupFileName, beforeRestoreInfo, loadBeforeRestore }
   from '../backup.mjs';
 import { NOTIFY_TYPES } from '../notifications/notify.mjs';
 import { awayAccount } from '../notifications/runner.mjs';
@@ -95,8 +95,12 @@ export function createRoutes(ctx, deps) {
     'POST /api/restore': json(h.restore, 20 * MB),
     // One account's saved armies as a file, and adding the armies of such a file.
     'GET /api/armory': async (req, url) => {
-      const account = resolveAccount(ctx, url.searchParams.get('account'));
-      return [200, JSON.stringify(armoryFile((account && ctx.user.armies[account]) || []), null, 2),
+      // (the account asked for, not another one in its place: a file of someone else's armies is no export of these)
+      const account = url.searchParams.get('account');
+      if (!ctx.accounts.has(account)) {
+        return [400, { error: 'That account is not in the game\'s save on this PC.', code: 'stale' }];
+      }
+      return [200, JSON.stringify(armoryFile(ctx.user.armies[account] || []), null, 2),
         { 'content-disposition': `attachment; filename="rumble-armory-${localDay()}.json"` }];
     },
     'POST /api/armory/import': json(h.importArmory, MB),
@@ -112,9 +116,7 @@ export function createRoutes(ctx, deps) {
       beforeRestore: await beforeRestoreInfo(ctx.paths.BACKUPS) }],
     'POST /api/backups/restore': async (req) => {
       const { day, before } = await readBody(req);
-      const backup = before ? await readBeforeRestore(ctx.paths.BACKUPS) : await readDailyBackup(ctx.paths.BACKUPS, day);
-      if (!backup) return [404, { error: 'That backup is not there any more.' }];
-      return h.restore({ backup });
+      return h.restoreFrom(() => (before ? loadBeforeRestore(ctx.paths.BACKUPS) : loadDailyBackup(ctx.paths.BACKUPS, day)));
     },
     'GET /api/notifications': async () => {
       const { notifySettings, sentLog } = ctx.user;
@@ -191,6 +193,7 @@ export function createRoutes(ctx, deps) {
     },
     'POST /api/report/clear': async () => {
       ctx.errorLog.clear();
+      ctx.dataDamaged = false; // (automatic backups go on: lifecycle.mjs)
       ctx.bump();
       return [200, { ok: true }];
     },

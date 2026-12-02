@@ -28,13 +28,19 @@ export function createSettings(ctx, { autostart = null, gameData = null } = {}) 
   }
 
   /**
-   * Changes the settings `patch` names (others, and ones of the wrong kind, are left out). Resolves with { view } once
-   * all are kept, or { status, error } with none of them kept.
+   * Changes the settings `patch` names (others are left out). Resolves with { view } once all are kept, or
+   * { status, error } with none of them kept: also when one is of the wrong kind, as a switch that is not on or off.
    */
   async function change(patch) {
     const p = patch && typeof patch === 'object' ? patch : {};
     const on = (key) => typeof p[key] === 'boolean';
     // check everything first
+    for (const key of ['startWithWindows', 'checkUpdates']) {
+      if (p[key] !== undefined && !on(key)) return { status: 400, error: 'That is not a choice for this setting.' };
+    }
+    if (p.gameFolder != null && typeof p.gameFolder !== 'string') {
+      return { status: 400, error: 'That is not a folder.' };
+    }
     if (on('startWithWindows') && !autostart) return { status: 400, error: 'Only the RumbleTracker.exe version can start with Windows.' };
     if (p.closeWindow !== undefined) {
       if (!ctx.standalone) return { status: 400, error: 'Closing the window only matters in the RumbleTracker.exe version.' };
@@ -54,11 +60,12 @@ export function createSettings(ctx, { autostart = null, gameData = null } = {}) 
       return { status: 500, error: 'Windows did not accept the change.' };
     }
     try {
-      if (p.closeWindow !== undefined) await ctx.user.setAppSetting('closeWindow', p.closeWindow);
-      if (on('checkUpdates')) {
-        await ctx.user.setAppSetting('checkUpdates', p.checkUpdates);
-        ctx.appUpdate.check(); // (turned off, this forgets the version found)
-      }
+      // (one write for both: they are kept together or not at all)
+      const app = {};
+      if (p.closeWindow !== undefined) app.closeWindow = p.closeWindow;
+      if (on('checkUpdates')) app.checkUpdates = p.checkUpdates;
+      if (Object.keys(app).length) await ctx.user.setAppSettings(app);
+      if (on('checkUpdates')) ctx.appUpdate.check(); // (turned off, this forgets the version found)
       if (folder !== undefined) {
         await keepGameFolder(ctx, folder);
         gameData?.check({ retry: true }); // the game there may be another version than the data's

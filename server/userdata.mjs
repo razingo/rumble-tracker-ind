@@ -6,13 +6,15 @@ import { mkdir } from 'node:fs/promises';
 import { readJson, writeJson, isRecord, keepCopy } from './store.mjs';
 import { buildBackup, restoreBackup, replaceContents } from './backup.mjs';
 import { SCHEMA, migrate, giveIds } from './migrations.mjs';
-import { cleanSettings } from './notifications/notify.mjs';
+import { cleanSettings, othersOf } from './notifications/notify.mjs';
 import { manualResult } from './game/pvp.mjs';
-import { cleanArmy, cleanDraft, cleanPicks, cleanSlots, cleanPlan, cleanAccountName, isSlug, correctFiles } from './rules.mjs';
+import { cleanArmy, cleanDraft, cleanPicks, cleanSlots, cleanPlan, cleanAccountName, isSlug, correctFiles,
+  trimHistory, rightReading } from './rules.mjs';
 import { recordProgress, logGrid, recordPvp } from './scan/history.mjs';
 import playerFiles from '../desktop/launcher/player-files.cjs';
 import { CLOSE_CHOICES } from '../web/scripts/lib/constants.js';
 import { LIMITS } from '../web/scripts/lib/limits.js';
+import { newId } from '../web/scripts/lib/ids.js';
 
 /** The answer to a change that would keep more saved armies than an account may have (a request's 400). */
 const tooManyArmies = () => Object.assign(new Error(`You can keep at most ${LIMITS.savedArmies} saved armies. Delete one `
@@ -37,6 +39,9 @@ const SHAPES = {
 };
 /** Whether `value` is what a backup may hold under `key`: a restore leaves out a part that is something else. */
 export const backupShape = (key, value) => (SHAPES[BACKUP_KEYS[key]] || isRecord)(value);
+/** Whether a backup holds anything a restore would take: a part it knows that holds what that part may. */
+export const restorable = (backup) => Object.keys(BACKUP_KEYS).some((key) => backup?.data?.[key] !== undefined
+  && isRecord(backup.data[key]) && backupShape(key, backup.data[key]));
 
 // What the files that are kept by account hold for each one. A file may be whole and still hold something else for
 // an account (one changed by hand, or a backup of such a file): that account's part is dropped, the others stay.
@@ -78,8 +83,12 @@ function dropBadParts(files) {
 /** Whether `v` is a choice for what closing the window does. */
 export const isCloseChoice = (v) => typeof v === 'string' && Object.hasOwn(CLOSE_CHOICES, v);
 
-/** App settings with unknown or missing values replaced by the defaults. */
+/**
+ * App settings with unknown or missing values replaced by the defaults. A setting this tracker doesn't know (one a
+ * newer tracker added) stays as it is.
+ */
 export const cleanAppSettings = (s) => ({
+  ...othersOf(s, ['closeWindow', 'checkUpdates']),
   closeWindow: isCloseChoice(s?.closeWindow) ? s.closeWindow : 'ask',
   checkUpdates: s?.checkUpdates !== false, // whether GitHub is asked for the latest version (update/tracker-update.mjs)
 });
@@ -98,6 +107,10 @@ export const unitSlug = (ctx, id) => ctx.user.names.units[id] || ctx.tables.buil
 const SCHEMA_FILE = 'schema.json';
 // The files whose saving doesn't change what the page shows (see save)
 const UNSEEN = new Set(['drafts', 'sentLog']);
+// The long history files nobody edits by hand, written without spaces and line breaks (store.mjs writeJson)
+const COMPACT = new Set(['progress', 'pvpHistory', 'gridHistory']);
+/** The answer to a backup a newer tracker wrote (a request's 400). */
+export const NEWER_BACKUP = 'This backup is from a newer version of the tracker. Update the tracker first.';
 
 /**
  * Loads every file (missing ones start empty) and brings data of an older version up to date. `schema` and `steps`
@@ -106,6 +119,12 @@ const UNSEEN = new Set(['drafts', 'sentLog']);
 export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
   const dir = ctx.paths.DATA;
   const read = (key, fallback) => ctx.readUserJson(path.join(dir, FILES[key]), fallback, SHAPES[key]);
+  // The version first: data a newer tracker wrote is not put right by this one's rules, which may not know it all.
+  const schemaFile = path.join(dir, SCHEMA_FILE);
+  const noted = await readJson(schemaFile, null).catch(() => null);
+  const from = schemaOf(noted?.schema);
+  const newer = from > schema;
+  const changes = new Map(); // property -> the number of changes started to it (see change)
   const notified = await read('sentLog', null); // (its missing parts are filled in below)
   const u = {
     names: await read('names', { accounts: {}, units: {} }),
@@ -128,8 +147,26 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
      * sent, which the page doesn't show.
      */
     async save(key) {
-      await writeJson(path.join(dir, FILES[key]), u[key]);
+      await writeJson(path.join(dir, FILES[key]), u[key], { compact: COMPACT.has(key) });
       if (!UNSEEN.has(key)) ctx.bump?.();
+    },
+    /**
+     * Makes a change the player asked for to one file with `fn()` and saves it, resolving to what fn returned. When the
+     * file can't be written, what was changed goes back to what it was (unless another change came after it), so the
+     * page doesn't show what the file doesn't hold, and the error is thrown.
+     */
+    async change(key, fn) {
+      const before = structuredClone(u[key]);
+      const mine = (changes.get(key) || 0) + 1;
+      changes.set(key, mine);
+      const out = await fn();
+      try {
+        await u.save(key);
+      } catch (e) {
+        if (changes.get(key) === mine) replaceContents(u[key], before);
+        throw e;
+      }
+      return out;
     },
 
     // What the player enters. Each keeps of what it is given what the rules keep (rules.mjs), and saves its file:
@@ -137,38 +174,43 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
     // the game data before, and say so to the page when a request can't be taken.
     /** Names an account; an empty name takes the name away. */
     setAccountName(id, name) {
-      const kept = cleanAccountName(name);
-      if (kept) u.names.accounts[id] = kept;
-      else delete u.names.accounts[id];
-      return u.save('names');
+      return u.change('names', () => {
+        const kept = cleanAccountName(name);
+        if (kept) u.names.accounts[id] = kept;
+        else delete u.names.accounts[id];
+      });
     },
     /** Assigns a mini to a unit ID; an empty slug takes the assignment away. */
     setUnitSlug(id, slug) {
-      if (isSlug(slug)) u.names.units[id] = slug;
-      else delete u.names.units[id];
-      return u.save('names');
+      return u.change('names', () => {
+        if (isSlug(slug)) u.names.units[id] = slug;
+        else delete u.names.units[id];
+      });
     },
     /** Keeps the talents picked for a unit, as the rulebook keeps them, and resolves to what was kept. */
-    async setTalents(account, unitId, picks) {
-      const kept = cleanPicks(picks);
-      (u.talents[account] ??= {})[unitId] = kept;
-      await u.save('talents');
-      return kept;
+    setTalents(account, unitId, picks) {
+      return u.change('talents', () => {
+        const kept = cleanPicks(picks);
+        (u.talents[account] ??= {})[unitId] = kept;
+        return kept;
+      });
     },
     /** Keeps a unit's army slots, as the rulebook keeps them, and resolves to what was kept. */
-    async setArmySlots(account, unitId, slots) {
-      const kept = cleanSlots(slots, ctx.tables?.rules?.armySlots);
-      (u.army[account] ??= {})[unitId] = kept;
-      await u.save('army');
-      return kept;
+    setArmySlots(account, unitId, slots) {
+      return u.change('army', () => {
+        const kept = cleanSlots(slots, ctx.tables?.rules?.armySlots);
+        (u.army[account] ??= {})[unitId] = kept;
+        return kept;
+      });
     },
     /** Sets a reward goal, or clears it with null. */
     setPlan(account, eventId, plan) {
-      const mine = (u.plans[account] ??= {});
-      const kept = cleanPlan(plan);
-      if (kept) mine[eventId] = kept;
-      else delete mine[eventId];
-      return u.save('plans');
+      return u.change('plans', () => {
+        const mine = (u.plans[account] ??= {});
+        const kept = cleanPlan(plan);
+        if (kept) mine[eventId] = kept;
+        else delete mine[eventId];
+      });
     },
     /** Drops the reward goals over(eventId, goal) says are over. */
     dropPlans(over) {
@@ -191,25 +233,33 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
     /** Adds a saved army, or puts it in the place of the one with its ID; resolves to the army as it is kept. */
     async saveArmy(account, army) {
       const kept = cleanArmy(army);
-      const list = (u.armies[account] ??= []);
+      const list = u.armies[account] || [];
       const at = list.findIndex((a) => a.id === kept.id);
-      if (at >= 0) list[at] = kept;
-      else if (list.length >= LIMITS.savedArmies) throw tooManyArmies();
-      else list.push(kept);
-      await u.save('armies');
-      return kept;
+      if (at < 0 && list.length >= LIMITS.savedArmies) throw tooManyArmies();
+      return u.change('armies', () => {
+        const mine = (u.armies[account] ??= []);
+        const i = mine.findIndex((a) => a.id === kept.id);
+        if (i >= 0) mine[i] = kept;
+        else mine.push(kept);
+        return kept;
+      });
     },
     deleteArmy(account, id) {
-      u.armies[account] = (u.armies[account] || []).filter((a) => a.id !== id);
-      return u.save('armies');
+      return u.change('armies', () => {
+        u.armies[account] = (u.armies[account] || []).filter((a) => a.id !== id);
+      });
     },
-    /** Replaces all saved armies of an account; resolves to them as they are kept. */
+    /**
+     * Replaces all saved armies of an account; resolves to them as they are kept. Two with the same ID (an edited file
+     * or backup) can't both be kept: the later one gets a new ID.
+     */
     async setArmies(account, armies) {
-      const kept = (Array.isArray(armies) ? armies : []).map((a) => cleanArmy(a));
+      const kept = uniqueIds((Array.isArray(armies) ? armies : []).map((a) => cleanArmy(a)));
       if (kept.length > LIMITS.savedArmies) throw tooManyArmies();
-      u.armies[account] = kept;
-      await u.save('armies');
-      return kept;
+      return u.change('armies', () => {
+        u.armies[account] = kept;
+        return kept;
+      });
     },
     /** The player's own result for an unexplained PvP entry, named by its id. False when not allowed. */
     async setPvpResult(account, id, result) {
@@ -222,13 +272,43 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
       return true;
     },
     setNotifySettings(settings) {
-      replaceContents(u.notifySettings, cleanSettings(settings));
-      return u.save('notifySettings');
+      return u.change('notifySettings', () => replaceContents(u.notifySettings, cleanSettings(settings)));
     },
-    /** Changes one app setting; a value that is no choice for it gives the default (cleanAppSettings). */
-    setAppSetting(key, value) {
-      u.appSettings = cleanAppSettings({ ...u.appSettings, [key]: value });
-      return u.save('appSettings');
+    /**
+     * Changes the app settings `patch` names, in one write; a value that is no choice for one gives the default
+     * (cleanAppSettings).
+     */
+    setAppSettings(patch) {
+      return u.change('appSettings', () => replaceContents(u.appSettings, cleanAppSettings({ ...u.appSettings, ...patch })));
+    },
+    setAppSetting: (key, value) => u.setAppSettings({ [key]: value }),
+    /** The accounts something is kept for in the player's files. */
+    accountsKept() {
+      const ids = new Set(Object.keys(u.names.accounts));
+      for (const prop of Object.keys(BY_ACCOUNT)) for (const id of Object.keys(u[prop] || {})) ids.add(id);
+      return [...ids];
+    },
+    /**
+     * Removes everything kept for an account (one the save no longer has): its name, talents, army slots, saved
+     * armies, the army being edited, goals and history, and the notification settings' choice of it. Resolves with
+     * the properties that changed. The scan's file of it (state/) is the caller's.
+     */
+    async removeAccount(id) {
+      const changed = [];
+      if (id in u.names.accounts) {
+        delete u.names.accounts[id];
+        changed.push('names');
+      }
+      for (const prop of Object.keys(BY_ACCOUNT)) if (u[prop] && id in u[prop]) {
+        delete u[prop][id];
+        changed.push(prop);
+      }
+      if (u.notifySettings.account === id) {
+        u.notifySettings.account = null;
+        changed.push('notifySettings');
+      }
+      for (const prop of changed) await u.save(prop);
+      return changed;
     },
 
     // What scans add. Each returns whether it changed something; the scanner saves the files once per scan (save).
@@ -240,7 +320,8 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
     recordPvp: (account, acc, cur, now, vpRules) => recordPvp(u.pvpHistory, account, acc, cur, now, vpRules),
     /** Takes over a PvP log kept elsewhere by an earlier tracker, unless the account has one here. */
     adoptPvpLog(account, log) {
-      if (u.pvpHistory[account]) return false;
+      // (one that is not a list of readings as the tracker writes them is no log: it is left where it is)
+      if (u.pvpHistory[account] || !Array.isArray(log) || !log.length || !log.every(rightReading)) return false;
       u.pvpHistory[account] = log;
       giveIds({ [account]: log });
       return true;
@@ -252,9 +333,15 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
      * what they held for an account, and those some of whose entries were put right. Null when this isn't a backup.
      */
     async restore(backup) {
+      if (schemaOf(backup?.schema) > schema) throw Object.assign(new Error(NEWER_BACKUP), { status: 400 });
       const leftOut = [];
       const restored = restoreBackup(u.backupFiles(), backup, backupShape, leftOut);
       if (!restored) return null;
+      // (notifications held back for later were for the data that was there: they would say what is no longer true)
+      if (u.sentLog.pending.length) {
+        u.sentLog.pending = [];
+        await u.save('sentLog');
+      }
       const { dropped, corrected } = u.repair();
       // (a backup from an older tracker; its steps leave alone what is already up to date)
       const migrated = schemaOf(backup.schema) < schema ? migrate(u, schemaOf(backup.schema), steps) : [];
@@ -272,7 +359,8 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
      */
     repair() {
       fillIn();
-      return { dropped: report(dropBadParts(u)), corrected: reportCorrected(correctFiles(u, layoutOf(ctx))) };
+      return { dropped: report([...dropBadParts(u), ...trimHistory(u)]),
+        corrected: reportCorrected(correctFiles(u, layoutOf(ctx))) };
     },
   };
   const fillIn = () => {
@@ -303,37 +391,51 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
     return [...new Set(corrected.map(([prop]) => prop))];
   };
   /**
-   * Brings data of an older version up to date. The data as it was is kept as a backup file first, which Backup →
-   * Import backup… reads. Data of a newer tracker is used as it is: a newer version only adds to the files.
+   * Brings data of an older version up to date. Data of a newer tracker is used as it is: a newer version only adds to
+   * the files.
    */
   const upgrade = async () => {
-    const file = path.join(dir, SCHEMA_FILE);
-    const noted = await readJson(file, null).catch(() => null);
-    const from = schemaOf(noted?.schema);
-    if (from > schema) {
+    if (newer) {
       ctx.errorLog.add('data version', `The data folder was last used by a newer tracker (data version ${from}; this one `
         + `knows ${schema}). Its data is used as it is.`);
-      return;
+      return [];
     }
-    if (from < schema) {
-      const before = JSON.stringify(buildBackup(u.backupFiles(), new Date(), from));
-      const changed = migrate(u, from, steps);
-      if (changed.length) {
-        await mkdir(ctx.paths.BACKUPS, { recursive: true });
-        await writeJson(path.join(ctx.paths.BACKUPS, `rumble-tracker-backup-before-data-v${schema}.json`), JSON.parse(before));
-        for (const prop of changed) await u.save(prop);
-      }
-    }
-    if (noted?.schema !== schema) await writeJson(file, { schema });
+    const changed = from < schema ? migrate(u, from, steps) : [];
+    if (noted?.schema !== schema) await writeJson(schemaFile, { schema });
+    return changed;
   };
+  // Data of an older version is kept as it was, before anything puts it right, as a backup file that Backup → Import
+  // backup… reads; only when something then changes.
+  const before = from < schema ? JSON.stringify(buildBackup(u.backupFiles(), new Date(), from)) : null;
   // A file something was dropped from or put right in is written as it is now, so the same is not found at every
-  // start; a copy of it as it was stays beside it.
+  // start; a copy of it as it was stays beside it. With data of a newer tracker the problems are only noted: what this
+  // tracker takes for wrong may be what the newer one keeps there.
   fillIn();
-  const dropped = dropBadParts(u), corrected = correctFiles(u, layoutOf(ctx)), kept = {};
-  for (const prop of new Set([...dropped, ...corrected].map(([p]) => p))) {
-    kept[prop] = await keepCopy(path.join(dir, FILES[prop])).catch(() => null);
+  const files = newer ? Object.fromEntries(Object.keys(FILES).map((k) => [k, structuredClone(u[k])])) : u;
+  const dropped = [...dropBadParts(files), ...trimHistory(files)], corrected = correctFiles(files, layoutOf(ctx));
+  const kept = {};
+  if (!newer) {
+    for (const prop of new Set([...dropped, ...corrected].map(([p]) => p))) {
+      kept[prop] = await keepCopy(path.join(dir, FILES[prop])).catch(() => null);
+    }
   }
-  for (const prop of new Set([...report(dropped, kept), ...reportCorrected(corrected, kept)])) await u.save(prop);
-  await upgrade();
+  const fixed = new Set([...report(dropped, kept), ...reportCorrected(corrected, kept)]);
+  const migrated = await upgrade();
+  const changed = newer ? [] : [...new Set([...fixed, ...migrated])];
+  if (before && changed.length) {
+    await mkdir(ctx.paths.BACKUPS, { recursive: true });
+    await writeJson(path.join(ctx.paths.BACKUPS, `rumble-tracker-backup-before-data-v${schema}.json`), JSON.parse(before));
+  }
+  for (const prop of changed) await u.save(prop);
   return u;
+}
+
+/** `armies` with a new ID for each one whose ID an earlier one has. */
+function uniqueIds(armies) {
+  const seen = new Set();
+  return armies.map((a) => {
+    const out = seen.has(a.id) ? { ...a, id: newId() } : a;
+    seen.add(out.id);
+    return out;
+  });
 }

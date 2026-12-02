@@ -13,7 +13,8 @@ function tracker({ game = null, damaged = false, backup = async () => 'C:\\data\
   const did = [], errors = damaged ? [{ source: 'data file', message: 'names.json was damaged' }] : [];
   const at = { t: 0, game, scanning: false };
   const ctx = { errorLog: { list: () => errors, add: (source, message) => errors.push({ source, message }) },
-    scan: { get scanning() { return at.scanning; } }, game: { running: () => at.game }, bump: () => did.push('bump') };
+    scan: { get scanning() { return at.scanning; } }, game: { running: () => at.game }, bump: () => did.push('bump'),
+    dataDamaged: damaged, restoring: null };
   const life = createLifecycle({ ctx, log: (line) => did.push(`log: ${line}`),
     scan: () => did.push('scan'), checkGameData: () => did.push('check game data'),
     writeBackup: () => { did.push('backup'); return backup(); },
@@ -44,20 +45,58 @@ test('the save is read while the game runs, a few more times after it closes, an
   assert.equal(idle.only('scan'), 0);
 });
 
-test('a backup is written unless a data file was damaged at start, and one that fails is noted', async () => {
+test('a backup is written unless a data file was moved aside as damaged, and one that fails is noted', async () => {
   const t = tracker();
-  assert.equal(t.life.backupsPaused, false);
+  assert.equal(t.life.backupsPaused(), false);
   assert.equal(await t.life.autoBackup(), 'C:\\data\\backups\\today.json');
   assert.equal(t.did.at(-1), 'log: Backup: today.json');
   // the damage must not take the place of the last good backup of the day
   const hurt = tracker({ damaged: true });
-  assert.equal(hurt.life.backupsPaused, true);
+  assert.equal(hurt.life.backupsPaused(), true);
   assert.equal(hurt.did[0], 'log: Automatic backups paused: a data file was damaged at start');
   assert.equal(await hurt.life.autoBackup(), null);
   assert.equal(hurt.only('backup'), 0);
+  // ... until the problems are cleared or a backup is restored (both clear ctx.dataDamaged)
+  hurt.ctx.dataDamaged = false;
+  assert.match(await hurt.life.autoBackup(), /today\.json$/);
+  // other problems with the data (an entry put right) don't pause them
+  const fixed = tracker();
+  fixed.errors.push({ source: 'data file', message: 'armies.json held an entry that was not as the tracker keeps it' });
+  assert.equal(fixed.life.backupsPaused(), false);
   const failing = tracker({ backup: async () => { throw new Error('the disk is full'); } });
   assert.equal(await failing.life.autoBackup(), null);
   assert.deepEqual(failing.errors, [{ source: 'backup', message: 'the disk is full' }]);
+});
+
+test('a tick that falls on a running read counts for nothing, and one more read follows the game closing', async () => {
+  const t = tracker({ game: true });
+  t.at.game = false;
+  t.life.onGame(false);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(t.only('scan'), 1, 'the read 5 seconds after the game closed');
+  t.at.scanning = true; // (a slow read)
+  assert.deepEqual([t.life.scanTick(), t.life.scanTick()], [false, false]);
+  t.at.scanning = false;
+  const reads = Array.from({ length: SCANS_AFTER_EXIT + 1 }, () => t.life.scanTick());
+  assert.deepEqual(reads, [...Array(SCANS_AFTER_EXIT).fill(true), false], 'the ticks during the slow read were not counted');
+  // a restore that runs: no read
+  const r = tracker();
+  r.ctx.restoring = Promise.resolve();
+  assert.equal(r.life.scanTick(), false);
+  // a game that starts while the tracker stops is not read
+  const s = tracker({ flush: () => new Promise(() => {}) });
+  s.life.shutdown('Quit');
+  s.life.onGame(true);
+  assert.equal(s.only('scan'), 0);
+});
+
+test('a backup is written for today when the day has none yet', async () => {
+  const t = tracker();
+  assert.match(await t.life.backupIfMissing(), /today\.json$/);
+  assert.equal(await t.life.backupIfMissing(), null, 'one is there');
+  t.at.t += DAY;
+  assert.ok(await t.life.backupIfMissing(), 'the next day');
+  assert.equal(t.only('backup'), 2);
 });
 
 test('stopping waits for a running read, writes the backup, waits for the writes, and ends', async () => {
@@ -202,9 +241,25 @@ test('a notification is remembered as sent for 30 days, and nothing is sent when
   assert.deepEqual(n.shown, ['Ready to upgrade', 'Tracker update available'], 'the mini is not told of again');
   n.at.t += 2 * DAY + HOUR;
   n.app.appUpdate.newVersion = '10.0.0';
-  await n.tick(); // (this run forgets the old key ...)
-  await n.tick(); // (... and this one finds the mini due again)
-  assert.equal(n.shown.filter((title) => title === 'Ready to upgrade').length, 2, 'after 30 days it may be told of again');
+  await n.tick();
+  await n.tick();
+  assert.equal(n.shown.filter((title) => title === 'Ready to upgrade').length, 1, 'while it stays ready, it is not told of again');
+  // ready, spent, ready again: the same readiness is not told of again for 30 days after it was last due ...
+  n.account.snapshot.units = [];
+  await n.tick();
+  n.at.t += 5 * DAY;
+  n.account.snapshot.units = n.units(1);
+  await n.tick();
+  assert.equal(n.shown.filter((title) => title === 'Ready to upgrade').length, 1);
+  // ... but once it was not due for longer, it is
+  n.account.snapshot.units = [];
+  await n.tick();
+  n.at.t += REMEMBERED_DAYS * DAY + HOUR;
+  n.app.appUpdate.newVersion = '10.0.1';
+  await n.tick();
+  n.account.snapshot.units = n.units(1);
+  await n.tick();
+  assert.equal(n.shown.filter((title) => title === 'Ready to upgrade').length, 2);
   const off = notifying({ version: '9.9.9' });
   off.user.notifySettings.enabled = false;
   await off.tick();

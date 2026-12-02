@@ -14,6 +14,9 @@ after(() => stop());
 test('saved armies are saved and deleted one by one', async () => {
   const other = 'f'.repeat(32);
   const save = (army) => api('POST', '/api/armies/save', { account: other, army });
+  // an account the save doesn't have takes nothing
+  assert.deepEqual((await save({ name: 'One' })).body.code, 'stale');
+  ctx.accounts.set(other, { snapshot: null, events: [] });
   const first = (await save({ name: 'One', leader: 'No Such Key' })).body.army;
   assert.match(first.id, /^[0-9a-f-]{36}$/);
   assert.equal(first.leader, null);
@@ -24,13 +27,16 @@ test('saved armies are saved and deleted one by one', async () => {
   assert.equal((await api('POST', '/api/armies/delete', { account: other, id: first.id })).status, 200); // already gone
   assert.deepEqual(ctx.user.armies[other].map((a) => a.name), ['Two']);
   assert.equal((await api('POST', '/api/armies/delete', { account: other })).status, 400);
+  assert.equal((await api('POST', '/api/armies/delete', { account: other, id: '' })).status, 400, 'no army has no ID');
   assert.equal((await api('POST', '/api/armies/save', { account: other })).status, 400);
+  assert.equal((await api('POST', '/api/armies/save', { account: other, army: [{ name: 'A list' }] })).status, 400);
   // a full Armory takes no new army, and still saves over one of its own
   ctx.user.armies[other] = Array.from({ length: 50 }, (_, i) => ({ id: `x${i}`, name: `Army ${i}` }));
   assert.equal((await save({ name: 'One too many' })).status, 400);
   assert.equal((await save({ id: 'x3', name: 'Changed' })).status, 200);
   assert.equal(ctx.user.armies[other][3].name, 'Changed');
   delete ctx.user.armies[other];
+  ctx.accounts.delete(other);
 });
 
 test('exports the Armory and imports it, skipping armies already there', async () => {
@@ -85,6 +91,7 @@ test('an army keeps a mini the game data does not know, whichever way it comes i
     talents: { [later]: 1 }, description: '', tags: [] };
   const kept = (a) => [a.minis[1], a.talents];
   const whole = [later, { [later]: 1 }];
+  ctx.accounts.set(account, { snapshot: null, events: [] });
   try {
     // edited on the page
     assert.equal((await api('POST', '/api/draft', { account, draft: army })).status, 200);
@@ -105,5 +112,6 @@ test('an army keeps a mini the game data does not know, whichever way it comes i
   } finally {
     delete ctx.user.armies[account];
     delete ctx.user.drafts[account];
+    ctx.accounts.delete(account);
   }
 });

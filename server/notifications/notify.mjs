@@ -3,6 +3,7 @@
 // account's game (its tickets, a mini ready to upgrade, the free gift) is asked of the rules the page asks too
 // (web/scripts/lib/game-rules.js), so a notification says what the page shows.
 import { isId } from '../rules.mjs';
+import { isRecord } from '../store.mjs';
 import { occurrences, rotationAt, rotationName } from '../../web/scripts/lib/schedule.js';
 import { goalOver } from '../../web/scripts/lib/reward-goal.js';
 import { APP_NAME, DAY, HOUR } from '../../web/scripts/lib/constants.js';
@@ -71,8 +72,14 @@ export function cleanSettings(s) {
     if (t.hoursBefore) out.types[t.id].hoursBefore = Math.min(72,
       Math.max(1, Number.isFinite(+v.hoursBefore) ? Math.round(+v.hoursBefore) : t.hoursBefore));
   }
-  return out;
+  // (what a newer tracker keeps here, a setting or a type this one doesn't know, stays as it is)
+  return { ...othersOf(s, Object.keys(out)), ...out,
+    types: { ...othersOf(s?.types, NOTIFY_TYPES.map((t) => t.id)), ...out.types } };
 }
+
+/** The parts of `s` not named in `known`, as they are: what a newer tracker keeps in a file this one cleans. */
+export const othersOf = (s, known) => (isRecord(s) ? Object.fromEntries(Object.entries(s)
+  .filter(([k]) => !known.includes(k) && k !== '__proto__')) : {});
 
 /** Whether `now` falls within quiet hours (which may span midnight). */
 export function inQuietHours(quiet, now = new Date()) {

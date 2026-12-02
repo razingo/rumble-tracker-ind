@@ -5,7 +5,7 @@ import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createContext } from './context.mjs';
-import { createLifecycle, loadTables } from './lifecycle.mjs';
+import { createLifecycle, loadTables, BACKUP_CHECK_MS } from './lifecycle.mjs';
 import { host } from './host.mjs';
 import { createTables } from './tables.mjs';
 import { loadUserData } from './userdata.mjs';
@@ -17,7 +17,7 @@ import { createTrackerUpdate } from './update/tracker-update.mjs';
 import { goalOver } from '../web/scripts/lib/reward-goal.js';
 import { cleanUpdates } from './update/appupdate.mjs';
 import { createNotifier } from './notifications/runner.mjs';
-import { writeDailyBackup } from './backup.mjs';
+import { writeDailyBackup, removeLeftovers } from './backup.mjs';
 import { createHttpServer } from './http/server.mjs';
 import { DEFAULT_PORT, SECOND, MINUTE, HOUR, DAY, SCAN_MS } from '../web/scripts/lib/constants.js';
 
@@ -68,11 +68,17 @@ await loadTables({ tables: ctx.tables, gameData, errors: ctx.errorLog });
 
 // The user's data
 ctx.user = await loadUserData(ctx);
+removeLeftovers(ctx.paths.DATA, ctx.paths.BACKUPS).then((gone) => {
+  if (gone.length) console.log(`Deleted what earlier versions left: ${gone.join(', ')}`);
+});
 
 // Reading the save, the automatic backups and stopping (lifecycle.mjs)
-const { scan } = createScanner(ctx, { readPrefs: platform.readSave });
-const life = createLifecycle({ ctx, scan, checkGameData: () => gameData.check(), flush: flushWrites,
-  writeBackup: () => writeDailyBackup(ctx.paths.BACKUPS, ctx.user.backupFiles()) });
+const scanner = createScanner(ctx, { readPrefs: platform.readSave });
+const { scan } = scanner;
+// (the history a read changed that waits to be written is written first: scanner.mjs)
+const life = createLifecycle({ ctx, scan, checkGameData: () => gameData.check(),
+  flush: () => scanner.flush().catch(() => {}).then(flushWrites),
+  writeBackup: () => scanner.flush().catch(() => {}).then(() => writeDailyBackup(ctx.paths.BACKUPS, ctx.user.backupFiles())) });
 const { shutdown, autoBackup } = life;
 const onGameWatchFailed = (message) => {
   console.log(`Game check: ${message}; reading the save all the time`);
@@ -122,6 +128,7 @@ await scan();
 console.log(`Accounts found: ${ctx.accounts.size}${ctx.scan.lastErrorLog ? ` (error: ${ctx.scan.lastErrorLog})` : ''}`);
 autoBackup();
 setInterval(autoBackup, BACKUP_MS);
+setInterval(life.backupIfMissing, BACKUP_CHECK_MS);
 setInterval(life.scanTick, SCAN_MS);
 setInterval(notify, NOTIFY_MS);
 notify();

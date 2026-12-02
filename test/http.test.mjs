@@ -50,6 +50,15 @@ test('the page, game data and refused requests', async () => {
     const r = await fetch(`${base}/api/name`, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
     assert.equal(r.status, 400, body);
   }
+  // an address under /api/ the tracker doesn't have, whatever the method, is a JSON answer saying so
+  for (const method of ['GET', 'POST']) {
+    const none = await api(method, '/api/no-such-thing', method === 'POST' ? {} : undefined);
+    assert.deepEqual([none.status, none.body.code], [404, 'not_found'], method);
+  }
+  // every refusal says what kind it is
+  const stale = await api('POST', '/api/talents', { account: 'f'.repeat(32), unitId: ACC, picks: [] });
+  assert.deepEqual([stale.status, stale.body.code], [400, 'stale'], 'an account the save does not have');
+  assert.equal((await fetch(`${base}/api/armory?account=${'f'.repeat(32)}`)).status, 400, 'no export of another account');
   assert.equal(ctx.errorLog.list().length, 0); // none of these is a server error
 });
 

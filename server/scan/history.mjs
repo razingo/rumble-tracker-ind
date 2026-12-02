@@ -5,9 +5,11 @@ import { pvpReading } from '../game/pvp.mjs';
 import { newId } from '../../web/scripts/lib/ids.js';
 import { starsBefore, rarityNumbers } from '../../web/scripts/lib/game-rules.js';
 
-const PROGRESS_DAYS = 400;
-const GRID_HISTORY_MAX = 400;
-export const MAX_PVP_LOG = 2000; // PvP readings per account and season (more than a season of play has)
+import { HISTORY_LIMITS } from '../rules.mjs';
+
+const PROGRESS_DAYS = HISTORY_LIMITS.progressDays;
+const GRID_HISTORY_MAX = HISTORY_LIMITS.grids;
+export const MAX_PVP_LOG = HISTORY_LIMITS.pvpPerSeason; // PvP readings per account and season (more than a season of play has)
 
 /**
  * Progress keeps the first sample and the latest sample of each local day,
