@@ -49,6 +49,11 @@ export async function keepGameFolder(ctx, dir) {
 /** Checks and keeps the folder given by hand. Resolves with the folder kept, or rejects as checkGameFolder does. */
 export async function setGameFolder(ctx, given) {
   const dir = await checkGameFolder(given);
-  await keepGameFolder(ctx, dir);
+  try {
+    await keepGameFolder(ctx, dir);
+  } catch (e) {
+    console.log(`The game's folder could not be kept: ${e.message}`);
+    throw new Error('The tracker could not keep that folder. Check that its own data folder can be written to.');
+  }
   return dir;
 }

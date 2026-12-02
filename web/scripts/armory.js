@@ -4,7 +4,7 @@ import { encodeArmyCode } from './army-code.js';
 import { nameField, descriptionField, tagEditor, armyStats, persistArmy, editArmy, deleteSavedArmy,
   unknownNote } from './army.js';
 import { armyDraft } from './army-draft.js';
-import { toggleIn } from './collection.js';
+import { toggleIn } from './page-parts.js';
 import { $, showMessage, copyText, BY_SLUG, state, openTab } from './core.js';
 import { save } from './data.js';
 import { alertDialog } from './dialogs.js';
@@ -76,7 +76,8 @@ export function renderArmory() {
   redraw(page, () => {
     page.innerHTML = `<div class="panel armory-toolbar">
         <div class="section-head"><h2>Armory</h2><span class="muted small">${plural(all.length, 'saved army', 'saved armies')}</span></div>
-        <input id="armorySearch" type="search" placeholder="Search names, descriptions, tags, minis…" value="${esc(view.q)}">
+        <input id="armorySearch" type="search" aria-label="Search the Armory" title="Search names, descriptions, tags and minis"
+          placeholder="Search names, descriptions, tags, minis…" value="${esc(view.q)}">
         <span class="armory-files">
           ${all.length ? `<a class="chip" href="/api/armory?account=${encodeURIComponent(state.account || '')}" download
             title="Save every army here, with its name, description and tags, to one file">Export armory</a>` : ''}

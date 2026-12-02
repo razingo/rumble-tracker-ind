@@ -1,7 +1,7 @@
 // The Army tab (web/scripts/army.js), drawn in a page with the tracker stood in for: Save writes over the army being
 // edited, Save as copy makes a new one, a name and a tag typed but not confirmed are kept, a failed save says so, and
 // the lists mark the minis already on the board.
-import { test, after } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakePage, RULES, until } from './helpers.mjs';
 
@@ -19,7 +19,6 @@ globalThis.fetch = async (url, options) => {
 };
 // (the page closes after the tests, with its timers; the tracker stays stood in for, as a save of the army being
 // edited may still be waiting to go)
-after(() => window.close());
 
 const { setTables, setState, ui } = await import('../web/scripts/core.js');
 const { renderArmy, bindArmy } = await import('../web/scripts/army.js');

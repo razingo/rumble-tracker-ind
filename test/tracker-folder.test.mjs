@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import launcher from '../desktop/launcher/folder.cjs';
-import { homeIn, noteMove } from '../server/storage.mjs';
+import { noteMove } from '../server/storage.mjs';
 import { restoreBackup, writeDailyBackup, listDailyBackups } from '../server/backup.mjs';
 import { scratchDir, DESKTOP } from './helpers.mjs';
 
@@ -70,9 +70,9 @@ function failing(t, method, when, code = 'EIO') {
 const roomLeft = (t, bytes) => t.mock.method(fs, 'statfsSync', () => ({ bavail: bytes, bsize: 1 }));
 
 test('the tracker makes a folder of its own in the one picked', () => {
-  assert.equal(homeIn('D:\\Games'), 'D:\\Games\\RumbleTracker');
-  assert.equal(homeIn('D:\\Games\\rumbletracker'), 'D:\\Games\\rumbletracker', 'a folder already named so is used as it is');
-  assert.equal(launcher.homeIn('D:\\Games\\'), homeIn('D:\\Games'), 'the launcher and the server agree');
+  assert.equal(launcher.homeIn('D:\\Games'), 'D:\\Games\\RumbleTracker');
+  assert.equal(launcher.homeIn('D:\\Games\\'), 'D:\\Games\\RumbleTracker');
+  assert.equal(launcher.homeIn('D:\\Games\\rumbletracker'), 'D:\\Games\\rumbletracker', 'a folder already named so is used as it is');
 });
 
 test('the launcher\'s own pop-up uses up the hidden start, and says what was pressed', () => {
@@ -346,8 +346,10 @@ test('a folder the tracker can\'t use is refused by Settings, and a noted move t
   s.file('taken/RumbleTracker/other.txt');
   // the folders made for a try go again when they are empty; a folder with something in it stays
   s.file('made/mine.txt');
-  fs.mkdirSync(s.at('made', 'a', 'RumbleTracker'), { recursive: true });
-  launcher.dropEmpty([s.at('made', 'a', 'RumbleTracker'), s.at('made', 'a'), s.at('made')]);
+  const tried = launcher.checkTarget(s.at('made', 'a'), storage);
+  assert.equal(tried.home, s.at('made', 'a', 'RumbleTracker'));
+  assert.ok(fs.existsSync(tried.home), 'made for the try');
+  tried.undo();
   assert.deepEqual(fs.readdirSync(s.at('made')), ['mine.txt']);
   await assert.rejects(noteMove(storage, 'Games'), /whole path/);
   await assert.rejects(noteMove(storage, s.at('now')), /already there/);

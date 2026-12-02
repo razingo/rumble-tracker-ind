@@ -57,8 +57,10 @@ export async function serveFile(req, res, base, rel) {
     const body = await readFile(file);
     res.writeHead(200, head);
     res.end(body);
-  } catch {
-    send(res, 404, { error: 'The tracker has no such file.' });
+  } catch (err) {
+    // (only a file that is not there is "no such file": one that is locked or unreadable says so)
+    if (['ENOENT', 'ENOTDIR', 'EISDIR'].includes(err?.code)) return send(res, 404, { error: 'The tracker has no such file.' });
+    send(res, 500, { error: 'The tracker could not read that file. Another program may be using it.' });
   }
 }
 

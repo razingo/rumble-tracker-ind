@@ -77,7 +77,7 @@ function pvpResult(e) {
   return parts.join(' + ') || 'no match';
 }
 
-const percent = (wins, losses) => (wins + losses ? `${Math.round((wins / (wins + losses)) * 100)}%` : '–');
+const percent = (wins, losses) => (wins + losses ? `${Math.round((wins / (wins + losses)) * 100)}%` : '-');
 
 function modifier(id, big) {
   const m = PVP.modifiers[id] || { name: id };
@@ -123,8 +123,8 @@ function recordCard({ log, label }) {
   const inARow = run ? ` · ${run.kind === 'win' ? plural(run.n, 'win') : plural(run.n, 'loss', 'losses')} in a row` : '';
   return `<div class="pvp-card">
     <div class="card-label">Wins and losses${label ? ` · ${esc(label)}` : ''}${estimated}</div>
-    <div class="pvp-big"><span class="pvp-win">${fmt(season.wins)}</span>–<span class="pvp-loss">${fmt(season.losses)}</span>${rate}</div>
-    <div class="small">Today ${fmt(today.wins)}–${fmt(today.losses)}${inARow}</div>
+    <div class="pvp-big"><span class="pvp-win">${fmt(season.wins)}</span>-<span class="pvp-loss">${fmt(season.losses)}</span>${rate}</div>
+    <div class="small">Today ${fmt(today.wins)}-${fmt(today.losses)}${inARow}</div>
     <div class="small">Counted from the honor and Victory Point changes the tracker sees, so matches from before it first saw
       this account are not included.${season.honorOnly ? ' Victory Points stopped moving, so some results come '
         + 'from honor alone and losses at a rank floor may be missing.' : ''}</div>
@@ -155,7 +155,7 @@ function seasonCard({ season, now }) {
     <div class="card-label">Season</div>
     <div class="pvp-big">${esc(season.name)}</div>
     <div class="time-highlight">Ends in ${span(Date.parse(season.end) - now)}</div>
-    <div class="small">${esc(dayOnly(season.start))} – ${esc(when(season.end))}</div>
+    <div class="small">${esc(dayOnly(season.start))} to ${esc(when(season.end))}</div>
     <div class="small">Maps: ${esc(season.maps.join(', '))}</div>
   </div>`;
 }
@@ -238,7 +238,7 @@ function winRatePanel({ log, span }, picks = chosenMods, scope = 'now') {
     const m = PVP.modifiers[id] || { name: id }, st = byMod[id], on = chosen.includes(id);
     return `<button class="pvp-stat${on ? ' on' : ''}" data-pvp-modifier="${esc(id)}" data-pvp-scope="${scope}" aria-pressed="${on}"
       title="${esc(m.description || '')}">
-      ${modifierIcon(m)}<span><b>${esc(m.name)}</b><br><span class="small">${fmt(st.wins)}–${fmt(st.losses)} ·
+      ${modifierIcon(m)}<span><b>${esc(m.name)}</b><br><span class="small">${fmt(st.wins)}-${fmt(st.losses)} ·
         ${percent(st.wins, st.losses)}</span></span></button>`;
   };
   const label = chosen.length ? `With ${chosen.map((id) => esc(PVP.modifiers[id]?.name || id)).join(' + ')}` : 'All matches';
@@ -246,7 +246,7 @@ function winRatePanel({ log, span }, picks = chosenMods, scope = 'now') {
     <div class="section-head"><h2>Win rate</h2><span class="muted small">Pick modifiers to see only the matches played
       while all of them were active</span></div>
     <div class="pvp-stats">${ids.map(chip).join('')}</div>
-    <div class="pvp-stat-sum">${label}: <b>${fmt(wins)}–${fmt(losses)}</b> · ${percent(wins, losses)}
+    <div class="pvp-stat-sum">${label}: <b>${fmt(wins)}-${fmt(losses)}</b> · ${percent(wins, losses)}
       ${chosen.length ? ` <button class="chip" data-pvp-modifier-clear data-pvp-scope="${scope}"
         title="Clear the picked modifiers">Show all</button>` : ''}</div>
     ${pvpWinRateChart(winRateSeries(shown), span)}
@@ -268,14 +268,14 @@ function pastSeasonsPanel(mine, now) {
   const gameSeason = (s) => PVP.seasons.find((x) => x.saveId === s.season) || null;
   const row = (s) => {
     const g = gameSeason(s), on = s === open;
-    const dates = g ? `${dayOnly(g.start)} – ${dayOnly(g.end)}` : `${dayOnly(s.from)} – ${dayOnly(s.to)}`;
+    const dates = g ? `${dayOnly(g.start)} to ${dayOnly(g.end)}` : `${dayOnly(s.from)} to ${dayOnly(s.to)}`;
     // (the whole row opens its season, or closes it when it is the one open)
     return `<tr class="pvp-past-row" data-pvp-past="${on ? '' : esc(s.season)}" role="button" tabindex="0" aria-pressed="${on}"
       title="${on ? 'Close this season' : 'Open this season\'s matches'}"><td><span class="season-name">${esc(seasonName(PVP,
       s.season))}</span>${s.unexplained ? ` <span class="flag warn"
         title="Changes no combination of wins and losses explains: open the season to mark them">${
         s.unexplained} unexplained</span>` : ''}</td>
-      <td>${esc(dates)}</td><td class="num">${fmt(s.wins)}–${fmt(s.losses)} · ${percent(s.wins, s.losses)}</td>
+      <td>${esc(dates)}</td><td class="num">${fmt(s.wins)}-${fmt(s.losses)} · ${percent(s.wins, s.losses)}</td>
       <td>${esc(pvpRankOf(s.honor).name)}</td><td class="num">${fmt(s.vp)}</td></tr>`;
   };
   const shown = open ? { log: past.log, label: seasonName(PVP, open.season), span: seasonSpan(gameSeason(open), past.log, now) } : null;
@@ -284,7 +284,7 @@ function pastSeasonsPanel(mine, now) {
       its matches.</span>${shown ? ` <button class="chip" data-pvp-past="" title="Close the past season">Back to this
       season</button>` : ''}</div>
     <div class="pvp-matches"><table class="progress-table">
-      <thead><tr><th>Season</th><th>Dates</th><th class="num">Wins–losses</th><th>Rank at the end</th><th class="num">Victory Points</th>
+      <thead><tr><th>Season</th><th>Dates</th><th class="num">Wins-losses</th><th>Rank at the end</th><th class="num">Victory Points</th>
       </tr></thead>
       <tbody>${rows.map(row).join('')}</tbody>
     </table></div>

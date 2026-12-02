@@ -1,6 +1,6 @@
 // The G.R.I.D. tab (web/scripts/grid.js), drawn in a page: Grids seen shows a mini the tracker's game data doesn't
 // have yet as a "?", not as an XP boost.
-import { test, after } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakePage, RULES } from './helpers.mjs';
 
@@ -30,6 +30,3 @@ test('a new mini on the board is not taken for another new mini the account owns
   const meta = window.document.querySelector('.grid-slot .grid-meta').textContent;
   assert.doesNotMatch(meta, /Level/, 'no level: it isn\'t owned');
 });
-
-// the page this file made is closed with it, so no timers or listeners outlive it
-after(() => window.close());

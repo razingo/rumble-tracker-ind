@@ -6,7 +6,7 @@ import { SCHEMA } from './migrations.mjs';
 
 // A backup is one JSON file with everything the player entered and the history the save can't give back. The launcher
 // makes one too, of a folder it takes over or on uninstall, so both build it with desktop/launcher/player-files.cjs.
-export const BACKUP_FORMAT = playerFiles.BACKUP_FORMAT;
+const { BACKUP_FORMAT } = playerFiles;
 
 /**
  * `files` maps each data file's name (without .json) to its contents. `schema` is the version of what the files hold

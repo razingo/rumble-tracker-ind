@@ -9,7 +9,7 @@ const HOUR = 3600000;
 const at = (day, h, m = 0) => new Date(2026, 4, day, h, m).getTime();
 const end = at(7, 1); // the event ends at 01:00, local time
 
-/** A notifier with quiet hours `from`–`to`, one event ending at `end`, and its clock and the toasts shown. */
+/** A notifier with quiet hours `from`-`to`, one event ending at `end`, and its clock and the toasts shown. */
 function notifier(from, to) {
   const settings = defaultSettings();
   settings.quiet = { on: true, from, to };

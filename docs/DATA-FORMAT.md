@@ -49,73 +49,25 @@ a random UUID from `newId()` in `web/scripts/lib/ids.js`, so that two trackers n
 PvP readings and G.R.I.D.s have one, as `id`. Armies saved before 0.6.11 keep the shorter IDs they got then (`a`
 or `i` and a time), which stay valid: an ID is any text of up to 40 characters, and nothing reads a meaning into it.
 
-`device.json` holds `{ id, created }` for this install: the ID of this copy of the tracker's data folder. It is made
-at the first start and is not in backups, so restoring a backup on another PC does not make two installs look like
-one. (Copying the whole data folder to another PC does.)
-
-## What changed, and when
-
-`changes.json` notes every change to what the player enters (`server/changes.mjs`):
-
-```json
-{
-  "rev": 3,
-  "records": {
-    "talents": { "<account ID>/<unit ID>": { "rev": 1, "t": "2026-11-28T10:00:00.000Z" } },
-    "armies": { "<account ID>/<army ID>": { "rev": 3, "t": "2026-11-28T10:05:00.000Z", "deleted": true } }
-  }
-}
-```
-
-- `rev` counts the changes made in this data folder and only goes up. Each note has the count its change got, so
-  "everything after revision 40" is a question the file can answer without trusting the PC's clock. `t` is the time
-  for people, and for telling which of two trackers changed an entry last.
-- An entry that was removed keeps its note, with `deleted: true`.
-- An entry without a note has not changed since 0.6.12, the first version that kept notes.
-
-The files it covers, and the key of an entry in each:
-
-| File | Key |
-|---|---|
-| `names.json` | `accounts/<account ID>` and `units/<unit ID>` |
-| `talents.json`, `army.json` | `<account ID>/<unit ID>` |
-| `plans.json` | `<account ID>/<event ID>` |
-| `armies.json` | `<account ID>/<army ID>` (the order of the armies is not noted) |
-
-The history files are left out: the tracker only ever adds to them, and each entry has an `id` and a time of its
-own. The one thing a player changes there, the result of an unexplained PvP reading, gets `manualAt`.
-
-The notes tell of this data folder, so the file is not in backups. Restoring a backup is noted as a change of
-whatever the backup changed. Nothing reads the notes yet.
-
 ## The files
 
 Every file below is in backups except `notified.json`. `server/userdata.mjs` reads and writes them, and nothing else
 in the tracker changes what they hold.
 
-The files are of two kinds (the `player` column of the table of files in `desktop/launcher/player-files.cjs`, which
-the launcher and the tracker both read):
-
-- **The player's**: what tells of the player and their game accounts. It would be the same on any PC the player
-  uses, so it is what a copy of the player's data elsewhere would hold. `playerData()` in `server/playerdata.mjs`
-  puts it together with the collections read from the save.
-- **This install's**: what tells of this PC and this window, such as what closing the window does or which
-  notifications were already shown here. It has no meaning on another device.
-
-| File | Kind | What it holds |
-|---|---|---|
-| `names.json` | player | `{ accounts: { accountId: name }, units: { unitId: slug } }`. The names the player gave their accounts, and the mini a unit ID stands for where the game data does not say |
-| `talents.json` | player | `{ accountId: { unitId: [talent index] } }`. The talents the player ticked as owned, each 0 to 2, sorted |
-| `army.json` | player | `{ accountId: { unitId: [slot x7] } }`, a slot being `{ type, tier, boost? }`. A leader's army slots |
-| `armies.json` | player | `{ accountId: [army] }`. The saved armies (the Armory), in the order the player sees them |
-| `plans.json` | player | `{ accountId: { eventId: { cost, label, picks, set } } }`. Reward goals; `picks` are the rewards picked (their places in the tree, `"row-col"`; a goal from before 0.6.35 has none) and `set` is when the goal was set. A goal is for the run of its event it was set in, and the tracker drops it when that run ends |
-| `pvp_history.json` | player | `{ accountId: [reading] }`, oldest first, at most 2000 per account and season (before 0.6.37: 2000 per account) |
-| `grid_history.json` | player | `{ accountId: [grid] }`, oldest first, at most 400 per account |
-| `progress.json` | player | `{ accountId: { first: sample, days: [sample] } }`, at most 400 days per account |
-| `drafts.json` | install | `{ accountId: army }`. The army being edited on the Army tab, with `updated` |
-| `settings.json` | install | `{ closeWindow: "ask" \| "tray" \| "quit", checkUpdates: boolean }` |
-| `notifications.json` | install | `{ enabled, account, types: { typeId: { on, whenPlaying, hoursBefore? } }, quiet: { on, from, to } }` |
-| `notified.json` | install | `{ sent: { key: time }, log: [...], pending: [...] }`. Which notifications were already sent |
+| File | What it holds |
+|---|---|
+| `names.json` | `{ accounts: { accountId: name }, units: { unitId: slug } }`. The names the player gave their accounts, and the mini a unit ID stands for where the game data does not say |
+| `talents.json` | `{ accountId: { unitId: [talent index] } }`. The talents the player ticked as owned, each 0 to 2, sorted |
+| `army.json` | `{ accountId: { unitId: [slot x7] } }`, a slot being `{ type, tier, boost? }`. A leader's army slots |
+| `armies.json` | `{ accountId: [army] }`. The saved armies (the Armory), in the order the player sees them |
+| `plans.json` | `{ accountId: { eventId: { cost, label, picks, set } } }`. Reward goals; `picks` are the rewards picked (their places in the tree, `"row-col"`; a goal from before 0.6.35 has none) and `set` is when the goal was set. A goal is for the run of its event it was set in, and the tracker drops it when that run ends |
+| `pvp_history.json` | `{ accountId: [reading] }`, oldest first, at most 2000 per account and season (before 0.6.37: 2000 per account) |
+| `grid_history.json` | `{ accountId: [grid] }`, oldest first, at most 400 per account |
+| `progress.json` | `{ accountId: { first: sample, days: [sample] } }`, at most 400 days per account |
+| `drafts.json` | `{ accountId: army }`. The army being edited on the Army tab, with `updated` |
+| `settings.json` | `{ closeWindow: "ask" \| "tray" \| "quit", checkUpdates: boolean }` |
+| `notifications.json` | `{ enabled, account, types: { typeId: { on, whenPlaying, hoursBefore? } }, quiet: { on, from, to } }` |
+| `notified.json` | `{ sent: { key: time }, log: [...], pending: [...] }`. Which notifications were already sent |
 
 ### A saved army
 
@@ -149,18 +101,6 @@ matches from it (`server/game/pvp.mjs`).
 - `unexplained: true`: no mix fits. The player can then set `manual` to `"win"` or `"loss"`, which sets `wins` and
   `losses` too, and `manualAt` to when they did.
 
-`matchRecord()` in the same file turns a reading with matches into a record that needs nothing else of the log,
-which is the shape meant for showing matches anywhere but in the tracker:
-
-```json
-{ "id": "0b9d6c1e-4f3a-4b7e-8a53-2f1d9f0c7a44", "account": "<account ID>", "season": "…",
-  "t": "2026-11-20T18:02:11.000Z", "honor": 5120, "vp": 960, "honorChange": 25, "vpChange": 160,
-  "wins": 1, "losses": 0, "basis": "exact" }
-```
-
-`basis` is `exact`, `estimated` or `manual`. A record can stand for more than one match, as the tracker sees the
-sum of what happened between two reads. The army played is not in it: the tracker does not read that from the save.
-
 ### A G.R.I.D.
 
 `{ id, seen, refresh, items }`: when the tracker first saw it, the refresh time the game gives it, and its unbought
@@ -179,7 +119,7 @@ the latest sample of each day.
   Its `snapshot` (the units and currencies) is the player's collection, which is the player's data too: the save
   is where it comes from, so no file of its own keeps it.
 - `config.json`: the game's folder, if the player gave one.
-- `schema.json`, `device.json` and `changes.json`: see above.
+- `schema.json`: see above. (`device.json` and `changes.json`, which versions up to 0.7.6 wrote, are no longer used and can be deleted.)
 - `backups`, `gamedata`, `gamedata-build`, `update`, the logs: see
   [How the tracker works](HOW-IT-WORKS.md#files-and-folders).
 

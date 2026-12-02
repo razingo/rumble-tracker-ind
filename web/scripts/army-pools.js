@@ -1,8 +1,7 @@
 // The Army tab's two pools, Leaders and Units & Spells: their filters, sorting and cards.
 import { builder, draftLeader } from './army-draft.js';
-import { allTraits, toggleIn } from './collection.js';
+import { allTraits, toggleIn, iconImage, filterChip } from './page-parts.js';
 import { $, store, TAG_ICONS, FAMILIES, state } from './core.js';
-import { iconImage } from './drawer.js';
 import { esc } from './lib/format.js';
 import { passesFilter, shownChoices } from './lib/mini-filter.js';
 import { redraw } from './redraw.js';
@@ -88,11 +87,10 @@ export function renderPool(kind) {
   if (!el) return;
   const p = pools()[kind];
   const inKind = inPool(kind);
-  const famChips = poolFactions(kind).map((f) => `<button class="chip small-chip" aria-pressed="${p.fam.includes(f)}"
-    data-pool-family="${f}" data-pool="${kind}" title="${f}">${iconImage(TAG_ICONS[f], f)}</button>`);
-  const typeChips = kind === 'units' ? [['Unit', 'Units'], ['Spell', 'Spells']].map(([k, l]) =>
-    `<button class="chip small-chip" aria-pressed="${p.type.includes(k)}" data-pool-type="${k}"
-    data-pool="${kind}">${l}</button>`).join('') : '';
+  const famChips = poolFactions(kind).map((f) => filterChip({ label: iconImage(TAG_ICONS[f], f), on: p.fam.includes(f),
+    attrs: { 'data-pool-family': f, 'data-pool': kind }, title: f, small: true }));
+  const typeChips = kind === 'units' ? [['Unit', 'Units'], ['Spell', 'Spells']].map(([k, label]) => filterChip({ label,
+    on: p.type.includes(k), attrs: { 'data-pool-type': k, 'data-pool': kind }, small: true })).join('') : '';
   const sorts = [['level', 'Level'], ['name', 'Name'], ['cost', 'Cost'], ...(kind === 'units' ? [['match', 'Fits slots']] : [])];
   // traits present in this pool
   const inPane = new Set(state.units.map(miniOf).filter((m) => m && inKind(m)).flatMap((m) => m.traits.map((t) => t.name)));
@@ -107,7 +105,9 @@ export function renderPool(kind) {
     el.innerHTML = `<div class="pool-head">
         <h2>${kind === 'leaders' ? 'Leaders' : 'Units & Spells'}</h2>
         <div class="pool-head-tools">
-          <input class="pool-search" type="search" data-pool-search="${kind}" placeholder="Search…" value="${esc(p.q)}">
+          <input class="pool-search" type="search" data-pool-search="${kind}" placeholder="Search…"
+            aria-label="Search ${kind === 'leaders' ? 'leaders' : 'units and spells'}" title="Search by name, trait or ability"
+            value="${esc(p.q)}">
           <select data-pool-sort="${kind}" aria-label="Sort" title="Sort the cards">${sorts.map(([k, l]) =>
             `<option value="${k}" ${p.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
         </div>

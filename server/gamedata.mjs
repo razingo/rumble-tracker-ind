@@ -42,7 +42,14 @@ const UNREAD = 'The game data could not be read. If this started with a game pat
  */
 export async function createGameData(ctx, { builder, showWindow } = {}) {
   const { paths, errorLog } = ctx;
-  builder ??= await import(pathToFileURL(path.join(paths.ROOT, 'tools', 'gamedata', 'build.mjs')).href).catch(() => null);
+  // (an app folder without the builder builds nothing; one whose builder fails to load says why, in the log)
+  builder ??= await import(pathToFileURL(path.join(paths.ROOT, 'tools', 'gamedata', 'build.mjs')).href).catch((e) => {
+    if (e?.code !== 'ERR_MODULE_NOT_FOUND' || !String(e.message).includes('build.mjs')) {
+      console.log(`The game data builder could not be loaded: ${e?.message || e}`);
+      errorLog.add('game data', `The game data builder could not be loaded: ${e?.message || e}`);
+    }
+    return null;
+  });
   const out = paths.GAMEDATA, stage = `${out}-new`, work = path.join(paths.DATA, 'gamedata-build');
   const status = ctx.gameData;
   status.canBuild = !!builder;

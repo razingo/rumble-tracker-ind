@@ -130,7 +130,7 @@ test('in the window, the page answers "close?" without asking the tracker anythi
       heard.length = 0;
       setState({ closeWindow });
       listener({ data: CLOSE_TALK.ask });
-      assert.ok(await until(() => heard.length), closeWindow);
+      await until(() => heard.length);
       assert.deepEqual(heard, [CLOSE_TALK.close], closeWindow);
     }
     assert.deepEqual(asked, []);

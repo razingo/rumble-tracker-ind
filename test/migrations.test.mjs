@@ -6,7 +6,10 @@ import path from 'node:path';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { flushWrites } from '../server/store.mjs';
 import { buildBackup } from '../server/backup.mjs';
-import { SCHEMA, migrate, schemaOf } from '../server/migrations.mjs';
+import { SCHEMA, migrate } from '../server/migrations.mjs';
+import playerFiles from '../desktop/launcher/player-files.cjs';
+
+const { schemaOf } = playerFiles;
 import { loadUserData } from '../server/userdata.mjs';
 import { testContext } from './helpers.mjs';
 
@@ -97,8 +100,4 @@ test('version 2: PvP readings and G.R.I.D.s without an ID get one, and those wit
   assert.equal(ctx.user.armies[ACC][0].id, 'a1');
   const before = await json(ctx.paths.BACKUPS, 'rumble-tracker-backup-before-data-v2.json');
   assert.deepEqual(before.data.pvp_history[ACC][0], { t: '1', season: 's' });
-  // this install has an ID of its own, which stays from start to start
-  const device = await json(ctx.paths.DATA, 'device.json');
-  assert.match(device.id, /^[0-9a-f-]{36}$/);
-  assert.deepEqual((await loadUserData(ctx)).device, device);
 });

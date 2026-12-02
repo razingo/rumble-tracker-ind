@@ -1,11 +1,11 @@
 // Lists that are written in two places, where one part can't load the other, held together; and the one table
 // of the player's files that the launcher and the server both read.
 import { test } from 'node:test';
+import { readFileSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { DAMAGE_TYPES } from '../tools/gamedata/transforms.mjs';
 import { DAMAGE_TAGS } from '../web/scripts/lib/army-slots.js';
 import { BACKUP_LABELS } from '../server/userdata.mjs';
-import { RECORDS } from '../server/changes.mjs';
 import playerFiles from '../desktop/launcher/player-files.cjs';
 import { liveState } from '../server/state.mjs';
 import { fakePage } from './helpers.mjs';
@@ -21,7 +21,6 @@ test('the table of the player\'s files: each once, each named for a restore, the
   const keys = rows.map((f) => f.key).filter(Boolean);
   assert.equal(new Set(keys).size, keys.length);
   for (const f of rows) assert.ok(typeof f.label === 'string' && f.label.trim() && f.file.endsWith('.json'), f.prop);
-  assert.deepEqual(rows.filter((f) => f.tracked).map((f) => f.prop).sort(), Object.keys(RECORDS).sort());
   assert.deepEqual(Object.keys(BACKUP_LABELS), keys);
 });
 
@@ -31,4 +30,45 @@ test('the page takes over every field of the state that changes without a new re
   const ctx = { scan: {}, errorLog: { list: () => [] }, game: { running: () => null }, appUpdate: { view: () => null },
     standalone: false };
   assert.deepEqual([...LIVE_FIELDS].sort(), Object.keys(liveState(ctx)).sort());
+});
+
+test('every field on the page has a name a screen reader and a tooltip can use', () => {
+  const files = ['web/index.html', ...readdirSync('web/scripts').filter((f) => f.endsWith('.js')).map((f) => `web/scripts/${f}`)];
+  const unnamed = [];
+  for (const file of files) {
+    const text = readFileSync(file, 'utf8');
+    for (const m of text.matchAll(/<(input|select|textarea)/g)) {
+      const tag = text.slice(m.index, text.indexOf('>', m.index) + 1);
+      if (/hidden/.test(tag)) continue;
+      const before = text.slice(Math.max(0, m.index - 300), m.index);
+      const inLabel = before.lastIndexOf('<label') > before.lastIndexOf('</label>');
+      const id = /id="([^"]+)"/.exec(tag)?.[1];
+      const labelled = id && (text.includes(`for="${id}"`) || (id === '${id}' && text.includes('for="${id}"')));
+      // (a field built by army.js's helpers gets its name with the attributes it is given there; a talent's box sits
+      // in a label made on the next lines)
+      const given = /\$\{attributes\(/.test(tag) || tag.includes('data-drawer-talent');
+      if (!/aria-label(ledby)?=/.test(tag) && !inLabel && !labelled && !given) {
+        const line = text.slice(0, m.index).split('\n').length;
+        unnamed.push(`${file}:${line} ${tag.replace(/\s+/g, ' ').slice(0, 90)}`);
+      }
+    }
+  }
+  assert.deepEqual(unnamed, []);
+});
+
+test('no long dash is written in the code, the docs or the words the page says', () => {
+  const skip = new Set(['node_modules', '.git', 'dist', 'screenshots', 'package-lock.json']);
+  const found = [];
+  const walk = (dir) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      if (skip.has(e.name)) continue;
+      const file = `${dir}/${e.name}`;
+      if (e.isDirectory()) walk(file);
+      else if (/\.(mjs|cjs|js|css|html|md|json|ps1|yml)$/.test(e.name) && /[\u2013\u2014]/.test(readFileSync(file, 'utf8'))) {
+        found.push(file);
+      }
+    }
+  };
+  walk('.');
+  assert.deepEqual(found, []);
 });

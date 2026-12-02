@@ -27,14 +27,14 @@ The top bar stays visible on every tab. Its first row has the tabs and, on the r
 Warcraft Rumble account has played on this PC, pick one there, and type a name in the box next to it (such as "Main")
 to tell them apart. The name stays on your PC.
 
-The second row holds the status and the buttons:
+The second row holds the buttons and the status, from left to right:
 
 | | |
 |---|---|
-| Status | *Live · last read 5 seconds ago* means the tracker is reading your save. *Game closed* means Warcraft Rumble isn't running, so the save can't change and the tracker waits for the game to start. Anything else is covered in [Tips](#tips). |
 | **☕ Buy me a coffee** | A voluntary way to support the tracker, which is free and stays free. Opens in your browser. |
-| **⚙ Settings** | Start with Windows, what closing the window does, checking for new versions, the game's folder, the tracker's own folder, notifications and uninstalling ([below](#settings)) |
+| Status | *Live · last read 5 seconds ago* means the tracker is reading your save. *Game closed* means Warcraft Rumble isn't running, so the save can't change and the tracker waits for the game to start. Anything else is covered in [Tips](#tips). |
 | **🐞 Report a problem** | Report a bug ([below](#report-a-problem)). A red dot means the tracker noticed an error. |
+| **⚙ Settings** | Start with Windows, what closing the window does, checking for new versions, the game's folder, the tracker's own folder, notifications and uninstalling ([below](#settings)) |
 | **Backup** | Save or restore everything you entered ([below](#backup)) |
 | **⏻ Quit** | Stops the tracker. Closing the window keeps it running in the tray or quits it, as you chose in **⚙ Settings**. |
 
@@ -52,8 +52,12 @@ show how much Arc Energy and how many cores every mini still needs to reach Lege
 slots need. **Closest to next step** picks the minis nearest to their next level and their next rarity, with what's
 still missing.
 
-Further down, filter the grid of minis by type (units, leaders, spells, and *New minis* while you have one that isn't
-in the tracker's game data yet), faction and traits, and use *Show* (owned, or
+On the cards, small flags say what needs you: **UPG** when a mini can be upgraded now, **Talent slot open** when a
+slot is free to fill in the G.R.I.D., **Check talents**, a Wildcard icon on a leader whose army has a Wildcard slot,
+and a Boost icon on one whose army has a Boost slot. Hover a flag to read it in full.
+
+Further down, filter the grid of minis by type (units, leaders, spells, and *Not in game data yet* while you have one that isn't
+in the tracker's game data yet), faction and traits (*Clear filters* puts them all back), and use *Show* (owned, or
 owned + not owned) and *Sort*. *Neutral* holds the minis of no faction, and those of a faction the tracker doesn't
 know yet. With *Owned + not owned*, the minis you don't own are greyed out after yours. Click a mini for its details: level, XP, stars and rarity, the next upgrade and its cost, traits and
 talents, and its stats, which the slider shows at any level.
@@ -78,7 +82,7 @@ Build an army of a leader and six minis from your collection, and see each mini 
 slot. Pick the leader first, then click a mini in the lists below the board, or drag it onto a slot. Drag a mini
 from one slot to another to swap them; click it on the board, or drag it back to the lists, to take it out. While you
 drag, the page scrolls when you near its top or bottom edge. Search the lists, filter them by type, faction and
-trait, and sort them.
+trait, and sort them. Right-click a mini in the lists, or on the board, for its details.
 
 Each slot shows the mini's level, its talent and the slot's type, from the leader's army slots (see
 [Collection](#collection)); click the talent to pick another. The **Boost** slot gives the mini there full XP level.
@@ -130,7 +134,7 @@ Events and the shop.
 
 The game has three ticket balances that events take turns using. **Event tickets** at the top names each after the
 event using it now and lists the events that use it next. Tickets reset when an event ends, so a balance no event is
-using shows as –.
+using shows as a hyphen.
 
 **Running now** lists the events the game says are on, with how long they last and your tickets. Click **Rewards** on an
 event to open its **reward tree** and see what each step costs and the event's challenges. Click a reward to see the cheapest way to it,
@@ -203,8 +207,8 @@ notifications arrive without starting it yourself.
 tracker*, or *Ask me*. With *Ask me*, the first close asks (*Cancel* keeps the window open), and your answer becomes
 the setting. Both settings are only in `RumbleTracker.exe`.
 
-**Check for new versions** has the tracker ask GitHub whether a newer version is out, when its window opens and once
-a day. The line under it says when it last looked.
+**Check for new versions** has the tracker ask GitHub whether a newer version is out, when the tracker starts, when its window comes into
+view, and once a day. The line under it says when it last looked.
 
 **Warcraft Rumble's folder** shows where the tracker reads its game data from. Leave it empty unless that is wrong,
 for example after moving the game by hand: then give the folder that holds `WarcraftRumble.exe`. The tracker uses
@@ -258,8 +262,8 @@ Found a bug, or something's wrong or missing? Click **🐞 Report a problem**, d
 Your browser opens a new issue, already filled in, which you check and submit there. That needs a free GitHub account;
 *Copy report* copies the same text if you'd rather send it another way.
 
-A screenshot often helps. Click **Take a screenshot** (or press **Win+Shift+S**), select an area, and paste it into the
-issue on GitHub with **Ctrl+V**.
+A screenshot often helps. In the exe, click **Take a screenshot** (or press **Win+Shift+S**), select an area, and paste
+it into the issue on GitHub with **Ctrl+V**. Without the exe, press **Win+Shift+S** and paste it the same way.
 
 *Add the details below* includes the tracker's version, the game build, the game-data status and recent errors. User
 names, account IDs and other personal details are removed, and your collection and save data are never included.
@@ -288,7 +292,7 @@ last restore can be undone; after an undo, **Redo restore** puts the restore bac
 | *The game was updated to …* | Right after a patch, the tracker reads its game data again from your game install, in the background; the banner goes when that is done, and the minis the patch added have their names. |
 | *The tracker was updated* | A new version of the tracker reads its game data again from your game install, in the background; the banner goes when that is done. |
 | *Warcraft Rumble was not found on this PC* (at the start) | The game is installed but Windows has no entry for it, as with a copied folder. Type its folder, the one that holds `WarcraftRumble.exe`, into the field and press *Use this folder*, or find it with *Browse…*. It can be changed later in **⚙ Settings**. |
-| A pop-up about a new version | *Download now* downloads it with a progress bar, checks it and restarts the tracker with it, keeping your data. If the new version can't start, the previous one is put back and started, and says why. *Later* hides the pop-up until the tracker restarts. |
+| A dialog about a new version | *Download now* downloads it with a progress bar, checks it and restarts the tracker with it, keeping your data. If the new version can't start, the previous one is put back and started, and says why. *Later* hides the pop-up until the tracker restarts. |
 | *The tracker isn't responding* | The tracker was stopped. Start `RumbleTracker.exe` again. |
 | A damaged data file, under *Report a problem* | The tracker moved it aside (`<name>.corrupt-<date>` in the data folder) and started without it. Restore the last good backup from **Backup → Restore an automatic backup**. |
 | *No Rumble data found on this PC* | Start Warcraft Rumble on this PC at least once and log in. The tracker reads what the game saved here. |

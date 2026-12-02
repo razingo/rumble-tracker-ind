@@ -97,8 +97,8 @@ function generalSection() {
       <p class="muted small">In the tray, notifications still arrive. "Ask me" asks once, and your answer is kept here.</p>`;
   const updates = general?.checkUpdates == null ? '' : `<label class="dialog-toggle"><input type="checkbox"
       data-setting="checkUpdates" ${general.checkUpdates ? 'checked' : ''}> Check for new versions</label>
-      <p class="muted small">Asks GitHub for the tracker's latest version when this window opens and once a day. Nothing
-        about you is sent.${general.checkUpdates ? lastCheck() : ''}</p>`;
+      <p class="muted small">Asks GitHub for the tracker's latest version when the tracker starts, when its window comes
+        into view, and once a day. Nothing about you is sent.${general.checkUpdates ? lastCheck() : ''}</p>`;
   return `${autostart}${close}${updates}${gameFolderSection()}${storageSection()}<span class="dialog-message small"
     data-setting-message></span>`;
 }
@@ -107,7 +107,9 @@ function generalSection() {
 function notificationRow(t) {
   const v = notify.settings.types[t.id];
   const hours = t.hoursBefore ? `<span class="notify-hours">· warn <input type="number" min="1" max="72"
-    value="${v.hoursBefore}" data-notify-type="${t.id}" data-notify-field="hoursBefore"> hours before the end</span>` : '';
+    value="${v.hoursBefore}" data-notify-type="${t.id}" data-notify-field="hoursBefore"
+    aria-label="Hours before the end to warn about ${esc(t.label)}" title="How many hours before the end you are told">
+    hours before the end</span>` : '';
   return `<tr>
     <td><label class="notify-on"><input type="checkbox" data-notify-type="${t.id}" data-notify-field="on"
       ${v.on ? 'checked' : ''}> ${esc(t.label)}</label>
@@ -138,8 +140,9 @@ function notificationsSection() {
       closes${notify.playing ? ' (it is running now)' : ''}. Reward goals are set in an event's reward tree on the Calendar.</p>
     <div class="notify-quiet">
       <label><input type="checkbox" data-notify-field="quiet.on" ${s.quiet.on ? 'checked' : ''}> Quiet hours</label>
-      <input type="time" data-notify-field="quiet.from" value="${esc(s.quiet.from)}"> – <input type="time"
-        data-notify-field="quiet.to" value="${esc(s.quiet.to)}">
+      <input type="time" data-notify-field="quiet.from" value="${esc(s.quiet.from)}" aria-label="Quiet hours start"
+        title="When quiet hours start"> to <input type="time"
+        data-notify-field="quiet.to" value="${esc(s.quiet.to)}" aria-label="Quiet hours end" title="When quiet hours end">
       <span class="muted small">held until they end${notify.pending ? ` · ${notify.pending} waiting` : ''}</span>
     </div>
     <div class="dialog-actions"><button type="button" class="chip" data-notify-test

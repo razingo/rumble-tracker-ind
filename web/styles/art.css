@@ -107,7 +107,7 @@ body {
 .card .flags { flex-wrap: nowrap; gap: 4px; margin-top: auto; padding-top: 6px; min-width: 0; }
 .card .flags:empty { display: none; }
 .card .flag { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  font-size: 10.5px; padding: 1px 6px; }
+  font-size: 11px; padding: 1px 6px; }
 .card .flag.upgrade { flex: none; } /* (short, and the same width on every card: the flags beside it give way) */
 /* Wildcard and Boost are their icons alone on a card (their names are in the tooltip), so three flags fit */
 .card .flag.wild, .card .flag.boost { flex: none; padding: 1px 4px; }

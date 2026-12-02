@@ -5,15 +5,13 @@ import path from 'node:path';
 import { mkdir } from 'node:fs/promises';
 import { readJson, writeJson, isRecord, keepCopy } from './store.mjs';
 import { buildBackup, restoreBackup, replaceContents } from './backup.mjs';
-import { createChangeLog, changesShape } from './changes.mjs';
-import { SCHEMA, migrate, schemaOf, giveIds } from './migrations.mjs';
+import { SCHEMA, migrate, giveIds } from './migrations.mjs';
 import { cleanSettings } from './notifications/notify.mjs';
 import { manualResult } from './game/pvp.mjs';
 import { cleanArmy, cleanDraft, cleanPicks, cleanSlots, cleanPlan, cleanAccountName, isSlug, correctFiles } from './rules.mjs';
 import { recordProgress, logGrid, recordPvp } from './scan/history.mjs';
 import playerFiles from '../desktop/launcher/player-files.cjs';
 import { CLOSE_CHOICES } from '../web/scripts/lib/constants.js';
-import { newId } from '../web/scripts/lib/ids.js';
 import { LIMITS } from '../web/scripts/lib/limits.js';
 
 /** The answer to a change that would keep more saved armies than an account may have (a request's 400). */
@@ -21,11 +19,8 @@ const tooManyArmies = () => Object.assign(new Error(`You can keep at most ${LIMI
   + 'first.'), { status: 400 });
 
 // The data folder's files, by property (desktop/launcher/player-files.cjs; docs/DATA-FORMAT.md has what each holds)
+const { schemaOf } = playerFiles; // (the version a note or a backup names: a whole number from 1, else 1)
 const FILES = Object.fromEntries(playerFiles.FILES.map((f) => [f.prop, f.file]));
-
-// The files that tell of the player and their game accounts, which are the same wherever the tracker runs. The others
-// (drafts, the settings, the notifications sent) belong to this install. Backups hold both.
-export const PLAYER_FILES = playerFiles.FILES.filter((f) => f.player).map((f) => f.prop);
 
 // Backup key to property. Backups hold everything the player entered and the history the save can't give back; the
 // scan snapshots in state/ are left out, as the next scan rebuilds them.
@@ -101,13 +96,6 @@ export const unitSlug = (ctx, id) => ctx.user.names.units[id] || ctx.tables.buil
 
 // The note of the version of what the files hold: { schema } (migrations.mjs).
 const SCHEMA_FILE = 'schema.json';
-// This install: { id, created }. It names the copy of the tracker that made a change, so it belongs to the data
-// folder on this PC and is not in backups.
-const DEVICE_FILE = 'device.json';
-// What changed and when (changes.mjs). It tells of this data folder, so it is not in backups: a restore is noted as
-// a change of what it restored.
-const CHANGES_FILE = 'changes.json';
-const isDevice = (v) => isRecord(v) && typeof v.id === 'string' && !!v.id;
 // The files whose saving doesn't change what the page shows (see save)
 const UNSEEN = new Set(['drafts', 'sentLog']);
 
@@ -118,7 +106,6 @@ const UNSEEN = new Set(['drafts', 'sentLog']);
 export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
   const dir = ctx.paths.DATA;
   const read = (key, fallback) => ctx.readUserJson(path.join(dir, FILES[key]), fallback, SHAPES[key]);
-  let changes = null; // the notes of what changed, once the files are loaded
   const notified = await read('sentLog', null); // (its missing parts are filled in below)
   const u = {
     names: await read('names', { accounts: {}, units: {} }),
@@ -135,15 +122,13 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
     sentLog: { sent: {}, log: [], pending: [], ...notified },
     notifyBaseline: !notified, // first run: record what is already due without notifying
     /**
-     * Saves one file, and notes what changed in it. Writes to the same file are queued. Once it is saved, the page is
+     * Saves one file. Writes to the same file are queued. Once it is saved, the page is
      * told that what it shows changed (the revision moves), so no change can forget to: but not for the army being
      * edited, saved as it is typed, which a redraw would take from under the player's hands, nor for the notifications
      * sent, which the page doesn't show.
      */
     async save(key) {
-      const noted = changes?.tracks(key) && changes.note(key, u[key]);
       await writeJson(path.join(dir, FILES[key]), u[key]);
-      if (noted) await writeJson(path.join(dir, CHANGES_FILE), changes.log);
       if (!UNSEEN.has(key)) ctx.bump?.();
     },
 
@@ -274,9 +259,6 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
       const of = (props) => restored.filter((key) => props.includes(BACKUP_KEYS[key]));
       return { restored, leftOut, incomplete: of(dropped), corrected: of(corrected) };
     },
-    /** The player's files (PLAYER_FILES), by backup key. */
-    playerFiles: () => Object.fromEntries(Object.entries(BACKUP_KEYS).filter(([, prop]) => PLAYER_FILES.includes(prop))
-      .map(([k, prop]) => [k, u[prop]])),
     /** The files a backup holds, by backup key. */
     backupFiles: () => Object.fromEntries(Object.entries(BACKUP_KEYS).map(([k, prop]) => [k, u[prop]])),
     /**
@@ -350,13 +332,5 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
   }
   for (const prop of new Set([...report(dropped, kept), ...reportCorrected(corrected, kept)])) await u.save(prop);
   await upgrade();
-  // (set up after the steps above, which are no change the player made)
-  changes = createChangeLog(await ctx.readUserJson(path.join(dir, CHANGES_FILE), {}, changesShape), u);
-  u.changes = changes.log;
-  u.device = await readJson(path.join(dir, DEVICE_FILE), null).then((v) => (isDevice(v) ? v : null), () => null);
-  if (!u.device) {
-    u.device = { id: newId(), created: new Date().toISOString() };
-    await writeJson(path.join(dir, DEVICE_FILE), u.device);
-  }
   return u;
 }

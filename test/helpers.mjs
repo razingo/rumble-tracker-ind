@@ -2,6 +2,7 @@
 // need), and a tracker context in a temporary folder with small made-up game tables (tests don't need the real game
 // data).
 import net from 'node:net';
+import { after } from 'node:test';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -117,7 +118,25 @@ export async function fakePage(html = '<!doctype html><body></body>', url = 'htt
   }
   globalThis.addEventListener = window.addEventListener.bind(window);
   window.scrollTo = (x, y) => { window.scrollX = x; window.scrollY = y; };
+  // (closed with the file's tests, so no timer or listener of the page outlives them)
+  after(() => window.close());
   return window;
+}
+
+/**
+ * Stands in for fetch until the file's tests are done, when the real one comes back. `answer(url, options)` resolves
+ * to the JSON the page is given (an object or a string), or to a whole Response. Returns the requests, as
+ * { url, options }, in the order they were made.
+ */
+export function mockFetch(answer) {
+  const real = globalThis.fetch, asked = [];
+  globalThis.fetch = async (url, options) => {
+    asked.push({ url: String(url), options });
+    const got = await answer(String(url), options);
+    return got instanceof Response ? got : new Response(JSON.stringify(got ?? {}), { status: 200 });
+  };
+  after(() => { globalThis.fetch = real; });
+  return asked;
 }
 
 /** A folder that looks like the game's: it has the folder the game's files are in. */

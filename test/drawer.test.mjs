@@ -75,6 +75,3 @@ test('a mini still waiting under Needs your input is named in the not-owned note
   openDrawer({ kind: 'mini', slug: 'footmen' });
   assert.match(doc.querySelector('.drawer-body').textContent, /still waiting under Needs your input/);
 });
-
-// the page this file made is closed with it, so no timers or listeners outlive it
-after(() => window.close());

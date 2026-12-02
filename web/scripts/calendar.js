@@ -129,7 +129,7 @@ function renderTickets(now) {
     // Between events the slot is idle; its old balance resets when the next event starts.
     // (an idle slot shows a dash where the balance goes, and fades)
     return `<div class="currency${idle ? ' idle' : ''}" title="${esc(name)}${idle ? ' · no event is using these tickets now' : ''}">
-      ${icon ? `<img class="currency-icon" src="${icon}" alt="">` : ''}<span>${esc(name)}</span><b>${idle ? '–' : fmt(balance)}</b>
+      ${icon ? `<img class="currency-icon" src="${icon}" alt="">` : ''}<span>${esc(name)}</span><b>${idle ? '-' : fmt(balance)}</b>
       ${next.length ? `<small class="muted">next: ${esc(next.join(', '))}</small>` : ''}</div>`;
   }).join('');
   return `<div class="currencies cal-tickets">${chips}</div>`;
@@ -185,7 +185,7 @@ function rewardLook() {
 function treeTotals(ev, rewards) {
   const { total, tickets, enough } = totalsOf(ev, rewards);
   return `<div class="tree-totals">
-    <span><small>Collectable tickets</small><b>${tickets != null ? fmt(tickets) : '–'}</b></span>
+    <span><small>Collectable tickets</small><b>${tickets != null ? fmt(tickets) : '-'}</b></span>
     <span><small>Total rewards cost</small><b>${fmt(total)}</b></span>
     <span><small>Rewards</small><b>${rewards.length}</b></span>
     ${tickets != null ? `<span class="${enough ? 'text-good' : 'text-warn'}"><small>${enough
@@ -309,7 +309,7 @@ function eventCard(r, now) {
     <img src="${eventIcon(ev)}" alt="">
     <div class="cal-name">${esc(ev.name || ev.id)}</div>
     <div class="time-highlight">${status}</div>
-    <div class="cal-dates">${dates.split(' – ').map((x) => `<span class="nowrap">${esc(x)}</span>`).join(' – ')}</div>
+    <div class="cal-dates">${dates.split(' to ').map((x, i) => `<span class="nowrap">${i ? 'to ' : ''}${esc(x)}</span>`).join(' ')}</div>
     ${live || tickets != null || ev.rewards ? `<div class="cal-badges">
       ${live ? '<span class="cal-badge" title="Your game lists this event as running">Running in your game</span>' : ''}
       ${tickets != null ? `<span class="cal-badge tickets" title="As last saved by the game">${fmt(tickets)} tickets</span>` : ''}
@@ -319,10 +319,10 @@ function eventCard(r, now) {
   </article>`;
 }
 
-/** The timeline's date range, e.g. "Nov 2 – Dec 6, 2026". */
+/** The timeline's date range, e.g. "Nov 2 to Dec 6, 2026". */
 function timelineRange(now) {
   const w = timelineWindow(now, view.offset, TIMELINE_DAYS);
-  return `${dayOnly(w.dates[0])} – ${dayWithYear(w.dates[w.n - 1])}`;
+  return `${dayOnly(w.dates[0])} to ${dayWithYear(w.dates[w.n - 1])}`;
 }
 
 /** The timeline: header, slider and bars. */
@@ -367,10 +367,10 @@ function eventBar(w, r, now) {
   const left = w.pct(r.start), width = Math.max(w.pct(r.end) - left, 0.8);
   const cls = ['cal-bar', ...barEdges(w, r.start, r.end, now), r.start <= now && now < r.end && isLive(r.ev) ? 'live' : '']
     .filter(Boolean).join(' ');
-  const label = barLabel(`${esc(dayOnly(r.start))} – ${esc(dayOnly(r.end))}`,
-    `${new Date(r.start).getDate()} – ${new Date(r.end).getDate()}`);
+  const label = barLabel(`${esc(dayOnly(r.start))} to ${esc(dayOnly(r.end))}`,
+    `${new Date(r.start).getDate()}-${new Date(r.end).getDate()}`);
   return `<span class="${cls}" style="left:${left}%;width:${width}%"
-    title="${esc(r.ev.name || r.ev.id)}: ${esc(when(r.start))} – ${esc(when(r.end))}">${label}</span>`;
+    title="${esc(r.ev.name || r.ev.id)}: ${esc(when(r.start))} to ${esc(when(r.end))}">${label}</span>`;
 }
 
 function rotationRow(w, rot, now, nowLine) {
@@ -381,7 +381,7 @@ function rotationRow(w, rot, now, nowLine) {
     const icon = rotationIcon(rot, seg.item);
     const cls = ['cal-bar', 'rotation-bar', icon ? 'has-icon' : '', ...barEdges(w, seg.start, seg.end, now)].filter(Boolean).join(' ');
     return `<span class="${cls}" style="left:${left}%;width:${width}%;--event-color:${rotationColor(rot, seg.item)}"
-      title="${esc(rotationName(seg.item))}: ${esc(when(seg.start))} – ${esc(when(seg.end))}">${icon}<span
+      title="${esc(rotationName(seg.item))}: ${esc(when(seg.start))} to ${esc(when(seg.end))}">${icon}<span
       class="bar-label bar-label-name">${esc(rotationName(seg.item))}</span></span>`;
   }).join('');
   return `<div class="cal-row-label rotation-row"><span>${esc(rot.label)}</span></div><div class="cal-track">${bars}${nowLine}</div>`;
@@ -433,6 +433,12 @@ export async function renderCalendar() {
     return;
   }
   if (ui.tab !== 'calendar') return;
+  // (another account has its own goals: an open tree and its picks belong to the account that opened them)
+  if (state && view.account !== state.account) {
+    view.account = state.account;
+    view.tree = null;
+    view.picks = [];
+  }
   const now = Date.now();
   const { running, upcoming } = eventsNow(EVENTS, state?.activeEvents, now);
 

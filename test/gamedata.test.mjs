@@ -242,3 +242,24 @@ test('a check without the game fails as a read does, and a retry asked for durin
     await cleanup();
   }
 });
+
+test('a builder that is not in the app folder builds nothing quietly, one that is broken says so in the log', async () => {
+  const { ctx, cleanup } = await testContext();
+  const log = console.log;
+  const said = [];
+  console.log = (line) => said.push(String(line));
+  try {
+    await createGameData(ctx);
+    assert.equal(ctx.gameData.canBuild, false);
+    assert.deepEqual(said, [], 'no builder, nothing to say');
+    await mkdir(path.join(ctx.paths.ROOT, 'tools', 'gamedata'), { recursive: true });
+    await writeFile(path.join(ctx.paths.ROOT, 'tools', 'gamedata', 'build.mjs'), 'export const = ;');
+    await createGameData(ctx);
+    assert.equal(ctx.gameData.canBuild, false);
+    assert.match(said.join('\n'), /The game data builder could not be loaded/);
+    assert.ok(ctx.errorLog.list().some((e) => /builder could not be loaded/.test(e.message)));
+  } finally {
+    console.log = log;
+    await cleanup();
+  }
+});

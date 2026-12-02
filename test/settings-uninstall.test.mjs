@@ -1,8 +1,8 @@
 // Uninstall in Settings (web/scripts/settings.js), in a page with the tracker and Windows' save dialog stood in for:
 // nothing is uninstalled unless the player asked for it, and "keep a backup" never goes ahead without the backup.
-import { test, after } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fakePage, until } from './helpers.mjs';
+import { fakePage, mockFetch, until } from './helpers.mjs';
 
 const window = await fakePage(`<!doctype html><body><button id="settingsButton"></button><dialog id="settingsDialog"></dialog>
   <dialog id="messageDialog"></dialog></body>`);
@@ -20,16 +20,14 @@ const doc = window.document;
 const message = doc.querySelector('#messageDialog');
 
 let posted = [];
-globalThis.fetch = async (url, options) => {
-  if (options?.method === 'POST') posted.push(String(url));
-  const body = String(url).endsWith('/api/notifications')
+mockFetch((url, options) => {
+  if (options?.method === 'POST') posted.push(url);
+  const body = url.endsWith('/api/notifications')
     ? { settings: { enabled: true, types: {}, quiet: { on: false, from: '22:00', to: '07:00' } }, types: [], log: [], pending: 0 }
-    : String(url).endsWith('/api/backup') ? { format: 'rumble-tracker-backup' } : { ok: true };
+    : url.endsWith('/api/backup') ? { format: 'rumble-tracker-backup' } : { ok: true };
   return new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json',
     'content-disposition': 'attachment; filename="rumble-tracker-backup-2026-12-01.json"' } });
-};
-const realFetch = globalThis.fetch;
-after(() => { globalThis.fetch = realFetch; });
+});
 
 /** Windows' save dialog: what picking a file does ('saved', 'cancel' or 'fails'), and what was written. */
 let picking = 'saved';
@@ -99,6 +97,3 @@ test('Uninstall everything goes ahead without a backup', async () => {
   assert.equal(written.length, 0, 'no backup was asked for');
   assert.match(doc.body.textContent, /The tracker is being removed/, 'the page says goodbye');
 });
-
-// the page this file made is closed with it, so no timers or listeners outlive it
-after(() => window.close());
