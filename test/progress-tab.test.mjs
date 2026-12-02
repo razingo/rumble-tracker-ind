@@ -38,7 +38,11 @@ test('a chart with nothing in it says so in words, and no row is "slowest" when 
 test('a chart has its numbers in its label in one sentence, as the tips on the bars are for the pointer only', () => {
   const days = [{ day: '2026-11-01', value: 100 }, { day: '2026-11-02', value: 250.4 }, { day: '2026-11-03', value: 50 }];
   const bars = barSummary(days, 'coins');
-  assert.match(bars, /^coins per day: 400 in 3 days, the most on .*2.* \(250\)$/);
+  assert.match(bars, /^coins per day: 400 in 3 days, the most on .*2.* \(250\), about 133 a day on the days tracked$/);
+  // days not tracked count in the total, not in the best day or the average
+  const gap = { days: 2, value: 1000 };
+  const gapped = [days[0], { day: '2026-11-02', value: 0, gap }, { day: '2026-11-03', value: 0, gap }, { day: '2026-11-04', value: 40 }];
+  assert.match(barSummary(gapped, 'coins'), /^coins per day: 1,140 in 4 days, the most on .*1.* \(100\), about 70 a day/);
   const line = lineSummary(days, 'levels');
   assert.match(line, /^levels over time: 100 on .*, 50 on .*, between 50 and 250\.4$/);
   setState({ units: [], currencies: [], progress: { days: days.map((d) => ({ day: d.day, lv: d.value })) } });

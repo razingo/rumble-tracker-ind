@@ -846,6 +846,8 @@ button { cursor: pointer; }
 .chart .tick { fill: var(--muted); font-size: 10px; }
 .progress-charts .chart .tick { font-size: 15px; } /* (a chart 560 wide drawn about 380) */
 .progress-bar:hover rect:first-child { filter: brightness(1.25); }
+/* days the tracker did not run on: no bar, a faint band with what came in over them */
+.progress-gap { fill: var(--ink); opacity: .07; }
 
 /* Report a problem */
 .report-button { position: relative; }

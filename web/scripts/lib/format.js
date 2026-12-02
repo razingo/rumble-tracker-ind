@@ -5,7 +5,8 @@ const LOCALE = 'en-US';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g,
   (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-export const fmt = (n) => (typeof n === 'number' ? n.toLocaleString(LOCALE) : n);
+// (a number that is no real number, from data that is damaged or a sum that went wrong, is a dash: never "NaN")
+export const fmt = (n) => (typeof n === 'number' ? (Number.isFinite(n) ? n.toLocaleString(LOCALE) : '-') : n);
 /** What is said of a mini the game data has no entry for yet, after its name ("Some mini isn't in ..."). */
 export const NOT_IN_DATA = 'isn\'t in the tracker\'s game data yet';
 /** "1 win", "3 wins". `many` defaults to `one` with an s. */

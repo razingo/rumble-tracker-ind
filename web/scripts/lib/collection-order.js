@@ -22,6 +22,13 @@ export function sortUnits(units, sort, of) {
 }
 
 /**
+ * The minis not owned, in the order `sort` names, as the units are: one not owned has no level and is not ready, so
+ * those orders, and any other, go by name.
+ */
+export const sortMinis = (minis, sort) => sortUnits(minis.map((m) => ({ mini: m, rarity: 0 })), sort,
+  { level: () => 0, name: (x) => x.mini.name, ready: () => false }).map((x) => x.mini);
+
+/**
  * How many minis the Collection has to show: the units owned, and with `all` the minis of the game data not owned. A
  * unit the game data doesn't list (yet, or any more) counts once, as the unit it is.
  */

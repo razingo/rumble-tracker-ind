@@ -4,7 +4,7 @@
 // tests hand it a save and a date (the tab, web/scripts/calendar.js, draws what these give).
 import { DAY } from './constants.js';
 import { fmt } from './format.js';
-import { eventName } from './game-rules.js';
+import { eventName, resetToday } from './game-rules.js';
 import { rewardKey } from './reward-tree.js';
 import { occurrences } from './schedule.js';
 import { LIMITS } from './limits.js';
@@ -69,14 +69,15 @@ export function ticketSlots(events, currencies, now, { days = 60 } = {}) {
 }
 
 /**
- * Days left and remaining daily-challenge tickets for a running event, or null: it does not run, or has no
- * dailies.
+ * The daily resets still to come for a running event, and the daily-challenge tickets they bring, or null: it does not
+ * run, or has no dailies. Only a reset before the event ends brings new dailies: today's are the player's already.
  */
 export function dailiesLeft(ev, now) {
   const run = occurrences(ev, now, now + 1)[0];
   const daily = (ev.challenges || []).find((g) => g.kind === 'daily');
   if (!run || !daily) return null;
-  const days = Math.max(0, Math.ceil((run.end - now) / DAY));
+  let days = 0;
+  for (let t = resetToday(now) > now ? resetToday(now) : resetToday(now) + DAY; t < run.end; t += DAY) days++;
   return { days, tickets: days * daily.perDay, perDay: daily.perDay };
 }
 

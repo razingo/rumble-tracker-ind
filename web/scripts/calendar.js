@@ -212,7 +212,8 @@ function treePath(ev, plan, look) {
     have != null ? `you have ${fmt(have)} (${have >= plan.cost ? 'enough' : `${fmt(plan.cost - have)} short`})` : null,
     ev.challengeTickets != null
       ? `${plan.cost <= ev.challengeTickets ? 'fits within' : 'more than'} the ${fmt(ev.challengeTickets)} collectable` : null,
-    dailies ? `daily challenges still pay about ${fmt(dailies.tickets)} (${plural(dailies.days, 'day')} left)` : null,
+    dailies?.days ? `daily challenges still pay about ${fmt(dailies.tickets)} (${plural(dailies.days, 'daily reset')} left)`
+      : null,
   ].filter(Boolean);
   const title = plan.targets.length === 1 ? `Cheapest path to ${esc(plan.targets[0].label)}`
     : `Cheapest path to all ${plan.targets.length} picks`;

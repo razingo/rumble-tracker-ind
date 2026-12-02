@@ -18,13 +18,22 @@ const TOO_SHORT = '<p class="muted small">Needs at least two days of history.</p
 // a day of the history (its local day key, "2026-11-19") as a time, for writing it as every chart does
 const dayTime = (day) => new Date(`${day}T12:00`).getTime();
 // a day's chart frame: the first and last day under the ends
-/** What a bar chart says in one sentence, for a screen reader: the total and the best day (tips are for hovering). */
+/**
+ * What a bar chart says in one sentence, for a screen reader: the total and the best day (tips are for hovering). The
+ * total counts days the tracker did not run on (what came in over them); the best day and the average are of the days
+ * it did.
+ */
 export function barSummary(data, unit) {
-  const best = data.reduce((a, d) => (d.value > a.value ? d : a), data[0]);
-  const total = data.reduce((sum, d) => sum + d.value, 0);
-  return `${unit} per day: ${fmt(Math.round(total))} in ${data.length} days, the most on ${dayWithYear(dayTime(best.day))} (${
-    fmt(Math.round(best.value))})`;
+  const tracked = data.filter((d) => !d.gap);
+  const gaps = [...new Set(data.filter((d) => d.gap).map((d) => d.gap))];
+  const total = tracked.reduce((sum, d) => sum + d.value, 0) + gaps.reduce((sum, g) => sum + g.value, 0);
+  const best = tracked.length ? tracked.reduce((a, d) => (d.value > a.value ? d : a), tracked[0]) : null;
+  return `${unit} per day: ${fmt(Math.round(total))} in ${data.length} days${best ? `, the most on ${
+    dayWithYear(dayTime(best.day))} (${fmt(Math.round(best.value))}), about ${fmt(Math.round(
+    tracked.reduce((sum, d) => sum + d.value, 0) / tracked.length))} a day on the days tracked` : ''}`;
 }
+/** The tooltip of a stretch of days the tracker did not run on. */
+const gapTitle = (gap) => `Not tracked: ${gap.value >= 0 ? '+' : ''}${fmt(Math.round(gap.value))} over these ${gap.days} days`;
 /** What a line chart says in one sentence: where it began, where it is now, and its lowest and highest. */
 export function lineSummary(data, unit) {
   const vals = data.map((d) => d.value);
@@ -36,14 +45,24 @@ const dayFrame = (data, size, label) => ({ ...size, label, from: dayTime(data[0]
 function barChart(data, color, unit) {
   if (data.length < 2) return TOO_SHORT;
   // (nothing earned: said in words, not drawn as an empty chart)
-  if (data.every((d) => !d.value)) return `<p class="muted small chart-empty">No ${esc(unit)} earned in these ${data.length} days.</p>`;
+  if (data.every((d) => !d.value && !d.gap?.value)) {
+    return `<p class="muted small chart-empty">No ${esc(unit)} earned in these ${data.length} days.</p>`;
+  }
   const size = { W: 560, H: 160, pad: 50 }; // (room for its labels at the size the tab draws them)
   const { W, H, pad } = size;
-  const bw = Math.max(4, (W - pad) / data.length - 3);
-  const max = Math.max(1, ...data.map((d) => d.value));
-  const bars = data.map((d, i) => {
+  const step = (W - pad) / data.length;
+  const bw = Math.max(4, step - 3);
+  const max = Math.max(1, ...data.filter((d) => !d.gap).map((d) => d.value));
+  // (days not tracked: no bar, a faint band over the stretch, with what came in over it)
+  const bands = [...new Set(data.filter((d) => d.gap).map((d) => d.gap))].map((gap) => {
+    const first = data.findIndex((d) => d.gap === gap), last = data.findLastIndex((d) => d.gap === gap);
+    return `<rect class="progress-gap" x="${pad + first * step}" y="0" width="${(last - first + 1) * step - 3}" height="${H}"
+      rx="3"><title>${esc(gapTitle(gap))}</title></rect>`;
+  }).join('');
+  const bars = bands + data.map((d, i) => {
+    if (d.gap) return '';
     const h = Math.max(1, (d.value / max) * (H - 24));
-    const x = pad + i * ((W - pad) / data.length);
+    const x = pad + i * step;
     return `<g class="progress-bar"><rect x="${x}" y="${H - h}" width="${bw}" height="${h}" rx="3" fill="${color}"/>
       <rect x="${x - 1}" y="0" width="${bw + 2}" height="${H}" fill="transparent"><title>${esc(dayWithYear(dayTime(d.day)))}:
         ${fmt(Math.round(d.value))} ${unit}</title></rect></g>`;

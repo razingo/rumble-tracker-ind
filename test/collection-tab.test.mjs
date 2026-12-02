@@ -19,7 +19,7 @@ const cards = () => Object.fromEntries([...doc.querySelectorAll('#summary .stat-
 test('the summary counts the minis owned against the game\'s, and says how many are not in the game data yet', () => {
   setState({ account: 'acc', currencies: [], events: [], units: [unit('u1', 'grunt'), unit('u2', null)] });
   renderSummary();
-  assert.equal(cards()['Minis owned'], '2 / 3');
+  assert.equal(cards()['Minis owned'], '1 / 3', 'only minis of the game data count against it');
   assert.match(doc.querySelector('#summary .stat-card').textContent, /1 not in the tracker's game data yet/);
   setState({ account: 'acc', currencies: [], events: [], units: [unit('u1', 'grunt'), unit('u3', 'ogre')] });
   renderSummary();

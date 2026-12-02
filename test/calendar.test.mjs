@@ -58,8 +58,10 @@ test('a ticket slot shows its balance while an event uses it, and who uses it ne
 });
 
 test('the dailies left are counted in days that have begun', () => {
-  assert.deepEqual(dailiesLeft(ev('Arthas'), now), { days: 3, tickets: 90, perDay: 30 }, 'two days and an hour is three dailies');
-  assert.deepEqual(dailiesLeft(ev('Arthas'), now + 2 * DAY + HOUR - MINUTE), { days: 1, tickets: 30, perDay: 30 });
+  // (the dailies reset at 18:00 UTC: two resets come before the event ends two days and an hour from noon)
+  assert.deepEqual(dailiesLeft(ev('Arthas'), now), { days: 2, tickets: 60, perDay: 30 }, 'only resets still to come');
+  assert.deepEqual(dailiesLeft(ev('Arthas'), now + 2 * DAY + HOUR - MINUTE), { days: 0, tickets: 0, perDay: 30 },
+    'no reset left before it ends: no more tickets, however much of the day is left');
   assert.equal(dailiesLeft(ev('Arthas'), now + 3 * DAY), null, 'it has ended');
   assert.equal(dailiesLeft(ev('Short'), now), null, 'no daily challenges');
   assert.equal(dailiesLeft(ev('Soon'), now), null, 'it has not started');
