@@ -1,9 +1,9 @@
-import { mkdir, rename, readdir, rm, stat, readFile } from 'node:fs/promises';
+import { mkdir, readdir, rm, stat, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import playerFiles from '../desktop/launcher/player-files.cjs';
 import { localDay } from '../web/scripts/lib/format.js';
 import { SCHEMA } from './migrations.mjs';
-import { writeSynced, tmpNameFor } from './store.mjs';
+import { writeSynced, tmpNameFor, renameRetry } from './store.mjs';
 
 // A backup is one JSON file with everything the player entered and the history the save can't give back. The launcher
 // makes one too, of a folder it takes over, so both build it with desktop/launcher/player-files.cjs.
@@ -73,7 +73,7 @@ async function writeBackupFile(dir, name, files, now) {
   const tmp = tmpNameFor(file);
   try {
     await writeSynced(tmp, JSON.stringify(buildBackup(files, now)));
-    await rename(tmp, file);
+    await renameRetry(tmp, file);
   } catch (e) {
     await rm(tmp, { force: true }).catch(() => {});
     throw e;
@@ -94,14 +94,32 @@ export async function beforeRestoreInfo(dir) {
   return st ? { created: st.mtime.toISOString(), size: st.size } : null;
 }
 
-/** Reads the copy from before the last restore, or null. */
-export async function readBeforeRestore(dir) {
+/**
+ * Reads a backup file in `dir`. What is wrong with it is thrown as an error with the plain reason and `status`: 404
+ * when it is gone, 400 when it is damaged, 503 when it can't be opened just now (another program holds it, or the
+ * tracker may not open it). `what` is what the reasons call it.
+ */
+export async function loadBackupFile(dir, name, what = 'That backup') {
+  let text;
   try {
-    return JSON.parse(await readFile(path.join(dir, BEFORE_RESTORE), 'utf8'));
+    text = await readFile(path.join(dir, name), 'utf8');
+  } catch (e) {
+    if (e.code === 'ENOENT') throw Object.assign(new Error(`${what} is not there any more.`), { status: 404 });
+    throw Object.assign(new Error(`${what} could not be opened. Another program may be using it, or the tracker may not be `
+      + 'allowed to read it. Try again in a moment.'), { status: 503 });
+  }
+  try {
+    return JSON.parse(text.replace(/^﻿/, ''));
   } catch {
-    return null;
+    throw Object.assign(new Error(`${what} is damaged (it is not valid JSON), so it can't be restored.`), { status: 400 });
   }
 }
+
+/** Reads the copy from before the last restore (loadBackupFile). */
+export const loadBeforeRestore = (dir) => loadBackupFile(dir, BEFORE_RESTORE, 'The copy from before the last restore');
+
+/** Reads the copy from before the last restore, or null. */
+export const readBeforeRestore = (dir) => loadBeforeRestore(dir).catch(() => null);
 
 /** The automatic backups, newest first: [{ day, created, size }]. */
 export async function listDailyBackups(dir) {
@@ -121,12 +139,34 @@ export async function listDailyBackups(dir) {
   return out.sort((a, b) => b.day.localeCompare(a.day));
 }
 
-/** Reads the automatic backup of a day (YYYY-MM-DD), or null. */
-export async function readDailyBackup(dir, day) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(day))) return null;
-  try {
-    return JSON.parse(await readFile(path.join(dir, backupFileName(day)), 'utf8'));
-  } catch {
-    return null;
+/** Reads the automatic backup of a day (YYYY-MM-DD), as loadBackupFile. */
+export function loadDailyBackup(dir, day) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(day))) {
+    return Promise.reject(Object.assign(new Error('That backup is not there any more.'), { status: 404 }));
   }
+  return loadBackupFile(dir, backupFileName(day));
+}
+
+/** Reads the automatic backup of a day (YYYY-MM-DD), or null. */
+export const readDailyBackup = (dir, day) => loadDailyBackup(dir, day).catch(() => null);
+
+// Files earlier versions left that nothing reads any more, deleted at start: in the data folder, those versions up to
+// 0.7.6 wrote; in the backups, the copies kept before data was brought to a new version, once they are this old.
+const LEFTOVERS = ['changes.json', 'device.json'];
+const BEFORE_DATA = /^rumble-tracker-backup-before-data-v\d+\.json$/;
+export const BEFORE_DATA_KEEP_DAYS = 90;
+
+/** Deletes what earlier versions left (above). Resolves with the names deleted. */
+export async function removeLeftovers(dataDir, backupsDir, now = Date.now()) {
+  const gone = [];
+  for (const name of LEFTOVERS) {
+    if (await rm(path.join(dataDir, name)).then(() => true, () => false)) gone.push(name);
+  }
+  for (const name of await readdir(backupsDir).catch(() => [])) {
+    if (!BEFORE_DATA.test(name)) continue;
+    const st = await stat(path.join(backupsDir, name)).catch(() => null);
+    if (!st || now - st.mtimeMs < BEFORE_DATA_KEEP_DAYS * 24 * 3600 * 1000) continue;
+    if (await rm(path.join(backupsDir, name)).then(() => true, () => false)) gone.push(name);
+  }
+  return gone;
 }

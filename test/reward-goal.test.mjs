@@ -23,9 +23,12 @@ test('a goal is over once its run ends, even though the event comes back under t
   assert.equal(goalOver(goal, fair, at(11, 7)), false);
   assert.equal(goalOver(goal, fair, at(11, 9)), true);
   assert.equal(goalOver(goal, fair, at(12, 3)), true, 'next month\'s run is not this goal\'s');
-  assert.equal(goalOver(goal, undefined, at(12, 3)), false, 'an event the game data no longer lists: kept');
+  assert.equal(goalOver(goal, undefined, at(12, 3)), false, 'no events read: kept, as nothing says it ended');
+  assert.equal(goalOver(goal, undefined, at(12, 3), []), false);
+  assert.equal(goalOver(goal, undefined, at(12, 3), [fair]), true, 'an event the events read no longer list: over');
   assert.equal(goalOver(goal, { schedule: { kind: 'once', start: '2026-11-01', end: '2026-11-05' } }, at(12, 3)), true);
-  assert.deepEqual(Object.keys(liveGoals({ Fair: goal, Gone: goal }, [fair], at(12, 3))), ['Gone']);
+  assert.deepEqual(Object.keys(liveGoals({ Fair: goal, Gone: goal }, [fair], at(11, 4))), ['Fair']);
+  assert.deepEqual(Object.keys(liveGoals({ Gone: goal }, null, at(11, 4))), ['Gone'], 'no events read: kept');
 });
 
 test('"Goal set" shows for the rewards picked, not for others that cost the same', () => {

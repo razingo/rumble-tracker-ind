@@ -32,10 +32,16 @@ export const SECURITY_HEADERS = {
 };
 
 /** Answers with JSON (`body` as an object or already serialized) and any extra headers. */
+// What kind of refusal an answer is, by its status, for an answer { error } that doesn't say: { error, code }.
+const CODES = { 400: 'refused', 403: 'forbidden', 404: 'not_found', 405: 'not_allowed', 409: 'busy', 413: 'too_large',
+  429: 'too_many', 500: 'failed', 503: 'unavailable' };
+
 export function send(res, status, body, headers = {}) {
   res.writeHead(status, { ...SECURITY_HEADERS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store',
     ...headers });
-  res.end(typeof body === 'string' ? body : JSON.stringify(body));
+  const out = body && typeof body === 'object' && typeof body.error === 'string' && !body.code
+    ? { ...body, code: CODES[status] || 'failed' } : body;
+  res.end(typeof out === 'string' ? out : JSON.stringify(out));
 }
 
 /**

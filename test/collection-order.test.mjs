@@ -1,7 +1,8 @@
 // The Collection's order and count (web/scripts/lib/collection-order.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sortUnits, collectionTotal, SORTS } from '../web/scripts/lib/collection-order.js';
+import { sortUnits, sortMinis, collectionTotal, SORTS } from '../web/scripts/lib/collection-order.js';
+import { fmt } from '../web/scripts/lib/format.js';
 
 const unit = (name, level, rarity, ready = false, slug = name.toLowerCase()) => ({ name, level, rarity, ready, slug });
 const of = { level: (u) => u.level, name: (u) => u.name, ready: (u) => u.ready };
@@ -27,4 +28,16 @@ test('the count: owned units, and with every mini shown the ones not owned, a un
   const owned = [unit('Footmen', 1, 0), unit('Old', 1, 0, false, 'gone-from-the-game-data'), unit('New', 1, 0, false, null)];
   assert.equal(collectionTotal(owned, minis, false), 3);
   assert.equal(collectionTotal(owned, minis, true), 5, '3 owned, and Banshee and Drake not owned');
+});
+
+test('minis not owned follow the Sort too, by name where they have nothing else to go by', () => {
+  const minis = [{ slug: 'b', name: 'Bee' }, { slug: 'a', name: 'Ant' }];
+  for (const sort of SORTS) assert.deepEqual(sortMinis(minis, sort).map((m) => m.slug), ['a', 'b'], sort);
+});
+
+test('only real numbers are written as numbers', () => {
+  assert.equal(fmt(5000), (5000).toLocaleString());
+  assert.equal(fmt(NaN), '-');
+  assert.equal(fmt(Infinity), '-');
+  assert.equal(fmt('x'), 'x');
 });

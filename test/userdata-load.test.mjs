@@ -60,16 +60,17 @@ test('of a list, only the entries that are something else are dropped', async (t
   const { ctx, cleanup } = await testContext({ files: {
     'armies.json': { a: [army(1), null, army(2), 'text'] },
     'grid_history.json': { a: [grid, { seen: 't2' }] },
-    'pvp_history.json': { a: [{ t: '1' }, 7] },
-    'progress.json': { a: { first: null, days: [{ day: '2026-01-01' }, 7] }, b: { first: null } } } });
+    'pvp_history.json': { a: [{ t: '1', season: 's' }, 7] },
+    'progress.json': { a: { first: null, days: [{ day: '2026-01-01', t: 1, cur: {} }, 7] }, b: { first: null } } } });
   t.after(cleanup); // (also when the test fails)
   assert.deepEqual(ctx.user.armies, { a: [army(1), army(2)] });
   // (the entries that stay get the ID that entries of an older tracker lack)
   const [seen] = ctx.user.gridHistory.a, [reading] = ctx.user.pvpHistory.a;
-  assert.deepEqual([ctx.user.gridHistory, ctx.user.pvpHistory], [{ a: [{ ...grid, id: seen.id }] }, { a: [{ t: '1', id: reading.id }] }]);
+  assert.deepEqual([ctx.user.gridHistory, ctx.user.pvpHistory],
+    [{ a: [{ ...grid, id: seen.id }] }, { a: [{ t: '1', season: 's', id: reading.id }] }]);
   assert.ok(seen.id && reading.id && seen.id !== reading.id);
   // (a progress without its days has an empty list of them, and that is nothing to report)
-  assert.deepEqual(ctx.user.progress, { a: { first: null, days: [{ day: '2026-01-01' }] }, b: { first: null, days: [] } });
+  assert.deepEqual(ctx.user.progress, { a: { first: null, days: [{ day: '2026-01-01', t: 1, cur: {} }] }, b: { first: null, days: [] } });
   const told = ctx.errorLog.list().filter((e) => e.source === 'data file').map((e) => e.message);
   assert.equal(told.length, 4);
   assert.match(told.find((m) => m.startsWith('armies.json')), /2 entries of its list were left out; the rest is as it was/);

@@ -89,3 +89,10 @@ test('manual results only for unexplained changes, and can be undone', () => {
   assert.equal(manualResult({ t: 'y', wins: 1, losses: 0 }, 'loss'), false);
   assert.equal(manualResult(undefined, 'win'), false);
 });
+
+test('a change more matches could pay than can be played gives up at once', () => {
+  const rules = { base: 80, win: 2, loss: 1, streak: [{ x: 1 }, { x: 1.25 }, { x: 1.5 }] };
+  const started = Date.now();
+  assert.equal(inferMatches({ season: 's', honor: 0, vp: 0 }, { season: 's', honor: 10, vp: 1e9 }, rules), null);
+  assert.ok(Date.now() - started < 500);
+});

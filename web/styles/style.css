@@ -846,6 +846,8 @@ button { cursor: pointer; }
 .chart .tick { fill: var(--muted); font-size: 10px; }
 .progress-charts .chart .tick { font-size: 15px; } /* (a chart 560 wide drawn about 380) */
 .progress-bar:hover rect:first-child { filter: brightness(1.25); }
+/* days the tracker did not run on: no bar, a faint band with what came in over them */
+.progress-gap { fill: var(--ink); opacity: .07; }
 
 /* Report a problem */
 .report-button { position: relative; }
@@ -921,6 +923,9 @@ p.picker-list { padding: 12px; }
 .notify-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 /* the time in a column of its own, so a long line wraps under its own text */
 .notify-log li { display: grid; grid-template-columns: 112px 1fr; gap: 0 8px; align-items: baseline; }
+.gone-accounts { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.gone-accounts li { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+img.art-missing { opacity: .7; }
 
 /* The note about the game data, and the page's foot */
 .site-foot { max-width: var(--page-width); margin: 8px auto 24px; padding: 0 20px; font-size: 12px; color: var(--muted);
@@ -1286,6 +1291,16 @@ select:focus, input:focus, textarea:focus { outline: var(--focus-ring); outline-
 }
 @keyframes boost-shine { 0%, 60% { left: -60%; } 100% { left: 130%; } }
 @media (prefers-reduced-motion: reduce) { .flag.boost::after { animation: none; display: none; } }
+/* The arrows of a restore's message: green and clockwise for a restore, amber and back for its undo. They turn twice
+   when the message opens, then stay. */
+.restore-turn { width: 26px; height: 26px; flex: none; margin-right: 10px; fill: none; stroke: var(--good);
+  stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; animation: restore-turn .9s ease-out 2; }
+.restore-turn.back { stroke: var(--rarity-4); transform: scaleX(-1); }
+.dialog-head:has(.restore-turn) { justify-content: flex-start; }
+@keyframes restore-turn { to { rotate: 360deg; } }
+.restore-turn.back { animation-name: restore-turn-back; }
+@keyframes restore-turn-back { to { rotate: -360deg; } }
+@media (prefers-reduced-motion: reduce) { .restore-turn { animation: none; } }
 
 /* Wildcard badge to match, a violet gem */
 .flag.wild .icon { padding: 1px; background: rgb(0 0 0 / 30%); }

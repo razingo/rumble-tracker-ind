@@ -9,7 +9,7 @@ import { xpBefore } from '../../web/scripts/lib/game-rules.js';
  */
 export function parseUnits(buf) {
   if (!buf || !buf.length) return [];
-  return parseMessage(buf)
+  const units = parseMessage(buf)
     .filter((f) => f.fn === 1 && f.wt === 2)
     .map((f) => {
       const p = fieldsOf(buf, f);
@@ -35,6 +35,8 @@ export function parseUnits(buf) {
       return u;
     })
     .filter((u) => u.id);
+  // (a unit listed twice, as a save caught mid-write can have it, is one unit: its last record)
+  return [...new Map(units.map((u) => [u.id, u])).values()];
 }
 
 /** Field 1 = current balances, field 4 = lifetime earned. */
@@ -72,7 +74,7 @@ export function parseActiveEvents(buf) {
       }
     }
   }
-  return [...ids];
+  return [...ids].sort(); // (in one order, so a save that lists them in another is no change)
 }
 
 /** Owned income bonuses (e.g. Basic Booster), from StoreState f23 = { 1: offer, 3: bonus id }. */
@@ -84,7 +86,7 @@ export function parseIncomeBonuses(buf) {
     const id = readId(buf, findField(fieldsOf(buf, f), 3));
     if (id) ids.add(id);
   }
-  return [...ids];
+  return [...ids].sort(); // (in one order, so a save that lists them in another is no change)
 }
 
 const timeOf = (buf, f) => {
@@ -162,7 +164,7 @@ export function parseOwnedAvatars(buf) {
     const id = readId(buf, findField(fieldsOf(buf, f), 1));
     if (id) ids.add(id);
   }
-  return [...ids];
+  return [...ids].sort(); // (in one order, so a save that lists them in another is no change)
 }
 
 /** The XP a unit has had in all (the upgrade curve: lib/game-rules.js). */
@@ -177,21 +179,35 @@ export function diffSnapshots(prev, cur, rules, t) {
       events.push({ t, type: 'unit_new', id: u.id, level: u.xpLevel, xp: u.xp, xpNeeded: u.xpNeeded, rarity: u.rarity });
       continue;
     }
-    if (o.xpLevel !== u.xpLevel || o.xp !== u.xp) {
+    // (a change of how the XP is counted that leaves the same XP in all is no change the player made)
+    const gained = xpTotal(rules, u.xpLevel, u.xp) - xpTotal(rules, o.xpLevel, o.xp);
+    if ((o.xpLevel !== u.xpLevel || o.xp !== u.xp) && gained) {
       events.push({
         t, type: 'unit_xp', id: u.id,
-        from: { level: o.xpLevel, xp: o.xp }, to: { level: u.xpLevel, xp: u.xp, xpNeeded: u.xpNeeded },
-        gained: xpTotal(rules, u.xpLevel, u.xp) - xpTotal(rules, o.xpLevel, o.xp),
+        from: { level: o.xpLevel, xp: o.xp }, to: { level: u.xpLevel, xp: u.xp, xpNeeded: u.xpNeeded }, gained,
       });
     }
     if (o.rarity !== u.rarity) events.push({ t, type: 'unit_rarity', id: u.id, from: o.rarity, to: u.rarity });
     if (o.talents !== u.talents) events.push({ t, type: 'unit_talent', id: u.id, from: o.talents, to: u.talents });
     if (o.stars !== u.stars) events.push({ t, type: 'unit_stars', id: u.id, from: o.stars, to: u.stars });
   }
+  const now = new Set(cur.units.map((u) => u.id));
+  for (const o of prev.units) if (!now.has(o.id)) events.push({ t, type: 'unit_gone', id: o.id });
   const prevCur = new Map(prev.currencies.map((c) => [c.id, c]));
+  const curIds = new Set(cur.currencies.map((c) => c.id));
   for (const c of cur.currencies) {
-    const from = prevCur.get(c.id)?.balance ?? 0;
-    if (from !== c.balance) events.push({ t, type: 'currency', id: c.id, from, to: c.balance, delta: c.balance - from });
+    const before = prevCur.get(c.id);
+    // (one the last read didn't have may be one that was there before it: what it holds is no gain)
+    if (!before) {
+      if (prev.currencies.length && c.balance) events.push({ t, type: 'currency', id: c.id, from: null, to: c.balance, back: true });
+      continue;
+    }
+    if (before.balance !== c.balance) {
+      events.push({ t, type: 'currency', id: c.id, from: before.balance, to: c.balance, delta: c.balance - before.balance });
+    }
+  }
+  for (const c of prev.currencies) {
+    if (!curIds.has(c.id) && c.balance) events.push({ t, type: 'currency', id: c.id, from: c.balance, to: null, gone: true });
   }
   return events;
 }

@@ -255,6 +255,17 @@ async function locate() {
   return true;
 }
 
+// One tracker per data folder (launcher/start.cjs): the lock is kept in the data folder while this one runs.
+let folderLock = null;
+/** null when this tracker now holds its data folder, else { pid, port } of the tracker that does. */
+function holdFolder() {
+  folderLock = start.trackerLock({ dir: DATA, port: PORT,
+    isTracker: (pid) => start.trackerRuns(pid, path.join(SYSTEM32, 'tasklist.exe')) });
+  const holder = folderLock.take();
+  if (!holder) process.on('exit', folderLock.drop);
+  return holder;
+}
+
 /** Waits up to 20 s for the server to answer, checking often, as the window opens only once it does. */
 async function waitForServer() {
   const until = Date.now() + 20000;
@@ -394,6 +405,8 @@ const main = () => runStart({
     showStartQuestion();
   },
   locate,
+  holdFolder,
+  answers: async (port) => await start.probeTwice(port, OWN_REPO) === 'tracker',
   openLog: () => log.open(), // (this start's own log begins: it is the instance that runs)
   unpack: () => {
     const app = unpack();

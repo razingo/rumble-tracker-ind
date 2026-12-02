@@ -16,8 +16,13 @@ export function goalRun(goal, ev, now) {
   return occurrences(ev, from, from + LOOK_AHEAD)[0] || null;
 }
 
-/** Whether a goal's run is over. A goal of an event the game data doesn't list is kept: nothing says it ended. */
-export const goalOver = (goal, ev, now) => (ev ? (goalRun(goal, ev, now)?.end ?? -Infinity) <= now : false);
+/**
+ * Whether a goal's run is over. A goal of an event the game data doesn't list (`ev` missing) is over when the game
+ * data's events are read and list some (`events`, events.json's list): the event is gone. Without them it is kept, as
+ * nothing says it ended.
+ */
+export const goalOver = (goal, ev, now, events = null) => (ev ? (goalRun(goal, ev, now)?.end ?? -Infinity) <= now
+  : Array.isArray(events) && events.length > 0);
 
 /**
  * Whether `goal` is the goal for `plan`, the rewards picked now (rewardPlan in calendar.js): the same picks, in any
@@ -39,5 +44,5 @@ export const openingPicks = (goal, keys) => (Array.isArray(goal?.picks) ? goal.p
 /** An account's goals ({ [eventId]: goal }) without those that are over. `events` is events.json's list. */
 export function liveGoals(goals, events, now) {
   const byId = new Map((events || []).map((e) => [e.id, e]));
-  return Object.fromEntries(Object.entries(goals || {}).filter(([id, goal]) => !goalOver(goal, byId.get(id), now)));
+  return Object.fromEntries(Object.entries(goals || {}).filter(([id, goal]) => !goalOver(goal, byId.get(id), now, events)));
 }

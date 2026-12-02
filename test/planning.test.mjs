@@ -70,6 +70,12 @@ test('a rate is told from the last days of the history, and only with enough of 
   assert.deepEqual(dailyDeltas({ days: sorted }, (p) => lifetimeOf(p, ARC)), [{ day: '2026-05-02', value: 150 }, { day: '2026-05-03',
     value: 50 }]);
   assert.deepEqual(dailyDeltas({ days: sorted }, (p) => lifetimeOf(p, 'x')), []);
+  // days the tracker did not run on each have a slot, with what came in over all of them
+  const away3 = [point(t0, 100, 10, 40), point(t0 + 3 * DAY, 700, 11, 41)];
+  const gapped = dailyDeltas({ days: away3 }, (p) => lifetimeOf(p, ARC));
+  assert.deepEqual(gapped.map((d) => d.day), ['2026-05-02', '2026-05-03', '2026-05-04']);
+  assert.deepEqual(gapped[0].gap, { days: 3, value: 600 });
+  assert.ok(gapped.every((d) => d.gap === gapped[0].gap && d.value === 0));
   assert.deepEqual(dailyDeltas(undefined, (p) => p.lv), []);
   assert.equal(dailyDeltas({ days: Array.from({ length: 40 }, (_, i) => point(t0 + i * DAY, i, 0, 0)) }, (p) => lifetimeOf(p,
     ARC)).length, 30);

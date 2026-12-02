@@ -15,7 +15,9 @@ export const HELD_MAX = 20; // the notifications that wait at most: older ones g
 export const awayAccount = (ctx, settings) => (settings.account && !ctx.accounts.get(settings.account)?.snapshot
   ? { id: settings.account, label: accountLabel(ctx, settings.account) } : null);
 
-export const REMEMBERED_DAYS = 30; // how long a notification is remembered as sent
+// How long a notification is remembered as sent after it was last due. One that stays due (a mini that stays ready to
+// upgrade) stays remembered, so it is not told of again for being old.
+export const REMEMBERED_DAYS = 30;
 const LOG_MAX = 50; // the notifications kept in the log; Settings shows the last 20
 
 /** gameRunning(): Promise<boolean>; now(): the time in ms. Returns { tick, test }. */
@@ -30,17 +32,24 @@ export function createNotifier(ctx, { gameRunning, toast = platform.showNotifica
     ctx.errorLog?.add('notification', 'Windows did not show a notification. It is tried again at the next check.');
   }
 
+  let dueKeys = new Set(); // the keys due at the last check
   async function save() {
     const log = u().sentLog;
     const cutoff = clock() - REMEMBERED_DAYS * DAY; // (a key that old may be told of again)
-    for (const [k, t] of Object.entries(log.sent)) if (Date.parse(t) < cutoff) delete log.sent[k];
+    // (one still due is remembered from now: a mark is the last time it was due)
+    const stamp = new Date(clock()).toISOString();
+    for (const [k, t] of Object.entries(log.sent)) {
+      if (dueKeys.has(k)) log.sent[k] = stamp;
+      else if (Date.parse(t) < cutoff) delete log.sent[k];
+    }
     log.log = log.log.slice(-LOG_MAX);
     await u().save('sentLog');
   }
 
   async function run() {
     const { notifySettings: settings, sentLog: log } = u();
-    if (!settings.enabled) return;
+    // (while a restore replaces the files, the next check is soon enough)
+    if (!settings.enabled || ctx.restoring) return;
     const now = clock();
     const quiet = inQuietHours(settings.quiet, new Date(now));
     const list = [...ctx.accounts.entries()]
@@ -56,6 +65,7 @@ export function createNotifier(ctx, { gameRunning, toast = platform.showNotifica
     // `until`: a mini ready to upgrade, enough tickets for a goal, a new version): one that no longer is goes unsent,
     // as a mini upgraded meanwhile.
     const stillDue = new Set(dueNow.map((n) => n.key));
+    dueKeys = stillDue;
     const stillTrue = (n) => n.until != null || stillDue.has(n.key);
     // (an account of this PC, whichever ones the notifications are for; or a save that was read and has none)
     const read = [...ctx.accounts.values()].some((acc) => acc.snapshot) || (!!ctx.scan.lastScan && !ctx.accounts.size);

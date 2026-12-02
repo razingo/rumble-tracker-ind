@@ -17,7 +17,8 @@ export function armoryFile(armies, now = new Date()) {
  */
 export function addArmory(saved, file) {
   if (file?.format !== ARMORY_FORMAT || !Array.isArray(file.armies)) return null;
-  const key = (a) => JSON.stringify([a.name, a.leader, a.minis, Object.entries(a.talents).sort()]);
+  // (an army that only differs in its talents is the same army: the one saved keeps its own)
+  const key = (a) => JSON.stringify([a.name, a.leader, a.minis]);
   const have = new Set(saved.map(key));
   const armies = [...saved];
   let added = 0, duplicates = 0, full = 0, leftOut = 0;

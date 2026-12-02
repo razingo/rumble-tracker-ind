@@ -49,3 +49,14 @@ test('a ticket change keeps the name of the event it was earned in, after the ne
   ctx.accounts.get(ACC).events.at(-1).t = new Date(now - 4 * DAY).toISOString();
   assert.equal(buildState(ctx, ACC).events.filter((e) => e.type === 'currency').at(-1).name, 'Arthas tickets');
 });
+
+test('what goes away or down is said so', () => {
+  const words = { who: 'Footmen', rarityName: (n) => ['Common', 'Rare', 'Epic'][n] };
+  assert.equal(changeText({ type: 'unit_gone' }, words), 'Footmen is no longer in your collection');
+  assert.equal(changeText({ type: 'unit_xp', gained: -300, from: { level: 4 }, to: { level: 4 } }, words), 'Footmen lost 300 XP');
+  assert.equal(changeText({ type: 'unit_rarity', from: 2, to: 1 }, words), 'Footmen rarity went down to Rare');
+  assert.equal(changeText({ type: 'unit_talent', from: 2, to: 1 }, words), 'Footmen talents went down to 1');
+  assert.equal(changeText({ type: 'currency', id: 'x', name: 'Gold', from: 5000, to: null, gone: true }, words), 'Gold gone (was 5,000)');
+  assert.equal(changeText({ type: 'currency', id: 'x', name: 'Gold', from: null, to: 50, back: true }, words),
+    'Gold back in your save (now 50)');
+});

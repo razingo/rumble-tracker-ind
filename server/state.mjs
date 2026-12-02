@@ -90,6 +90,8 @@ export function buildState(ctx, account) {
       // canRead: this tracker reads it by itself
       reading: gameData.reading, readingForTracker: gameData.reading && gameData.forTracker, canRead: gameData.canBuild,
       readError: gameData.error,
+      // the game is not in the game's folder in use (Settings has the field for it)
+      folderWrong: !!gameData.folderWrong,
     },
     // Shop with unit IDs resolved to slugs (null if unknown), plus G.R.I.D. history.
     shop: acc?.shop ? withSlugs(acc.shop) : null,

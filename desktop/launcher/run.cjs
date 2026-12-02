@@ -3,6 +3,8 @@
 // tracker that already runs, and a new version that fails right after an app update, without starting anything.
 'use strict';
 
+const { NOT_ANSWERING } = require('./start.cjs');
+
 /** What a pop-up says to do after a start that failed for no reason the player can fix. */
 const TRY_AGAIN = 'Start RumbleTracker.exe again. If it keeps happening, report it on the tracker\'s GitHub page.';
 
@@ -61,7 +63,8 @@ const unpackWords = (e) => {
 
 /**
  * Starts the tracker, a step at a time. Resolves to how the start ended: 'running', or why it ended early ('not on
- * Windows', 'handed over', 'no port', 'another start', 'no folder', 'unpack failed', 'server failed'). Handed in:
+ * Windows', 'handed over', 'no port', 'another start', 'no folder', 'folder in use', 'unpack failed', 'server failed').
+ * Handed in:
  *   onWindows          whether this is Windows, where the tracker runs
  *   title, ports       the tracker's name, and the ports it may use
  *   waitForOld()       waits for the instance this one takes over from (after an update or a restart), if any
@@ -71,6 +74,8 @@ const unpackWords = (e) => {
  *   takeLock()         whether this start may go on: false when another start is under way
  *   whileLocked()      what is done when another start is under way (that one is brought to the front)
  *   locate()           finds the tracker's folder (asking on a first start); false when the tracker is not to start
+ *   holdFolder()       null when this tracker now holds its data folder, else { pid, port } of the one that does
+ *   answers(port)      whether a tracker answers at that port (asked for a while: it may be busy)
  *   openLog()          this start's own log begins
  *   unpack()           unpacks the program's files and returns { dir, index }; throws when it can't
  *   startServer(app)   resolves to null once the server answers, or to why it did not start
@@ -102,6 +107,18 @@ async function runStart(s) {
     return 'another start';
   }
   if (!await s.locate()) return 'no folder';
+  // another tracker runs on this folder (on another port): it shows its window, or, when it says nothing, the player
+  // is told how to end it
+  const holder = s.holdFolder();
+  if (holder) {
+    if (holder.port && await s.answers(holder.port)) {
+      s.usePort(holder.port);
+      await s.handOver();
+      return 'handed over';
+    }
+    s.stop(NOT_ANSWERING);
+    return 'folder in use';
+  }
   s.openLog();
   let app;
   try {
@@ -120,4 +137,4 @@ async function runStart(s) {
   return 'running';
 }
 
-module.exports = { runStart, createStop, portsTaken, TRY_AGAIN };
+module.exports = { runStart, createStop, portsTaken, TRY_AGAIN, NOT_ANSWERING };

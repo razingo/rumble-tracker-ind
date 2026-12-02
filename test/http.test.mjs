@@ -50,6 +50,15 @@ test('the page, game data and refused requests', async () => {
     const r = await fetch(`${base}/api/name`, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
     assert.equal(r.status, 400, body);
   }
+  // an address under /api/ the tracker doesn't have, whatever the method, is a JSON answer saying so
+  for (const method of ['GET', 'POST']) {
+    const none = await api(method, '/api/no-such-thing', method === 'POST' ? {} : undefined);
+    assert.deepEqual([none.status, none.body.code], [404, 'not_found'], method);
+  }
+  // every refusal says what kind it is
+  const stale = await api('POST', '/api/talents', { account: 'f'.repeat(32), unitId: ACC, picks: [] });
+  assert.deepEqual([stale.status, stale.body.code], [400, 'stale'], 'an account the save does not have');
+  assert.equal((await fetch(`${base}/api/armory?account=${'f'.repeat(32)}`)).status, 400, 'no export of another account');
   assert.equal(ctx.errorLog.list().length, 0); // none of these is a server error
 });
 
@@ -84,8 +93,16 @@ test('talents, army slots, plans, drafts and saved armies are cleaned', async ()
   assert.equal(slots[1].tier, RULES.armySlots.tiers.length - 1, 'a tier past the last is the last');
   assert.deepEqual(slots.map((s) => !!s.boost), [false, false, false, false, false, false, true]);
   assert.equal((await api('POST', '/api/army', { account: ACC, unitId: UNIT, slots: [] })).status, 400);
+  // no events read yet: no goal can be set
+  ctx.tables.events = null;
+  assert.equal((await api('POST', '/api/plans', { account: ACC, eventId: 'ev', plan: { cost: 50, label: 'x' } })).status, 400);
+  ctx.tables.events = { events: [{ id: 'ev' }] };
   assert.equal((await api('POST', '/api/plans', { account: ACC, eventId: 'ev', plan: { cost: 50, label: 'x' } })).status, 200);
   assert.equal(ctx.user.plans[ACC].ev.cost, 50);
+  // more rewards than a goal keeps is refused, not cut
+  const many = Array.from({ length: 51 }, (_, i) => `${i}-0`);
+  assert.equal((await api('POST', '/api/plans', { account: ACC, eventId: 'ev', plan: { cost: 5, label: 'x', picks: many } })).status,
+    400);
   await api('POST', '/api/plans', { account: ACC, eventId: 'ev', plan: null });
   assert.equal(ctx.user.plans[ACC].ev, undefined);
   // a goal for an event the game data has none of is refused; clearing is open to any text
@@ -120,7 +137,7 @@ test('every save of what the page shows tells the page; the army being edited do
     ['/api/plans', { account: ACC, eventId: 'rev', plan: null }],
     ['/api/armies/save', { account: ACC, army }],
     ['/api/armies/delete', { account: ACC, id: 'r1' }],
-    ['/api/armory/import', { account: ACC, file: armoryFile([]) }],
+    ['/api/armory/import', { account: ACC, file: armoryFile([{ name: 'Imported', leader: 'footmen', minis: [] }]) }],
     ['/api/pvp/result', { account: ACC, id: 'P1', result: null }],
     ['/api/notifications', { settings: ctx.user.notifySettings }],
   ];

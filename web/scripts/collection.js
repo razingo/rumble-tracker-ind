@@ -8,7 +8,7 @@ import { isLeaderMini } from './lib/game-rules.js';
 import { passesFilter, shownChoices, factionsOf } from './lib/mini-filter.js';
 import { closestToLevel, closestToRarity } from './lib/planning.js';
 import { changeText } from './lib/change-text.js';
-import { sortUnits, collectionTotal, SORTS } from './lib/collection-order.js';
+import { sortUnits, sortMinis, collectionTotal, SORTS } from './lib/collection-order.js';
 import { redraw } from './redraw.js';
 import { traitPicker, bindTraitPicker } from './trait-picker.js';
 import { rarityName, rarityColor, miniOf, unitName, balance, currencyName, coreName, nextUpgrade, unitTalents,
@@ -49,7 +49,9 @@ export function renderCurrencies() {
 
 export function renderSummary() {
   const units = state.units;
-  const identified = units.filter((u) => u.slug).length;
+  // (a unit of a mini the game data doesn't list yet is no mini of its list: "95 / 94" after a patch would read wrong)
+  const known = new Set(MINIS.map((m) => m.slug));
+  const ownedKnown = units.filter((u) => known.has(u.slug)).length;
   const ready = units.filter((u) => nextUpgrade(u)?.ready).length;
   const openSlots = units.reduce((n, u) => n + Math.max(0, talentSlots(u) - u.talents), 0);
   // (too few ticked, or too many: lib/game-rules.js, as the card and the side panel say)
@@ -60,8 +62,8 @@ export function renderSummary() {
   const coresText = outlook.filter((r) => r.key !== 'arcEnergy' && r.left > 0)
     .map((r) => `${fmt(r.left)} ${coreName(r.key).replace(/ Upgrade Core$/, '')}`).join(', ') || 'none';
   $('#summary').innerHTML = [
-    ['Minis owned', `${units.length} / ${MINIS.length}`, identified === units.length ? 'all in the tracker\'s game data'
-      : `${units.length - identified} not in the tracker's game data yet`],
+    ['Minis owned', `${ownedKnown} / ${MINIS.length}`, ownedKnown === units.length ? 'all in the tracker\'s game data'
+      : `${units.length - ownedKnown} not in the tracker's game data yet`],
     ['Upgrades ready now', ready, `enough stars, ${currencyName('arcEnergy')} and cores`],
     ['Open talent slots', openSlots, 'buy in the G.R.I.D.'],
     ['Talents to check', picksMissing, 'minis whose ticked talents don\'t match the game'],
@@ -339,7 +341,7 @@ const unitFacts = { level: totalLevel, name: unitName, ready: (u) => !!nextUpgra
 export function renderGrid() {
   const pool = gridPool().filter(({ mini }) => passes(mini));
   const units = sortUnits(pool.filter((p) => p.unit).map((p) => p.unit), view.sort, unitFacts);
-  const missing = pool.filter((p) => !p.unit).map((p) => p.mini).sort((a, b) => a.name.localeCompare(b.name));
+  const missing = sortMinis(pool.filter((p) => !p.unit).map((p) => p.mini), view.sort);
   const html = units.map(cardForUnit).join('') + missing.map(cardForMissing).join('');
   const total = collectionTotal(state.units, MINIS, view.show === 'all');
   $('#gridCount').textContent = filtersActive() ? `Showing ${units.length + missing.length} of ${total}` : `${total} minis`;

@@ -4,6 +4,26 @@
 import { RULES, MINIS, state } from './core.js';
 import { esc, fmt } from './lib/format.js';
 
+// A picture the game data names but does not have (the game's files lacked it when it was read): a plain shield in its
+// place, so a mini is not an empty box with a broken image in it.
+export const MISSING_ART = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+  + '<rect width="64" height="64" rx="8" fill="#2a2f3a"/><path d="M32 12l16 6v12c0 11-7 19-16 22-9-3-16-11-16-22V18z" '
+  + 'fill="#4a5262"/></svg>')}`;
+// An image that fails falls back once to data-image-fallback, or else, when it is the game data's, to MISSING_ART (the
+// CSP blocks inline handlers, so one listener on the document does it for every image)
+document.addEventListener('error', (e) => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement)) return;
+  if (img.dataset.imageFallback) {
+    const fallback = img.dataset.imageFallback;
+    delete img.dataset.imageFallback;
+    img.src = fallback;
+  } else if (img.getAttribute('src')?.startsWith('/static/')) {
+    img.classList.add('art-missing');
+    img.src = MISSING_ART;
+  }
+}, true);
+
 /** An icon from the game data as a small picture, with a tooltip if it has a title, and a class of its own if given. */
 export const iconImage = (path, title = '', cls = '') => (path
   ? `<img class="icon${cls ? ` ${cls}` : ''}" src="/static/${path}" alt="" title="${esc(title)}">` : '');

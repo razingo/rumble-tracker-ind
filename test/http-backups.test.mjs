@@ -117,3 +117,42 @@ test('a second restore while one runs is refused, and one that fails part-way pu
   assert.equal((await api('POST', '/api/restore', { backup })).status, 200, 'and a restore can be made again');
   ctx.errorLog.clear();
 });
+
+test('a backup that would restore nothing, or is from a newer tracker, is refused before anything is kept', async () => {
+  const { writeFile, mkdir, stat } = await import('node:fs/promises');
+  const { SCHEMA } = await import('../server/migrations.mjs');
+  await mkdir(ctx.paths.BACKUPS, { recursive: true });
+  const undo = path.join(ctx.paths.BACKUPS, 'rumble-tracker-backup-before-restore.json');
+  await writeFile(undo, '{"format":"rumble-tracker-backup","version":1,"data":{"names":{"accounts":{},"units":{}}}}');
+  const before = (await stat(undo)).mtimeMs;
+  const backup = (data, more = {}) => ({ backup: { format: 'rumble-tracker-backup', version: 1, data, ...more } });
+  const empty = await api('POST', '/api/restore', backup({ other: {} }));
+  assert.deepEqual([empty.status, empty.body.error], [400, 'This backup holds nothing the tracker could restore.']);
+  const newer = await api('POST', '/api/restore', backup({ names: { accounts: {}, units: {} } }, { schema: SCHEMA + 1 }));
+  assert.deepEqual([newer.status, newer.body.error],
+    [400, 'This backup is from a newer version of the tracker. Update the tracker first.']);
+  assert.equal((await stat(undo)).mtimeMs, before, 'the copy to undo with is as it was');
+});
+
+test('a backup file that is gone, damaged or damaged as the undo copy is each said plainly', async () => {
+  const { writeFile, mkdir } = await import('node:fs/promises');
+  await mkdir(ctx.paths.BACKUPS, { recursive: true });
+  const gone = await api('POST', '/api/backups/restore', { day: '2001-01-01' });
+  assert.deepEqual([gone.status, gone.body.error, gone.body.code], [404, 'That backup is not there any more.', 'not_found']);
+  await writeFile(path.join(ctx.paths.BACKUPS, 'rumble-tracker-backup-2001-01-02.json'), '{ cut off');
+  const damaged = await api('POST', '/api/backups/restore', { day: '2001-01-02' });
+  assert.deepEqual([damaged.status, damaged.body.error],
+    [400, 'That backup is damaged (it is not valid JSON), so it can\'t be restored.']);
+  await writeFile(path.join(ctx.paths.BACKUPS, 'rumble-tracker-backup-before-restore.json'), 'nope');
+  const undo = await api('POST', '/api/backups/restore', { before: true });
+  assert.match(undo.body.error, /^The copy from before the last restore is damaged/);
+  assert.equal(ctx.restoring, null, 'none of them leaves a restore running');
+});
+
+test('a restore that works lets the automatic backups go on again', async () => {
+  ctx.dataDamaged = true;
+  const res = await api('POST', '/api/restore', { backup: { format: 'rumble-tracker-backup', version: 1,
+    data: { names: { accounts: {}, units: {} } } } });
+  assert.equal(res.status, 200);
+  assert.equal(ctx.dataDamaged, false);
+});

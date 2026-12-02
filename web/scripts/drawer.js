@@ -113,7 +113,7 @@ function progressSection(u) {
   const lv = levelOf(u);
   const leaderSlot = lv.leaderTier ? ` + ${lv.leaderBonus} Leader slot (${lv.leaderTier})` : '';
   const nextTalent = u.talents < slots
-    ? ` · next costs ${RULES.talentCostCoins} ${currencyName('coins')} (have ${fmt(balance('coins'))})` : '';
+    ? ` · next costs ${fmt(RULES.talentCostCoins)} ${currencyName('coins')} (have ${fmt(balance('coins'))})` : '';
   return `<h3>Progress</h3><dl class="key-values">
     <dt>Level</dt><dd><b>${lv.total}</b> <span class="small muted">= XP level ${lv.xpLevel} + ${lv.rarity} rarity +
       ${plural(lv.talents, 'talent')}${leaderSlot}</span></dd>

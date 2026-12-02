@@ -3,17 +3,21 @@
 // are held to as well. A mini the game data on this PC doesn't know yet stays in an army, whichever way it comes.
 import { cleanPlan, isId, isEventId } from '../rules.mjs';
 import { addArmory } from './armory.mjs';
-import { unitSlug, BACKUP_LABELS } from '../userdata.mjs';
+import { unitSlug, BACKUP_LABELS, NEWER_BACKUP, restorable } from '../userdata.mjs';
 import { isBackup, writeBeforeRestore, readBeforeRestore } from '../backup.mjs';
+import { SCHEMA } from '../migrations.mjs';
+import playerFiles from '../../desktop/launcher/player-files.cjs';
 import { tidySlots } from '../../web/scripts/lib/army-slots.js';
-import { LIMITS } from '../../web/scripts/lib/limits.js';
+import { LIMITS, tidyText, charsOf } from '../../web/scripts/lib/limits.js';
 import { APP_NAME } from '../../web/scripts/lib/constants.js';
 
 // The page only sends these for accounts and units it shows, so they mean the page is out of date.
-const STALE = [400, { error: 'The tracker could not save this. Close and open its window again, then try again.' }];
+const STALE = [400, { error: 'The tracker could not save this. Close and open its window again, then try again.', code: 'stale' }];
 
 export function createHandlers(ctx) {
   const u = () => ctx.user;
+  // (an account the save has: the page shows no other, and an entry for one would be kept for nothing)
+  const known = (account) => isId(account) && ctx.accounts.has(account);
   // (a restore that runs is `ctx.restoring`, a promise that quitting waits for: lifecycle.mjs)
   // (a save tells the page that what it shows changed: the store does it, userdata.mjs save)
   /** The answer once `saved` (the write of what changed) is done. */
@@ -22,12 +26,12 @@ export function createHandlers(ctx) {
     return [200, body];
   };
 
-  return {
+  const api = {
     /** Names an account or assigns a mini to a unit ID: { kind: 'account'|'unit', id, value }. */
     async name({ kind, id, value }) {
       const v = typeof value === 'string' ? value.trim() : '';
       const names = u().names;
-      if (!isId(id) || (kind !== 'unit' && kind !== 'account')) return STALE;
+      if (!isId(id) || (kind !== 'unit' && kind !== 'account') || (kind === 'account' && !known(id))) return STALE;
       if (kind === 'unit') {
         if (v && !ctx.tables.slugs.has(v)) return [400, { error: 'That mini isn\'t in the tracker\'s game data yet.' }];
         const ids = new Set([...Object.keys(ctx.tables.builtinUnits), ...Object.keys(names.units)]);
@@ -35,13 +39,17 @@ export function createHandlers(ctx) {
         if (v && takenBy) return [409, { error: 'Another mini in your collection already has that name.', takenBy }];
         return ok(u().setUnitSlug(id, v));
       }
-      if (v.length > LIMITS.accountName) return [400, { error: `An account name can be at most ${LIMITS.accountName} characters long.` }];
-      return ok(u().setAccountName(id, v));
+      const name = tidyText(value);
+      if (!name && typeof value === 'string' && value.length) return [400, { error: 'An account name needs more than spaces.' }];
+      if (charsOf(name).length > LIMITS.accountName) {
+        return [400, { error: `An account name can be at most ${LIMITS.accountName} characters long.` }];
+      }
+      return ok(u().setAccountName(id, name));
     },
 
     /** Talents the user picked for a unit: { account, unitId, picks: [0..2] }. */
     async talents({ account, unitId, picks }) {
-      if (!isId(account) || !isId(unitId) || !Array.isArray(picks)) return STALE;
+      if (!known(account) || !isId(unitId) || !Array.isArray(picks)) return STALE;
       // (cleaned and kept by the store, which says what it kept)
       return [200, { ok: true, picks: await u().setTalents(account, unitId, picks) }];
     },
@@ -49,7 +57,7 @@ export function createHandlers(ctx) {
     /** A leader's army slots: { account, unitId, slots: [{ type, tier, boost? }] }. */
     async army({ account, unitId, slots }) {
       const A = ctx.tables.rules.armySlots;
-      if (!isId(account) || !isId(unitId) || !Array.isArray(slots) || slots.length !== A.count) return STALE;
+      if (!known(account) || !isId(unitId) || !Array.isArray(slots) || slots.length !== A.count) return STALE;
       // tidied by the rule the page draws them by (lib/army-slots.js): a slot that breaks it is put right, not refused
       const slug = unitSlug(ctx, unitId);
       const mini = slug ? ctx.tables.minis.find((m) => m.slug === slug) : null;
@@ -60,13 +68,19 @@ export function createHandlers(ctx) {
 
     /** Sets or clears a reward goal: { account, eventId, plan: { cost, label } | null }. */
     async plan({ account, eventId, plan }) {
-      if (!isId(account) || !isEventId(eventId)) return STALE;
+      if (!known(account) || !isEventId(eventId)) return STALE;
+      if (Array.isArray(plan?.picks) && plan.picks.length > LIMITS.goalPicks) {
+        return [400, { error: `A goal can have at most ${LIMITS.goalPicks} rewards.` }];
+      }
       const goal = cleanPlan(plan); // (what a goal is: rules.mjs)
       const clean = goal ? { ...goal, set: new Date().toISOString() } : null;
-      // (a goal is for an event the game data has, once the data is read: any other text would stay for ever, as
-      // nothing says when that event is over; clearing a goal is open to any)
+      // (a goal is for an event the game data has: any other would stay for ever, as nothing says when that event is
+      // over. Without the events read, none can be told apart, so none is set; clearing a goal is open to any.)
       const events = ctx.tables.events?.events;
-      if (clean && Array.isArray(events) && events.length && !events.some((e) => e.id === eventId)) {
+      if (clean && !(Array.isArray(events) && events.length)) {
+        return [400, { error: 'The game data has no events yet, so no goal can be set. Try again once it is read.' }];
+      }
+      if (clean && !events.some((e) => e.id === eventId)) {
         return [400, { error: 'That event is not in the game data, so no goal can be set for it.' }];
       }
       return ok(u().setPlan(account, eventId, clean));
@@ -74,13 +88,13 @@ export function createHandlers(ctx) {
 
     /** The army being edited: { account, draft }. (It moves no revision: the sending page already shows it.) */
     async draft({ account, draft }) {
-      if (!isId(account) || !draft || typeof draft !== 'object') return STALE;
+      if (!known(account) || !draft || typeof draft !== 'object') return STALE;
       return ok(u().setDraft(account, { ...draft, updated: new Date().toISOString() }));
     },
 
     /** All saved armies of an account: { account, armies }. The page saves and deletes them one by one instead. */
     async armies({ account, armies }) {
-      if (!isId(account) || !Array.isArray(armies)) return STALE;
+      if (!known(account) || !Array.isArray(armies)) return STALE;
       // (the store cleans them and keeps the limit: a list over it is refused with the reason)
       const kept = await u().setArmies(account, armies);
       return [200, { ok: true, armies: kept }];
@@ -88,31 +102,33 @@ export function createHandlers(ctx) {
 
     /** Adds a saved army, or replaces the one with its ID: { account, army }. */
     async saveArmy({ account, army }) {
-      if (!isId(account) || !army || typeof army !== 'object') return STALE;
+      if (!known(account) || !army || typeof army !== 'object' || Array.isArray(army)) return STALE;
       const kept = await u().saveArmy(account, army);
       return [200, { ok: true, army: kept }];
     },
 
     /** Deletes a saved army: { account, id }. One that is not there any more is no error. */
     async deleteArmy({ account, id }) {
-      if (!isId(account) || typeof id !== 'string') return STALE;
+      if (!known(account) || typeof id !== 'string' || !id) return STALE;
       return ok(u().deleteArmy(account, id));
     },
 
     /** Adds the armies of an exported armory to an account's saved armies: { account, file }. */
     async importArmory({ account, file }) {
-      if (!isId(account)) return STALE;
+      if (!known(account)) return STALE;
       const r = addArmory(u().armies[account] || [], file);
       if (!r) return [400, { error: 'This file is not an Armory exported from the tracker.' }];
-      return ok(u().setArmies(account, r.armies), { ok: true, added: r.added, duplicates: r.duplicates, full: r.full,
-        leftOut: r.leftOut });
+      const told = { ok: true, added: r.added, duplicates: r.duplicates, full: r.full, leftOut: r.leftOut };
+      // (nothing added, as when the saved armies are full: nothing is written, and the page says how many did not fit)
+      if (!r.added) return [200, told];
+      return ok(u().setArmies(account, r.armies), told);
     },
 
     /**
      * The player's own result for an unexplained PvP change: { account, id, result: 'win' | 'loss' | null }.
      */
     async pvpResult({ account, id, result }) {
-      if (!isId(account) || typeof id !== 'string') return STALE;
+      if (!known(account) || typeof id !== 'string') return STALE;
       if (!(await u().setPvpResult(account, id, result ?? null))) {
         return [400, { error: 'Only changes marked as unexplained can be set by hand.' }];
       }
@@ -124,13 +140,32 @@ export function createHandlers(ctx) {
      * what was restored the parts that lost some of what they held for an account (`incomplete`). What the player
      * had is kept first, so Undo restore can put it back.
      */
-    async restore({ backup }) {
-      if (!isBackup(backup)) return [400, { error: `This file is not a ${APP_NAME} backup.` }];
+    restore({ backup }) {
+      return api.restoreFrom(async () => backup);
+    },
+
+    /**
+     * Restores the backup `load()` resolves to (a file it reads, or what the page sent), as restore. Nothing else
+     * saves while it runs, and the file is read once it is the only one: what reading it throws with a status (gone,
+     * damaged, locked: backup.mjs loadBackupFile) is the answer. A backup that would restore nothing, or one a newer
+     * tracker wrote, is refused before anything is kept or changed.
+     */
+    async restoreFrom(load) {
       // (a second restore while one runs would keep the data the first one brought as the copy to go back to)
       if (ctx.restoring) return [409, { error: 'A restore is already running. Wait for it to finish.' }];
       let finished;
       ctx.restoring = new Promise((done) => { finished = done; });
       try {
+        let backup;
+        try {
+          backup = await load();
+        } catch (e) {
+          if (e.status) return [e.status, { error: e.message }];
+          throw e;
+        }
+        if (!isBackup(backup)) return [400, { error: `This file is not a ${APP_NAME} backup.` }];
+        if (playerFiles.schemaOf(backup.schema) > SCHEMA) return [400, { error: NEWER_BACKUP }];
+        if (!restorable(backup)) return [400, { error: 'This backup holds nothing the tracker could restore.' }];
         await writeBeforeRestore(ctx.paths.BACKUPS, u().backupFiles());
         let r;
         try {
@@ -143,6 +178,7 @@ export function createHandlers(ctx) {
         }
         // (settings that changed set off what a change in Settings does: a check that also forgets a version found)
         if (r.restored.includes('settings')) ctx.appUpdate.check();
+        ctx.dataDamaged = false; // (what was damaged is replaced: automatic backups go on, lifecycle.mjs)
         // (what each part is called, for the page to say what was restored)
         return [200, { ok: true, ...r, labels: BACKUP_LABELS, created: backup.created }];
       } finally {
@@ -151,4 +187,5 @@ export function createHandlers(ctx) {
       }
     },
   };
+  return api;
 }

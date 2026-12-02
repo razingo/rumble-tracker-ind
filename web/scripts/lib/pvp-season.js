@@ -29,7 +29,8 @@ export function setAt(pvp, t) {
   const p = rot.periodDays * DAY, t0 = Date.parse(rot.start);
   const k = Math.floor((t - t0) / p);
   const n = rot.sets.length;
-  return { mods: rot.sets[((k % n) + n) % n], start: t0 + k * p, end: t0 + (k + 1) * p };
+  // (the last set of a season ends with it, not where the rotation would go on)
+  return { mods: rot.sets[((k % n) + n) % n], start: t0 + k * p, end: Math.min(t0 + (k + 1) * p, Date.parse(seasonAt(pvp, t).end)) };
 }
 
 const isMatch = (e) => !!(e.wins || e.losses);
@@ -105,7 +106,8 @@ export function winRateSeries(matches) {
 export function standing(pvp, mine, now) {
   const season = seasonAt(pvp, now);
   const mySeason = (mine && pvp.seasons.find((x) => x.saveId === mine.season)) || null;
-  return { season, mySeason, stale: !!(mine && season && mySeason && mySeason.id !== season.id) };
+  // (a season the game data doesn't name, while one it names runs, is an older one than the data has)
+  return { season, mySeason, stale: !!(mine && season && mySeason?.id !== season.id) };
 }
 
 /**

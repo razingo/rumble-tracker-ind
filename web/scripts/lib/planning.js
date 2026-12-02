@@ -80,13 +80,30 @@ export function rateOf(pts, get, days = 7) {
   return ((b - a) / span) * DAY;
 }
 
-/** The change of what `get(day)` gives from each day to the next, for the last 30: [{ day, value }]. */
+/** The days from one day key ("2026-11-19") to another: 1 for the next day. */
+const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00Z`) - Date.parse(`${a}T00:00Z`)) / DAY);
+/** The day key `n` days after `day`. */
+const dayAfter = (day, n) => new Date(Date.parse(`${day}T00:00Z`) + n * DAY).toISOString().slice(0, 10);
+
+/**
+ * The change of what `get(day)` gives from each day to the next, a slot for each of the last 30 days: [{ day, value }].
+ * Days the tracker did not run on (the PC off) each get a slot of their own, with `gap`: { days, value } for the
+ * whole stretch, what came in over it (the totals are lifetime totals, so nothing is lost, but no one day of it can
+ * be told). A chart leaves those days empty, and a day's best or average leaves them out.
+ */
 export function dailyDeltas(progress, get) {
   const days = progress?.days || [];
   const out = [];
   for (let i = 1; i < days.length; i++) {
     const a = get(days[i - 1]), b = get(days[i]);
-    if (a != null && b != null) out.push({ day: days[i].day, value: b - a });
+    if (a == null || b == null) continue;
+    const n = daysBetween(days[i - 1].day, days[i].day);
+    if (!(n > 1)) {
+      out.push({ day: days[i].day, value: b - a });
+      continue;
+    }
+    const gap = { days: n, value: b - a };
+    for (let k = 1; k <= n; k++) out.push({ day: dayAfter(days[i - 1].day, k), value: 0, gap });
   }
   return out.slice(-30);
 }

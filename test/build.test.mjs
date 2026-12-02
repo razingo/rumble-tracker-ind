@@ -73,7 +73,7 @@ function scratch() {
   return { ...s, files, stamp: () => JSON.parse(fs.readFileSync(s.at('out', 'gamedata.json'), 'utf8')) };
 }
 const TABLES = {
-  'minis.json': { minis: [{ slug: 'footman', name: 'Footman', art: 'art/footman.webp' }] }, 'unit_ids.json': { units: { a: 'footman' } },
+  'minis.json': { minis: [{ slug: 'footman', name: 'Footman', art: 'art/mini_art-1.webp' }] }, 'unit_ids.json': { units: { a: 'footman' } },
   'army_code_minis.json': { shortIds: { footman: 1 } }, 'rules.json': { xpToNext: [1], rarityUpgrade: [1] },
   'events.json': { events: [{}] }, 'store.json': { offers: { a: {} } }, 'pvp.json': { ranks: [{}] }, 'guid_index.json': {},
 };

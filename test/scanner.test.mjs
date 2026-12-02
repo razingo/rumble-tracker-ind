@@ -233,3 +233,106 @@ test('the PvP log keeps each season whole, up to its limit, however many seasons
   assert.deepEqual([by('old'), by('new')], [5, MAX_PVP_LOG], 'the older season stays; the newer one keeps its newest readings');
   assert.equal(history.a.filter((e) => e.season === 'new')[0].vp, 3);
 });
+
+test('a collection value that gives no mini is a failed read, and keeps the last snapshot', async (t) => {
+  const { ctx, cleanup } = await testContext();
+  t.after(cleanup);
+  let next = save();
+  const { scan } = createScanner(ctx, { readPrefs: async () => next });
+  await scan();
+  next = { [ACC]: { ...save()[ACC], units: Buffer.from([0x18, 0x01]) } }; // (a field, but no unit in it)
+  for (let i = 0; i < FAILS_BEFORE_ERROR; i++) await scan();
+  assert.equal(ctx.accounts.get(ACC).snapshot.units.length, 1);
+  assert.match(ctx.scan.lastError, /Couldn't read/);
+});
+
+test('a save whose entries the tracker reads none of says the tracker may need an update', async (t) => {
+  const { ctx, cleanup } = await testContext();
+  t.after(cleanup);
+  const renamed = Object.defineProperty({}, 'unmatched', { value: [ACC] });
+  let next = renamed;
+  const { scan } = createScanner(ctx, { readPrefs: async () => next });
+  for (let i = 0; i < FAILS_BEFORE_ERROR - 1; i++) await scan();
+  assert.equal(ctx.scan.lastError, null, 'not at once');
+  await scan();
+  assert.equal(ctx.scan.lastError, 'The game\'s save looks different, the tracker may need an update.');
+  next = save();
+  await scan();
+  assert.equal(ctx.scan.lastError, null);
+});
+
+test('the failures of an account the save no longer has are forgotten', async (t) => {
+  const { ctx, cleanup } = await testContext();
+  t.after(cleanup);
+  let next = { [ACC]: { ...save()[ACC], units: Buffer.from([0xff]) } };
+  const { scan } = createScanner(ctx, { readPrefs: async () => next });
+  for (let i = 0; i < FAILS_BEFORE_ERROR; i++) await scan();
+  assert.ok(ctx.scan.lastError);
+  next = {};
+  await scan();
+  assert.equal(ctx.scan.lastError, null);
+});
+
+test('a change no event is about is saved too, and a step that throws leaves the account as it was', async (t) => {
+  const { ctx, cleanup } = await testContext();
+  t.after(cleanup);
+  const units = (xpNeeded) => unitsValue([{ a: 0xa, b: 0xb, level: 3, xp: 0, xpNeeded, xpLevel: 1 }]);
+  let next = { [ACC]: { ...save()[ACC], units: units(10) } };
+  const { scan } = createScanner(ctx, { readPrefs: async () => next });
+  await scan();
+  next = { [ACC]: { ...save()[ACC], units: units(12) } };
+  await scan();
+  await flushWrites();
+  const onDisk = await readJsonFile(path.join(ctx.paths.STATE, `${ACC}.json`));
+  assert.equal(onDisk.snapshot.units[0].xpNeeded, 12);
+  assert.equal(onDisk.events.length, 0, 'no event for it');
+  // a history step that throws: the snapshot stays the last one, so the next read finds the change again
+  const record = ctx.user.recordProgress;
+  ctx.user.recordProgress = () => { throw new Error('broken'); };
+  next = save({ xp: 5 });
+  await scan();
+  assert.equal(ctx.accounts.get(ACC).snapshot.units[0].xp, 0);
+  ctx.user.recordProgress = record;
+  await scan();
+  assert.equal(ctx.accounts.get(ACC).snapshot.units[0].xp, 5);
+  assert.equal(ctx.accounts.get(ACC).events.at(-1).type, 'unit_xp');
+});
+
+test('while the game runs, progress and PvP history are written at most once a minute, and all of it on flush', async (t) => {
+  const { ctx, cleanup } = await testContext();
+  t.after(cleanup);
+  const at = { t: 0 };
+  ctx.game = { running: () => true };
+  let next = save({ pvp: { honor: 1000, vp: 0 } });
+  const scanner = createScanner(ctx, { readPrefs: async () => next, now: () => at.t });
+  const writes = [];
+  const saveFile = ctx.user.save;
+  ctx.user.save = (key) => { writes.push(key); return saveFile(key); };
+  at.t = 120000;
+  await scanner.scan();
+  assert.ok(writes.includes('progress') && writes.includes('pvpHistory'), 'the first read writes');
+  writes.length = 0;
+  at.t += 10000;
+  next = save({ gold: 50, pvp: { honor: 1030, vp: 160 } });
+  await scanner.scan();
+  assert.deepEqual(writes, [], 'ten seconds later they wait');
+  await scanner.flush();
+  assert.deepEqual(writes.sort(), ['progress', 'pvpHistory']);
+  writes.length = 0;
+  next = save({ gold: 60, pvp: { honor: 1060, vp: 320 } });
+  at.t += 60000;
+  await scanner.scan();
+  assert.deepEqual(writes.sort(), ['progress', 'pvpHistory'], 'a minute after the last write they go');
+});
+
+test('nothing is read while a restore runs', async (t) => {
+  const { ctx, cleanup } = await testContext();
+  t.after(cleanup);
+  let reads = 0;
+  const { scan } = createScanner(ctx, { readPrefs: async () => { reads++; return save(); } });
+  ctx.restoring = Promise.resolve();
+  assert.equal(await scan(), false);
+  ctx.restoring = null;
+  assert.equal(await scan(), true);
+  assert.equal(reads, 1);
+});

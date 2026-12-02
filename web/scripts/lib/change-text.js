@@ -9,13 +9,20 @@ import { fmt } from './format.js';
  */
 export function changeText(e, { who: unit, rarityName }) {
   const who = unit || 'A mini'; // (one the account no longer has)
+  const level = e.to?.level !== e.from?.level ? ` → XP level ${e.to?.level}` : '';
+  const currency = e.name || `Currency ${String(e.id).slice(0, 8)}`;
   switch (e.type) {
     case 'unit_new': return `${who} joined your collection`;
-    case 'unit_xp': return `${who} +${fmt(e.gained)} XP${e.to.level !== e.from.level ? ` → XP level ${e.to.level}` : ''}`;
-    case 'unit_rarity': return `${who} upgraded to ${rarityName(e.to)}`;
-    case 'unit_talent': return `${who} bought a talent (${e.to} in all)`;
+    case 'unit_gone': return `${who} is no longer in your collection`;
+    case 'unit_xp': return e.gained < 0 ? `${who} lost ${fmt(-e.gained)} XP${level}` : `${who} +${fmt(e.gained)} XP${level}`;
+    case 'unit_rarity': return e.to < e.from ? `${who} rarity went down to ${rarityName(e.to)}`
+      : `${who} upgraded to ${rarityName(e.to)}`;
+    case 'unit_talent': return e.to < e.from ? `${who} talents went down to ${e.to}` : `${who} bought a talent (${e.to} in all)`;
     case 'unit_stars': return `${who} stars ${e.from} → ${e.to}`;
-    case 'currency': return `${e.name || `Currency ${e.id.slice(0, 8)}`} ${e.delta > 0 ? '+' : ''}${fmt(e.delta)} (now ${fmt(e.to)})`;
+    case 'currency':
+      if (e.gone) return `${currency} gone (was ${fmt(e.from)})`;
+      if (e.back) return `${currency} back in your save (now ${fmt(e.to)})`;
+      return `${currency} ${e.delta > 0 ? '+' : ''}${fmt(e.delta)} (now ${fmt(e.to)})`;
     default: return e.type;
   }
 }

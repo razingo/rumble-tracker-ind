@@ -7,7 +7,7 @@
 // know yet is kept, whether saved from the page, restored or loaded, as a backup or an Armory file can be newer than
 // the game data and the mini would be lost for good.
 import { isRecord } from './store.mjs';
-import { LIMITS, cleanTags } from '../web/scripts/lib/limits.js';
+import { LIMITS, cleanTags, tidyText } from '../web/scripts/lib/limits.js';
 import { newId } from '../web/scripts/lib/ids.js';
 
 /** An account's or a unit's ID, as the save gives them. */
@@ -34,13 +34,23 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
  */
 export function cleanArmy(a, { keepEmptyId = false } = {}) {
   const minis = Array.isArray(a?.minis) ? a.minis : []; // (a text is no list of minis, though it has places too)
+  // (a mini is in an army once: a later copy of the leader or of a mini is an empty place; a talent is kept only for a
+  // mini that is in the army)
+  const leader = isSlug(a?.leader) ? a.leader : null;
+  const seen = new Set(leader ? [leader] : []);
+  const places = Array.from({ length: ARMY_MINIS }, (_, i) => {
+    const m = isSlug(minis[i]) && !seen.has(minis[i]) ? minis[i] : null;
+    if (m) seen.add(m);
+    return m;
+  });
   return {
     id: String(a?.id || '').slice(0, 40) || (keepEmptyId ? null : newId()),
-    name: String(a?.name || 'Army').trim().slice(0, LIMITS.armyName) || 'Army',
-    leader: isSlug(a?.leader) ? a.leader : null,
-    minis: Array.from({ length: ARMY_MINIS }, (_, i) => (isSlug(minis[i]) ? minis[i] : null)),
-    talents: Object.fromEntries(Object.entries(isRecord(a?.talents) ? a.talents : {}).filter(([k, v]) => isSlug(k) && isTalent(v))),
-    description: String(a?.description || '').slice(0, LIMITS.description),
+    name: tidyText(a?.name, LIMITS.armyName) || 'Army',
+    leader,
+    minis: places,
+    talents: Object.fromEntries(Object.entries(isRecord(a?.talents) ? a.talents : {})
+      .filter(([k, v]) => seen.has(k) && isTalent(v))),
+    description: tidyText(a?.description, LIMITS.description),
     tags: cleanTags(a?.tags),
   };
 }
@@ -82,13 +92,13 @@ export function cleanSlots(slots, layout = null) {
 export function cleanPlan(plan) {
   if (!isRecord(plan) || !Number.isInteger(plan.cost) || plan.cost <= 0) return null;
   const picks = Array.isArray(plan.picks) ? plan.picks.filter((k) => typeof k === 'string' && /^\d{1,3}-\d{1,3}$/.test(k)) : null;
-  return { cost: plan.cost, label: String(plan.label || 'your picks').slice(0, LIMITS.goalLabel),
+  return { cost: plan.cost, label: tidyText(plan.label, LIMITS.goalLabel) || 'your picks',
     ...(picks ? { picks: [...new Set(picks)].slice(0, LIMITS.goalPicks) } : {}),
     ...(typeof plan.set === 'string' ? { set: plan.set } : {}) };
 }
 
 /** The name the player gave an account ('' when it is none). */
-export const cleanAccountName = (name) => (typeof name === 'string' ? name.trim().slice(0, LIMITS.accountName) : '');
+export const cleanAccountName = (name) => (typeof name === 'string' ? tidyText(name, LIMITS.accountName) : '');
 
 // An entry is right when each part of it that a rule knows is what the rule would keep. A part it may leave out (a
 // description, tags, a leader) is no fault. What it holds beyond what the rules know is none either, and stays when
@@ -172,4 +182,72 @@ export function correctFiles(files, { armySlots = null } = {}) {
     note('names', null, count);
   }
   return corrected;
+}
+
+// History the scans keep (scan/history.mjs): progress samples, G.R.I.D.s and PvP readings. The tracker writes these
+// itself, so an entry that is not as it writes them comes from a hand edit or a backup of one. Such an entry is left
+// out whole (nothing in it can be put right), and so are the oldest ones beyond what the tracker keeps.
+export const HISTORY_LIMITS = { progressDays: 400, grids: 400, pvpPerSeason: 2000 };
+const TEXT = 80; // characters in an ID, a time or a name in a history entry
+const num = (v) => typeof v === 'number' && Number.isFinite(v);
+const maybe = (ok) => (v) => v === undefined || v === null || ok(v);
+const text = (v) => typeof v === 'string' && v.length <= TEXT;
+const time = (v) => num(v) || text(v);
+const numbers = (v, max) => Array.isArray(v) && v.length <= max && v.every(num);
+const keysOk = (o) => Object.keys(o).every((k) => k.length <= TEXT);
+
+/** Whether a progress sample is as the tracker writes it. */
+export const rightSample = (p) => isRecord(p) && typeof p.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.day)
+  && time(p.t) && isRecord(p.cur) && keysOk(p.cur) && Object.values(p.cur).every((v) => numbers(v, 2))
+  && ['lv', 'xp', 'stars', 'n'].every((k) => maybe(num)(p[k])) && maybe((r) => numbers(r, 20))(p.rar);
+const rightItem = (x) => isRecord(x) && (x.mini !== undefined ? text(x.mini) && maybe(num)(x.rarity) : time(x.xpBoost));
+/** Whether a G.R.I.D. is as the tracker writes it. */
+export const rightGrid = (g) => isRecord(g) && maybe(text)(g.id) && maybe(time)(g.seen) && maybe(time)(g.refresh)
+  && Array.isArray(g.items) && g.items.length <= 100 && g.items.every(rightItem);
+/** Whether a PvP reading is as the tracker writes it. */
+export const rightReading = (e) => isRecord(e) && maybe(text)(e.id) && time(e.t) && text(e.season)
+  && ['honor', 'vp', 'dh', 'dv', 'wins', 'losses'].every((k) => maybe(num)(e[k]))
+  && maybe((m) => ['win', 'loss'].includes(m))(e.manual) && maybe(text)(e.manualAt);
+
+/** `list` without its oldest entries beyond `max` of each season. */
+export function capSeasons(list, max) {
+  const count = new Map();
+  for (const e of list) count.set(e.season, (count.get(e.season) || 0) + 1);
+  const drop = new Map([...count].map(([s, n]) => [s, Math.max(0, n - max)]));
+  return list.filter((e) => !(drop.get(e.season) > 0 && drop.set(e.season, drop.get(e.season) - 1)));
+}
+
+/**
+ * Leaves out of the history files (`files`: { progress, gridHistory, pvpHistory }, each may be missing) the entries
+ * that are not as the tracker writes them, and the oldest beyond its limits. A part of an account that is no list
+ * is dropBadParts' (userdata.mjs). Returns [[property, account, the number of entries left out]].
+ */
+export function trimHistory(files) {
+  const out = [];
+  const keep = (prop, account, before, after) => { if (before > after) out.push([prop, account, before - after]); };
+  for (const [account, p] of Object.entries(files.progress || {})) {
+    if (!isRecord(p) || !Array.isArray(p.days)) continue;
+    let kept = p.days.filter(rightSample);
+    kept = kept.slice(-HISTORY_LIMITS.progressDays);
+    let bad = p.days.length - kept.length;
+    p.days = kept;
+    if (p.first != null && !rightSample(p.first)) {
+      p.first = kept[0] || null;
+      bad++;
+    }
+    keep('progress', account, bad, 0);
+  }
+  for (const [account, list] of Object.entries(files.gridHistory || {})) {
+    if (!Array.isArray(list)) continue;
+    const kept = list.filter(rightGrid).slice(-HISTORY_LIMITS.grids);
+    files.gridHistory[account] = kept;
+    keep('gridHistory', account, list.length, kept.length);
+  }
+  for (const [account, list] of Object.entries(files.pvpHistory || {})) {
+    if (!Array.isArray(list)) continue;
+    const kept = capSeasons(list.filter(rightReading), HISTORY_LIMITS.pvpPerSeason);
+    files.pvpHistory[account] = kept;
+    keep('pvpHistory', account, list.length, kept.length);
+  }
+  return out;
 }

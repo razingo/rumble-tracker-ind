@@ -34,23 +34,29 @@ export function createContext({ root, data, port = DEFAULT_PORT, standalone = fa
     scan: { lastScan: null, lastError: null, lastErrorLog: null, gameBuild: null, scanning: false },
     // Reading the game data from the game install (gamedata.mjs): whether this tracker can, whether a read runs in
     // the background now (forTracker: because the tracker changed, not the game), and why the last one failed.
-    gameData: { canBuild: false, reading: false, forTracker: false, error: null },
+    gameData: { canBuild: false, reading: false, forTracker: false, error: null, folderWrong: false },
     // A newer version of the tracker (update/tracker-update.mjs; main.mjs makes the one that notifies and stops)
     appUpdate: null,
     official: false, // a released exe, which may replace itself with a newer release
+    // A file of the player's was moved aside as damaged: automatic backups pause until the problems are cleared or a
+    // backup is restored (lifecycle.mjs).
+    dataDamaged: false,
+    restoring: null, // a restore that runs: a promise (http/handlers.mjs)
     // Whether Warcraft Rumble runs, or null while that isn't known.
     game: { running: () => null },
     /**
      * Reads one of the player's files. A damaged file is moved aside and reported instead of stopping the tracker, and
      * so is one that holds something else than `shape(value)` passes (an object with named parts, unless given).
+     * Such a file of the player's (not `scanFile`, one the next read rebuilds) pauses the automatic backups.
      */
-    readUserJson: (p, fallback, shape = isRecord) => readJson(p, fallback, {
+    readUserJson: (p, fallback, shape = isRecord, { scanFile = false } = {}) => readJson(p, fallback, {
       shape,
       onCorrupt: (file, moved) => {
         const msg = `${path.basename(file)} was damaged and could not be read. It was moved to ${path.basename(moved)} `
           + 'and the tracker started without it. Restore a backup to get the data back.';
         console.log(msg);
         errorLog.add('data file', msg);
+        if (!scanFile) ctx.dataDamaged = true;
       },
     }),
   };

@@ -22,9 +22,9 @@ test('no update notifications when the type or all notifications are off', () =>
   assert.deepEqual(keys(ctx({ newVersion: '0.2.0', settings: all })), []);
 });
 
-test('notification settings drop unknown types and fill in missing ones', () => {
-  const s = cleanSettings({ types: { bogus: { on: true }, appUpdate: { on: false } } });
-  assert.equal(s.types.bogus, undefined);
+test('notification settings keep what a newer tracker added as it is, and fill in missing ones', () => {
+  const s = cleanSettings({ later: 1, types: { bogus: { on: true }, appUpdate: { on: false } } });
+  assert.deepEqual([s.types.bogus, s.later], [{ on: true }, 1]);
   assert.equal(s.types.appUpdate.on, false);
   assert.ok(s.types.freeGift);
 });

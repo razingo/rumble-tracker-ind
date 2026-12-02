@@ -6,18 +6,30 @@ import { parseUnits, parseCurrencies, parseActiveEvents, parseIncomeBonuses, par
   parseGameBuild, compareVersions, diffSnapshots } from '../game/model.mjs';
 import { accountLabel } from '../userdata.mjs';
 import { currencyInfo } from '../../web/scripts/lib/game-rules.js';
+import { MINUTE } from '../../web/scripts/lib/constants.js';
 
 const MAX_EVENTS = 500;
 // Reads can collide with the game saving; only failures that persist are reported.
 export const FAILS_BEFORE_ERROR = 3;
 // What the status bar adds to a failure it reports, whose detail is in Report a problem
 const DETAILS = 'If it keeps happening, use Report a problem: it has the details.';
+// While the game runs, the history files that change at nearly every read are written at most this often; the
+// rest of the time, and when the tracker stops or writes a backup, at once (flush).
+export const HISTORY_WRITE_MS = MINUTE;
+const THROTTLED = new Set(['progress', 'pvpHistory']);
+// What the status bar says once the save, read after read, has entries of an account but none the tracker knows
+const SAVE_CHANGED = 'The game\'s save looks different, the tracker may need an update.';
 // What state/<id>.json holds: the changes seen, and the last snapshot once there is one.
 const stateShape = (v) => isRecord(v) && Array.isArray(v.events)
   && (v.snapshot == null || (isRecord(v.snapshot) && Array.isArray(v.snapshot.units) && Array.isArray(v.snapshot.currencies)));
 
-/** readPrefs(): { [account]: { units, currencies, store, profile, commerce, pvp: Buffer } } (platform/index.mjs). */
-export function createScanner(ctx, { readPrefs }) {
+/**
+ * readPrefs(): { [account]: { units, currencies, store, profile, commerce, pvp: Buffer } } (platform/index.mjs), with
+ * `unmatched` the accounts that have entries but none for the collection. now() is the clock, for tests.
+ * Returns { scan, flush }.
+ */
+export function createScanner(ctx, { readPrefs, now: clock = Date.now }) {
+  let historyWritten = 0; // when the throttled history files were last written
   // 'read', 'save', an account id (its collection), 'shop <id>', 'pvp <id>' or 'update <id>' -> consecutive failures
   const failures = new Map();
   const unsaved = new Set(); // user-data files changed in memory that are still to be written
@@ -50,7 +62,8 @@ export function createScanner(ctx, { readPrefs }) {
   async function account(id, dirty) {
     let acc = ctx.accounts.get(id);
     if (acc) return acc;
-    acc = await ctx.readUserJson(path.join(ctx.paths.STATE, `${id}.json`), { snapshot: null, events: [] }, stateShape);
+    acc = await ctx.readUserJson(path.join(ctx.paths.STATE, `${id}.json`), { snapshot: null, events: [] }, stateShape,
+      { scanFile: true });
     ctx.accounts.set(id, acc);
     if (acc.pvpLog) { // the earlier tracker, whose data this one uses, kept the PvP log here
       if (ctx.user.adoptPvpLog(id, acc.pvpLog)) dirty.add('pvpHistory');
@@ -63,6 +76,9 @@ export function createScanner(ctx, { readPrefs }) {
   function decodeCollection(id, entries) {
     try {
       const collection = { units: parseUnits(entries.units), currencies: parseCurrencies(entries.currencies) };
+      // (a value with something in it that gives no mini at all is no collection the game keeps: it was caught
+      // half written, or the game changed how it keeps it)
+      if (entries.units.length && !collection.units.length) throw new Error('the collection held no minis');
       noteSuccess(id);
       return collection;
     } catch (e) {
@@ -76,7 +92,8 @@ export function createScanner(ctx, { readPrefs }) {
   /** The new snapshot, the changes since the last one, and the history kept from them. Returns whether it changed. */
   function updateCollection(acc, cur, id, now, dirty) {
     const { rules } = ctx.tables;
-    let changed = !acc.snapshot;
+    // (any change is kept, also one no event is about: a level, the XP a mini needs)
+    let changed = !acc.snapshot || JSON.stringify(acc.snapshot) !== JSON.stringify(cur);
     // (a currency change keeps the name it has now: tickets are named after the event using them, which changes)
     const named = (e) => (e.type === 'currency' ? { ...e, name: currencyInfo(e.id, { events: ctx.tables.events, rules,
       activeEvents: acc.activeEvents || [], now: Date.parse(now) }).name || undefined } : e);
@@ -140,30 +157,74 @@ export function createScanner(ctx, { readPrefs }) {
     return true;
   }
 
-  /** Applies one account's entries. Returns whether its state changed. */
+  /**
+   * Applies one account's entries. Returns whether its state changed. They are worked out on a copy of the account,
+   * which takes its place once all of it is done: a step that throws leaves the account as it was, so its next read
+   * finds the same changes again, and it is written then.
+   */
   async function scanAccount(id, entries, now, dirty) {
     const cur = decodeCollection(id, entries);
     if (!cur) return false;
     const acc = await account(id, dirty);
-    let changed = updateCollection(acc, cur, id, now, dirty);
-    if (applyPart('shop', 'the shop', id, () => readStore(entries), (part) => updateStore(acc, id, part, now, dirty))) changed = true;
-    if (applyPart('pvp', 'PvP', id, () => parsePvp(entries.pvp), (reading) => updatePvp(acc, id, reading, now, dirty))) changed = true;
-    // (a file that could not be written, as on a full disk, is written at the next scan, changed or not)
+    const next = structuredClone(acc);
+    let changed;
+    try {
+      // (the shop first: a ticket change is named after the event that uses it in this read, not the last one)
+      changed = applyPart('shop', 'the shop', id, () => readStore(entries), (part) => updateStore(next, id, part, now, dirty));
+      if (updateCollection(next, cur, id, now, dirty)) changed = true;
+      if (applyPart('pvp', 'PvP', id, () => parsePvp(entries.pvp), (reading) => updatePvp(next, id, reading, now, dirty))) changed = true;
+    } catch (e) {
+      unsavedStates.add(id);
+      throw e;
+    }
+    // (a file that could not be written, as on a full disk, is written at the next scan, changed or not; what was
+    // read stays all the same, as the history kept from it is in the player's files already)
     if (changed || unsavedStates.has(id)) {
       unsavedStates.add(id);
       try {
-        await writeJson(path.join(ctx.paths.STATE, `${id}.json`), acc);
+        await writeJson(path.join(ctx.paths.STATE, `${id}.json`), next, { compact: true });
+        unsavedStates.delete(id);
       } catch (e) {
         throw Object.assign(e, { changed }); // (the page is told of the change all the same)
+      } finally {
+        replaceAll(acc, next);
       }
-      unsavedStates.delete(id);
     }
     return changed;
   }
 
-  /** One scan; does nothing while another is running. */
+  /** Writes the player's files a read changed that are still to be written. `all`: the throttled ones too. */
+  async function saveHistory(all) {
+    const due = all || ctx.game.running?.() !== true || clock() - historyWritten >= HISTORY_WRITE_MS;
+    for (const key of [...unsaved]) {
+      if (THROTTLED.has(key) && !due) continue;
+      await ctx.user.save(key);
+      unsaved.delete(key);
+    }
+    if (due) historyWritten = clock();
+  }
+
+  /** Writes what reads changed and is still to be written: for a backup, or when the tracker stops. */
+  async function flush() {
+    if (ctx.restoring) await ctx.restoring;
+    await saveHistory(true);
+  }
+
+  /** Forgets the failures of accounts the save no longer has, so they don't stay in the status bar. */
+  function forgetGone(ids) {
+    for (const key of [...failures.keys()]) {
+      const id = key.split(' ').pop();
+      if (/^[0-9a-f]{32}$/.test(id) && !ids.has(id)) failures.delete(key);
+    }
+    if (![...failures.values()].some((n) => n >= FAILS_BEFORE_ERROR)) {
+      status.lastError = null;
+      status.lastErrorLog = null;
+    }
+  }
+
+  /** One scan; does nothing while another, or a restore, is running. Resolves to whether it read the save. */
   async function scan() {
-    if (status.scanning) return;
+    if (status.scanning || ctx.restoring) return false;
     status.scanning = true;
     try {
       let prefs;
@@ -172,8 +233,13 @@ export function createScanner(ctx, { readPrefs }) {
         noteSuccess('read');
       } catch (e) {
         noteFailure('read', `Couldn't read the game's save. ${DETAILS}`, `Could not read the game's save: ${e.message}`);
-        return;
+        return true;
       }
+      // (entries the tracker reads none of, for every account in the save: a game patch renamed them)
+      if (prefs.unmatched?.length && !Object.values(prefs).some((e) => e.units)) {
+        noteFailure('shape', SAVE_CHANGED, `The save has entries of ${prefs.unmatched.length} account(s), none of them read`);
+      } else noteSuccess('shape');
+      forgetGone(new Set([...Object.keys(prefs), ...(prefs.unmatched || [])]));
       const now = new Date().toISOString();
       status.lastScan = now;
       // (the newest build any account names: one not played since a patch still names the build before it)
@@ -204,20 +270,26 @@ export function createScanner(ctx, { readPrefs }) {
       // (a data folder that can't be written just now does not stop the tracker: the next scan writes them again)
       for (const key of dirty) unsaved.add(key);
       try {
-        for (const key of [...unsaved]) {
-          await ctx.user.save(key);
-          unsaved.delete(key);
-        }
+        // (nothing is saved while a restore replaces the files: it waits)
+        if (ctx.restoring) await ctx.restoring;
+        await saveHistory(false);
         noteSuccess('save');
       } catch (e) {
         noteFailure('save', `Couldn't save the history. ${DETAILS}`, `Could not save the history: ${e.message}`);
       }
       // A new G.R.I.D. comes with a changed shop, so its history needs no check of its own.
       if (changed || dirty.has('progress') || dirty.has('pvpHistory')) ctx.bump();
+      return true;
     } finally {
       status.scanning = false;
     }
   }
 
-  return { scan };
+  return { scan, flush };
+}
+
+/** Replaces an object's contents in place with another's (ctx.accounts holds the account's object). */
+function replaceAll(target, source) {
+  for (const k of Object.keys(target)) delete target[k];
+  Object.assign(target, source);
 }

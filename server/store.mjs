@@ -1,7 +1,7 @@
 // The player's JSON files. Writes to one file are queued and go through a unique temporary file, so saves can't
 // collide. A damaged file, or one that holds something else than the tracker keeps in it, is moved aside instead of
 // stopping the tracker.
-import { readFile, open, rename, rm, copyFile } from 'node:fs/promises';
+import { readFile, open, rename, rm, copyFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 const queues = new Map(); // path -> promise of the last queued write
@@ -26,6 +26,35 @@ export async function writeSynced(p, body) {
 
 /** A name for a temporary file beside `p`, new on every call. */
 export const tmpNameFor = (p) => `${p}.${process.pid}-${++tmpCounter}.tmp`;
+
+// A file another program holds for a moment (a virus scanner, a backup tool) makes Windows refuse a rename: such a
+// rename is tried again, RENAME_TRIES times in all, RENAME_WAIT_MS apart.
+const BUSY = ['EPERM', 'EBUSY', 'EACCES'];
+const RENAME_TRIES = 10;
+const RENAME_WAIT_MS = 250;
+
+/** Renames `a` to `b`, trying again `tries` times in all while Windows says the file is busy. */
+export async function renameRetry(a, b, tries = RENAME_TRIES) {
+  for (let i = 1; ; i++) {
+    try {
+      return await rename(a, b);
+    } catch (e) {
+      if (i >= tries || !BUSY.includes(e.code)) throw e;
+      await new Promise((r) => setTimeout(r, RENAME_WAIT_MS));
+    }
+  }
+}
+
+// How many copies of a damaged file (<name>.corrupt-<time>) are kept beside it; older ones are deleted.
+export const CORRUPT_KEPT = 3;
+
+/** Deletes the oldest copies of `p` as a damaged file, so CORRUPT_KEPT stay. */
+export async function pruneCorrupt(p) {
+  const dir = path.dirname(p), prefix = `${path.basename(p)}.corrupt-`;
+  const names = (await readdir(dir).catch(() => [])).filter((n) => n.startsWith(prefix)).sort();
+  // (the time in the name sorts as text)
+  for (const n of names.slice(0, -CORRUPT_KEPT)) await rm(path.join(dir, n), { force: true }).catch(() => {});
+}
 
 /** Whether a value read from a file is an object with named parts: not null, a list, a number or text. */
 export const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -54,7 +83,8 @@ export async function readJson(p, fallback, { onCorrupt, shape } = {}) {
   }
   if (!onCorrupt || fallback === undefined) throw Object.assign(new Error(`${path.basename(p)} ${why}`), { code: 'BAD_JSON' });
   const moved = `${p}.corrupt-${fileTimestamp()}`;
-  await rename(p, moved);
+  await renameRetry(p, moved);
+  await pruneCorrupt(p);
   onCorrupt(p, moved);
   return fallback;
 }
@@ -66,17 +96,22 @@ export async function readJson(p, fallback, { onCorrupt, shape } = {}) {
 export async function keepCopy(p) {
   const copy = `${p}.corrupt-${fileTimestamp()}`;
   await copyFile(p, copy);
+  await pruneCorrupt(p);
   return copy;
 }
 
-/** Writes a JSON file atomically. Writes to the same file run one at a time, in call order. */
-export function writeJson(p, value) {
-  const body = JSON.stringify(value, null, 2) + '\n'; // the value as it is now, even if the write waits
+/**
+ * Writes a JSON file atomically. Writes to the same file run one at a time, in call order. `compact` leaves out the
+ * spaces and line breaks: for the long history files nobody edits by hand, where they would be most of the file.
+ */
+export function writeJson(p, value, { compact = false } = {}) {
+  // (the value as it is now, even if the write waits)
+  const body = (compact ? JSON.stringify(value) : JSON.stringify(value, null, 2)) + '\n';
   const run = async () => {
     const tmp = tmpNameFor(p);
     try {
       await writeSynced(tmp, body);
-      await rename(tmp, p);
+      await renameRetry(tmp, p);
     } catch (e) {
       await rm(tmp, { force: true }).catch(() => {});
       throw e;
@@ -91,26 +126,24 @@ export function writeJson(p, value) {
 
 /**
  * Puts the folder `from` in the place of `to`. The old one is moved aside first and only deleted once the new one is
- * there, so a failure leaves the old one where it was. A scanner or a closing window may hold a file for a moment:
- * a move that is refused for that is tried again for a few seconds.
+ * there and `check()` passed, so a failure leaves the old one where it was (and the new one back in `from`). A scanner
+ * or a closing window may hold a file for a moment: a move that is refused for that is tried again for a few seconds.
  */
-export async function replaceFolder(from, to) {
-  const move = async (a, b) => {
-    for (let tries = 0; ; tries++) {
-      try {
-        return await rename(a, b);
-      } catch (e) {
-        if (tries >= 20 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e;
-        await new Promise((r) => setTimeout(r, 250));
-      }
-    }
-  };
+export async function replaceFolder(from, to, { check = async () => {} } = {}) {
+  const move = (a, b) => renameRetry(a, b, 21);
   const old = `${to}-old`;
   await rm(old, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
   const had = await move(to, old).then(() => true, (e) => { if (e.code === 'ENOENT') return false; throw e; });
   try {
     await move(from, to);
   } catch (e) {
+    if (had) await move(old, to).catch(() => {});
+    throw e;
+  }
+  try {
+    await check();
+  } catch (e) {
+    await move(to, from).catch(() => {});
     if (had) await move(old, to).catch(() => {});
     throw e;
   }

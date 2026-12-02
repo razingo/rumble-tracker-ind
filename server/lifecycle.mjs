@@ -4,9 +4,12 @@
 // starting a tracker.
 import path from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
-import { SECOND } from '../web/scripts/lib/constants.js';
+import { SECOND, HOUR } from '../web/scripts/lib/constants.js';
+import { localDay } from '../web/scripts/lib/format.js';
 
 export const SCANS_AFTER_EXIT = 6; // the game may still write its save while closing
+export const LAST_READ_AFTER = 5 * SECOND; // one more read this long after the game closed, whatever the ticks did
+export const BACKUP_CHECK_MS = HOUR; // how often it is looked whether today's backup was written
 export const STOP_WITHIN = 15 * SECOND; // a stop that takes longer goes on without what is not done
 
 /**
@@ -27,14 +30,15 @@ export async function loadTables({ tables, gameData, errors, log = console.log }
 
 /**
  * The rules of a running tracker. Handed in:
- *   ctx                the tracker's context (its error log, whether a read runs, the game watch as ctx.game)
+ *   ctx                the tracker's context (its error log, whether a read runs, the game watch as ctx.game, a
+ *                      restore that runs as ctx.restoring, a data file moved aside as damaged as ctx.dataDamaged)
  *   scan()             reads the save
  *   checkGameData()    looks whether the installed game is newer than the game data
  *   writeBackup()      writes today's backup and resolves to its file
  *   flush()            resolves when every queued write of the user's data is done
  *   exit(code)         ends the process
  *   now(), sleep(ms)   the clock and waiting
- * Gives { onGame, scanTick, autoBackup, shutdown, backupsPaused, stopping }.
+ * Gives { onGame, scanTick, autoBackup, backupIfMissing, shutdown, backupsPaused(), stopping }.
  */
 export function createLifecycle({ ctx, scan, checkGameData, writeBackup, flush, exit = (code) => process.exit(code),
   now = Date.now, sleep = wait, log = console.log }) {
@@ -47,18 +51,24 @@ export function createLifecycle({ ctx, scan, checkGameData, writeBackup, flush, 
 
   /** The game started or closed. */
   function onGame(running) {
+    if (stopping) return; // (a game started while the tracker stops is read by the next tracker)
     log(running ? 'Warcraft Rumble started: reading the save' : 'Warcraft Rumble closed: reading paused');
     if (running) scan();
     else {
       scansLeft = SCANS_AFTER_EXIT;
       checkGameData(); // the game may have been patched before this session
+      // (the ticks after it may all fall on a read that was still running: this one is not left to them)
+      sleep(LAST_READ_AFTER).then(() => { if (!stopping && ctx.game.running() === false) scan(); });
     }
     ctx.bump();
   }
 
-  /** The time for a read has come (every SCAN_MS). Returns whether the save was read. */
+  /**
+   * The time for a read has come (every SCAN_MS). Returns whether the save was read. A tick that falls on a read
+   * still running, or on a restore, reads nothing and counts for nothing.
+   */
   function scanTick() {
-    if (stopping) return false;
+    if (stopping || ctx.scan.scanning || ctx.restoring) return false;
     if (ctx.game.running() === false) {
       if (scansLeft <= 0) return false;
       scansLeft--;
@@ -67,16 +77,19 @@ export function createLifecycle({ ctx, scan, checkGameData, writeBackup, flush, 
     return true;
   }
 
-  // Automatic backups, at start, every 24 hours and when the tracker stops. They pause when a data file was damaged
-  // at start, so the damage can't replace the last good backup of the day.
-  const backupsPaused = ctx.errorLog.list().some((e) => e.source === 'data file');
-  if (backupsPaused) log('Automatic backups paused: a data file was damaged at start');
+  // Automatic backups, at start, every 24 hours, when the day has none yet (looked at every hour) and when the tracker
+  // stops. They pause while a data file is moved aside as damaged, so the damage can't replace the last good backup of
+  // the day: until the problems are cleared in Report a problem, or a backup is restored.
+  const backupsPaused = () => Boolean(ctx.dataDamaged);
+  if (backupsPaused()) log('Automatic backups paused: a data file was damaged at start');
+  let lastBackupDay = null;
 
   /** Writes today's backup. Resolves to its file, or null when backups are paused or it could not be written. */
   async function autoBackup() {
-    if (backupsPaused) return null;
+    if (backupsPaused()) return null;
     try {
       const file = await writeBackup();
+      lastBackupDay = localDay(new Date(now()));
       log(`Backup: ${path.basename(file)}`);
       return file;
     } catch (e) {
@@ -105,5 +118,8 @@ export function createLifecycle({ ctx, scan, checkGameData, writeBackup, flush, 
     exit(code);
   }
 
-  return { onGame, scanTick, autoBackup, shutdown, backupsPaused, stopping: () => stopping };
+  /** Writes today's backup when none was written today (the PC slept through the daily one, say). */
+  const backupIfMissing = () => (!stopping && lastBackupDay !== localDay(new Date(now())) ? autoBackup() : null);
+
+  return { onGame, scanTick, autoBackup, backupIfMissing, shutdown, backupsPaused, stopping: () => stopping };
 }

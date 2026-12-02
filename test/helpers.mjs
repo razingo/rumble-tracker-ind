@@ -170,6 +170,7 @@ export function mockFetch(answer, owner = { after }) {
 export async function fakeGame(dir) {
   const game = path.join(dir, 'Warcraft Rumble');
   await mkdir(path.join(game, 'Data', 'StreamingAssets', 'Bundles'), { recursive: true });
+  await writeFile(path.join(game, '.build.info'), 'Branch!STRING:0|Active!DEC:1|Version!STRING:0\nus|1|1.0.0.1\n');
   return game;
 }
 

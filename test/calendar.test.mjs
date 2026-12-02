@@ -58,8 +58,10 @@ test('a ticket slot shows its balance while an event uses it, and who uses it ne
 });
 
 test('the dailies left are counted in days that have begun', () => {
-  assert.deepEqual(dailiesLeft(ev('Arthas'), now), { days: 3, tickets: 90, perDay: 30 }, 'two days and an hour is three dailies');
-  assert.deepEqual(dailiesLeft(ev('Arthas'), now + 2 * DAY + HOUR - MINUTE), { days: 1, tickets: 30, perDay: 30 });
+  // (the dailies reset at 18:00 UTC: two resets come before the event ends two days and an hour from noon)
+  assert.deepEqual(dailiesLeft(ev('Arthas'), now), { days: 2, tickets: 60, perDay: 30 }, 'only resets still to come');
+  assert.deepEqual(dailiesLeft(ev('Arthas'), now + 2 * DAY + HOUR - MINUTE), { days: 0, tickets: 0, perDay: 30 },
+    'no reset left before it ends: no more tickets, however much of the day is left');
   assert.equal(dailiesLeft(ev('Arthas'), now + 3 * DAY), null, 'it has ended');
   assert.equal(dailiesLeft(ev('Short'), now), null, 'no daily challenges');
   assert.equal(dailiesLeft(ev('Soon'), now), null, 'it has not started');
@@ -109,6 +111,9 @@ test('a tree\'s totals, the cheapest way to the rewards picked, and what a click
   // one click picks, a second clears; Ctrl adds and takes away; no key clears
   assert.deepEqual(nextPicks([], 'x', false), ['x']);
   assert.deepEqual(nextPicks(['x'], 'x', false), []);
+  const full = Array.from({ length: 50 }, (_, i) => `${i}-0`);
+  assert.equal(nextPicks(full, 'more', true).length, 50, 'a goal keeps at most 50 rewards');
+  assert.equal(nextPicks(full, '0-0', true).length, 49);
   assert.deepEqual(nextPicks(['x', 'y'], 'x', false), ['x']);
   assert.deepEqual(nextPicks(['x'], 'y', true), ['x', 'y']);
   assert.deepEqual(nextPicks(['x', 'y'], 'x', true), ['y']);
@@ -213,4 +218,9 @@ test('a card shows a run as the list decided it: one the game runs outside its d
   const later = eventsNow(events, [], now).upcoming[0];
   assert.deepEqual([runView(later, now, [later.ev.saveId], words).running, runView(later, now, [later.ev.saveId], words).live],
     [false, false], 'not running yet: not live, whatever the save lists');
+});
+
+test('without the events table, nothing runs and nothing throws', () => {
+  assert.deepEqual(eventsNow(null, ['abc'], Date.now()), { running: [], upcoming: [] });
+  assert.deepEqual(ticketSlots(null, [], Date.now()), []);
 });

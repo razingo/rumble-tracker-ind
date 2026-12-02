@@ -4,9 +4,10 @@
 // tests hand it a save and a date (the tab, web/scripts/calendar.js, draws what these give).
 import { DAY } from './constants.js';
 import { fmt } from './format.js';
-import { eventName } from './game-rules.js';
+import { eventName, resetToday } from './game-rules.js';
 import { rewardKey } from './reward-tree.js';
 import { occurrences } from './schedule.js';
+import { LIMITS } from './limits.js';
 
 export const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
   'November', 'December'];
@@ -29,7 +30,7 @@ export function eventsNow(events, activeEvents, now, { days = 60, upcoming = 8 }
   const running = soon.filter((r) => r.start <= now && now < r.end).sort((a, b) => a.end - b.end);
   for (const id of activeEvents || []) {
     if (running.some((r) => r.ev.saveId === id)) continue;
-    const ev = events.events.find((e) => e.saveId === id);
+    const ev = events?.events?.find((e) => e.saveId === id);
     if (ev) running.push({ ev, start: now, end: now, unknown: true });
   }
   return { running, upcoming: soon.filter((r) => r.start > now).sort((a, b) => a.start - b.start).slice(0, upcoming) };
@@ -68,14 +69,15 @@ export function ticketSlots(events, currencies, now, { days = 60 } = {}) {
 }
 
 /**
- * Days left and remaining daily-challenge tickets for a running event, or null: it does not run, or has no
- * dailies.
+ * The daily resets still to come for a running event, and the daily-challenge tickets they bring, or null: it does not
+ * run, or has no dailies. Only a reset before the event ends brings new dailies: today's are the player's already.
  */
 export function dailiesLeft(ev, now) {
   const run = occurrences(ev, now, now + 1)[0];
   const daily = (ev.challenges || []).find((g) => g.kind === 'daily');
   if (!run || !daily) return null;
-  const days = Math.max(0, Math.ceil((run.end - now) / DAY));
+  let days = 0;
+  for (let t = resetToday(now) > now ? resetToday(now) : resetToday(now) + DAY; t < run.end; t += DAY) days++;
   return { days, tickets: days * daily.perDay, perDay: daily.perDay };
 }
 
@@ -137,7 +139,8 @@ export function rewardPlan(planner, picks) {
 export function nextPicks(picks, key, multi) {
   const now = picks || [];
   if (!key) return [];
-  if (multi) return now.includes(key) ? now.filter((x) => x !== key) : [...now, key];
+  // (a goal keeps at most LIMITS.goalPicks rewards: one more is not added)
+  if (multi) return now.includes(key) ? now.filter((x) => x !== key) : now.length >= LIMITS.goalPicks ? now : [...now, key];
   return now.length === 1 && now[0] === key ? [] : [key];
 }
 

@@ -138,3 +138,44 @@ test('a lock left by a start that ended is taken over', () => {
     s.cleanup();
   }
 });
+
+test('a port that is slow to answer is asked once more before it is taken for another program', async () => {
+  let asked = 0;
+  const slow = await serve((req, res) => {
+    // (the first ask gets no answer in time; the second one does)
+    if (++asked === 1) return;
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ repo: REPO }));
+  });
+  try {
+    assert.equal(await start.probe(slow.port, REPO, 100), 'silent');
+    assert.equal(await start.probe(slow.port, REPO, 100), 'tracker');
+  } finally {
+    await slow.close();
+  }
+});
+
+test('one tracker per data folder: a second is told who holds it, and a lock left by one that is gone is taken over', () => {
+  const s = scratch();
+  try {
+    const running = new Set([111]);
+    const lock = (pid, port) => start.trackerLock({ dir: s.at('data'), pid, port, isTracker: (p) => running.has(p) });
+    const first = lock(111, 8765);
+    assert.equal(first.take(), null);
+    assert.deepEqual(JSON.parse(s.read('data', 'tracker.lock')), { pid: 111, port: 8765 });
+    assert.deepEqual(lock(222, 8766).take(), { pid: 111, port: 8765 });
+    lock(222, 8766).drop(); // (not its own: left alone)
+    assert.equal(s.has('data', 'tracker.lock'), true);
+    running.delete(111); // the first one ended without letting go
+    const second = lock(222, 8766);
+    assert.equal(second.take(), null);
+    assert.deepEqual(JSON.parse(s.read('data', 'tracker.lock')), { pid: 222, port: 8766 });
+    second.drop();
+    assert.equal(s.has('data', 'tracker.lock'), false);
+    // a damaged lock holds nothing
+    s.file('data/tracker.lock', '{ cut');
+    assert.equal(lock(333, 1).take(), null);
+  } finally {
+    s.cleanup();
+  }
+});

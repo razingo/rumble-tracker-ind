@@ -80,7 +80,7 @@ test('game data is read again in the background when the game is another version
     assert.equal(ctx.tables.gameData.gameBuild, '2.0.0.1');
     assert.equal(ctx.tables.rules.marker, '2.0.0.1', 'the tables in use are the new ones');
     assert.ok(ctx.tables.slugs.has('new-mini'));
-    assert.deepEqual(ctx.gameData, { canBuild: true, reading: false, forTracker: false, error: null });
+    assert.deepEqual(ctx.gameData, { canBuild: true, reading: false, forTracker: false, error: null, folderWrong: false });
     assert.ok(ctx.rev > rev, 'the page is told');
     assert.equal(builder.due, 'all');
     await gameData.check(); // the same version: nothing to do

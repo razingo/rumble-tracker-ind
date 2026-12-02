@@ -14,6 +14,9 @@ after(() => stop());
 test('saved armies are saved and deleted one by one', async () => {
   const other = 'f'.repeat(32);
   const save = (army) => api('POST', '/api/armies/save', { account: other, army });
+  // an account the save doesn't have takes nothing
+  assert.deepEqual((await save({ name: 'One' })).body.code, 'stale');
+  ctx.accounts.set(other, { snapshot: null, events: [] });
   const first = (await save({ name: 'One', leader: 'No Such Key' })).body.army;
   assert.match(first.id, /^[0-9a-f-]{36}$/);
   assert.equal(first.leader, null);
@@ -24,13 +27,16 @@ test('saved armies are saved and deleted one by one', async () => {
   assert.equal((await api('POST', '/api/armies/delete', { account: other, id: first.id })).status, 200); // already gone
   assert.deepEqual(ctx.user.armies[other].map((a) => a.name), ['Two']);
   assert.equal((await api('POST', '/api/armies/delete', { account: other })).status, 400);
+  assert.equal((await api('POST', '/api/armies/delete', { account: other, id: '' })).status, 400, 'no army has no ID');
   assert.equal((await api('POST', '/api/armies/save', { account: other })).status, 400);
+  assert.equal((await api('POST', '/api/armies/save', { account: other, army: [{ name: 'A list' }] })).status, 400);
   // a full Armory takes no new army, and still saves over one of its own
   ctx.user.armies[other] = Array.from({ length: 50 }, (_, i) => ({ id: `x${i}`, name: `Army ${i}` }));
   assert.equal((await save({ name: 'One too many' })).status, 400);
   assert.equal((await save({ id: 'x3', name: 'Changed' })).status, 200);
   assert.equal(ctx.user.armies[other][3].name, 'Changed');
   delete ctx.user.armies[other];
+  ctx.accounts.delete(other);
 });
 
 test('exports the Armory and imports it, skipping armies already there', async () => {
@@ -85,6 +91,7 @@ test('an army keeps a mini the game data does not know, whichever way it comes i
     talents: { [later]: 1 }, description: '', tags: [] };
   const kept = (a) => [a.minis[1], a.talents];
   const whole = [later, { [later]: 1 }];
+  ctx.accounts.set(account, { snapshot: null, events: [] });
   try {
     // edited on the page
     assert.equal((await api('POST', '/api/draft', { account, draft: army })).status, 200);
@@ -105,5 +112,35 @@ test('an army keeps a mini the game data does not know, whichever way it comes i
   } finally {
     delete ctx.user.armies[account];
     delete ctx.user.drafts[account];
+    ctx.accounts.delete(account);
+  }
+});
+
+test('a mini is in an army once, and a talent is kept only for a mini that is in it', () => {
+  const a = cleanArmy({ id: 'x', name: 'Twice', leader: 'footmen', minis: ['a', 'footmen', 'a', 'b'],
+    talents: { a: 1, b: 2, gone: 0, footmen: 1 } });
+  assert.deepEqual(a.minis, ['a', null, null, 'b', null, null]);
+  assert.deepEqual(a.talents, { a: 1, b: 2, footmen: 1 });
+});
+
+test('an import into full saved armies adds nothing and says so; an account over the limit keeps what it has', async () => {
+  const account = hexId(8, 8);
+  ctx.accounts.set(account, { snapshot: null, events: [] });
+  try {
+    // more than the limit, as a restored backup can leave
+    ctx.user.armies[account] = Array.from({ length: 55 }, (_, i) => cleanArmy({ id: `o${i}`, name: `Old ${i}` }));
+    const res = await api('POST', '/api/armory/import', { account,
+      file: armoryFile([{ name: 'New', leader: 'footmen', minis: [] }]) });
+    assert.equal(res.status, 200);
+    assert.deepEqual([res.body.added, res.body.full], [0, 1]);
+    assert.equal(ctx.user.armies[account].length, 55);
+    // saving all of them again is no change in number, so it is not refused
+    assert.equal((await api('POST', '/api/armies', { account, armies: ctx.user.armies[account] })).status, 200);
+    assert.equal(ctx.user.armies[account].length, 55);
+    // an army that differs only in its talents is the one already saved
+    const one = armoryFile([{ name: 'Old 0', leader: null, minis: [], talents: { a: 1 } }]);
+    assert.equal(addArmory(ctx.user.armies[account], one).duplicates, 1);
+  } finally {
+    ctx.accounts.delete(account);
   }
 });
