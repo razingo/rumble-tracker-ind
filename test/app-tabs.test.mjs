@@ -29,5 +29,6 @@ test('the open tab is drawn, the others wait until they are opened', async () =>
   assert.equal(doc.querySelector('#tab-army').hidden, false);
   assert.equal(doc.querySelector('#tab-collection').hidden, true);
   assert.equal(doc.querySelector('#tabbutton-army').getAttribute('aria-selected'), 'true');
+  assert.match(doc.querySelector('#reportButton').title, /red dot/, 'the Report a problem tooltip stays after the state arrives');
   assert.equal(doc.querySelector('#tab-army').getAttribute('aria-labelledby'), 'tabbutton-army');
 });

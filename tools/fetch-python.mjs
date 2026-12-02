@@ -3,7 +3,9 @@
 //
 // 1. Python's "embeddable package" from python.org (version and SHA-256 pinned).
 // 2. The packages the image steps use, in pinned versions, from PyPI into its Lib\site-packages. They are fetched with
-//    a Python on this PC (any 3.x; only its pip is used), as ready-made builds for the pinned Python.
+//    a Python on this PC (any 3.x; only its pip is used), as ready-made builds for the pinned Python. Each file pip
+//    takes must have the SHA-256 listed in tools/python-wheels.txt and python-source.txt (--require-hashes). The one
+//    package built from source needs pip's own build tools, which pip fetches unchecked.
 // 3. An empty stand-in for fmod_toolkit: UnityPy imports it for audio, which the tracker never reads, and the real
 //    package carries FMOD's own libraries, which are not ours to pass on.
 import { createHash } from 'node:crypto';
@@ -58,9 +60,10 @@ const install = (...a) => {
     { stdio: 'inherit' });
   if (r.status !== 0) fail('pip could not fetch the packages (see above).');
 };
+const listed = (name) => path.join(ROOT, 'tools', name);
 install('--only-binary=:all:', '--python-version', VERSION.split('.').slice(0, 2).join('.'), '--platform', 'win_amd64',
-  '--implementation', 'cp', '--abi', TAG, '--abi', 'abi3', '--abi', 'none', ...PACKAGES);
-install(...FROM_SOURCE);
+  '--implementation', 'cp', '--abi', TAG, '--abi', 'abi3', '--abi', 'none', '--require-hashes', '-r', listed('python-wheels.txt'));
+install('--require-hashes', '-r', listed('python-source.txt'));
 
 // 3. the stand-in
 mkdirSync(path.join(site, 'fmod_toolkit'));

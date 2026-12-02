@@ -49,3 +49,18 @@ test('malformed addresses are recognized', () => {
   assert.equal(requestPath('/%E0%A4%A'), null);
   assert.equal(requestPath('/%'), null);
 });
+
+test('with a key, the API wants it as the cookie of its port, and the launcher\'s two calls do not', () => {
+  const keyed = createGuard(8765, 'secret-key');
+  const own = { cookie: 'rt-key-8765=secret-key' };
+  assert.match(keyed(req({}), '/api/state'), /its own window/);
+  assert.match(keyed(req({ cookie: 'rt-key-8766=secret-key' }), '/api/state'), /its own window/, 'a cookie of another port');
+  assert.match(keyed(req({ cookie: 'rt-key-8765=secret-kez' }), '/api/state'), /its own window/);
+  assert.match(keyed(req({ cookie: 'rt-key-8765=secret' }), '/api/state'), /its own window/, 'a shorter one');
+  assert.equal(keyed(req(own), '/api/state'), null);
+  assert.equal(keyed(req({ ...own, ...json }, 'POST'), '/api/army'), null);
+  assert.equal(keyed(req({}), '/'), null, 'pages and images are for anyone');
+  assert.equal(keyed(req({}), '/api/report'), null);
+  assert.equal(keyed(req(json, 'POST'), '/api/show-window'), null);
+  assert.match(keyed(req({}, 'POST'), '/api/report'), /its own window|JSON/, 'only the look at a port is open');
+});

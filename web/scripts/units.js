@@ -86,9 +86,7 @@ export const remainingToLegendary = (u) => remainingToTop(u, RULES);
 export const legendaryOutlook = () => legendaryProjection({ units: state.units, progress: state.progress,
   currencyIds: RULES.currencyIds, remaining: remainingToLegendary, balance });
 
-// Which minis fit a slot type, and the level a unit plays at in a slot (lib/army-slots.js)
-/** A mini's families: both of a dual-faction mini's (from the game data), else its one family. */
-
+// The level a unit plays at in a slot (lib/army-slots.js)
 /** The level unit u plays at in slot i of leader L's army. */
 export const levelInSlot = (u, L, i) => levelIn(u, i, { slot: armyOf(L)[i], leaderId: L.id, mini: miniOf(u), rules: RULES });
 

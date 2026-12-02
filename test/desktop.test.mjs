@@ -72,8 +72,8 @@ test("uninstalling removes the data, the program files and the zip's files, and 
       'picked/RumbleTracker/data/names.json',
       'picked/RumbleTracker/data/backups/b.json', 'picked/RumbleTracker/app/v/x.mjs', 'picked/mine.txt',
       'zip/RumbleTracker.exe', 'zip/README.md', 'zip/THIRD-PARTY-NOTICES/Node.js-LICENSE.txt', 'other/RumbleTracker.exe',
-      'other/mine.txt', 'custom/names.json', 'old/RumbleTracker/data/state/s.json', 'old/RumbleTracker/webview2/c',
-      'old/keep.txt']) file(f);
+      'other/mine.txt', 'other/README.md', 'custom/names.json', 'old/RumbleTracker/data/state/s.json',
+      'old/RumbleTracker/webview2/c', 'old/keep.txt']) file(f);
     // (what a move left in the old folder is in the note; only what is in a RumbleTracker folder goes)
     writeFileSync(path.join(dir, 'appdata', 'RumbleTracker', 'location.json'), JSON.stringify({ folder: 'x', clear: [
       path.join(dir, 'old', 'RumbleTracker', 'data', 'state'), path.join(dir, 'old', 'RumbleTracker', 'webview2'),
@@ -95,6 +95,7 @@ test("uninstalling removes the data, the program files and the zip's files, and 
     await run({ ...env, RT_HOME: path.join(dir, 'custom'), RT_NOTE: '', RT_LOCAL: '',
       RT_EXE: path.join(dir, 'other', 'RumbleTracker.exe') }, 'uninstall.ps1');
     assert.ok(!existsSync(path.join(dir, 'other', 'RumbleTracker.exe')) && existsSync(path.join(dir, 'other', 'mine.txt')));
+    assert.ok(existsSync(path.join(dir, 'other', 'README.md')), 'a README beside an exe with no notices folder stays');
     assert.ok(existsSync(path.join(dir, 'custom', 'names.json')), 'only a folder named RumbleTracker is removed whole');
   } finally {
     cleanup();

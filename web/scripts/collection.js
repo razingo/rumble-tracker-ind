@@ -268,7 +268,10 @@ function cardForUnit(u) {
   const up = nextUpgrade(u);
   const slots = talentSlots(u);
   const flags = [];
-  if (up?.ready) flags.push('<span class="flag good upgrade" title="Ready to upgrade now: it has the stars it needs">Upgrade ready</span>');
+  if (up?.ready) {
+    flags.push('<span class="flag good upgrade" title="Ready to upgrade now: it has the stars, Arc Energy and core it needs">'
+      + 'Upgrade ready</span>');
+  }
   if (u.talents < slots) {
     flags.push('<span class="flag good" title="A talent slot is free: buy a talent in the G.R.I.D.">Talent slot open</span>');
   }

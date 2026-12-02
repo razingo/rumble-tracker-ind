@@ -2,7 +2,7 @@
 // environment, never as part of the script, so a title with markup or a quote in it can't change what runs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { showToast, SCRIPT } from '../server/platform/windows/toast.mjs';
+import { showToast, SCRIPT, toastText } from '../server/platform/windows/toast.mjs';
 
 /** A stand-in for execFile that notes what it was run with and ends with `error`. */
 function runner(error = null) {
@@ -33,4 +33,15 @@ test('long text is cut, a fallback app identity is used, and a failure answers f
   assert.equal(await showToast('a', 'b', { run: failing.run, system: 'win32' }), false);
   assert.equal(await showToast('a', 'b', { run: failing.run, system: 'linux' }), false, 'nothing is shown elsewhere');
   assert.equal(failing.seen.length, 1, 'and nothing is run');
+});
+
+test('control characters are taken out and an emoji is never cut in half', async () => {
+  const { seen, run } = runner();
+  const emoji = '\u{1F600}';
+  await showToast(`Ann\u0000\u0007 ${'x'.repeat(120)}${emoji}${emoji}`, `${'y'.repeat(399)}${emoji}`, { run, system: 'win32' });
+  const { env } = seen[0].options;
+  assert.ok(!/[\u0000-\u001f]/.test(env.RT_TITLE + env.RT_BODY), 'no control character');
+  assert.equal(Array.from(env.RT_TITLE).length, 120);
+  assert.equal(env.RT_BODY.endsWith(emoji), true, 'the whole emoji, or none of it');
+  assert.equal(toastText('a\tb', 10), 'a b');
 });

@@ -124,7 +124,8 @@ The tracker is free, with nothing to buy or unlock, and it stays that way. If yo
 Start `RumbleTracker.exe` from a Command Prompt or a shortcut to use these:
 
 - **No window at start** (just the tray icon): `RumbleTracker.exe --background` (what *Start with Windows* uses).
-- **Port:** the tracker uses <http://localhost:8765>, or the next free port up to 8784 if another program has it. To
+- **Port:** the tracker uses port 8765 (its window opens http://127.0.0.1:8765), or the next free port up to 8784 if
+  another program has it. To
   use one specific port: `set PORT=8800` before starting the exe.
 - **The game's folder**, if the tracker doesn't find the game: `set RUMBLE_GAME_DIR=D:\Games\Warcraft Rumble` before
   starting the exe, or the field in **⚙ Settings**.
@@ -186,12 +187,15 @@ Environment variables for development and testing:
 | `desktop/` | The exe's launcher (`launcher.cjs`, with its parts in `launcher/`, which the build joins into one file), the window and tray icon (`window.ps1`, with the WebView2 libraries in `webview2/`), the pop-ups shown before the window can open (`popup.ps1`, with the page's two fonts as `LilitaOne-Regular.ttf` for titles and `Nunito-SemiBold.ttf` for text), Windows integration (`integration.ps1`), Uninstall in Settings (`uninstall.ps1`) and the script that draws the icon (`make-icon.ps1`, into `web/favicon.ico`). Four files here are the one place for what several parts share: `look.cjs` has the colors, fonts and text sizes of the page, the pop-ups and the window, `picker.cjs` has what a folder picker lists, allows and says, for the page's picker and the launcher's own, `talk.cjs` has the words the window program says to its page about closing and to the launcher, and `launcher/player-files.cjs` has the table of the player's data files and how a backup of them is built, for the launcher and the server |
 | `tools/gamedata/` | The game-data builder: `build.mjs` describes each step once (`STEPS`: what it waits for, reads, makes and is run by) and runs them, with the table builders (their risky steps, like the talents' order and how a reward is named, in `transforms.mjs`), which leader an army board belongs to (`board-match.mjs`, for `army_boards.mjs`), the image extractors and `seed/`, the tracker's own few tables |
 | `tools/` | What the exe carries (`fetch-python.mjs`, `fetch-webview2.ps1`), building the release (`build-release.mjs`, Node.js 25.5+, with `join-launcher.mjs`, which makes one file of the launcher and its parts, `pack-app.mjs`, which packs the app's files for the exe, and `release-parts.mjs`, with what goes into the exe and the zip, the exe's version details and the zip writer) and the checks: style (`check-style.mjs`), that two reads of the game data give the same files (`check-gamedata.mjs`) and pinned software with a newer version out (`check-pins.mjs`, which reads the pins with `pins.mjs`). `git.mjs` finds Git for the ones that need it |
-| `test/` | Node's built-in test runner. `helpers.mjs` builds save values and a tracker in a temporary folder, and has `until` (wait for a condition) and `freePort`; `tracker-server.mjs` starts a tracker's server for the HTTP tests (`http*.test.mjs`, one server per file); the tests of redraws (`redraw.test.mjs`) draw into a jsdom page; the tests of the window, tray and Windows integration (`desktop.test.mjs`) run on Windows only |
-| `.github/workflows/` | `test.yml` runs the tests and the style check on every push, compiles the Python scripts, and builds the exe on pushes to `main`; `pins.yml` runs `check-pins` once a month; `release.yml` builds and attests a release when a `v<version>` tag is pushed, once the tests of that commit passed |
+| `test/` | Node's built-in test runner. `helpers.mjs` builds save values and a tracker in a temporary folder, and has `until` (wait for a condition) and `freePort`; `tracker-server.mjs` starts a tracker's server for the HTTP tests (`http*.test.mjs`, one server per file); the tests of the page's scripts (`redraw.test.mjs` and the tab tests) draw into a jsdom page; the tests of the window, tray and Windows integration (`desktop.test.mjs`) run on Windows only |
+| `.github/workflows/` | `test.yml` runs the tests and the style check on every push, compiles the Python scripts, and builds the exe on pushes to `main`; `pins.yml` runs `check-pins` once a month; `release.yml` builds a release when a `v<version>` tag is pushed, once the tests of that commit passed, attests it in a job of its own that runs nothing from the repository, and checks the Node.js, Python and Python packages it builds with against pinned SHA-256s |
 | `docs/` | The player guide with its screenshots, how the tracker works in the background, and what each data file holds |
 
 **Security.** The server listens on 127.0.0.1 only and answers only the tracker's own page: requests for another host
-name, from another website, or API writes that aren't JSON are refused. The page runs under a strict content security
+name, from another website, or API writes that aren't JSON are refused. In the exe the window is opened with a key made
+at each start, which becomes a cookie, and the API answers only requests that carry it, so another program on the PC
+can't use it (the launcher's own two calls, a look at the port and "show your window", are the only ones without it;
+from source with `npm start` there is no key). The page runs under a strict content security
 policy (only its own scripts, no inline script, network requests only to the local server), so keep page code free of
 inline event handlers.
 

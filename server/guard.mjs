@@ -2,9 +2,31 @@
 // requests are checked with headers that browsers set and pages can't forge. The Host must be this server's address,
 // which stops DNS rebinding. An Origin, when sent, must be ours, and API calls and every post must come from the same
 // site. API writes must be JSON, which a form on another site can't send.
+// In the exe the window is opened with a key made at each start, which becomes a cookie, and the API answers only a
+// request that carries it: another program on the PC can send the headers above, but it does not have the key.
+import { timingSafeEqual } from 'node:crypto';
 
-/** Returns refusal(req, pathname): the reason a request is refused, or null if it is allowed. */
-export function createGuard(port) {
+/** The cookie that carries the key (one for each port, as cookies are shared by every port of an address). */
+export const keyCookieName = (port) => `rt-key-${port}`;
+
+const cookieOf = (req, name) => {
+  for (const part of String(req.headers.cookie || '').split(';')) {
+    const [k, ...v] = part.trim().split('=');
+    if (k === name) return v.join('=');
+  }
+  return '';
+};
+const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
+// What may be asked without the key: the launcher's look at a port (is a tracker there), and a second start asking the
+// running one to show its window.
+const OPEN = new Set(['GET /api/report', 'POST /api/show-window']);
+
+/**
+ * Returns refusal(req, pathname): the reason a request is refused, or null if it is allowed. With a `key`, the API
+ * answers only requests that carry it as their cookie.
+ */
+export function createGuard(port, key = null) {
   const hosts = new Set([`localhost:${port}`, `127.0.0.1:${port}`, `[::1]:${port}`]);
   const origins = new Set([...hosts].map((h) => `http://${h}`));
   return function refusal(req, p) {
@@ -16,6 +38,9 @@ export function createGuard(port) {
     if (api || req.method !== 'GET') {
       const site = req.headers['sec-fetch-site'];
       if (site && site !== 'same-origin' && site !== 'none') return 'The tracker only answers its own page, not other websites.';
+    }
+    if (api && key && !OPEN.has(`${req.method} ${p}`) && !same(cookieOf(req, keyCookieName(port)), key)) {
+      return 'The tracker only answers its own window.';
     }
     if (api) {
       const json = /^application\/json\b/i.test(req.headers['content-type'] || '');

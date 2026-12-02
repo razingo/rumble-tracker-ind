@@ -9,7 +9,7 @@ import { bindClosing } from './closing.js';
 import { renderCurrencies, renderSummary, renderNeeds, renderPlanner, renderFilters, renderGrid, renderEvents,
   bindCollection } from './collection.js';
 import { $, store, post, state, ui } from './core.js';
-import { refresh, save, keepRefreshing, loadTables, onState } from './data.js';
+import { refresh, save, keepRefreshing, loadTables, onState, noAnswer } from './data.js';
 import { confirmDialog, alertDialog } from './dialogs.js';
 import { panel, renderDrawer, bindDrawer } from './drawer.js';
 import { renderGridTab, bindGridTab } from './grid.js';
@@ -143,11 +143,11 @@ function render() {
 let statusShown = ''; // the status line as it was last written
 function renderStatus() {
   const el = $('#status');
-  if (!state) return;
-  const err = state.connError || state.lastError;
-  const live = `${state.gameRunning === false ? 'Game closed' : 'Live'} · last read ${ago(state.lastScan)}`;
+  const err = state ? state.connError || state.lastError : noAnswer();
+  if (!state && !err) return;
+  const live = state ? `${state.gameRunning === false ? 'Game closed' : 'Live'} · last read ${ago(state.lastScan)}` : '';
   const html = `<span class="dot"></span><span class="status-text">${err ? esc(err) : live}</span>`;
-  const cls = `status${err ? ' error' : state.gameRunning === false ? ' idle' : ''}`;
+  const cls = `status${err ? ' error' : state?.gameRunning === false ? ' idle' : ''}`;
   // (written only when it changed: writing it each second cancels a text selected in it)
   if (html + cls !== statusShown) {
     statusShown = html + cls;

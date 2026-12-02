@@ -25,3 +25,19 @@ test('every workflow that sets up Node.js uses the pinned version, and the test 
   assert.ok(found.length >= 3, 'the workflows that set up Node.js were found');
   assert.deepEqual(found.filter(([, v]) => v !== pinned), []);
 });
+
+test('what the release downloads is held to a SHA-256: Node.js, Python\'s packages, and the signing is a job of its own', () => {
+  const wanted = readPins().filter((p) => p.file === 'tools/fetch-python.mjs' && p.what !== 'Python');
+  const listed = ['tools/python-wheels.txt', 'tools/python-source.txt'].map((f) => readFileSync(f, 'utf8')).join('\n');
+  for (const { what, version } of wanted) {
+    const norm = (t) => t.toLowerCase().replace(/[-_.]+/g, '-');
+    const block = listed.split(/\n(?=\S)/).find((l) => norm(l).startsWith(norm(`${what}==${version} `)));
+    assert.ok(block && /--hash=sha256:[0-9a-f]{64}/.test(block), `${what} ${version} has its hashes listed`);
+  }
+  const release = readFileSync('.github/workflows/release.yml', 'utf8');
+  assert.match(release, /\$want = '[0-9a-f]{64}'/, 'the node.exe is checked');
+  const job = (name) => release.slice(release.indexOf(`\n  ${name}:\n`) + name.length + 5).split(/\n  \w[\w-]*:\n/)[0];
+  assert.doesNotMatch(job('build'), /id-token|attestations: write/, 'the job that runs the build tools can not sign');
+  assert.match(job('attest'), /id-token: write/);
+  assert.doesNotMatch(job('attest'), /checkout|npm /, 'the job that signs runs nothing from the repository');
+});

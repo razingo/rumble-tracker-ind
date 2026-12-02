@@ -36,6 +36,8 @@ test('restarting stays shown, also while the tracker is briefly gone', () => {
 test('a failed update says why and offers GitHub Releases; Later hides it', () => {
   assert.match(show(update({ state: 'failed', error: 'The download was damaged.' })),
     /The update didn't work: The download was damaged\. .* Later *Open GitHub Releases/);
+  // (the text and the button agree: it does not say it can install what the button sends to GitHub)
+  assert.doesNotMatch(show(update({ state: 'failed', error: 'x' })), /can download and install it now/);
   assert.equal(show(update({ state: 'failed', later: true })), null);
   assert.equal(show(null), null, 'no new version: nothing shown');
 });

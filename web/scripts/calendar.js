@@ -1,6 +1,7 @@
 // Calendar tab: the event schedules from gamedata/events.json and the events the save reports as running.
 import { $, imageUrl, cachedTable, RULES, BY_SLUG, TAG_ICONS, state, ui } from './core.js';
 import { save } from './data.js';
+import { alertDialog } from './dialogs.js';
 import { STORE, loadStore } from './shop-table.js';
 import { SECOND, DAY } from './lib/constants.js';
 import { MONTH_NAMES, runsBetween as allRuns, eventsNow, ticketSlots as slotsShown, dailiesLeft, coinBonusPercent,
@@ -475,7 +476,7 @@ async function setGoal(button) {
   try {
     await save('/api/plans', { account: state.account, eventId: view.tree, plan });
   } catch (err) {
-    button.textContent = `Not saved. ${err.message}`;
+    alertDialog(err.message, { title: 'Not saved' });
     return;
   }
   renderCalendar();

@@ -1,6 +1,6 @@
 // The files the tracker keeps in its data folder of what the player entered and the history the save can't give back,
 // one row each, and how a backup of them is built. The launcher (folder.cjs: the backup kept when it takes over a
-// folder, or on uninstall) and the server (userdata.mjs, backup.mjs) both read this. docs/DATA-FORMAT.md
+// folder) and the server (userdata.mjs, backup.mjs) both read this. docs/DATA-FORMAT.md
 // says what each file holds and why it is or isn't the player's.
 //
 // A row: `prop`, the name the server keeps it under; `file`, its name in the data folder; `key`, its name in a backup

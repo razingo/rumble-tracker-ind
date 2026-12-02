@@ -41,9 +41,11 @@ if ($env:RT_NOTE) {
 $left = @($left | Where-Object { $_ -is [string] -and [IO.Path]::IsPathRooted($_) -and $_ -match '^([A-Za-z]:)?[\\/]' } |
   ForEach-Object { & $whole $_ } |
   Where-Object { $_ -and ((Split-Path -Parent $_) -split '[\\/]') -contains 'RumbleTracker' })
+# (README.md, LICENSE.txt and NOTICE.md go only where the release's notices folder is beside the exe: they are the
+# release's own files there, and in a folder of the player's own they may be theirs)
 # (RumbleTracker-launcher: the launcher's pop-up script and fonts, written to the temporary folder to be run)
 $targets = @($own) + $left + @($exe, "$exe.old", "$exe.failed", (Join-Path $env:TEMP 'RumbleTracker-launcher')) +
-  @('README.md', 'LICENSE.txt', 'NOTICE.md' | ForEach-Object { Join-Path $folder $_ }) +
+  @(if (Test-Path -LiteralPath $notices) { 'README.md', 'LICENSE.txt', 'NOTICE.md' | ForEach-Object { Join-Path $folder $_ } }) +
   @('Node.js-LICENSE.txt', 'WebView2-LICENSE.txt', 'WebView2-NOTICE.txt', 'Font-LilitaOne-OFL.txt', 'Font-Nunito-OFL.txt',
     'Python-LICENSE.txt', 'UnityPy-LICENSE.txt', 'Pillow-LICENSE.txt', 'lz4-LICENSE.txt', 'Brotli-LICENSE.txt',
     'texture2ddecoder-LICENSE.txt', 'etcpak-LICENSE.txt', 'astc-encoder-py-LICENSE.txt', 'archspec-LICENSE-APACHE.txt',

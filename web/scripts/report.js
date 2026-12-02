@@ -21,6 +21,8 @@ import { issueText, issueUrl as makeUrl, detailsText } from './lib/issue-report.
   window.addEventListener('unhandledrejection', (e) => report(e.reason?.message || e.reason, e.reason?.stack));
 })();
 
+// (the button's tooltip as the page has it, kept when there is no error to tell of)
+const BASE_TITLE = 'Report a bug or ask for something; a red dot means the tracker noted an error';
 const REPORT = { data: null, title: '', what: '', steps: '', include: true, screenshot: false };
 
 export function renderReportBadge() {
@@ -28,7 +30,7 @@ export function renderReportBadge() {
   if (!b) return;
   const n = state?.problems || 0;
   b.classList.toggle('has-problems', n > 0);
-  b.title = n ? `${plural(n, 'error')} noted since the tracker started` : '';
+  b.title = n ? `${plural(n, 'error')} noted since the tracker started` : BASE_TITLE;
 }
 
 // (the issue's text and link, shortened to fit: lib/issue-report.js)

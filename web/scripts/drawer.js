@@ -30,18 +30,20 @@ function armyEditor(u, m) {
     // what this slot may take (lib/army-slots.js)
     const choice = slotChoices(slots, i, m, A);
     const isLeaderSlot = choice.kind === 'leader';
+    // (what a screen reader calls it: the slots count from zero, which the page never shows)
+    const slotName = isLeaderSlot ? 'Leader slot' : s.type ? `${s.type} slot` : `Slot ${i}`;
     const typeCtl = isLeaderSlot
       ? `<div class="slot-type">${iconImage(TAG_ICONS.Leader, 'Leader')}Leader</div>`
       : choice.kind === 'locked'
         ? `<div class="slot-type" title="Set by this leader">${iconImage(TAG_ICONS[s.type], s.type)}${esc(s.type)} <span
           class="lock" role="img" aria-label="Set by this leader">🔒</span></div>`
         : `<label class="slot-type">${s.type ? iconImage(TAG_ICONS[s.type], s.type) : ''}
-          <select data-army-type="${i}" aria-label="Slot ${i} type">${choice.blank
+          <select data-army-type="${i}" aria-label="${slotName} type">${choice.blank
             ? '<option value="">Type…</option>' : ''}${choice.options.map((o) =>
             `<option ${o === s.type ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
     const tierBtns = A.tiers.map((tt, k) => `<button class="tier-button" style="--type-color:${tt.color}"
       aria-pressed="${k === s.tier}" data-army-tier-slot="${i}" data-army-tier="${k}"
-      aria-label="Slot ${i} tier ${tt.name}"
+      aria-label="${slotName} tier ${tt.name}"
       title="${tt.name}${tt.bonus ? `: +${plural(tt.bonus, 'level')} for a matching mini` : ''}">${tt.name[0]}</button>`).join('');
     // (a small toggle beside the type, so the Boost slot is as tall as the others)
     const boostCtl = i === A.boostSlot
@@ -267,6 +269,12 @@ export function bindDrawer() {
     else if (t.dataset.miniOpen) openDrawer({ kind: 'mini', slug: t.dataset.miniOpen });
     else if (t.dataset.unitSave) saveUnitName(t.dataset.unitSave, $(`[data-unit-name="${t.dataset.unitSave}"]`, t.parentElement));
     else closeDrawer();
+  });
+  // (Save stays off until a mini is picked)
+  document.addEventListener('change', (e) => {
+    const select = e.target.closest?.('[data-unit-name]');
+    const save = select && select.parentElement.querySelector(`[data-unit-save="${select.dataset.unitName}"]`);
+    if (save) save.disabled = !select.value;
   });
   // (on the way down, so the panel takes Esc before anything else that closes with it, whichever was set up first;
   // a window open over the panel closes first)

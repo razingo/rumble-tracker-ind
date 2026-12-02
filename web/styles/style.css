@@ -1243,13 +1243,13 @@ h2, .pool-head h2, .army-title, .drawer-head h2 {
 .army-title { font-size: 22px; }
 
 /* Buttons */
-.button:hover { filter: brightness(1.08); }
+.button:hover:not(:disabled) { filter: brightness(1.08); }
 .button:active, .coffee-button:active {
   transform: translateY(2px);
   box-shadow: inset 0 2px 0 rgb(255 255 255 / 30%), 0 1px 0 rgb(0 0 0 / 45%);
 }
 
-.chip:hover { border-color: var(--trim); }
+.chip:hover:not(:disabled) { border-color: var(--trim); }
 .chip[aria-pressed="true"] {
   color: #eaf4ff;
   background: linear-gradient(180deg, var(--gem-1), var(--gem-2));

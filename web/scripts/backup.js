@@ -45,7 +45,8 @@ async function restoreBackup(what, restore, undos = 0) {
     const undone = undos % 2 === 1;
     const again = await showDialog({ title: undone ? 'Restore undone' : 'Backup restored',
       message: `${undone ? 'Put back' : 'Restored'} ${named(r.restored)}.${notes}`,
-      buttons: [{ label: undone ? 'Redo restore' : 'Undo restore', value: true }, { label: 'OK', value: false, primary: true }] });
+      // (OK goes first: Esc gives the first button's value, and closing a dialog must not change the data)
+      buttons: [{ label: 'OK', value: false, primary: true }, { label: undone ? 'Redo restore' : 'Undo restore', value: true }] });
     if (again) await undoRestore(undos);
   } catch (err) {
     alertDialog(err.message, { title: 'Not restored' });
@@ -86,6 +87,17 @@ export function bindBackupMenu() {
     setMenu(menu.hidden);
   });
   document.addEventListener('click', (e) => { if (!menu.hidden && !e.target.closest('.backup')) setMenu(false); });
+  // From the keyboard: Esc closes the menu and gives the focus back, and so does moving the focus out of it
+  const backup = menu.closest('.backup');
+  backup.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || menu.hidden) return;
+    e.stopPropagation();
+    setMenu(false);
+    $('#backupButton').focus();
+  });
+  backup.addEventListener('focusout', (e) => {
+    if (!menu.hidden && e.relatedTarget && !backup.contains(e.relatedTarget)) setMenu(false);
+  });
   menu.querySelector('a').addEventListener('click', () => setTimeout(() => setMenu(false), 0));
   $('#backupImport').addEventListener('click', () => $('#backupFile').click());
   $('#backupList').addEventListener('click', async (e) => {

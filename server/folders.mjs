@@ -44,6 +44,8 @@ export async function listFolders(dir, system) {
 export async function makeFolder(dir, name) {
   const given = String(dir || '').trim(), wanted = String(name || '').trim();
   if (!given || !path.isAbsolute(given)) throw new Error(WORDS.openFirst);
+  const problem = picker.wholeProblem(given);
+  if (problem) throw new Error(problem);
   if (!wanted) throw new Error(WORDS.noName);
   if (wanted.length > FOLDER_NAME_MAX) throw new Error(say(WORDS.longName, { max: FOLDER_NAME_MAX }));
   if (BAD_NAME.test(wanted)) throw new Error(WORDS.badName);

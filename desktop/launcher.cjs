@@ -44,10 +44,12 @@ const TITLE = 'Rumble Collection Tracker';
 const FIRST_PORT = Number(process.env.RUMBLE_FIRST_PORT || 8765);
 const PORTS = process.env.PORT ? [Number(process.env.PORT)] : Array.from({ length: 20 }, (_, i) => FIRST_PORT + i);
 let PORT = PORTS[0];
-let PAGE = `http://localhost:${PORT}/`;
+// (the window is opened with a key made for this start, which the API wants back: server/guard.mjs)
+const KEY = require('node:crypto').randomBytes(16).toString('hex');
+let PAGE = `http://127.0.0.1:${PORT}/?k=${KEY}`;
 const usePort = (p) => {
   PORT = p;
-  PAGE = `http://localhost:${p}/`;
+  PAGE = `http://127.0.0.1:${p}/?k=${KEY}`;
 };
 const args = new Set(process.argv.slice(2));
 // --background (used by Start with Windows) starts with only the tray icon
@@ -369,7 +371,7 @@ async function startServer(app) {
   }
   host.attach({
     // (storage: the tracker's folder and the note that names it; null when RUMBLE_DATA_DIR fixes the data folder)
-    options: { port: PORT, dataDir: DATA, storage: FIXED_DATA ? null : { folder: HOME, note: NOTE } },
+    options: { port: PORT, key: KEY, dataDir: DATA, storage: FIXED_DATA ? null : { folder: HOME, note: NOTE } },
     applyUpdate,
     restart,
     takeScreenshot: () => shellOpen('ms-screenclip:'),
@@ -379,7 +381,7 @@ async function startServer(app) {
   let failed = null;
   load(pathToFileURL(path.join(app.dir, 'server', 'main.mjs')).href).catch((e) => { failed = why(e); });
   const answered = await waitForServer();
-  if (!failed && !answered) console.log(`The page at ${PAGE} did not answer within 20 s`);
+  if (!failed && !answered) console.log(`The page at ${PAGE.replace(/[?]k=.*/, "")} did not answer within 20 s`);
   return failed || (answered ? null : `The tracker started but its window couldn't load. ${TRY_AGAIN}`);
 }
 

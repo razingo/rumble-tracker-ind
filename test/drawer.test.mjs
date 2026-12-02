@@ -100,6 +100,22 @@ test('a leader\'s slots name their tier buttons and the lock, so a screen reader
   openDrawer({ kind: 'unit', id: 'u7' });
   const buttons = [...doc.querySelectorAll('.drawer-body .tier-button')];
   assert.ok(buttons.length, 'the tier buttons are there');
-  for (const b of buttons) assert.match(b.getAttribute('aria-label'), /^Slot \d+ tier \w+$/);
+  for (const b of buttons) assert.match(b.getAttribute('aria-label'), /^(Leader slot|Melee slot|Ranged slot|Slot \d+) tier \w+$/);
+  assert.match(buttons[0].getAttribute('aria-label'), /^Leader slot tier/, 'the leader is not called slot 0');
   for (const lock of doc.querySelectorAll('.drawer-body .lock')) assert.equal(lock.getAttribute('role'), 'img');
+});
+
+test('Save, for a mini that is not named yet, stays off until a mini is picked', () => {
+  const form = doc.createElement('div');
+  form.innerHTML = '<select data-unit-name="u9"><option value="">Pick a mini…</option><option value="footmen">Footmen</option></select>'
+    + '<button data-unit-save="u9" disabled>Save</button>';
+  doc.body.append(form);
+  const select = form.querySelector('select'), save = form.querySelector('button');
+  select.value = 'footmen';
+  select.dispatchEvent(new window.Event('change', { bubbles: true }));
+  assert.equal(save.disabled, false);
+  select.value = '';
+  select.dispatchEvent(new window.Event('change', { bubbles: true }));
+  assert.equal(save.disabled, true);
+  form.remove();
 });

@@ -24,6 +24,11 @@ a small window explains how to install it from Microsoft. The tracker doesn't in
 browser or stay in the tray: closing that window stops it, and once WebView2 is installed you start it again. The
 window's own WebView2 data (cache, zoom) is kept apart from your browser's, in `webview2` in the tracker's folder.
 
+The window opens the page at `http://127.0.0.1:<port>/` with a key made at each start in its address. The server turns
+it into a cookie and the page's requests carry it; the API answers nothing without it, so another program on the PC can't
+use the tracker as if it were the page. This also means the page in an ordinary browser tab, opened by hand while the exe
+runs, shows but gets no data. (From source, with `npm start`, there is no key and a browser tab works.)
+
 ## The tray icon
 
 What closing the window does is your choice in **⚙ Settings**: keep running in the tray, so notifications still
@@ -50,6 +55,10 @@ the next restore replaces. *Undo restore* restores that file (keeping what it re
 undone too). The day's automatic backup can't do this: it is written again with the restored data when the tracker
 stops.
 
+Every file the tracker writes is written to a temporary name, flushed to the disk and then renamed into place, so a crash
+or a power cut leaves the old file or the new one, never an empty one. A backup that can't be written leaves no
+temporary file behind.
+
 If a data file is damaged when the tracker starts, it is moved aside (`<name>.corrupt-<date>`) and the tracker starts
 without it. A file that is whole but holds something else in places (one changed by hand) keeps all but those places,
 and a copy of it as it was stays beside it under the same kind of name. Automatic backups pause until the next start,
@@ -75,7 +84,7 @@ nothing is downloaded.
   from, and reads the data again in the background, at low priority. It looks at start, when the game closes and
   every half hour. The tracker stays usable on the old data meanwhile; the new data replaces it only once it is
   complete, and an open window loads it by itself. If the read fails, the old data stays and the tracker tries again
-  within the hour.
+  after an hour or more (at the next check that is an hour past the failure, about an hour and a half).
 - **After a tracker update** that reads something more or differently, only the parts that changed are read again,
   the same way; all of them when the tracker's own starting tables changed. A banner says *The tracker was updated*
   meanwhile.
@@ -158,7 +167,7 @@ What each data file holds is described in [The tracker's data files](DATA-FORMAT
 | `data` | Your data: what you entered, the history, settings, the game data read from your game install (`gamedata`, with the reading's working files in `gamedata-build`), the game's folder if you gave one (`config.json`), automatic backups (`backups`), a downloaded update (`update`, removed once installed) and the log (`tracker.log`, `tracker.previous.log`) |
 | `data\state` | The last read of each account's save (rebuilt by the next read; not in backups) |
 | `%TEMP%\RumbleTracker-launcher` | The script and the two fonts of the pop-ups the tracker shows before its window can open (the folder question, a message that it can't start), written again at each use. While the tracker starts, also `starting.lock`, so that a second start does not ask or move files too; it brings the first one's question to the front and leaves an empty file, `show`, so the first one opens its window once it runs. After a new version that could not start, `restored.txt` holds the reason until the previous version has shown it. Removed by Uninstall |
-| `app` | The program's files, unpacked from the exe once per version |
+| `app` | The program's files, unpacked from the exe once per version. At each start every file is looked at for its size, and a folder with a file gone or cut short is unpacked again |
 | `webview2` | The window's WebView2 data (Microsoft Edge WebView2 shows the page). The files there are WebView2's own (cache, settings); the tracker stores nothing of yours in it, and deleting the folder only resets the window |
 
 ## Uninstalling
@@ -169,7 +178,8 @@ isn't saved. The tracker then stops (writing its last backup, as always), and a 
 folder, `%APPDATA%\RumbleTracker` and `%LOCALAPPDATA%\RumbleTracker` (whichever of them are there), the Start menu
 shortcut, the `rumble-tracker:` link (`HKEY_CURRENT_USER\Software\Classes\rumble-tracker`), Start with Windows and the
 notification settings Windows keeps for the tracker are removed. Next to the exe, only the files from the release zip
-go; the folder goes too if nothing else is left in it. Of the folder you picked, only the `RumbleTracker` folder in it
+go (the README, license and notice files only when the release's `THIRD-PARTY-NOTICES` folder is beside the exe, as
+in the zip); the folder goes too if nothing else is left in it. Of the folder you picked, only the `RumbleTracker` folder in it
 is removed. A data folder you set yourself with `RUMBLE_DATA_DIR` is left as it is.
 
 By hand:
