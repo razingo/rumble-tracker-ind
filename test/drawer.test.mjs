@@ -119,3 +119,29 @@ test('Save, for a mini that is not named yet, stays off until a mini is picked',
   assert.equal(save.disabled, true);
   form.remove();
 });
+
+test('closing the panel finds the card it was opened from again when the cards were drawn anew meanwhile', () => {
+  doc.querySelector('#messageDialog').open = false;
+  doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); // (one left open)
+  setState({ account: 'acc', units: [unit('u8', 'footmen')], currencies: [] });
+  doc.body.insertAdjacentHTML('afterbegin', '<div id="cards"><button data-unit-open="u8">card</button></div>');
+  doc.querySelector('[data-unit-open="u8"]').focus();
+  openDrawer({ kind: 'unit', id: 'u8' });
+  doc.querySelector('#cards').innerHTML = '<button data-unit-open="u8">card, drawn again</button>'; // (new data came in)
+  doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  assert.equal(doc.activeElement.textContent, 'card, drawn again');
+});
+
+test('two quick changes to a leader\'s slots are both saved: the second is built on the first', async (t) => {
+  const asked = mockFetch((url) => (url.includes('/api/state') ? { unchanged: true } : { ok: true }), t);
+  setState({ account: 'acc', units: [unit('u9', 'thrall')], currencies: [], rev: 1 });
+  openDrawer({ kind: 'unit', id: 'u9' });
+  const tier = (slot, n) => doc.querySelector(`[data-army-tier-slot="${slot}"][data-army-tier="${n}"]`);
+  tier(3, 2).dispatchEvent(new window.Event('click', { bubbles: true }));
+  tier(4, 3).dispatchEvent(new window.Event('click', { bubbles: true }));
+  await until(() => asked.filter((a) => a.url.endsWith('/api/army')).length === 2);
+  const sent = asked.filter((a) => a.url.endsWith('/api/army')).map((a) => JSON.parse(a.options.body).slots);
+  assert.equal(sent[0][3].tier, 2);
+  assert.equal(sent[1][3].tier, 2, 'the first change is still in the second save');
+  assert.equal(sent[1][4].tier, 3);
+});

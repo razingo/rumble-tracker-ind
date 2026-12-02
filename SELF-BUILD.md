@@ -5,7 +5,8 @@ installed on the PC it runs on; the game's files are only read, never changed.
 
 ## Build the exe
 
-You need Windows 10 or 11 (64-bit), [Node.js](https://nodejs.org) 25.5 or newer, any
+You need Windows 10 or 11 (64-bit), [Node.js](https://nodejs.org) 25.5 or newer (the release builds use 26.13.1; the tests also run on 22, the oldest the
+tracker supports), any
 [Python](https://www.python.org/downloads/) 3 (only its pip is used) and an internet connection.
 
 ```

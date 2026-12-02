@@ -1,4 +1,4 @@
-# Windows integration of RumbleTracker.exe, run by desktop/launcher.cjs at each start (current user only):
+# Windows integration of RumbleTracker.exe, run by desktop/launcher.cjs at the first start of an exe or version:
 # - a Start menu shortcut with the tracker's app ID, so its notifications show under its own name and icon;
 # - the rumble-tracker: link type, which starts the exe: clicking a notification opens the tracker;
 # - after an update (RT_REFRESH=1), asks Explorer to redraw the exe's icon (it caches icons by path).
@@ -77,7 +77,7 @@ public static class RtIntegration {
   }
 }
 '@
-# Compiling the helpers takes a moment, so they are compiled once per version into RT_CACHE (in the unpacked app), as
+# Compiling the helpers takes a moment, so they are compiled once per start into RT_CACHE (in the unpacked app), as
 # desktop/window.ps1 does with its own
 $cache = $env:RT_CACHE
 if ($cache -and -not (Test-Path -LiteralPath $cache)) {

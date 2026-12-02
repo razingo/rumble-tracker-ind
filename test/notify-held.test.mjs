@@ -117,3 +117,14 @@ test('a check made while one is still going joins it: the waiting list is writte
   assert.notEqual(later, first, 'once it is over, a check starts a new one');
   await later;
 });
+
+test('one held in quiet hours is not sent when its kind was turned off meanwhile', async () => {
+  const { n, clock, shown, user } = notifier('23:00', '00:30');
+  await n.tick();
+  assert.deepEqual(user.sentLog.pending.map((p) => p.type), ['eventEnding'], 'held at 23:30');
+  user.notifySettings.types.eventEnding.on = false;
+  clock.now = at(7, 0, 45);
+  await n.tick();
+  assert.deepEqual(shown, []);
+  assert.deepEqual(user.sentLog.pending, []);
+});

@@ -50,6 +50,14 @@ test('malformed addresses are recognized', () => {
   assert.equal(requestPath('/%'), null);
 });
 
+test('the path is cleaned of "." and ".." steps once, so the gates and the files see the same one', () => {
+  assert.equal(requestPath('/static/../api/state'), '/api/state');
+  assert.equal(requestPath('/static/%2e%2e/api/state'), '/api/state');
+  assert.equal(requestPath('/a/./b//c'), '/a/b/c');
+  assert.equal(requestPath('/'), '/');
+  assert.equal(requestPath('/../../x'), '/x');
+});
+
 test('with a key, the API wants it as the cookie of its port, and the launcher\'s two calls do not', () => {
   const keyed = createGuard(8765, 'secret-key');
   const own = { cookie: 'rt-key-8765=secret-key' };

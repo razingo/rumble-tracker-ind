@@ -29,29 +29,55 @@ function renameWhenFree(from, to, wait = waitHere) {
   }
 }
 
+// The bundled Python is the one part that is only checked by its size: it is most of the app's bytes, and it is not
+// code of the tracker's (its files are checked once, when the build packs them).
+const PYTHON = 'tools/gamedata/python/';
+// What a run of the window and of the integration compiles once and keeps in the app's folder (desktop/*.ps1).
+const HELPER_CACHES = ['desktop/window-helpers.dll', 'desktop/integration-helpers.dll'];
+
 /**
- * Whether every file of the app is in its folder at the size it was packed with. Cheap enough for every start, and
- * it catches a file that was deleted or cut short (a scanner's quarantine, a full disk), which would otherwise be
- * found only when the app failed to start. A folder that fails this is unpacked again.
+ * Whether every file of the app is in its folder as it was packed: the same size, and for the program's own files
+ * (not the Python) the same checksum, so a script that was changed on the disk since is found at the next start and
+ * the folder is unpacked again. Reading a few MB takes a moment, and runs once at each start. A file that was deleted
+ * or cut short (a scanner's quarantine, a full disk) is found the same way.
  */
 function isWhole(dir, index) {
   try {
-    return index.files.every(([rel, , size]) => fs.statSync(path.join(dir, ...rel.split('/'))).size === size);
+    return index.files.every(([rel, , size, sha]) => {
+      const file = path.join(dir, ...rel.split('/'));
+      if (fs.statSync(file).size !== size) return false;
+      return rel.startsWith(PYTHON) || crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') === sha;
+    });
   } catch {
     return false;
+  }
+}
+
+/** Removes the helpers the app compiled and kept (they are compiled again when a window or the integration runs). */
+function dropHelperCaches(dir) {
+  for (const rel of HELPER_CACHES) {
+    try {
+      fs.rmSync(path.join(dir, ...rel.split('/')), { force: true });
+    } catch {
+      // loaded by a window of another start that is still running: it is left as it is
+    }
   }
 }
 
 /**
  * Unpacks the app (`blob`, as tools/pack-app.mjs packs it) into a folder of its version in `base`, once per version,
  * and returns { dir, index }. Every file is checked against its checksum; the folder appears only when all of them
- * are written, and the folders of other versions are removed then.
+ * are written, and the folders of other versions are removed then. A folder from an earlier start is checked again,
+ * and what was compiled in it is not trusted: the folder is where another program of the user's could put a file.
  */
 function unpack(blob, base) {
   const indexLen = blob.readUInt32LE(0);
   const index = JSON.parse(blob.subarray(4, 4 + indexLen).toString('utf8'));
   const dir = path.join(base, `${index.version}-${index.hash.slice(0, 12)}`);
-  if (fs.existsSync(path.join(dir, '.complete')) && isWhole(dir, index)) return { dir, index };
+  if (fs.existsSync(path.join(dir, '.complete')) && isWhole(dir, index)) {
+    dropHelperCaches(dir);
+    return { dir, index };
+  }
   // (the files are stored deflated together)
   const data = index.deflated ? zlib.inflateSync(blob.subarray(4 + indexLen)) : blob.subarray(4 + indexLen);
 

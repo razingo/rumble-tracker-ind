@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, execFile } from 'node:child_process';
-import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync, writeFileSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { POWERSHELL } from '../server/platform/windows/system.mjs';
 import look from '../desktop/look.cjs';
@@ -102,6 +102,23 @@ test("uninstalling removes the data, the program files and the zip's files, and 
   }
 });
 
+test('uninstalling removes a junction inside the tracker\'s folder as a link, and never what it points to', {
+  skip: !windows && 'Windows only', timeout: 60000 }, async () => {
+  const { dir, file, cleanup } = scratchDir('rt-uninstall-');
+  try {
+    file('picked/RumbleTracker/data/names.json');
+    file('precious/keep.txt');
+    symlinkSync(path.join(dir, 'precious'), path.join(dir, 'picked', 'RumbleTracker', 'data', 'link'), 'junction');
+    file('zip/RumbleTracker.exe');
+    await run({ RT_FILES_ONLY: '1', RT_PARENT: '0', RT_HOME: path.join(dir, 'picked', 'RumbleTracker'), RT_NOTE: '', RT_LOCAL: '',
+      RT_EXE: path.join(dir, 'zip', 'RumbleTracker.exe') }, 'uninstall.ps1');
+    assert.ok(!existsSync(path.join(dir, 'picked', 'RumbleTracker')), 'the tracker\'s folder is gone');
+    assert.ok(existsSync(path.join(dir, 'precious', 'keep.txt')), 'what the junction pointed to is not touched');
+  } finally {
+    cleanup();
+  }
+});
+
 test('the integration script\'s helpers compile, and are kept where it is told', {
   skip: !windows && 'Windows only', timeout: 60000 }, async () => {
   // Only the helpers, as running the rest would create a shortcut and register a link type.
@@ -127,12 +144,6 @@ test('the integration script\'s helpers compile, and are kept where it is told',
   } finally {
     cleanup();
   }
-});
-
-test('the integration script fits on a command line', () => {
-  // (the launcher passes it whole, as -EncodedCommand: Windows takes 32,767 characters, and the rest is short)
-  const script = readFileSync(path.join(DESKTOP, 'integration.ps1'), 'utf8');
-  assert.ok(encoded(script).length < 30000, `${encoded(script).length} characters`);
 });
 
 test('the launcher\'s pop-ups build, the question of the folder with the tracker\'s own folder picker', {

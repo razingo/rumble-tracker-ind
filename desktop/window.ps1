@@ -192,7 +192,8 @@ public class RtMenuRenderer : ToolStripProfessionalRenderer {
   }
 }
 '@
-# Compiling the helpers takes a moment, so they are compiled once per version into RT_CACHE (in the unpacked app)
+# Compiling the helpers takes a moment, so they are compiled once per start into RT_CACHE (in the unpacked app, where
+# the launcher removes a copy left from an earlier start: only what this start compiled is loaded)
 $cache = $env:RT_CACHE
 if ($cache -and -not (Test-Path -LiteralPath $cache)) {
   # (compiled in the temporary folder, then moved: Add-Type can't write to a path with [ or ] in it)

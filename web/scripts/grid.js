@@ -6,7 +6,7 @@ import { $, imageUrl, RULES, MINIS, BY_SLUG, state, ui } from './core.js';
 import { STORE, loadStore } from './shop-table.js';
 import { cooldownLimits as limitsOf, specialSlugs as specialsOf, gridCooldowns as cooldownsOf } from './lib/planning.js';
 import { SECOND, HOUR, DAY } from './lib/constants.js';
-import { esc, fmt, plural, dateTime, dayWithYear, weekdayTime, span } from './lib/format.js';
+import { esc, fmt, plural, dateTime, dayWithYear, weekdayTime, span, NOT_IN_DATA } from './lib/format.js';
 import { redraw } from './redraw.js';
 import { rarityColor, ownedUnit, gridRarityOf, totalLevel } from './units.js';
 import { newMiniName, isLeaderMini } from './lib/game-rules.js';
@@ -99,7 +99,7 @@ function historyItem(x) {
   if (m) return `<img src="/static/${m.art}" alt="" title="${esc(m.name)}"${ring}>`;
   // (a mini the game data doesn't have yet: as on the board)
   if (x.mini) {
-    return `<span class="history-new"${ring} title="${esc(newMiniName(x.mini))} isn't in the tracker's game data yet">?</span>`;
+    return `<span class="history-new"${ring} title="${esc(newMiniName(x.mini))} ${NOT_IN_DATA}">?</span>`;
   }
   const boost = STORE.xpBoosts[x.xpBoost];
   return boost?.icon

@@ -98,6 +98,8 @@ export function createLifecycle({ ctx, scan, checkGameData, writeBackup, flush, 
     const deadline = now() + STOP_WITHIN;
     const left = () => sleep(Math.max(0, deadline - now()));
     while (ctx.scan.scanning && now() < deadline) await sleep(100);
+    // (a restore writes its files one after another: they are not left half done)
+    if (ctx.restoring) await Promise.race([ctx.restoring, left()]);
     await Promise.race([autoBackup(), left()]);
     await Promise.race([flush(), left()]);
     exit(code);

@@ -124,6 +124,13 @@ test('reads both deflated and stored zip entries', () => {
   assert.throws(() => zipEntry(Buffer.from('not a zip at all, just some text here'), 'x'), /not a zip/);
 });
 
+test('a small zip that inflates to far more than an exe can be is not inflated', () => {
+  // (200 MB of zeros is a few hundred KB deflated)
+  const bomb = zip([['RumbleTracker.exe', Buffer.alloc(201 * 1024 * 1024)]]);
+  assert.ok(bomb.length < 2 * 1024 * 1024);
+  assert.throws(() => zipEntry(bomb, 'RumbleTracker.exe'), /was damaged, so it was not installed/);
+});
+
 test('writes the download only when both checksums match', async (t) => {
   const { dir, cleanup } = scratchDir('rumble-update-');
   t.after(cleanup);

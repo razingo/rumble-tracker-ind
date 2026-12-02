@@ -1,12 +1,14 @@
 // The PvP tab's win rate filter (web/scripts/pvp.js), drawn in a page: this season's picks and an open past season's
 // are each their own, and only this season's are kept for the next visit.
-import { test } from 'node:test';
+import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakePage, mockFetch, until, click, iso } from './helpers.mjs';
 
 const window = await fakePage('<!doctype html><body><div id="tab-pvp"></div></body>');
 const DAY = 86400000;
-const now = Date.now();
+// (a day and time of its own, not the day the tests run on: the same days are on screen every time)
+const now = new Date(2026, 10, 18, 12).getTime();
+mock.timers.enable({ apis: ['Date'], now });
 // two seasons, each with a modifier set that holds the whole season, the same modifier in both
 const season = (id, from, to) => ({ id, saveId: id, name: `Season ${id}`, start: iso(from), end: iso(to),
   rotation: { start: iso(from), periodDays: 60, sets: [['fog', 'haste']] }, victoryRoad: [], endRewards: [], maps: ['Map'] });

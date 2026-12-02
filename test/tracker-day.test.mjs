@@ -8,7 +8,8 @@ import { defaultSettings } from '../server/notifications/notify.mjs';
 import { DAY, HOUR } from '../web/scripts/lib/constants.js';
 
 /** A tracker to play a day with: what it did is in `did`, in order. `game` is what the watch says (null: not known). */
-function tracker({ game = null, damaged = false, backup = async () => 'C:\\data\\backups\\today.json', flush = async () => {} } = {}) {
+function tracker({ game = null, damaged = false, backup = async () => 'C:\\data\\backups\\today.json', flush = async () => {},
+  sleep = null } = {}) {
   const did = [], errors = damaged ? [{ source: 'data file', message: 'names.json was damaged' }] : [];
   const at = { t: 0, game, scanning: false };
   const ctx = { errorLog: { list: () => errors, add: (source, message) => errors.push({ source, message }) },
@@ -18,8 +19,8 @@ function tracker({ game = null, damaged = false, backup = async () => 'C:\\data\
     writeBackup: () => { did.push('backup'); return backup(); },
     flush: () => { did.push('flush'); return flush(); },
     exit: (code) => did.push(`exit ${code}`), now: () => at.t,
-    sleep: async (ms) => { at.t += ms; at.slept?.(); } });
-  return { life, did, at, errors, only: (what) => did.filter((x) => x === what).length };
+    sleep: sleep || (async (ms) => { at.t += ms; at.slept?.(); }) });
+  return { life, ctx, did, at, errors, only: (what) => did.filter((x) => x === what).length };
 }
 
 test('the save is read while the game runs, a few more times after it closes, and all the time while that is not known', () => {
@@ -208,4 +209,22 @@ test('a notification is remembered as sent for 30 days, and nothing is sent when
   off.user.notifySettings.enabled = false;
   await off.tick();
   assert.deepEqual([off.shown, off.user.saves], [[], 0]);
+});
+
+test('quitting waits for a restore that is running, and does not wait for ever when it hangs', async () => {
+  const real = (ms) => new Promise((done) => { setTimeout(done, Math.min(ms, 40)); }); // (a short stop limit, as the clock stands still)
+  const t = tracker({ sleep: real });
+  let finish;
+  t.ctx.restoring = new Promise((done) => { finish = done; });
+  const stopped = t.life.shutdown('Quit');
+  await new Promise((done) => { setTimeout(done, 10); });
+  assert.deepEqual(t.did, ['log: Quit'], 'nothing is written while the restore runs');
+  finish();
+  await stopped;
+  assert.deepEqual(t.did.slice(1), ['backup', 'log: Backup: today.json', 'flush', 'exit 0']);
+
+  const hung = tracker({ sleep: real });
+  hung.ctx.restoring = new Promise(() => {});
+  await hung.life.shutdown('Quit');
+  assert.deepEqual(hung.did.slice(-1), ['exit 0'], 'it still ends');
 });

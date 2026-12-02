@@ -25,7 +25,8 @@ test('a ticket change keeps the name of the event it was earned in, after the ne
   const { ctx, cleanup } = await testContext();
   t.after(cleanup); // (also when the test fails)
   const TICKETS = hexId(7, 7);
-  const now = Date.now();
+  const now = new Date(2026, 10, 18, 12).getTime(); // (a day of its own: the same every time)
+  t.mock.timers.enable({ apis: ['Date'], now });
   // an event that ran until yesterday, and one that runs from tomorrow, both on one ticket slot
   const run = (id, from, days) => ({ id, name: id, saveId: id, currency: 'slot1',
     schedule: { kind: 'once', start: new Date(from).toISOString(), end: new Date(from + days * DAY).toISOString() } });

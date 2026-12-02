@@ -1,7 +1,11 @@
-# Keeps the workflows' pinned actions up to date (pull requests in this repository).
+# Keeps the workflows' pinned actions and the test packages up to date (pull requests in this repository).
 version: 2
 updates:
   - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly

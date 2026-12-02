@@ -12,16 +12,18 @@ let queue = Promise.resolve(); // one dialog at a time
 export const ENTER_STAYS = '<button disabled hidden></button>';
 
 /**
- * Shows a dialog and resolves to the value of the button pressed (the first button's when closed with Esc, so Cancel
- * goes first). `message` is plain text, where a blank line starts a new paragraph. `buttons` are
- * [{ label, value, primary, danger }].
+ * Shows a dialog and resolves to the value of the button pressed (the first button's when closed with Esc: the empty
+ * return value reads as button 0, so Cancel goes first). `message` is plain text, where a blank line starts a new
+ * paragraph. `buttons` are [{ label, value, primary, danger }]. The dialog is named by its title, and the main button
+ * has the focus; where a button is dangerous (it deletes or quits), the first button that is neither it nor the main
+ * one, Cancel, has it.
  */
 export function showDialog({ title, message, buttons }) {
   const run = () => new Promise((resolve) => {
     const dlg = $('#messageDialog');
     const paragraphs = String(message || '').split(/\n\s*\n/).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
     dlg.innerHTML = `<form method="dialog" class="dialog-form">
-      ${title ? `<div class="dialog-head"><h2>${esc(title)}</h2></div>` : ''}
+      ${title ? `<div class="dialog-head"><h2 id="messageDialogTitle">${esc(title)}</h2></div>` : ''}
       ${message ? `<div class="message-body dialog-card">${paragraphs}</div>` : ''}
       <div class="message-actions">${buttons.map((b, i) => `<button value="${i}"
         class="${b.primary ? 'button' : 'chip'}${b.danger ? ' danger' : ''}">${esc(b.label)}</button>`).join('')}</div>
@@ -31,8 +33,12 @@ export function showDialog({ title, message, buttons }) {
       resolve(Number.isInteger(i) && buttons[i] ? buttons[i].value : null);
     }, { once: true });
     dlg.returnValue = '';
+    // (named by its heading; the label in the page's markup is for one with no title)
+    if (title) dlg.setAttribute('aria-labelledby', 'messageDialogTitle'); else dlg.removeAttribute('aria-labelledby');
     dlg.showModal();
-    (dlg.querySelector('.button') || dlg.querySelector('button'))?.focus();
+    const all = [...dlg.querySelectorAll('button')];
+    const safe = buttons.some((b) => b.danger) && all.find((el) => !el.classList.contains('danger') && !el.classList.contains('button'));
+    (safe || dlg.querySelector('.button') || all[0])?.focus();
   });
   const next = queue.then(run);
   queue = next.catch(() => {});

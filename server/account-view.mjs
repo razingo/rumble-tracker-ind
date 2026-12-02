@@ -6,6 +6,13 @@ import { accountLabel, unitSlug } from './userdata.mjs';
 /** The name the player gave an account ('' when none). */
 const accountName = (ctx, id) => ctx.user.names.accounts[id] || '';
 
+// slug -> name, built once for each load of the game data (the list is a new array each time it is read again)
+const names = new WeakMap();
+const namesOf = (minis) => {
+  if (!names.has(minis)) names.set(minis, new Map(minis.map((m) => [m.slug, m.name])));
+  return names.get(minis);
+};
+
 /**
  * Account `id` (one ctx.accounts holds): { id, name, label, units, currencies, shop, pvp, activeEvents }. A unit has
  * its slug and name (null for a mini the game data doesn't have yet); one every player owns has `synthetic: true` and
@@ -14,7 +21,7 @@ const accountName = (ctx, id) => ctx.user.names.accounts[id] || '';
 export function accountView(ctx, id) {
   const acc = ctx.accounts.get(id);
   const { minis, rules } = ctx.tables;
-  const nameOf = new Map(minis.map((m) => [m.slug, m.name]));
+  const nameOf = namesOf(minis);
   const saved = (acc?.snapshot?.units || []).map((x) => {
     const slug = unitSlug(ctx, x.id);
     return { ...x, slug, name: nameOf.get(slug) ?? null };

@@ -22,6 +22,16 @@ test('the error log counts repeats and cleans messages', () => {
   assert.equal(log.list().length, 0);
 });
 
+test('one source that keeps failing does not push out the other errors', () => {
+  const log = createErrorLog();
+  log.add('data file', 'names.json was damaged');
+  for (let i = 0; i < 100; i++) log.add('page', `failed ${i}`);
+  const list = log.list();
+  assert.equal(list.filter((e) => e.source === 'page').length, 10, 'the newest ten of the page');
+  assert.equal(list.at(-1).message, 'failed 99');
+  assert.ok(list.some((e) => e.source === 'data file'), 'the server\'s own error is still there');
+});
+
 test('a failed program\'s error is told with its reason, in one line', () => {
   const failed = new Error('extract_reward_icons.py failed:\nTraceback (most recent call last):\n  File "x.py", line 3\n'
     + 'ValueError: no such bundle\n');

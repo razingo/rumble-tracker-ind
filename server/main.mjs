@@ -50,7 +50,16 @@ await mkdir(ctx.paths.STATE, { recursive: true });
 // Game data, read from the game install: the first time behind a loading page, later in the background (gamedata.mjs)
 ctx.tables = createTables(ctx.paths);
 const gameData = await createGameData(ctx);
-await gameData.firstRead();
+// A port that is taken (by another copy of the tracker, say) stops it with a plain message, whatever page was on it.
+const cannotListen = (e) => {
+  const msg = e.code === 'EADDRINUSE'
+    ? `Port ${ctx.port} is already in use. Close the program using it, or start the tracker on another port (RUMBLE_PORT).`
+    : `The tracker could not start listening: ${e.message}`;
+  console.error(msg);
+  ctx.errorLog.add('server', msg);
+  process.exit(1);
+};
+await gameData.firstRead().catch((e) => (e.syscall === 'listen' ? cannotListen(e) : Promise.reject(e)));
 if (!(await ctx.tables.hasGameData())) {
   console.error(`No game data in ${ctx.paths.GAMEDATA}, and nothing here to read it from the game with.`);
   process.exit(1);
@@ -98,8 +107,19 @@ if (autostart) {
   });
 }
 
+// The page is served first: the first scan can take a while (it reads the game's registry), and a window that opens
+// meanwhile gets the tracker as it is so far, not a refused connection.
+const server = createHttpServer(ctx, { shutdown, notifier, gameRunning, autostart, gameData });
+server.on('error', cannotListen);
+server.listen(ctx.port, '127.0.0.1', () => {
+  console.log(`Rumble Collection Tracker running at http://localhost:${ctx.port}`);
+  console.log(`Data folder: ${ctx.paths.DATA}`);
+});
+
 // Start
 await scan();
+// Only the count, as account names are chosen by the player and the log may be attached to bug reports.
+console.log(`Accounts found: ${ctx.accounts.size}${ctx.scan.lastErrorLog ? ` (error: ${ctx.scan.lastErrorLog})` : ''}`);
 autoBackup();
 setInterval(autoBackup, BACKUP_MS);
 setInterval(life.scanTick, SCAN_MS);
@@ -117,11 +137,3 @@ setInterval(() => gameData.check(), GAME_DATA_CHECK_MS);
 // Closing the window keeps the tracker running in the tray, or quits it when that's the setting. With "Ask me" the page
 // asked and saved the answer before the window closed (web/scripts/closing.js); without an answer it stays in the tray.
 if (STANDALONE) host.onWindowClosed(() => { if (ctx.user.appSettings.closeWindow === 'quit') shutdown('Window closed'); });
-
-const server = createHttpServer(ctx, { shutdown, notifier, gameRunning, autostart, gameData });
-server.listen(ctx.port, '127.0.0.1', () => {
-  console.log(`Rumble Collection Tracker running at http://localhost:${ctx.port}`);
-  console.log(`Data folder: ${ctx.paths.DATA}`);
-  // Only the count, as account names are chosen by the player and the log may be attached to bug reports.
-  console.log(`Accounts found: ${ctx.accounts.size}${ctx.scan.lastErrorLog ? ` (error: ${ctx.scan.lastErrorLog})` : ''}`);
-});

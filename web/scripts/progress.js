@@ -18,6 +18,19 @@ const TOO_SHORT = '<p class="muted small">Needs at least two days of history.</p
 // a day of the history (its local day key, "2026-11-19") as a time, for writing it as every chart does
 const dayTime = (day) => new Date(`${day}T12:00`).getTime();
 // a day's chart frame: the first and last day under the ends
+/** What a bar chart says in one sentence, for a screen reader: the total and the best day (tips are for hovering). */
+export function barSummary(data, unit) {
+  const best = data.reduce((a, d) => (d.value > a.value ? d : a), data[0]);
+  const total = data.reduce((sum, d) => sum + d.value, 0);
+  return `${unit} per day: ${fmt(Math.round(total))} in ${data.length} days, the most on ${dayWithYear(dayTime(best.day))} (${
+    fmt(Math.round(best.value))})`;
+}
+/** What a line chart says in one sentence: where it began, where it is now, and its lowest and highest. */
+export function lineSummary(data, unit) {
+  const vals = data.map((d) => d.value);
+  return `${unit} over time: ${fmt(vals[0])} on ${dayWithYear(dayTime(data[0].day))}, ${fmt(vals.at(-1))} on ${
+    dayWithYear(dayTime(data.at(-1).day))}, between ${fmt(Math.min(...vals))} and ${fmt(Math.max(...vals))}`;
+}
 const dayFrame = (data, size, label) => ({ ...size, label, from: dayTime(data[0].day), to: dayTime(data[data.length - 1].day) });
 
 function barChart(data, color, unit) {
@@ -35,7 +48,7 @@ function barChart(data, color, unit) {
       <rect x="${x - 1}" y="0" width="${bw + 2}" height="${H}" fill="transparent"><title>${esc(dayWithYear(dayTime(d.day)))}:
         ${fmt(Math.round(d.value))} ${unit}</title></rect></g>`;
   }).join('');
-  return chartFrame(dayFrame(data, size, `${unit} per day`),
+  return chartFrame(dayFrame(data, size, barSummary(data, unit)),
     `${yLabel(pad, 12, fmt(Math.round(max)))}${yLabel(pad, H, '0')}${bars}`);
 }
 
@@ -52,7 +65,7 @@ function lineChart(data, color, unit) {
   const dots = data.map((d, i) => `<circle cx="${x(i)}" cy="${y(d.value)}" r="4" fill="${color}" stroke="var(--panel)"
     stroke-width="2"><title>${esc(dayWithYear(dayTime(d.day)))}: ${fmt(d.value)} ${unit}</title></circle>`).join('');
   const labels = hi === lo ? yLabel(pad, H / 2 + 4, fmt(hi)) : `${yLabel(pad, 12, fmt(hi))}${yLabel(pad, H, fmt(lo))}`;
-  return chartFrame(dayFrame(data, size, `${unit} over time`), `${labels}
+  return chartFrame(dayFrame(data, size, lineSummary(data, unit)), `${labels}
     ${linePath(data.map((d, i) => [x(i), y(d.value)]), color)}${dots}`);
 }
 

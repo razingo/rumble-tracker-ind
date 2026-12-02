@@ -60,7 +60,8 @@ export function renderUpdate() {
     if (u.state === 'downloading') {
       const progress = pct != null ? `${pct}% (${megabytes(u.done)} of ${megabytes(u.total)} MB)` : `${megabytes(u.done || 0)} MB`;
       body = `<p>Downloading the new version… ${progress}</p>
-        <div class="bar"><span style="width:${pct ?? 0}%"></span></div>`;
+        <div class="bar" role="progressbar" aria-label="Download" aria-valuemin="0" aria-valuemax="100"${
+  pct != null ? ` aria-valuenow="${pct}"` : ''}><span style="width:${pct ?? 0}%"></span></div>`;
     } else if (u.state === 'restarting') body = '<p>Installing. The tracker restarts in a moment and this window reloads by itself.</p>';
     else {
       const canInstall = u.auto && u.state !== 'failed';
@@ -73,7 +74,8 @@ export function renderUpdate() {
     }
     dlg.innerHTML = `<div class="dialog-form">${head}<div class="dialog-card">${body}</div></div>`;
   }
-  if (!dlg.open) dlg.showModal();
+  // (not over another dialog, such as a report being written: it comes at the next refresh once that is closed)
+  if (!dlg.open && !document.querySelector('dialog[open]')) dlg.showModal();
 }
 
 async function updateNow() {

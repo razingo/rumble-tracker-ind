@@ -3,13 +3,12 @@
 # Start with Windows, the notification settings Windows kept for the tracker, the tracker's folder (the data, the
 # unpacked program files and the window's WebView2 data), the note of where that folder is with what the note lists
 # as left behind by a move, and the files of the release zip next to the exe; that folder too, once nothing else is
-# left in it. Only folders named RumbleTracker are removed whole. A data folder set with RUMBLE_DATA_DIR is outside
-# the tracker's folder and may hold other files, so it's left as it is.
+# left in it. Only folders named RumbleTracker are removed whole.
 # Environment: RT_PARENT (the tracker's process id), RT_EXE, RT_HOME (the tracker's folder), RT_NOTE (the folder of
 # the note in %APPDATA%) and RT_LOCAL (the usual place of the tracker's folder, in %LOCALAPPDATA%), which go whether
-# the tracker's folder is there or elsewhere, as an earlier version may have left files in them (both empty when the
-# data folder was set with RUMBLE_DATA_DIR), RT_TITLE (the shortcut's name), RT_FILES_ONLY (leave the shortcut, link,
-# Start with Windows and notification settings, for the tests).
+# the tracker's folder is there or elsewhere, as an earlier version may have left files in them, RT_TITLE (the
+# shortcut's name), RT_FILES_ONLY (leave the shortcut, link, Start with Windows and notification settings, for the
+# tests).
 $ErrorActionPreference = 'SilentlyContinue'
 $ProgressPreference = 'SilentlyContinue'
 
@@ -56,11 +55,37 @@ $targets = @($own) + $left + @($exe, "$exe.old", "$exe.failed", "$exe.new", (Joi
 # never a drive's root, whatever the environment says
 $targets = $targets | Where-Object { $_ -and ([IO.Path]::GetFullPath($_)).Length -gt 3 }
 
+# A junction or a link in a folder that is removed (one the player made, or a tool did) is taken out as itself first: a
+# recursive delete that went through it would remove what it points to.
+function Remove-Links($path) {
+  $links = @()
+  if ((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { $links += $path }
+  elseif ((Get-Item -LiteralPath $path -Force).PSIsContainer) {
+    $links += @(Get-ChildItem -LiteralPath $path -Recurse -Force -ErrorAction SilentlyContinue |
+      Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint } | ForEach-Object { $_.FullName })
+  }
+  foreach ($link in $links | Sort-Object Length -Descending) {
+    try { [IO.Directory]::Delete($link) } catch { try { [IO.File]::Delete($link) } catch {} }
+  }
+}
+# What could not be removed is said in a file in the temporary folder (nothing here has a window to say it in).
+$failed = @{}
 # The window's WebView2 processes can take a moment to let go of their files, so locked ones are tried again.
 for ($i = 0; $i -lt 30; $i++) {
-  foreach ($t in $targets) { if (Test-Path -LiteralPath $t) { Remove-Item -LiteralPath $t -Recurse -Force } }
+  foreach ($t in $targets) {
+    if (-not (Test-Path -LiteralPath $t)) { continue }
+    try {
+      Remove-Links $t
+      if (Test-Path -LiteralPath $t) { Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction Stop }
+      $failed.Remove($t)
+    } catch { $failed[$t] = $_.Exception.Message }
+  }
   if (-not ($targets | Where-Object { Test-Path -LiteralPath $_ })) { break }
   Start-Sleep -Seconds 1
+}
+if ($failed.Count) {
+  $log = Join-Path $env:TEMP 'RumbleTracker-uninstall.log'
+  try { $failed.GetEnumerator() | ForEach-Object { "$($_.Key): $($_.Value)" } | Set-Content -Encoding UTF8 -LiteralPath $log } catch {}
 }
 # (the folders that list's files were in: the old data folder and the old RumbleTracker folder, once empty)
 $shells = foreach ($t in $left) {

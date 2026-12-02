@@ -49,17 +49,24 @@ export function createSettings(ctx, { autostart = null, gameData = null } = {}) 
       }
     }
     // then keep it: Windows may still say no, and then nothing else changes
+    const before = on('startWithWindows') ? !!(await autostart.get()) : null;
     if (on('startWithWindows') && !(await autostart.set(p.startWithWindows))) {
       return { status: 500, error: 'Windows did not accept the change.' };
     }
-    if (p.closeWindow !== undefined) await ctx.user.setAppSetting('closeWindow', p.closeWindow);
-    if (on('checkUpdates')) {
-      await ctx.user.setAppSetting('checkUpdates', p.checkUpdates);
-      ctx.appUpdate.check(); // (turned off, this forgets the version found)
-    }
-    if (folder !== undefined) {
-      await keepGameFolder(ctx, folder);
-      gameData?.check({ retry: true }); // the game there may be another version than the data's
+    try {
+      if (p.closeWindow !== undefined) await ctx.user.setAppSetting('closeWindow', p.closeWindow);
+      if (on('checkUpdates')) {
+        await ctx.user.setAppSetting('checkUpdates', p.checkUpdates);
+        ctx.appUpdate.check(); // (turned off, this forgets the version found)
+      }
+      if (folder !== undefined) {
+        await keepGameFolder(ctx, folder);
+        gameData?.check({ retry: true }); // the game there may be another version than the data's
+      }
+    } catch (e) {
+      // (a file that could not be written: the entry in Windows goes back to what it was, as the rest did not change)
+      if (before !== null) await autostart.set(before).catch(() => {});
+      throw e;
     }
     return { view: await get() };
   }

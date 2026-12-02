@@ -5,6 +5,7 @@
 // the key below is for). API writes must be JSON, which a form on another site can't send.
 // In the exe the window is opened with a key made at each start, which becomes a cookie, and the API answers only a
 // request that carries it: another program on the PC can send the headers above, but it does not have the key.
+import path from 'node:path';
 import { timingSafeEqual } from 'node:crypto';
 
 /** The cookie that carries the key (one for each port, as cookies are shared by every port of an address). */
@@ -53,10 +54,13 @@ export function createGuard(port, key = null) {
   };
 }
 
-/** The decoded path of a request URL, or null if it is malformed (a bad % escape). */
+/**
+ * The decoded path of a request URL with its "." and ".." steps taken out, or null if it is malformed (a bad % escape).
+ * Everything after this (the gates, the routes, the files) sees the same path.
+ */
 export function requestPath(rawUrl) {
   try {
-    return decodeURIComponent(new URL(rawUrl, 'http://localhost').pathname);
+    return path.posix.normalize(decodeURIComponent(new URL(rawUrl, 'http://localhost').pathname));
   } catch {
     return null;
   }
