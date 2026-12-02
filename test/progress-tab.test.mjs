@@ -5,14 +5,14 @@ import { fakePage, RULES } from './helpers.mjs';
 
 const window = await fakePage('<!doctype html><body><div id="tab-progress"></div></body>');
 const { setTables, setState } = await import('../web/scripts/core.js');
-const { renderProgress } = await import('../web/scripts/progress.js');
+const { renderProgress, barSummary, lineSummary } = await import('../web/scripts/progress.js');
 setTables(RULES, { minis: [] });
 
 test('a total level that did not change is one line across the middle of its chart, with its one value', () => {
   const days = ['2026-11-01', '2026-11-02', '2026-11-03'].map((day) => ({ day, lv: 120 }));
   setState({ units: [], currencies: [], progress: { days } });
   renderProgress();
-  const chart = window.document.querySelector('svg[aria-label="levels over time"]');
+  const chart = window.document.querySelector('svg[aria-label^="levels over time"]');
   assert.ok(chart, 'the chart is drawn');
   const H = 160; // (the chart's height, progress.js)
   // (the y labels: chart.js sets them by their middle, and the dates under the chart by their baseline)
@@ -33,4 +33,15 @@ test('a chart with nothing in it says so in words, and no row is "slowest" when 
   assert.ok([...doc.querySelectorAll('.chart-empty')].some((p) => p.textContent === 'No levels yet.'));
   assert.equal(doc.querySelector('.progress-table .slowest'), null);
   assert.doesNotMatch(doc.querySelector('.progress-hero').textContent, /slowest/);
+});
+
+test('a chart has its numbers in its label in one sentence, as the tips on the bars are for the pointer only', () => {
+  const days = [{ day: '2026-11-01', value: 100 }, { day: '2026-11-02', value: 250.4 }, { day: '2026-11-03', value: 50 }];
+  const bars = barSummary(days, 'coins');
+  assert.match(bars, /^coins per day: 400 in 3 days, the most on .*2.* \(250\)$/);
+  const line = lineSummary(days, 'levels');
+  assert.match(line, /^levels over time: 100 on .*, 50 on .*, between 50 and 250\.4$/);
+  setState({ units: [], currencies: [], progress: { days: days.map((d) => ({ day: d.day, lv: d.value })) } });
+  renderProgress();
+  assert.match(window.document.querySelector('svg[aria-label^="levels over time"]').getAttribute('aria-label'), /between 50 and 250/);
 });

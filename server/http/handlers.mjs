@@ -1,7 +1,7 @@
 // API handlers that change the user's data. Each takes the parsed JSON body and returns [status, body]; error
 // messages are shown to the player as they are. What an entry may hold is in rules.mjs, which a restore and a load
 // are held to as well. A mini the game data on this PC doesn't know yet stays in an army, whichever way it comes.
-import { cleanPlan, isId } from '../rules.mjs';
+import { cleanPlan, isId, isEventId } from '../rules.mjs';
 import { addArmory } from './armory.mjs';
 import { unitSlug, BACKUP_LABELS } from '../userdata.mjs';
 import { isBackup, writeBeforeRestore, readBeforeRestore } from '../backup.mjs';
@@ -14,7 +14,7 @@ const STALE = [400, { error: 'The tracker could not save this. Close and open it
 
 export function createHandlers(ctx) {
   const u = () => ctx.user;
-  let restoring = false; // a restore is running (one at a time)
+  // (a restore that runs is `ctx.restoring`, a promise that quitting waits for: lifecycle.mjs)
   // (a save tells the page that what it shows changed: the store does it, userdata.mjs save)
   /** The answer once `saved` (the write of what changed) is done. */
   const ok = async (saved, body = { ok: true }) => {
@@ -54,12 +54,13 @@ export function createHandlers(ctx) {
       const slug = unitSlug(ctx, unitId);
       const mini = slug ? ctx.tables.minis.find((m) => m.slug === slug) : null;
       const clean = tidySlots(slots, mini, A).map(({ boost, ...s }) => (boost ? { ...s, boost } : s));
-      return ok(u().setArmySlots(account, unitId, clean), { ok: true, slots: clean });
+      // (what the store kept is what is answered: it holds the slots to its own rule)
+      return [200, { ok: true, slots: await u().setArmySlots(account, unitId, clean) }];
     },
 
     /** Sets or clears a reward goal: { account, eventId, plan: { cost, label } | null }. */
     async plan({ account, eventId, plan }) {
-      if (!isId(account) || typeof eventId !== 'string' || eventId.length > 80) return STALE;
+      if (!isId(account) || !isEventId(eventId)) return STALE;
       const goal = cleanPlan(plan); // (what a goal is: rules.mjs)
       const clean = goal ? { ...goal, set: new Date().toISOString() } : null;
       // (a goal is for an event the game data has, once the data is read: any other text would stay for ever, as
@@ -126,8 +127,9 @@ export function createHandlers(ctx) {
     async restore({ backup }) {
       if (!isBackup(backup)) return [400, { error: `This file is not a ${APP_NAME} backup.` }];
       // (a second restore while one runs would keep the data the first one brought as the copy to go back to)
-      if (restoring) return [409, { error: 'A restore is already running. Wait for it to finish.' }];
-      restoring = true;
+      if (ctx.restoring) return [409, { error: 'A restore is already running. Wait for it to finish.' }];
+      let finished;
+      ctx.restoring = new Promise((done) => { finished = done; });
       try {
         await writeBeforeRestore(ctx.paths.BACKUPS, u().backupFiles());
         let r;
@@ -144,7 +146,8 @@ export function createHandlers(ctx) {
         // (what each part is called, for the page to say what was restored)
         return [200, { ok: true, ...r, labels: BACKUP_LABELS, created: backup.created }];
       } finally {
-        restoring = false;
+        ctx.restoring = null;
+        finished();
       }
     },
   };

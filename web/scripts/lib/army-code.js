@@ -2,6 +2,7 @@
 // talent, 3: [{ 1: mini index, 2: talent }] x6 }, with the game's short IDs as indices (army_code_minis.json). A mini
 // the code table doesn't know (an army from a PC with newer game data, or a patch before the data is read again) is
 // left out of a code, and a code's mini this table doesn't know is left out of the army: both say what they left out.
+import { NOT_IN_DATA } from './format.js';
 import { parseMessage, fieldsOf, findField, numberOf, concat, int, embedded } from './protobuf.js';
 
 /**
@@ -23,7 +24,7 @@ export function codeTable(t) {
 /** A code can't be made: no leader, or one the table doesn't know (`slug`). */
 export class NoLeader extends Error {
   constructor(slug) {
-    super(slug ? 'This leader can\'t go in a code: it isn\'t in the tracker\'s game data yet.' : 'Pick a leader first.');
+    super(slug ? `This leader can't go in a code: it ${NOT_IN_DATA}.` : 'Pick a leader first.');
     this.slug = slug || null;
   }
 }
@@ -58,7 +59,7 @@ export function decodeArmy(table, code) {
   }
   const leaderField = findField(top, 1);
   const leader = leaderField ? table.toSlug.get(numberOf(leaderField)) : null;
-  if (!leader) throw new Error('This code\'s leader isn\'t in the tracker\'s game data yet.');
+  if (!leader) throw new Error(`This code's leader ${NOT_IN_DATA}.`);
   const talents = { [leader]: table.toApp(leader, numberOf(findField(top, 2))) };
   let unknown = 0;
   const minis = top.filter((f) => f.fn === 3 && f.wt === 2).map((f) => {

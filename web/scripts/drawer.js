@@ -80,6 +80,20 @@ async function saveArmy(u, slots) {
   }
 }
 
+// Changes to a unit's army slots are saved one at a time, each built on the slots the last change left (the page shows
+// what was saved only once a save is done, so two quick clicks would otherwise both start from the old slots).
+let armySaving = Promise.resolve();
+let armyPending = null; // { id, slots }: the slots of a unit until its last change is saved
+function changeArmy(u, change) {
+  const slots = armyPending?.id === u.id ? structuredClone(armyPending.slots) : armyOf(u);
+  change(slots);
+  armyPending = { id: u.id, slots };
+  armySaving = armySaving.then(() => saveArmy(u, slots)).finally(() => {
+    if (armyPending?.slots === slots) armyPending = null;
+  });
+  return armySaving;
+}
+
 function drawerHead(u, m) {
   return `<button class="close" data-close aria-label="Close">×</button>
   <div class="drawer-head${u ? '' : ' not-owned'}" style="--rarity-color:${u ? rarityColor(u.rarity) : 'var(--line)'}">
@@ -212,10 +226,13 @@ export function renderDrawer() {
   drawer.hidden = false;
 }
 
-// What had the focus when the panel opened, so that closing it gives the focus back there
+// What had the focus when the panel opened, so that closing it gives the focus back there: the element, and what names
+// it (its data attributes), as the cards are drawn anew when the data changes
 let opener = null;
+const dataOf = (el) => (el?.attributes ? [...el.attributes].filter((a) => a.name.startsWith('data-'))
+  .map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('') : '');
 export function openDrawer(open) {
-  if (!panel.open) opener = document.activeElement;
+  if (!panel.open) opener = { el: document.activeElement, selector: dataOf(document.activeElement) };
   panel.open = open;
   panel.previewLevel = null;
   renderDrawer();
@@ -227,7 +244,8 @@ function closeDrawer() {
   panel.open = null;
   closings++;
   $('#drawer').hidden = true;
-  if (opener?.isConnected) opener.focus();
+  const back = opener?.el?.isConnected ? opener.el : opener?.selector && document.querySelector(opener.selector);
+  if (back) back.focus();
   opener = null;
 }
 
@@ -296,17 +314,15 @@ export function bindDrawer() {
   body.addEventListener('click', (e) => {
     const b = e.target.closest('[data-army-tier-slot],[data-army-boost]');
     if (!b || panel.open?.kind !== 'unit') return;
-    const slots = armyOf(unit());
-    if (b.dataset.armyBoost) slots[Number(b.dataset.armyBoost)].boost = !slots[Number(b.dataset.armyBoost)].boost;
-    else slots[Number(b.dataset.armyTierSlot)].tier = Number(b.dataset.armyTier);
-    saveArmy(unit(), slots);
+    changeArmy(unit(), (slots) => {
+      if (b.dataset.armyBoost) slots[Number(b.dataset.armyBoost)].boost = !slots[Number(b.dataset.armyBoost)].boost;
+      else slots[Number(b.dataset.armyTierSlot)].tier = Number(b.dataset.armyTier);
+    });
   });
   body.addEventListener('change', async (e) => {
     if (panel.open?.kind !== 'unit') return;
     if (e.target.matches('[data-army-type]')) {
-      const slots = armyOf(unit());
-      slots[Number(e.target.dataset.armyType)].type = e.target.value;
-      saveArmy(unit(), slots);
+      changeArmy(unit(), (slots) => { slots[Number(e.target.dataset.armyType)].type = e.target.value; });
     } else if (e.target.matches('[data-drawer-talent]')) {
       const u = unit();
       const picks = [...body.querySelectorAll('[data-drawer-talent]:checked')].map((x) => Number(x.dataset.drawerTalent));

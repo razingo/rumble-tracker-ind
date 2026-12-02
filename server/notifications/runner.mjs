@@ -73,9 +73,9 @@ export function createNotifier(ctx, { gameRunning, toast = platform.showNotifica
     // true for goes (an event that has ended), and a countdown in a title is counted again (notify.mjs, fresh). In
     // quiet hours all of it waits.
     // (an entry that is no notification, as in a damaged file, or has a countdown but nothing to count it in, is left
-    // out rather than stopping them all)
+    // out rather than stopping them all; and one of a kind that was turned off meanwhile is not sent)
     const held = log.pending.filter((n) => n && typeof n === 'object' && typeof n.type === 'string'
-      && (n.ends == null || typeof n.template === 'string') && stillTrue(n));
+      && (n.ends == null || typeof n.template === 'string') && stillTrue(n) && settings.types[n.type]?.on !== false);
     const queue = [...held, ...due].map((n) => fresh(n, now)).filter(Boolean);
     if (quiet) {
       log.pending = queue.slice(-HELD_MAX);

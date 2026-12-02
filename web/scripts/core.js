@@ -140,10 +140,13 @@ export function cachedTable(url, what, { parse = (x) => x, keep = () => {} } = {
     }
   };
 }
+/** The tab to start on: the address's #tab, else the last one, when the page has such a tab (tests have no page). */
+const startTab = (names) => {
+  const exists = (name) => !!name && (!globalThis.document || !!globalThis.document.querySelector(`[data-tab="${CSS.escape(name)}"]`));
+  return names.find(exists) || 'collection';
+};
 // The selected account and tab, kept between visits; each tab keeps its own state.
 export const ui = {
   account: store.get('account', null),
-  // The address's #tab when the page has such a tab, else the last one (tests have no page or location).
-  tab: ((h) => (h && globalThis.document?.querySelector(`[data-tab="${CSS.escape(h)}"]`)
-    ? h : store.get('tab', 'collection')))(globalThis.location?.hash.slice(1)),
+  tab: startTab([globalThis.location?.hash.slice(1), store.get('tab', null)]),
 };

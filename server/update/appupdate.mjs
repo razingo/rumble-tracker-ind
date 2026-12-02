@@ -11,6 +11,7 @@ import { readLimited } from '../download.mjs';
 import { REPO, EXE_NAME, MB, MINUTE, SECOND } from '../../web/scripts/lib/constants.js';
 
 const MAX_ZIP = 300 * MB;
+const MAX_EXE = 200 * MB; // what the exe may inflate to (a small zip can hold far more than it looks)
 const RELEASE_FILES = `https://github.com/${REPO}/releases/download/`;
 export const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 
@@ -106,7 +107,13 @@ export function zipEntry(zip, name) {
     const start = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
     const data = zip.subarray(start, start + compSize);
     if (method === 0) return Buffer.from(data);
-    if (method === 8) return inflateRawSync(data);
+    if (method === 8) {
+      try {
+        return inflateRawSync(data, { maxOutputLength: MAX_EXE });
+      } catch {
+        throw new Error(DAMAGED);
+      }
+    }
     throw new Error(DAMAGED);
   }
   throw new Error(DAMAGED);

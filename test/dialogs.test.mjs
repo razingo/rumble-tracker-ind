@@ -47,3 +47,20 @@ test('dialogs come one at a time, in the order they were asked for', async () =>
   await second;
   assert.deepEqual(order, ['first', 'second']);
 });
+
+test('a dialog is named by its heading, and a dangerous question opens on Cancel, not on the button that does it', async () => {
+  const yes = confirmDialog('Quit?', { title: 'Quit the tracker?', ok: 'Quit', danger: true });
+  await until(() => dlg.open);
+  const heading = dlg.querySelector('h2');
+  assert.equal(dlg.getAttribute('aria-labelledby'), heading.id);
+  assert.equal(window.document.activeElement.textContent, 'Cancel');
+  dlg.close('0');
+  assert.equal(await yes, false);
+
+  const plain = confirmDialog('Keep going?', { ok: 'Go' });
+  await until(() => dlg.open);
+  assert.equal(dlg.getAttribute('aria-labelledby'), null, 'with no heading the label of the page stays');
+  assert.equal(window.document.activeElement.textContent, 'Go', 'an ordinary question opens on its main button');
+  dlg.close('1');
+  await plain;
+});

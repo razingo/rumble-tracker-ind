@@ -23,7 +23,7 @@ async function restoreBackup(what, restore, undos = 0) {
   // (an undo from the menu is asked as an undo)
   const asUndo = undos % 2 === 1;
   if (what && !(await confirmDialog(message, { title: asUndo ? 'Undo the last restore?' : 'Restore this backup?',
-    ok: asUndo ? 'Undo restore' : 'Restore' }))) return;
+    ok: asUndo ? 'Undo restore' : 'Restore', danger: true }))) return;
   try {
     const r = await restore();
     armyDraft.forget(); // the draft comes from the restored data

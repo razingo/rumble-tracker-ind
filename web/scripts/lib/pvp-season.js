@@ -1,6 +1,7 @@
 // PvP seasons, ranks, modifier rotations, records and win rates, from gamedata/pvp.json and the server's PvP log.
 // The page's PvP tab and the server's notifications both use them.
 import { DAY } from './constants.js';
+import { NOT_IN_DATA } from './format.js';
 
 /**
  * Victory Points for a loss and for wins (one value per win-streak band), from pvp.json's victoryPoints; the game's
@@ -117,7 +118,7 @@ export function pvpView(pvp, mine, now) {
   const { season, mySeason, stale } = standing(pvp, mine, now);
   const current = !!(season && mySeason && mySeason.id === season.id);
   // (a season the game data doesn't name, while the save is newer than the game data, is the one played now)
-  const label = !mine || current ? null : mySeason ? mySeason.name : 'This season (it isn\'t in the tracker\'s game data yet)';
+  const label = !mine || current ? null : mySeason ? mySeason.name : `This season (it ${NOT_IN_DATA})`;
   return { season, mySeason, stale, current, label };
 }
 

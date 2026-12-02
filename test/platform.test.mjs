@@ -2,6 +2,8 @@
 // and where Windows notes the user's folders.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { autostartCommand } from '../server/platform/windows/autostart.mjs';
 import { platform } from '../server/platform/index.mjs';
 import * as windows from '../server/platform/windows/index.mjs';
 import * as none from '../server/platform/none.mjs';
@@ -48,4 +50,12 @@ test('the user\'s own folders are where Windows notes them, and where they are a
   // nothing read at all
   assert.deepEqual(parsePlaces('', env, home).map((p) => p.path), ['Desktop', 'Documents', 'Downloads', 'Pictures', 'Music',
     'Videos'].map((name) => `C:\\Users\\Jo\\${name}`));
+});
+
+test('Start with Windows runs the exe in quotes with the flag the launcher starts without a window for', () => {
+  // (the launcher is one file of the exe, which can't be loaded here: its source is read for the flag)
+  const cmd = autostartCommand('C:\\Users\\Some One\\Rumble Tracker\\RumbleTracker.exe');
+  assert.equal(cmd, '"C:\\Users\\Some One\\Rumble Tracker\\RumbleTracker.exe" --background');
+  const flag = cmd.split(' ').pop();
+  assert.match(readFileSync('desktop/launcher.cjs', 'utf8'), new RegExp(`args\\.has\\('${flag}'\\)`), 'the launcher reads the flag');
 });

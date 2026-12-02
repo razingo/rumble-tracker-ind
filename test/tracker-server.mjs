@@ -10,14 +10,14 @@ export const ACC = hexId(1, 1), UNIT = hexId(0xa, 0xb), OTHER = hexId(0xc, 0xd);
 
 /**
  * Starts a server: resolves to { ctx, api(method, path, body, headers), base, calls, github, stop() }. `calls` notes
- * what the tracker asked of the PC (quit reasons, update checks, Start with Windows); `github` is what the update
- * checks are answered with (a version, or an error) and the clock they go by. With a `key` the server wants it as the
- * cookie, as in the exe.
+ * what the tracker asked of the PC (quit reasons, update checks, Start with Windows; `notifies` is whether Windows
+ * takes a test notification); `github` is what the update checks are answered with (a version, or an error) and the
+ * clock they go by. With a `key` the server wants it as the cookie, as in the exe.
  */
 export async function startTracker({ key = null } = {}) {
   const { ctx, cleanup } = await testContext({ standalone: true });
   ctx.key = key; // (the exe's window key: with one, the API answers only requests that carry its cookie)
-  const calls = { quit: [], checks: 0, autostart: false };
+  const calls = { quit: [], checks: 0, autostart: false, notifies: true };
   const github = { version: '1.0.0', error: null, now: Date.now() };
   ctx.accounts.set(ACC, { snapshot: { units: [{ id: UNIT, level: 1 }], currencies: [] }, events: [] });
   ctx.user.pvpHistory[ACC] = [{ id: 'P1', t: 'T1', season: 's', honor: 5, vp: 50, dh: 5, dv: 50, unexplained: true }];
@@ -30,7 +30,7 @@ export async function startTracker({ key = null } = {}) {
     // (what the tracker does after its answer is done at once here, so no test waits for it)
     afterAnswer: (fn) => fn(),
     shutdown: (reason) => calls.quit.push(reason),
-    notifier: { test: async () => true },
+    notifier: { test: async () => calls.notifies },
     gameRunning: async () => false,
     autostart: { get: async () => calls.autostart, set: async (on) => {
       calls.autostart = on;

@@ -29,13 +29,14 @@ const PACKAGES = ['UnityPy==1.25.4', 'pillow==13.0.0', 'lz4==4.4.5', 'brotli==1.
 const FROM_SOURCE = ['tpk_ar==0.2.4'];
 
 const fail = (msg) => { console.error(`fetch-python: ${msg}`); process.exit(1); };
+const TIMEOUT = () => ({ signal: AbortSignal.timeout(5 * 60 * 1000) }); // (a stalled download stops the build)
 const sha256 = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
 
 // 1. the embeddable package
 const zip = path.join(os.tmpdir(), `python-${VERSION}-embed-amd64.zip`);
 if (!existsSync(zip) || sha256(zip) !== SHA256) {
   console.log(`Downloading Python ${VERSION} (embeddable package)`);
-  const r = await fetch(URL_ZIP);
+  const r = await fetch(URL_ZIP, TIMEOUT());
   if (!r.ok) fail(`python.org answered ${r.status} for ${URL_ZIP}`);
   writeFileSync(zip, Buffer.from(await r.arrayBuffer()));
 }
@@ -67,10 +68,10 @@ async function fromSource(spec) {
   const block = readFileSync(listed('python-source.txt'), 'utf8').split(/\n(?=\S)/).find((b) => b.startsWith(`${spec} `));
   const wanted = [...(block || '').matchAll(/--hash=sha256:([0-9a-f]{64})/g)].map((m) => m[1]);
   if (!wanted.length) fail(`python-source.txt has no hash for ${spec}.`);
-  const listing = await (await fetch(`https://pypi.org/pypi/${name}/${version}/json`)).json();
+  const listing = await (await fetch(`https://pypi.org/pypi/${name}/${version}/json`, TIMEOUT())).json();
   const file = listing.urls.find((u) => u.filename.endsWith('.tar.gz') && wanted.includes(u.digests.sha256));
   if (!file) fail(`PyPI lists no source file of ${spec} with a hash in python-source.txt.`);
-  const bytes = Buffer.from(await (await fetch(file.url)).arrayBuffer());
+  const bytes = Buffer.from(await (await fetch(file.url, TIMEOUT())).arrayBuffer());
   if (createHash('sha256').update(bytes).digest('hex') !== file.digests.sha256) {
     fail(`the download of ${spec} does not have its listed SHA-256.`);
   }

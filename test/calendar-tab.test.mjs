@@ -1,13 +1,15 @@
 // The Calendar tab (web/scripts/calendar.js), drawn in a page: an event's reward goal stays in sight. Its tree opens
 // on the goal's rewards, its header names the goal with one Remove, and other rewards picked offer to replace it.
-import { test } from 'node:test';
+import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakePage, RULES, until, mockFetch, click } from './helpers.mjs';
 import { DAY } from '../web/scripts/lib/constants.js';
 
 const window = await fakePage('<!doctype html><body><div id="tab-calendar"></div></body>');
 window.HTMLElement.prototype.scrollIntoView = () => {};
-const now = Date.now();
+// (a day and time of its own, not the day the tests run on: the same days are on screen every time)
+const now = new Date(2026, 10, 18, 12).getTime();
+mock.timers.enable({ apis: ['Date'], now });
 const reward = (row, col, cost, label, requires = []) => ({ row, col, cost, label, kind: 'currency', amount: 1, requires });
 const ev = { id: 'faire', saveId: 'e1', name: 'Test Faire', currency: 'A', family: 'darkmoon',
   schedule: { kind: 'once', start: new Date(now - DAY).toISOString(), end: new Date(now + 3 * DAY).toISOString() },

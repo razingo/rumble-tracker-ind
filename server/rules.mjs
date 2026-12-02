@@ -12,6 +12,8 @@ import { newId } from '../web/scripts/lib/ids.js';
 
 /** An account's or a unit's ID, as the save gives them. */
 export const isId = (s) => typeof s === 'string' && /^[0-9a-f]{32}$/.test(s);
+/** An event's ID: letters, digits, dashes and underscores, and not a name an object already has. */
+export const isEventId = (s) => typeof s === 'string' && /^[\w-]{1,80}$/.test(s) && !['__proto__', 'constructor', 'prototype'].includes(s);
 // every mini has three talents, numbered 0 to 2
 const isTalent = (v) => Number.isInteger(v) && v >= 0 && v < 3;
 /** What can be the key of a mini (minis.json), known here or not: small letters, digits and hyphens. */

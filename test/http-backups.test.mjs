@@ -3,7 +3,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { readFile } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
 import { until } from './helpers.mjs';
 import { flushWrites } from '../server/store.mjs';
 import { startTracker, ACC } from './tracker-server.mjs';
@@ -11,6 +11,8 @@ import { startTracker, ACC } from './tracker-server.mjs';
 let ctx, api, base, calls, stop;
 before(async () => { ({ ctx, api, base, calls, stop } = await startTracker()); });
 after(() => stop());
+// (a test that counts the backups starts with none, whatever the tests before it wrote)
+const noBackups = () => rm(ctx.paths.BACKUPS, { recursive: true, force: true });
 
 test('a backup downloads as a file and restores; a part that holds something else comes back without it', async () => {
   ctx.user.names.accounts[ACC] = 'Main';
@@ -42,6 +44,7 @@ test('a backup downloads as a file and restores; a part that holds something els
 });
 
 test('lists automatic backups and restores one by day', async () => {
+  await noBackups();
   const { writeDailyBackup } = await import('../server/backup.mjs');
   ctx.user.names.accounts[ACC] = 'Backed up';
   await writeDailyBackup(ctx.paths.BACKUPS, ctx.user.backupFiles(), { now: new Date(2026, 10, 18, 12) });
@@ -55,6 +58,7 @@ test('lists automatic backups and restores one by day', async () => {
 });
 
 test('a restore can be undone, and the undo too, even after the daily backup is written again', async () => {
+  await noBackups();
   const { writeDailyBackup } = await import('../server/backup.mjs');
   ctx.user.names.accounts[ACC] = 'Old';
   await writeDailyBackup(ctx.paths.BACKUPS, ctx.user.backupFiles(), { now: new Date(2026, 10, 18, 12) });

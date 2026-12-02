@@ -6,7 +6,7 @@ import http from 'node:http';
 import { createHash } from 'node:crypto';
 import { ISSUES_REPO } from './report.mjs';
 import { requestPath } from './guard.mjs';
-import { createBasics } from './http/basics.mjs';
+import { createBasics, SECURITY_HEADERS } from './http/basics.mjs';
 import { listFolders } from './folders.mjs';
 import picker from '../desktop/picker.cjs';
 import { platform } from './platform/index.mjs';
@@ -100,9 +100,11 @@ ${page.folderError ? `<p style="color:var(--warn)">${esc(page.folderError)}</p>`
 <p id="steps" style="opacity:.8">${steps()}</p>
 <p style="opacity:.6;font-size:13px">This is only needed the first time and takes about a minute.</p>`}`, !page.noGame);
     };
-    const PAGE = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
+    // The tracker's own headers (http/basics.mjs), with a policy of its own: its one script is allowed by its hash.
+    const PAGE = { ...SECURITY_HEADERS, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
       'content-security-policy': `default-src 'none'; style-src 'unsafe-inline' 'self'; font-src 'self'; form-action 'self'; `
-        + `script-src '${FOLLOW_HASH}'; connect-src 'self'` };
+        + `script-src '${FOLLOW_HASH}'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'` };
+    const JSON_HEAD = { ...SECURITY_HEADERS, 'content-type': 'application/json', 'cache-control': 'no-store' };
     // What every stage of the tracker's server answers comes first (http/basics.mjs): only this page's own address
     // may ask (a form of another site carries another Origin), the look and the fonts these pages use too, and
     // "show your window" when the exe is started a second time while the game data is read.
@@ -119,6 +121,8 @@ ${page.folderError ? `<p style="color:var(--warn)">${esc(page.folderError)}</p>`
       if (req.method === 'POST' && p === '/game-folder') {
         let body = '';
         req.on('data', (d) => { if (body.length < 4096) body += d; });
+        req.on('error', () => res.destroy());
+        req.on('aborted', () => res.destroy());
         req.on('end', async () => {
           try {
             await onFolder(new URLSearchParams(body).get('dir'));
@@ -126,7 +130,7 @@ ${page.folderError ? `<p style="color:var(--warn)">${esc(page.folderError)}</p>`
           } catch (e) {
             page.folderError = e.message;
           }
-          res.writeHead(303, { location: '/' });
+          res.writeHead(303, { ...SECURITY_HEADERS, location: '/' });
           res.end();
         });
         return;
@@ -144,12 +148,12 @@ ${page.folderError ? `<p style="color:var(--warn)">${esc(page.folderError)}</p>`
       }
       // the progress, for the page with the bar (FOLLOW)
       if (p === '/first-start.json') {
-        res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+        res.writeHead(200, JSON_HEAD);
         res.end(JSON.stringify({ state: kind(), pct: page.total ? Math.round(page.done / page.total * 100) : 0, steps: stepsText() }));
         return;
       }
       if (p === '/api/report') { // answers the launcher's "is it running" check
-        res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+        res.writeHead(200, JSON_HEAD);
         res.end(JSON.stringify({ repo: ISSUES_REPO, starting: true }));
         return;
       }

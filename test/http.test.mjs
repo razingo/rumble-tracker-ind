@@ -95,6 +95,12 @@ test('talents, army slots, plans, drafts and saved armies are cleaned', async ()
   assert.equal((await api('POST', '/api/plans', { account: ACC, eventId: 'nope', plan: null })).status, 200);
   assert.equal(Object.keys(ctx.user.plans[ACC]).length, 0);
   ctx.tables.events = null;
+  // an event ID is plain: letters, digits, dashes and underscores, and no name an object already has
+  for (const eventId of ['__proto__', 'constructor', 'a b', 'x'.repeat(81), '']) {
+    assert.equal((await api('POST', '/api/plans', { account: ACC, eventId, plan: { cost: 5, label: 'x' } })).status, 400, eventId);
+  }
+  assert.equal(Object.getPrototypeOf(ctx.user.plans[ACC]), Object.prototype);
+  assert.equal((await api('POST', '/api/plans', { account: ACC, eventId: 'Dark-Moon_2', plan: null })).status, 200);
   const rev = ctx.rev;
   assert.equal((await api('POST', '/api/draft', { account: ACC,
     draft: { name: 'D', leader: 'kobold-miner', minis: ['footmen', 'Not A Key'] } })).status, 200);

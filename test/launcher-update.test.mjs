@@ -56,6 +56,47 @@ test('the app the build packs is unpacked whole, into a folder of its version', 
   }
 });
 
+test('a file of the program that was changed on the disk since is unpacked again, even at the same size', () => {
+  const s = scratch();
+  try {
+    const first = update.unpack(packApp(APP, '1.2.3').blob, s.at('app'));
+    fs.writeFileSync(path.join(first.dir, 'server', 'main.mjs'), 'export const a = 2;\n'); // (the same length)
+    assert.equal(fs.statSync(path.join(first.dir, 'server', 'main.mjs')).size, APP[1][1].length);
+    update.unpack(packApp(APP, '1.2.3').blob, s.at('app'));
+    assert.equal(fs.readFileSync(path.join(first.dir, 'server', 'main.mjs'), 'utf8'), 'export const a = 1;\n');
+  } finally {
+    s.cleanup();
+  }
+});
+
+test('the bundled Python is checked by its size only, as it is most of the bytes', () => {
+  const s = scratch();
+  try {
+    const files = [...APP, ['tools/gamedata/python/python.exe', Buffer.from('MZ-python')]];
+    const first = update.unpack(packApp(files, '1.2.3').blob, s.at('app'));
+    const py = path.join(first.dir, 'tools', 'gamedata', 'python', 'python.exe');
+    fs.writeFileSync(py, 'MZ-pythox'); // (the same length: not looked for)
+    update.unpack(packApp(files, '1.2.3').blob, s.at('app'));
+    assert.equal(fs.readFileSync(py, 'utf8'), 'MZ-pythox');
+  } finally {
+    s.cleanup();
+  }
+});
+
+test('what the windows compiled and kept is removed at the next start', () => {
+  const s = scratch();
+  try {
+    const first = update.unpack(packApp(APP, '1.2.3').blob, s.at('app'));
+    const caches = ['window-helpers.dll', 'integration-helpers.dll'].map((n) => path.join(first.dir, 'desktop', n));
+    fs.mkdirSync(path.join(first.dir, 'desktop'), { recursive: true });
+    for (const c of caches) fs.writeFileSync(c, 'MZ');
+    update.unpack(packApp(APP, '1.2.3').blob, s.at('app'));
+    assert.deepEqual(caches.map((c) => fs.existsSync(c)), [false, false]);
+  } finally {
+    s.cleanup();
+  }
+});
+
 test('a version is unpacked once, and a newer one takes the older one\'s place', () => {
   const s = scratch();
   try {

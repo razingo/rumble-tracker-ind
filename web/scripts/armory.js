@@ -8,7 +8,7 @@ import { toggleIn } from './page-parts.js';
 import { $, showMessage, copyText, BY_SLUG, state, openTab } from './core.js';
 import { save } from './data.js';
 import { alertDialog } from './dialogs.js';
-import { esc, plural } from './lib/format.js';
+import { esc, plural, NOT_IN_DATA } from './lib/format.js';
 import { newMiniName } from './lib/game-rules.js';
 import { LIMITS, tagKey } from './lib/limits.js';
 import { redraw } from './redraw.js';
@@ -30,7 +30,7 @@ function armoryCard(a) {
         ${x.talent ? `<img class="armory-talent" src="/static/${x.talent.icon}" alt="">` : ''}
       </span>`
     : x.slug ? `<span class="armory-mini empty${i === 0 ? ' armory-leader' : ''}"
-      title="${esc(newMiniName(x.slug))} isn't in the tracker's game data yet · it stays in the army">?</span>`
+      title="${esc(newMiniName(x.slug))} ${NOT_IN_DATA} · it stays in the army">?</span>`
       : `<span class="armory-mini empty${i === 0 ? ' armory-leader' : ''}" title="Empty slot">+</span>`;
   return `<article class="panel armory-card" data-armory-id="${esc(a.id)}">
     <div class="armory-head">

@@ -41,3 +41,23 @@ test('a failed update says why and offers GitHub Releases; Later hides it', () =
   assert.equal(show(update({ state: 'failed', later: true })), null);
   assert.equal(show(null), null, 'no new version: nothing shown');
 });
+
+test('the download\'s bar says how far it is to a screen reader', () => {
+  show(update({ state: 'downloading', done: 5e6, total: 2e7 }));
+  const bar = dlg.querySelector('[role="progressbar"]');
+  assert.equal(bar.getAttribute('aria-valuenow'), '25');
+  assert.deepEqual([bar.getAttribute('aria-valuemin'), bar.getAttribute('aria-valuemax')], ['0', '100']);
+  show(update({ state: 'downloading', done: 5e6, total: 0 }));
+  assert.equal(dlg.querySelector('[role="progressbar"]').hasAttribute('aria-valuenow'), false, 'no size, no percent');
+});
+
+test('the pop-up does not open over another dialog, and comes once that is closed', () => {
+  show(null); // (closes it)
+  const other = window.document.createElement('dialog');
+  other.open = true;
+  window.document.body.append(other);
+  assert.equal(show(update()), null, 'not while the report or Settings is open');
+  other.open = false;
+  assert.match(show(update()), /Version 9\.9\.9 is available/);
+  other.remove();
+});

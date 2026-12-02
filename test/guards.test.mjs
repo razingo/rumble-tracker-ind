@@ -1,7 +1,7 @@
 // Lists that are written in two places, where one part can't load the other, held together; and the one table
 // of the player's files that the launcher and the server both read.
 import { test } from 'node:test';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -64,7 +64,8 @@ test('every field on the page has a name a screen reader and a tooltip can use',
 function ownFiles(root) {
   try {
     const out = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], { cwd: root, encoding: 'utf8' });
-    return out.split('\0').filter(Boolean);
+    // (a file that is removed but not yet committed is still in git's list)
+    return out.split('\0').filter((f) => f && existsSync(path.join(root, f)));
   } catch {
     const skip = new Set(['node_modules', '.git', 'dist', 'screenshots', 'package-lock.json']);
     const all = [];
@@ -107,18 +108,18 @@ test('no tab of the page imports another tab: what they share is in a module of 
 });
 
 
-test('the launcher takes its first port from the default, reads RUMBLE_PORT and not the shell\'s PORT, and drops test switches', () => {
+test('the launcher\'s first port is the page\'s default, and the switches for tests and source runs are not passed on', async () => {
+  const { portsFrom } = (await import('node:module')).createRequire(import.meta.url)('../desktop/launcher/ports.cjs');
+  assert.equal(portsFrom({})[0], DEFAULT_PORT);
   const launcher = readFileSync(new URL('../desktop/launcher.cjs', import.meta.url), 'utf8');
-  const first = new RegExp(String.raw`RUMBLE_FIRST_PORT\)\s*\|\|\s*(\d+)`).exec(launcher)?.[1];
-  assert.equal(Number(first), DEFAULT_PORT);
-  assert.match(launcher, /process\.env\.RUMBLE_PORT/);
-  assert.doesNotMatch(launcher, /process\.env\.PORT\b/);
-  for (const name of ['RT_CHECK', 'RT_SHOT', 'RT_FILES_ONLY']) assert.ok(launcher.includes(`'${name}'`), `${name} is not passed on`);
+  for (const name of ['RT_CHECK', 'RT_SHOT', 'RT_FILES_ONLY', 'RUMBLE_DATA_DIR', 'RUMBLE_ISSUES_REPO']) {
+    assert.ok(launcher.includes(`'${name}'`), `${name} is not passed on`);
+  }
 });
 
 test('the launcher knows its own tracker by the repository the page names, and the link type passes no text on', () => {
   const launcher = readFileSync(new URL('../desktop/launcher.cjs', import.meta.url), 'utf8');
-  assert.ok(launcher.includes(`|| '${REPO}'`), 'the repository in launcher.cjs is REPO of web/scripts/lib/constants.js');
+  assert.ok(launcher.includes(`OWN_REPO = '${REPO}'`), 'the repository in launcher.cjs is REPO of web/scripts/lib/constants.js');
   const integration = readFileSync(new URL('../desktop/integration.ps1', import.meta.url), 'utf8');
   assert.doesNotMatch(integration, /--open|%1/, 'the text of a rumble-tracker: link is not an argument of the exe');
 });

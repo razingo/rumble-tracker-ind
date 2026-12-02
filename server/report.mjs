@@ -10,6 +10,7 @@ import launcherLog from '../desktop/launcher/log.cjs';
 export const ISSUES_REPO = process.env.RUMBLE_ISSUES_REPO || REPO;
 
 const MAX_ERRORS = 30;
+const MAX_PER_SOURCE = 10; // (a page that fails in a loop does not push out the server's own errors)
 const MAX_MESSAGE = 500;
 
 const HOME = os.homedir();
@@ -58,6 +59,8 @@ export function createErrorLog() {
         return;
       }
       list.push({ source: src, message: msg, first: t, last: t, count: 1 });
+      const ofSource = list.filter((e) => e.source === src);
+      if (ofSource.length > MAX_PER_SOURCE) list.splice(list.indexOf(ofSource[0]), 1);
       if (list.length > MAX_ERRORS) list.shift();
     },
     list: () => list.map((e) => ({ ...e })),

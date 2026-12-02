@@ -40,6 +40,13 @@ test('when Windows refuses Start with Windows, nothing else changes', async (t) 
   assert.equal(did.autostart, false);
 });
 
+test('when a file can not be written after Windows took the change, Windows goes back to what it was', async (t) => {
+  const { ctx, did, settings } = await exe(t);
+  ctx.user.setAppSetting = async () => { throw new Error('disk full'); };
+  await assert.rejects(settings.change({ startWithWindows: true, closeWindow: 'tray' }), /disk full/);
+  assert.equal(did.autostart, false);
+});
+
 test('a change that is right is kept whole, and sets off what it should', async (t) => {
   const { ctx, did, settings } = await exe(t);
   const game = path.join(ctx.paths.DATA, 'Rumble');

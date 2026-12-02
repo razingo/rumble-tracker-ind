@@ -23,6 +23,7 @@ permissions: {}
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       actions: read         # the Test workflow's result for this commit
@@ -60,7 +61,7 @@ jobs:
         run: |
           Write-Host "Looking for the Test workflow's run of $env:GITHUB_SHA"
           for ($i = 0; $i -lt 60; $i++) {
-            $run = gh run list --repo $env:GITHUB_REPOSITORY --workflow test.yml --commit $env:GITHUB_SHA --limit 1 `
+            $run = gh run list --repo $env:GITHUB_REPOSITORY --workflow test.yml --event push --commit $env:GITHUB_SHA --limit 1 `
               --json status,conclusion,url | ConvertFrom-Json
             if ($run -and $run[0].status -eq 'completed') {
               if ($run[0].conclusion -eq 'success') {
@@ -118,6 +119,7 @@ jobs:
 
   # Signs what the build made. It runs nothing from the repository, so what the build tools could do stops at the files.
   attest:
+    timeout-minutes: 30
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -137,6 +139,7 @@ jobs:
             dist/RumbleTracker-*-win-x64.zip
 
   release:
+    timeout-minutes: 30
     if: github.ref_type == 'tag'
     needs: [build, attest]
     runs-on: ubuntu-latest

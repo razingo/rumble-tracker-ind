@@ -3,7 +3,7 @@
 import { $, store, RULES, MINIS, TAG_ICONS, FAMILIES, state } from './core.js';
 import { currencyChip, unitNameForm, keepUnitChoices, allTraits, toggleIn, iconImage,
   filterChip } from './page-parts.js';
-import { esc, fmt, ago, plural } from './lib/format.js';
+import { esc, fmt, ago, plural, NOT_IN_DATA } from './lib/format.js';
 import { isLeaderMini } from './lib/game-rules.js';
 import { passesFilter, shownChoices, factionsOf } from './lib/mini-filter.js';
 import { closestToLevel, closestToRarity } from './lib/planning.js';
@@ -89,7 +89,7 @@ export function renderNeeds() {
   for (const u of unknownUnits.slice(0, 12)) {
     const ev = lastEventFor(u.id);
     rows.push(`<div class="row">
-      <div class="what"><b>${esc(unitName(u))}</b> <span class="muted small">isn&#39;t in the tracker&#39;s game data yet</span><br>
+      <div class="what"><b>${esc(unitName(u))}</b> <span class="muted small">${NOT_IN_DATA}</span><br>
         <span class="small">${rarityName(u.rarity)} · level ${totalLevel(u)} · XP level
           ${u.xpLevel}${u.xpLevel < RULES.maxXpLevel ? ` (${fmt(u.xp)} / ${fmt(u.xpNeeded)})` : ' (max)'} · ${u.stars}
           stars${ev ? ` · last change: ${esc(eventText(ev))} ${ago(ev.t)}` : ''}</span></div>
@@ -257,9 +257,9 @@ const frameCls = (m) => `frame-${String(m?.family || 'neutral').toLowerCase()}`;
 /** A card without levels, for a mini that is always owned or one not owned. `open` is its data attribute. */
 const plainCard = (m, open, note, cls = '') => `<button class="card${cls} ${frameCls(m)}" ${open}>
     <img class="art" src="/static/${m.art}" alt="" loading="lazy">
-    <div class="name">${esc(m.name)}</div>
-    <div class="meta">${esc(m.category)} · ${esc(factionsOf(m).join(' + '))}</div>
-    <div class="small">${note}</div>
+    <span class="name">${esc(m.name)}</span>
+    <span class="meta">${esc(m.category)} · ${esc(factionsOf(m).join(' + '))}</span>
+    <span class="small">${note}</span>
   </button>`;
 
 function cardForUnit(u) {
@@ -290,29 +290,32 @@ function cardForUnit(u) {
   const starsPct = up ? Math.min(100, Math.round((u.stars / up.stars) * 100)) : 100;
   return `<button class="card ${frameCls(m)}${isLeader(u) ? ' leader' : ''}"
     style="--rarity-color:${rarityColor(u.rarity)}" data-unit-open="${u.id}">
-    ${m ? `<img class="art" src="/static/${m.art}" alt="" loading="lazy">` : '<div class="art unknown">?</div>'}
-    <div class="level">${totalLevel(u)}<small>level</small></div>
-    <div class="name">${esc(unitName(u))}</div>
-    <div class="meta">${rarityName(u.rarity)}${m ? ` · ${m.category}` : ''}</div>
-    <div class="bar"><span style="width:${xpPct}%"></span></div>
-    <div class="small">${u.xpLevel >= RULES.maxXpLevel ? `XP level ${RULES.maxXpLevel} (max)`
-      : `XP level ${u.xpLevel} · ${fmt(u.xp)}/${fmt(u.xpNeeded)}`}</div>
-    <div class="bar stars"><span style="width:${starsPct}%"></span></div>
-    <div class="small">${starsTxt} · talents ${u.talents}/${slots}</div>
+    ${m ? `<img class="art" src="/static/${m.art}" alt="" loading="lazy">` : '<span class="art unknown">?</span>'}
+    <span class="level">${totalLevel(u)}<small>level</small></span>
+    <span class="name">${esc(unitName(u))}</span>
+    <span class="meta">${rarityName(u.rarity)}${m ? ` · ${m.category}` : ''}</span>
+    <span class="bar" aria-hidden="true"><span style="width:${xpPct}%"></span></span>
+    <span class="small">${u.xpLevel >= RULES.maxXpLevel ? `XP level ${RULES.maxXpLevel} (max)`
+      : `XP level ${u.xpLevel} · ${fmt(u.xp)}/${fmt(u.xpNeeded)}`}</span>
+    <span class="bar stars" aria-hidden="true"><span style="width:${starsPct}%"></span></span>
+    <span class="small">${starsTxt} · talents ${u.talents}/${slots}</span>
     ${isLeader(u) ? armyStrip(u) : ''}
-    <div class="flags">${flags.join('')}</div>
+    <span class="flags">${flags.join('')}</span>
   </button>`;
 }
 
 function armyStrip(u) {
   const tiers = RULES.armySlots.tiers;
-  const cells = armyOf(u).map((s) => {
+  const slots = armyOf(u);
+  const cells = slots.map((s) => {
     const t = tiers[s.tier];
     return `<span class="army-cell${s.type === 'Wildcard' ? ' wild' : ''}${s.boost ? ' boost' : ''}"
       style="--type-color:${t.color}" title="${esc(s.type || 'Type not set')}: ${t.name}${t.bonus
       ? ` (+${t.bonus})` : ''}${s.boost ? ' · Boost' : ''}"></span>`;
   }).join('');
-  return `<div class="army-strip" aria-label="Army slots">${cells}</div>`;
+  // (said in words once, for a screen reader: each slot's type and tier, and Boost where it has it)
+  const said = slots.map((s) => `${s.type || 'no type'} ${tiers[s.tier].name}${s.boost ? ' Boost' : ''}`).join(', ');
+  return `<span class="army-strip" role="img" aria-label="Army slots: ${esc(said)}">${cells}</span>`;
 }
 
 /** A mini not owned: an owned card's layout, its bars empty, greyed out (art.css). */
@@ -321,12 +324,12 @@ function cardForMissing(m) {
   return `<button class="card missing ${frameCls(m)}${isLeaderMini(m) ? ' leader' : ''}" data-mini-open="${m.slug}"
     title="${esc(note)}">
     <img class="art" src="/static/${m.art}" alt="" loading="lazy">
-    <div class="name">${esc(m.name)}</div>
-    <div class="meta">${esc(m.category)} · ${esc(factionsOf(m).join(' + '))}</div>
-    <div class="bar"><span style="width:0%"></span></div>
-    <div class="small not-owned">${esc(note)}</div>
-    <div class="bar stars"><span style="width:0%"></span></div>
-    <div class="small">${m.talents?.length ? `${plural(m.talents.length, 'talent')} to unlock` : 'No talents'}</div>
+    <span class="name">${esc(m.name)}</span>
+    <span class="meta">${esc(m.category)} · ${esc(factionsOf(m).join(' + '))}</span>
+    <span class="bar" aria-hidden="true"><span style="width:0%"></span></span>
+    <span class="small not-owned">${esc(note)}</span>
+    <span class="bar stars" aria-hidden="true"><span style="width:0%"></span></span>
+    <span class="small">${m.talents?.length ? `${plural(m.talents.length, 'talent')} to unlock` : 'No talents'}</span>
   </button>`;
 }
 

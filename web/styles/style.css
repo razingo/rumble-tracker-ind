@@ -9,6 +9,9 @@
   --shadow: 0 2px 0 rgb(0 0 0 / 35%), 0 8px 22px rgb(0 0 0 / 35%);
   --pop-shadow: 0 10px 30px rgb(0 0 0 / 45%); /* the floating boxes: menus, pop-ups and the trait picker */
   --hover-tint: rgb(255 220 160 / 7%); /* a tile or row under the pointer */
+  --focus-ring: 2px solid var(--gold-1); /* the keyboard's place, on every control */
+  --on-gem: #eaf4ff; /* text on a blue gem button */
+  --danger-text: #ffb38a; /* the word on a button that deletes or quits */
   --page-width: 1280px; /* the page's column; the top bar, banner and foot line up with it */
   --stone-line: #4a4266; /* the border of the pills, bars and tiles */
   --layer-panel: 20; /* the layers, lowest first: a slot's pop-up, the mini panel, a menu, a picker */
@@ -75,7 +78,6 @@ button { cursor: pointer; }
   width: 100%; max-width: calc(var(--page-width) - 40px); margin: 0 auto; } /* aligned with the page column */
 .topbar-main > * { flex: none; }
 .topbar-main > .account { margin-left: auto; flex: 0 1 auto; min-width: 0; }
-/* a label for screen readers only */
 .topbar-actions { gap: 10px; }
 /* Only the text is cut short, so the light and its glow stay whole. */
 .topbar-actions .status { margin-left: 8px; min-width: 0; display: flex; align-items: center; }
@@ -223,7 +225,7 @@ button { cursor: pointer; }
   font-family: var(--display);
   font-weight: 400;
   font-size: 16px;
-  color: #eaf4ff;
+  color: var(--on-gem);
   background: linear-gradient(180deg, var(--gem-1), var(--gem-2));
   border: 2px solid var(--gem-edge);
   border-radius: 10px;
@@ -243,7 +245,7 @@ button { cursor: pointer; }
 .army-toolbar label { display: flex; gap: 6px; align-items: center; color: var(--muted); }
 /* A control that can't be used yet looks it, whatever it is made of */
 :is(button, input, select, textarea):disabled, .chip:disabled { opacity: .5; cursor: default; }
-.chip.danger { color: #ffb38a; }
+.chip.danger { color: var(--danger-text); }
 .army-meta { flex-basis: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .army-meta textarea {
   width: 100%;
@@ -264,7 +266,7 @@ button { cursor: pointer; }
 .tag-editor input { flex: 1; min-width: 140px; padding: 3px; box-shadow: none; border: 0; background: transparent; }
 /* the box shows the focus of the field inside it */
 .tag-editor input:focus { outline: none; }
-.tag-editor:focus-within { outline: 2px solid var(--gold-2); outline-offset: 1px; }
+.tag-editor:focus-within { outline: var(--focus-ring); outline-offset: 1px; }
 .tag-chip {
   display: inline-flex;
   align-items: center;
@@ -772,7 +774,7 @@ button { cursor: pointer; }
 .tree-amt { min-height: 1.1em; font-weight: 800; font-size: 13px; line-height: 1.1; max-width: 100%; overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 0 rgb(0 0 0 / 70%); }
 .tree-node:hover .tree-icon { border-color: var(--gold-1); }
-.tree-node:focus-visible { outline: 2px solid var(--gold-1); outline-offset: 2px; border-radius: 12px; }
+.tree-node:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: 12px; }
 /* picked rewards dim the others and highlight the cheapest path */
 .tree-wrap.picking .tree-node:not(.on-path) { opacity: .4; }
 .tree-node.on-path .tree-icon { border-color: var(--gold-2); box-shadow: 0 0 0 3px rgb(242 179 61 / 35%),
@@ -1074,6 +1076,8 @@ p.picker-list { padding: 12px; }
   text-align: left;
   gap: 6px;
 }
+/* (a card is a button, which holds text and not boxes: its lines are spans that fill their row) */
+:where(.card) > span { display: block; } /* (any class of a line, such as the army strip, may say otherwise) */
 .card .art {
   width: 64px;
   height: 64px;
@@ -1246,9 +1250,8 @@ h2, .pool-head h2, .army-title, .drawer-head h2 {
   box-shadow: inset 0 2px 0 rgb(255 255 255 / 30%), 0 1px 0 rgb(0 0 0 / 45%);
 }
 
-.chip:hover:not(:disabled) { border-color: var(--trim); }
 .chip[aria-pressed="true"] {
-  color: #eaf4ff;
+  color: var(--on-gem);
   background: linear-gradient(180deg, var(--gem-1), var(--gem-2));
   border-color: var(--gem-edge);
   text-shadow: 0 1px 0 rgb(0 0 0 / 40%);
@@ -1262,10 +1265,10 @@ select, input, textarea, .tag-editor, .army-meta textarea, .armory-desc {
   color: var(--ink);
   box-shadow: inset 0 2px 4px rgb(0 0 0 / 45%);
 }
-select:focus, input:focus, textarea:focus { outline: 2px solid var(--gold-2); outline-offset: 1px; }
+select:focus, input:focus, textarea:focus { outline: var(--focus-ring); outline-offset: 1px; }
 /* Moving with the keyboard: one gold ring on every button, in place of the browser's own (the mouse shows none).
    A card lifts as on hover as well (art.css). */
-:is(button, a, [role="button"], summary):focus-visible { outline: 2px solid var(--gold-1); outline-offset: 2px; }
+:is(button, a, [role="button"], summary):focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 
 /* Currencies & summary */
 .currency b, .stat-card .stat-value, .army-stat, .card .level, .pool-level, .army-slot-foot b, .armory-mini b, .to-go {
@@ -1364,7 +1367,7 @@ select:focus, input:focus, textarea:focus { outline: 2px solid var(--gold-2); ou
   border: 2px solid var(--track); }
 
 /* Hover: the tiles that act when clicked answer the pointer as the chips do */
-.tier-button:hover:not(:disabled), .pvp-stat:hover, .plan-row:hover { border-color: var(--trim); }
+.chip:hover:not(:disabled), .tier-button:hover:not(:disabled), .pvp-stat:hover, .plan-row:hover { border-color: var(--trim); }
 .pvp-stat:hover, .plan-row:hover { background-color: var(--hover-tint); }
 
 /* Text only a screen reader reads (a label an icon says, a flag's word on a card, a slot's name beside its icon) */

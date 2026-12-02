@@ -3,6 +3,44 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.7.12
+
+- Fixed: the port setting did not work in 0.7.11. `RUMBLE_PORT` was read wrongly and ignored, so the exe always used
+  the first free port from 8765. It is a whole number from 1 to 65535 again, and anything else is ignored. The code
+  that reads it now has its own tests. The exe also drops `RUMBLE_DATA_DIR` and `RUMBLE_ISSUES_REPO` from its
+  environment, as only a run from source uses them.
+- Fixed: quitting, updating and signing out wait for a restore that is running, so a restore can no longer be cut
+  short. A notification you turned off while it was held back is not sent. An event ID must be letters, digits, dashes
+  and underscores (up to 80), the army answer returns what was stored, a settings change that fails puts Start with
+  Windows back as it was, and the problem list keeps at most 10 entries from any one source.
+- Safer: the unpacked program files are checked against their checksums at each start (the bundled Python by size
+  only), and a file changed on the disk since is unpacked again. The helper DLLs the window and the integration
+  compile are removed at each start, so only what that start compiled is loaded. An update that unzips to more than
+  200 MB is refused. The first-start page now has the same security headers as the rest. The integration script runs
+  from its file, not from a command line, and the uninstall takes a junction out as a link instead of deleting what it
+  points to, then says in a log in the temporary folder what it could not remove.
+- Faster to open: the server listens before the first read of the saves, so a window that opens early gets the page
+  at once, and a port that is taken now says so plainly. The Start menu shortcut and the link type are written only
+  when the exe or its version is new, not at every start. The request path is cleaned once at the front.
+- Keyboard and screen readers: the drawer gives the focus back to the card that opened it, even after the page was
+  redrawn. A dialog is named by its heading and a dangerous one opens on Cancel. The update pop-up waits while another
+  dialog is open and its bar is a real progress bar. Cards are made of text, the bars are left to the sentence under
+  them, the army strip says its slots in one sentence, and each chart carries its numbers in a sentence. The Army tab
+  says a mini's details open with Shift+F10. A tab that no longer exists falls back to Collection.
+- Fixed: two quick tier or boost clicks on the Army tab are both saved, one after the other. The Restore confirmation
+  is marked as the dangerous button it is.
+- Looks: one focus ring and one hover rule for the whole page, and the two hard-coded button colours are tokens.
+  "Isn't in the tracker's game data yet" is worded the same everywhere.
+- Build and release: the release waits only for the push run of the tests for the tagged commit. Downloads have
+  timeouts, the jobs stop after 30 minutes, a missing file in the WebView2 package is named, and Dependabot also
+  watches the npm packages. SELF-BUILD.md says which Node.js is for building and which for the tests.
+- Tests: the routes for page errors, clearing the problem list and the test notification are tested. A real start of the
+  server, the message for a taken port, a junction in the uninstall, a changed file in the unpacked app and an oversized
+  unzip are tested. Three tests that read the clock use a set day, two backup tests start with none, and the chart and
+  Start with Windows tests sit with their parts.
+- Docs: the README lists `RUMBLE_GAMEDATA`, `RUMBLE_BUNDLES` and `RUMBLE_WORK` and all six test helpers, and the guide
+  describes the checks at each start.
+
 ## 0.7.11
 
 - Safer: the window's key now covers the first-start page and the folder browser too. Every write, and the browse

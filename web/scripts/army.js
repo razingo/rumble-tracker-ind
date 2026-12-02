@@ -11,7 +11,7 @@ import { save } from './data.js';
 import { alertDialog } from './dialogs.js';
 import { openDrawer } from './drawer.js';
 import { nameToSave, moveRefused, boardAfter } from './lib/army.js';
-import { esc, plural } from './lib/format.js';
+import { esc, plural, NOT_IN_DATA } from './lib/format.js';
 import { newId } from './lib/ids.js';
 import { withTag, tagKey } from './lib/limits.js';
 import { redraw } from './redraw.js';
@@ -96,7 +96,7 @@ function armySlot(i, s, leader) {
   // (a mini the game data doesn't list yet is in its slot all the same, and stays when the army is saved)
   const unknown = !!s.slug && !m;
   // (without a leader, only the leader's slot says what to do: the others wait for it)
-  const empty = unknown ? 'A mini that isn\'t in the tracker\'s game data yet' : i === 0 ? 'Drop or pick a leader'
+  const empty = unknown ? `A mini that ${NOT_IN_DATA}` : i === 0 ? 'Drop or pick a leader'
     : leader ? 'Drop or pick a mini'
     : '';
   const level = u && lv.level != null
@@ -116,9 +116,9 @@ function armySlot(i, s, leader) {
         class="army-slot-label">${esc(typeLabel)}</span>${slot.boost ? '<span class="boost-mark">⚡</span>' : ''}
     </div>
     <button class="army-slot-body" data-army-slot="${i}" ${m && i > 0 ? 'draggable="true"' : ''}
-      aria-label="${m ? `Remove ${esc(m.name)}` : unknown ? 'Remove the mini that isn&#39;t in the tracker&#39;s game data yet'
+      aria-label="${m ? `Remove ${esc(m.name)}` : unknown ? `Remove the mini that ${NOT_IN_DATA}`
         : 'Empty slot'}"
-      title="${m ? `Click to remove it${u ? ', right-click for details' : ''}` : unknown
+      title="${m ? `Click to remove it${u ? ', right-click (or Shift+F10) for details' : ''}` : unknown
       ? 'Isn\'t in the tracker\'s game data yet · stays in the army; click to remove it' : ''}">
       ${m ? familyFlag(m) : ''}
       ${m ? `<img class="portrait" src="/static/${m.art}" alt="" draggable="false">` : `<span class="add">${unknown ? '?' : '+'}</span>`}

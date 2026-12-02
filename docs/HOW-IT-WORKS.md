@@ -115,7 +115,7 @@ notifications. Pick them in **⚙ Settings**. Clicking one opens the tracker.
 
 ## Windows integration (RumbleTracker.exe)
 
-A few seconds after each start, the exe makes sure of these, for your Windows account only:
+When the exe is first started, and again after an update or when it is moved, it makes sure of these for your Windows account only:
 
 | What | Why |
 |---|---|
@@ -167,7 +167,7 @@ What each data file holds is described in [The tracker's data files](DATA-FORMAT
 | `data` | Your data: what you entered, the history, settings, the game data read from your game install (`gamedata`, with the reading's working files in `gamedata-build`), the game's folder if you gave one (`config.json`), automatic backups (`backups`), a downloaded update (`update`, removed once installed) and the log (`tracker.log`, `tracker.previous.log`) |
 | `data\state` | The last read of each account's save (rebuilt by the next read; not in backups) |
 | `%TEMP%\RumbleTracker-launcher` | The script and the two fonts of the pop-ups the tracker shows before its window can open (the folder question, a message that it can't start), written again at each use. While the tracker starts, also `starting.lock`, so that a second start does not ask or move files too; it brings the first one's question to the front and leaves an empty file, `show`, so the first one opens its window once it runs. After a new version that could not start, `restored.txt` holds the reason until the previous version has shown it. Removed by Uninstall |
-| `app` | The program's files, unpacked from the exe once per version. At each start every file is looked at for its size, and a folder with a file gone or cut short is unpacked again. An unpack that fails removes what it wrote, and the pop-up says whether the disk is full or a security program blocked it |
+| `app` | The program's files, unpacked from the exe once per version. At each start every file is looked at for its size, the program's own files for their checksum too (not the bundled Python), and a folder with a file gone, cut short or changed is unpacked again. What the window and the integration compiled and kept there is removed at each start, so only what this start compiled is loaded. An unpack that fails removes what it wrote, and the pop-up says whether the disk is full or a security program blocked it |
 | `webview2` | The window's WebView2 data (Microsoft Edge WebView2 shows the page). The files there are WebView2's own (cache, settings); the tracker stores nothing of yours in it, and deleting the folder only resets the window |
 
 ## Uninstalling
@@ -180,7 +180,7 @@ shortcut, the `rumble-tracker:` link (`HKEY_CURRENT_USER\Software\Classes\rumble
 notification settings Windows keeps for the tracker are removed. Next to the exe, only the files from the release zip
 go (the README, license and notice files only when the release's `THIRD-PARTY-NOTICES` folder is beside the exe, as
 in the zip); the folder goes too if nothing else is left in it. Of the folder you picked, only the `RumbleTracker` folder in it
-is removed. A data folder you set yourself with `RUMBLE_DATA_DIR` is left as it is.
+is removed.
 
 By hand:
 

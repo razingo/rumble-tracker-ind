@@ -155,6 +155,13 @@ test('the first start shows a loading page, which asks for the game folder when 
     assert.match((await progress.json()).state, /^error/, 'the progress says what the page shows');
     assert.match((await fetch(base)).headers.get('content-security-policy') || '',
       /script-src 'sha256-[\w+/=]+'; connect-src 'self'/, 'a script is allowed by its hash only');
+    // (and it carries what the tracker's own pages do: no frames, no referrer, no sniffing, on its other answers too)
+    const framed = await fetch(base);
+    assert.match(framed.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+    for (const r of [framed, progress]) {
+      assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+      assert.equal(r.headers.get('referrer-policy'), 'no-referrer');
+    }
     // a folder that is not the game's is refused, with the reason on the page
     assert.equal((await give(dir)).status, 303);
     assert.match(await page(), /is not the game(&#39;|')s folder/);

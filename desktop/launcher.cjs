@@ -38,17 +38,16 @@ const { keepWindow } = require('./launcher/window.cjs');
 const { createLog } = require('./launcher/log.cjs');
 // The order of a start, and stopping (with a roll back after a failed update) when it fails:
 const { runStart, createStop, portsTaken, TRY_AGAIN } = require('./launcher/run.cjs');
+// The ports it may use, from RUMBLE_PORT and RUMBLE_FIRST_PORT:
+const { portsFrom } = require('./launcher/ports.cjs');
 
 const TITLE = 'Rumble Collection Tracker';
-// First free port from 8765 to 8784; RUMBLE_PORT forces one port (a whole number from 1 to 65535, else it is
-// ignored: the common name PORT is not read, as another program's shell may set it), RUMBLE_FIRST_PORT moves the
-// range (for testing).
-// The variables that only the tests of the window scripts set are not passed on to what the launcher starts.
-for (const name of ['RT_CHECK', 'RT_SHOT', 'RT_NEW', 'RT_FILES_ONLY']) delete process.env[name];
-const portOf = (text) => (/^d{1,5}$/.test(String(text)) && Number(text) >= 1 && Number(text) <= 65535 ? Number(text) : null);
-const FIRST_PORT = portOf(process.env.RUMBLE_FIRST_PORT) || 8765;
-const FORCED_PORT = portOf(process.env.RUMBLE_PORT);
-const PORTS = FORCED_PORT ? [FORCED_PORT] : Array.from({ length: 20 }, (_, i) => FIRST_PORT + i);
+// First free port from 8765 to 8784; RUMBLE_PORT forces one, RUMBLE_FIRST_PORT moves the range (launcher/ports.cjs)
+// The common name PORT is not read, as another program's shell may set it. The variables that only the tests of the
+// window scripts set, and the two that point the server at another data folder or repository (for source runs), are
+// not passed on to what the launcher starts.
+for (const name of ['RT_CHECK', 'RT_SHOT', 'RT_NEW', 'RT_FILES_ONLY', 'RUMBLE_DATA_DIR', 'RUMBLE_ISSUES_REPO']) delete process.env[name];
+const PORTS = portsFrom(process.env);
 let PORT = PORTS[0];
 // (the window is opened with a key made for this start, which the API wants back: server/guard.mjs)
 const KEY = require('node:crypto').randomBytes(16).toString('hex');
@@ -73,11 +72,10 @@ const DEFAULT_HOME = path.join(LOCAL, FOLDER_NAME);
 // The note of where the tracker's folder is, and the folder that held the data before there was a choice.
 const NOTE_DIR = path.join(ROAMING, FOLDER_NAME);
 const NOTE = path.join(NOTE_DIR, 'location.json');
-// RUMBLE_DATA_DIR (for testing) names the data folder itself: nothing is asked, moved or noted.
-const FIXED_DATA = process.env.RUMBLE_DATA_DIR ? path.resolve(process.env.RUMBLE_DATA_DIR) : null;
 let HOME = DEFAULT_HOME; // the tracker's folder: unpacked app, the window's WebView2 data and, in data, the rest
 let DATA = null; // set once the folder is known (useHome)
 let APP_DIR = null; // this version's unpacked files (set by main)
+let APP_VERSION = ''; // and their version
 let host = null; // server/host.mjs, loaded by main before the server starts
 
 process.title = TITLE;
@@ -88,18 +86,16 @@ process.title = TITLE;
 const log = createLog();
 for (const level of ['log', 'info', 'warn', 'error']) console[level] = log.write;
 process.on('exit', log.flush);
-function useHome(home, data = path.join(home, 'data')) {
+function useHome(home) {
   HOME = home;
-  DATA = data;
+  DATA = path.join(home, 'data');
   fs.mkdirSync(DATA, { recursive: true });
   log.use(path.join(DATA, 'tracker.log'));
 }
 // A tracker that has its folder knows its log from the start; one that still asks for it, once it has it.
-if (!FIXED_DATA) {
-  // (a whole path only, as soundNote asks of the note further down; no note yet, or its folder is not there: none)
-  const known = readNote(NOTE)?.folder;
-  if (typeof known === 'string' && path.isAbsolute(known) && fs.existsSync(path.join(known, 'data'))) useHome(known);
-}
+// (a whole path only, as soundNote asks of the note further down; no note yet, or its folder is not there: none)
+const noted = readNote(NOTE)?.folder;
+if (typeof noted === 'string' && path.isAbsolute(noted) && fs.existsSync(path.join(noted, 'data'))) useHome(noted);
 
 // PowerShell helpers
 const SYSTEM32 = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32');
@@ -177,7 +173,7 @@ const showWindow = () => windowProgram.show();
 
 // Starting up
 // This tracker's repository, as its server names it.
-const OWN_REPO = process.env.RUMBLE_ISSUES_REPO || 'razingo/rumble-tracker-ind';
+const OWN_REPO = 'razingo/rumble-tracker-ind';
 
 /** What is at a port: 'tracker' (this tracker already runs there), 'free' or 'other'. */
 const probe = (port = PORT) => start.probe(port, OWN_REPO);
@@ -251,10 +247,6 @@ function showStartQuestion() {
  * Settings is done there, before anything uses the files. Returns false when the tracker should not start.
  */
 async function locate() {
-  if (FIXED_DATA) {
-    useHome(DEFAULT_HOME, FIXED_DATA);
-    return true;
-  }
   const { folder, stop } = await findFolder({ noteDir: NOTE_DIR, defaultHome: DEFAULT_HOME, suggest: LOCAL,
     ask: popups.show, wait: popups.wait, say: (line) => console.log(line), useOldLog: log.useOld });
   if (stop) fatal(stop);
@@ -326,8 +318,8 @@ function uninstall() {
   spawn(path.join(SYSTEM32, 'cmd.exe'), ['/d', '/c', 'start', '""', '/b', POWERSHELL, ...psArgs(PS_RUN_FILE)], {
     stdio: 'ignore', windowsHide: true,
     env: { ...process.env, RT_SCRIPT: path.join(APP_DIR, 'desktop', 'uninstall.ps1'), RT_PARENT: String(process.pid),
-      RT_EXE: process.execPath, RT_HOME: HOME, RT_NOTE: FIXED_DATA ? '' : NOTE_DIR,
-      RT_LOCAL: FIXED_DATA ? '' : DEFAULT_HOME, RT_TITLE: TITLE },
+      RT_EXE: process.execPath, RT_HOME: HOME, RT_NOTE: NOTE_DIR,
+      RT_LOCAL: DEFAULT_HOME, RT_TITLE: TITLE },
   }).unref();
   quitFromTray('Uninstall from Settings');
 }
@@ -375,7 +367,7 @@ async function startServer(app) {
   }
   host.attach({
     // (storage: the tracker's folder and the note that names it; null when RUMBLE_DATA_DIR fixes the data folder)
-    options: { port: PORT, key: KEY, dataDir: DATA, storage: FIXED_DATA ? null : { folder: HOME, note: NOTE } },
+    options: { port: PORT, key: KEY, dataDir: DATA, storage: { folder: HOME, note: NOTE } },
     applyUpdate,
     restart,
     takeScreenshot: () => shellOpen('ms-screenclip:'),
@@ -406,6 +398,7 @@ const main = () => runStart({
   unpack: () => {
     const app = unpack();
     APP_DIR = app.dir;
+    APP_VERSION = app.index.version;
     console.log(`${TITLE} ${app.index.version}, unpacked in ${app.dir}`);
     handOverOnPortRace();
     return app;
@@ -430,14 +423,38 @@ const main = () => runStart({
 // asks the running tracker to show its window.
 const AUMID = 'razingo.RumbleCollectionTracker';
 const INTEGRATE_DELAY = 5000; // ms after the start
+// What was done is noted with the exe's place and version: while neither changes and the shortcut is there, the next
+// starts leave the shortcut and the registry as they are (the script that writes them takes a moment to run).
+const INTEGRATION_STAMP = () => path.join(HOME, 'integration.json');
+const START_MENU_SHORTCUT = () => path.join(ROAMING, 'Microsoft', 'Windows', 'Start Menu', 'Programs', `${TITLE}.lnk`);
 function integrate() {
-  const env = { ...process.env, RT_EXE: process.execPath, RT_AUMID: AUMID, RT_TITLE: TITLE, RT_REFRESH: afterUpdate ? '1' : '',
+  const stamp = JSON.stringify({ exe: process.execPath, version: APP_VERSION });
+  let saved = null;
+  try {
+    saved = fs.readFileSync(INTEGRATION_STAMP(), 'utf8');
+  } catch {
+    // none yet
+  }
+  if (saved === stamp && fs.existsSync(START_MENU_SHORTCUT())) {
+    host.setNotificationIdentity({ appId: AUMID });
+    host.setNotificationIdentity({ launch: 'rumble-tracker:open' });
+    return;
+  }
+  // (the script runs from its file: the program's files are checked at each start, and no script text is passed along)
+  const env = { ...process.env, RT_SCRIPT: path.join(APP_DIR, 'desktop', 'integration.ps1'), RT_EXE: process.execPath,
+    RT_AUMID: AUMID, RT_TITLE: TITLE, RT_REFRESH: afterUpdate ? '1' : '',
     RT_CACHE: path.join(APP_DIR, 'desktop', 'integration-helpers.dll') };
-  execFile(POWERSHELL, psArgs(fs.readFileSync(path.join(APP_DIR, 'desktop', 'integration.ps1'), 'utf8')),
-    { windowsHide: true, timeout: 60000, env }, (err, out, stderr) => {
+  execFile(POWERSHELL, psArgs(PS_RUN_FILE), { windowsHide: true, timeout: 60000, env }, (err, out, stderr) => {
     const done = new Set(String(out || '').split(/\r?\n/).map((l) => l.trim()));
     if (done.has('shortcut')) host.setNotificationIdentity({ appId: AUMID });
     if (done.has('protocol')) host.setNotificationIdentity({ launch: 'rumble-tracker:open' });
+    if (done.has('shortcut') && done.has('protocol') && (!afterUpdate || done.has('icon'))) {
+      try {
+        fs.writeFileSync(INTEGRATION_STAMP(), stamp);
+      } catch {
+        // it is done again at the next start
+      }
+    }
     const problems = String(stderr || '').replace(/^#< CLIXML\s*/, '').trim();
     if (err || problems) console.log(`Windows integration: ${problems || err.message}`.slice(0, 1000));
   });

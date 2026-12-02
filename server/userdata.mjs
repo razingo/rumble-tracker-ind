@@ -155,9 +155,12 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
       await u.save('talents');
       return kept;
     },
-    setArmySlots(account, unitId, slots) {
-      (u.army[account] ??= {})[unitId] = cleanSlots(slots, ctx.tables?.rules?.armySlots);
-      return u.save('army');
+    /** Keeps a unit's army slots, as the rulebook keeps them, and resolves to what was kept. */
+    async setArmySlots(account, unitId, slots) {
+      const kept = cleanSlots(slots, ctx.tables?.rules?.armySlots);
+      (u.army[account] ??= {})[unitId] = kept;
+      await u.save('army');
+      return kept;
     },
     /** Sets a reward goal, or clears it with null. */
     setPlan(account, eventId, plan) {

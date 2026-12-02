@@ -19,7 +19,7 @@ const TYPES = {
 
 // The content security policy allows only the page's own scripts (no inline scripts, handlers or eval), and
 // connections and images only to this server. Inline style attributes are allowed, as the page sets colors with them.
-const SECURITY_HEADERS = {
+export const SECURITY_HEADERS = {
   'content-security-policy': [
     "default-src 'self'", "script-src 'self'", "connect-src 'self'", "img-src 'self' data:",
     "style-src 'self' 'unsafe-inline'", "font-src 'self'",

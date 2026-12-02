@@ -24,7 +24,7 @@ $url = "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/$version/m
 
 if (-not (Test-Path $package) -or (Get-FileHash $package -Algorithm SHA256).Hash -ne $sha256) {
   "Downloading Microsoft.Web.WebView2 $version"
-  Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $package
+  Invoke-WebRequest -UseBasicParsing -TimeoutSec 300 -Uri $url -OutFile $package
 }
 if ((Get-FileHash $package -Algorithm SHA256).Hash -ne $sha256) {
   Remove-Item $package
@@ -37,7 +37,9 @@ $zip = [IO.Compression.ZipFile]::OpenRead($package)
 try {
   foreach ($entry in $files.Keys) {
     $target = Join-Path $lib $files[$entry]
-    [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry($entry), $target, $true)
+    $found = $zip.GetEntry($entry)
+    if (-not $found) { throw "$entry is not in the package (a newer package may have moved it)." }
+    [IO.Compression.ZipFileExtensions]::ExtractToFile($found, $target, $true)
     if ($target -notlike '*.dll') { continue }
     $signature = Get-AuthenticodeSignature $target
     if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {

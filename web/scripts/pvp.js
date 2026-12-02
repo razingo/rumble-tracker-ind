@@ -46,7 +46,8 @@ function pvpHonorChart(log, span) {
   const pts = log.map((e) => ({ t: Date.parse(e.t), honor: e.honor, e }));
   if (pts.length < 2) return '<p class="muted small">The chart fills in as the tracker sees your honor change.</p>';
   const t0 = span.start, t1 = span.end;
-  const size = seasonFrame(170, 'Honor over the season', t0, t1);
+  const size = seasonFrame(170, `Honor over the season: ${fmt(pts[0].honor)} at the first change seen, `
+    + `${fmt(pts.at(-1).honor)} at the last, ${plural(pts.length, 'change')} in all`, t0, t1);
   const { W, H, pad } = size;
   const lo = Math.min(...pts.map((p) => p.honor)), hi = Math.max(...pts.map((p) => p.honor));
   const range = Math.max(200, hi - lo), base = lo - range * 0.1, top = hi + range * 0.1;
@@ -349,7 +350,8 @@ export async function renderPvp() {
 function pvpWinRateChart(series, span) {
   if (series.length < 2) return '<p class="muted small">The chart needs at least two matches.</p>';
   const t0 = span.start, t1 = span.end;
-  const size = seasonFrame(150, 'Win rate over the season', t0, t1);
+  const size = seasonFrame(150, `Win rate over the season: ${Math.round(series.at(-1).rate * 100)}% after ${
+    plural(series.at(-1).wins + series.at(-1).losses, 'match', 'matches')}`, t0, t1);
   const { W, H, pad } = size;
   const x = timeScale(size, t0, t1);
   const y = (r) => 8 + (1 - r) * (H - 16);
