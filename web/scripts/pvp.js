@@ -264,10 +264,10 @@ function pastSeasonsPanel(mine, now) {
   const row = (s) => {
     const g = gameSeason(s), on = s === open;
     const dates = g ? `${dayOnly(g.start)} to ${dayOnly(g.end)}` : `${dayOnly(s.from)} to ${dayOnly(s.to)}`;
-    // (the whole row opens its season, or closes it when it is the one open)
-    return `<tr class="pvp-past-row" data-pvp-past="${on ? '' : esc(s.season)}" role="button" tabindex="0" aria-pressed="${on}"
-      title="${on ? 'Close this season' : 'Open this season\'s matches'}"><td><span class="season-name">${esc(seasonName(PVP,
-      s.season))}</span>${s.unexplained ? ` <span class="flag warn"
+    // (the season's name is the button, for the keyboard and a screen reader; a click on the row does the same)
+    const pick = on ? '' : esc(s.season), tip = on ? 'Close this season' : 'Open this season\'s matches';
+    return `<tr class="pvp-past-row" data-pvp-past="${pick}" title="${tip}"><td><button class="season-name" data-pvp-past="${pick}"
+      aria-pressed="${on}" title="${tip}">${esc(seasonName(PVP, s.season))}</button>${s.unexplained ? ` <span class="flag warn"
         title="Changes no combination of wins and losses explains: open the season to mark them">${
         s.unexplained} with no reason found</span>` : ''}</td>
       <td>${esc(dates)}</td><td class="num">${fmt(s.wins)}-${fmt(s.losses)} · ${percent(s.wins, s.losses)}</td>
@@ -362,13 +362,6 @@ function pvpWinRateChart(series, span) {
 }
 
 export function bindPvp() {
-  // A past season's row opens with Enter or Space too, as a button does.
-  $('#tab-pvp').addEventListener('keydown', (e) => {
-    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('tr[data-pvp-past]')) {
-      e.preventDefault();
-      e.target.click();
-    }
-  });
   // Win or Loss for an unexplained change; Undo sends an empty result, which clears it.
   $('#tab-pvp').addEventListener('click', async (e) => {
     // the win rate's modifier filter

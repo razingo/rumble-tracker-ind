@@ -43,14 +43,14 @@
       title="Start with Windows, closing the window, new versions, the game's folder, the tracker's folder, notifications and uninstalling"
       ><span aria-hidden="true">⚙</span> Settings</button>
       <div class="backup">
-        <button class="chip" id="backupButton" aria-haspopup="menu" aria-expanded="false"
+        <button class="chip" id="backupButton" aria-expanded="false" aria-controls="backupMenu"
           title="Save or restore everything you entered">Backup ▾</button>
-        <div class="backup-menu" id="backupMenu" role="menu" hidden>
-          <a role="menuitem" href="/api/backup" download title="Save everything you entered to a file">Export backup</a>
-          <button role="menuitem" id="backupImport" title="Restore a backup file you saved">Import backup…</button>
-          <p class="small muted" role="presentation">What you entered, plus G.R.I.D., PvP and progress history.</p>
-          <div class="backup-head" role="presentation">Restore an automatic backup</div>
-          <div id="backupList" role="presentation"></div>
+        <div class="backup-menu" id="backupMenu" hidden>
+          <a href="/api/backup" download title="Save everything you entered to a file">Export backup</a>
+          <button id="backupImport" title="Restore a backup file you saved">Import backup…</button>
+          <p class="small muted">What you entered, plus G.R.I.D., PvP and progress history.</p>
+          <div class="backup-head">Restore an automatic backup</div>
+          <div id="backupList"></div>
         </div>
         <input type="file" id="backupFile" accept="application/json,.json" hidden>
       </div>
@@ -60,14 +60,14 @@
 
   <div id="dataBanner" class="data-banner" role="status" hidden></div>
 
-  <main id="tab-army" class="army-page" role="tabpanel" aria-labelledby="tabbutton-army" hidden></main>
-  <main id="tab-armory" class="armory-page" role="tabpanel" aria-labelledby="tabbutton-armory" hidden></main>
-  <main id="tab-calendar" class="calendar-page" role="tabpanel" aria-labelledby="tabbutton-calendar" hidden></main>
-  <main id="tab-pvp" class="pvp-page" role="tabpanel" aria-labelledby="tabbutton-pvp" hidden></main>
-  <main id="tab-grid" class="grid-page" role="tabpanel" aria-labelledby="tabbutton-grid" hidden></main>
-  <main id="tab-progress" class="progress-page" role="tabpanel" aria-labelledby="tabbutton-progress" hidden></main>
+  <main id="tab-army" class="page army-page" role="tabpanel" aria-labelledby="tabbutton-army" hidden></main>
+  <main id="tab-armory" class="page armory-page" role="tabpanel" aria-labelledby="tabbutton-armory" hidden></main>
+  <main id="tab-calendar" class="page calendar-page" role="tabpanel" aria-labelledby="tabbutton-calendar" hidden></main>
+  <main id="tab-pvp" class="page pvp-page" role="tabpanel" aria-labelledby="tabbutton-pvp" hidden></main>
+  <main id="tab-grid" class="page grid-page" role="tabpanel" aria-labelledby="tabbutton-grid" hidden></main>
+  <main id="tab-progress" class="page progress-page" role="tabpanel" aria-labelledby="tabbutton-progress" hidden></main>
 
-  <main id="tab-collection" class="layout" role="tabpanel" aria-labelledby="tabbutton-collection">
+  <main id="tab-collection" class="page" role="tabpanel" aria-labelledby="tabbutton-collection">
     <section class="panel recent" aria-label="Recent changes">
       <div class="section-head"><h2>Recent changes</h2><span class="muted small" id="eventsCount"></span></div>
       <ol id="events" class="events"></ol>

@@ -3,7 +3,8 @@
 // path on. A move asked for in Settings is checked and noted here; the launcher moves the files at the next start,
 // before anything uses them, so the tracker restarts for it.
 import path from 'node:path';
-import { readdir, readFile, stat, statfs, writeFile, rename } from 'node:fs/promises';
+import { readdir, readFile, stat, statfs, rename, rm } from 'node:fs/promises';
+import { writeSynced } from './store.mjs';
 // What the launcher knows of the tracker's folder, which it has to know before the server's files are unpacked.
 import folder from '../desktop/launcher/folder.cjs';
 
@@ -42,8 +43,14 @@ export async function noteMove(storage, picked) {
     // (`made`: the folders made here, which go again if the move can't be done)
     const note = { folder: storage.folder, moveTo: home, ...(made.length && { made }),
       ...(Array.isArray(clear) && clear.length && { clear }) };
-    await writeFile(`${storage.note}.tmp`, JSON.stringify(note, null, 2));
-    await rename(`${storage.note}.tmp`, storage.note);
+    // (flushed before it is renamed: a power cut must not leave a note that moves or removes folders empty or torn)
+    try {
+      await writeSynced(`${storage.note}.tmp`, JSON.stringify(note, null, 2));
+      await rename(`${storage.note}.tmp`, storage.note);
+    } catch (e) {
+      await rm(`${storage.note}.tmp`, { force: true }).catch(() => {});
+      throw e;
+    }
   } catch (e) {
     undo(); // they do not stay
     // (the reasons above are said as they are; anything else, as a file that couldn't be read, plainly, with why kept)

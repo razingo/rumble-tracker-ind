@@ -34,7 +34,7 @@ const PACKAGE = await readJson(path.join(ROOT, 'package.json'), {}).catch(() => 
 const ctx = createContext({
   root: ROOT,
   data: path.resolve(host.options.dataDir || process.env.RUMBLE_DATA_DIR || path.join(ROOT, 'data')),
-  port: Number(host.options.port || process.env.PORT || DEFAULT_PORT),
+  port: Number(host.options.port || process.env.RUMBLE_PORT || process.env.PORT || DEFAULT_PORT),
   standalone: STANDALONE,
   key: host.options.key || null,
   appVersion: PACKAGE.version || null,

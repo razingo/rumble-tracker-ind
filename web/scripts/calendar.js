@@ -261,7 +261,7 @@ function treeGrid(ev, rewards, planner, plan, look) {
         + 'it, you get its replacement">?</span>' : '';
     const cls = `tree-node${r0.kind === 'avatar' || r0.kind === 'skin' ? ' cosmetic' : ''}${onPath.has(k)
       ? ' on-path' : ''}${picked.has(k) ? ' target' : ''}`;
-    return `<div class="${cls}" data-tree-pick="${k}" role="button" tabindex="0" aria-pressed="${picked.has(k)}"
+    return `<div class="${cls}" data-tree-pick="${k}" role="button" tabindex="0" aria-pressed="${picked.has(k)}" aria-label="${esc(title)}"
       style="left:${(r0.col / cols) * 100}%;top:calc(${r0.row} * var(--tree-row))" title="${esc(title)}">
       <div class="tree-icon">${rewardImg(r, ev)}${badge}</div>
       <div class="tree-amt">${look.amountText(r)}</div>
@@ -310,7 +310,8 @@ function eventCard(r, now) {
       ${live ? '<span class="cal-badge" title="Your game lists this event as running">Running in your game</span>' : ''}
       ${tickets != null ? `<span class="cal-badge tickets" title="As last saved by the game">${fmt(tickets)} tickets</span>` : ''}
       ${ev.rewards ? `<button class="chip small-chip tree-button" data-calendar-tree="${esc(ev.id)}"
-        aria-pressed="${view.tree === ev.id}" title="Show the event's reward tree">Rewards</button>` : ''}
+        aria-pressed="${view.tree === ev.id}" title="${view.tree === ev.id ? 'Hide' : 'Show'} the event's reward tree"
+        >Rewards</button>` : ''}
     </div>` : ''}
   </article>`;
 }

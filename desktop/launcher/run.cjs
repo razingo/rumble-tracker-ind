@@ -7,11 +7,11 @@
 const TRY_AGAIN = 'Start RumbleTracker.exe again. If it keeps happening, report it on the tracker\'s GitHub page.';
 
 /**
- * Why no port could be had: `ports` are those the tracker may use. One port is one set with PORT, which only a
+ * Why no port could be had: `ports` are those the tracker may use. One port is one set with RUMBLE_PORT, which only a
  * developer does, so it is named.
  */
 const portsTaken = (ports) => (ports.length === 1
-  ? `Another program uses port ${ports[0]} (set with PORT), so the tracker can't start. Close that program or pick `
+  ? `Another program uses port ${ports[0]} (set with RUMBLE_PORT), so the tracker can't start. Close that program or pick `
     + 'another port.'
   : `Other programs are using every port the tracker can use (${ports[0]}-${ports[ports.length - 1]}). Restart the PC, then `
     + 'start the tracker again.');
@@ -47,6 +47,17 @@ function createStop({ afterUpdate, hasPrevious, restore, leaveReason, forgetReas
     return show('The tracker stopped', message).then(() => exit(1));
   };
 }
+
+/** What to tell the player when the program's files could not be unpacked: the cause, where they can act on it. */
+const unpackWords = (e) => {
+  if (e?.code === 'ENOSPC') return 'The tracker couldn\'t unpack its files: the disk is full. Free some space and start it again.';
+  if (['EPERM', 'EBUSY', 'EACCES'].includes(e?.code)) {
+    return 'The tracker couldn\'t unpack its files: a security program or another program blocked them. Start it again, '
+      + 'and allow RumbleTracker.exe in that program if it keeps happening.';
+  }
+  return 'The tracker couldn\'t unpack its files. Download RumbleTracker.exe again from the tracker\'s GitHub Releases and '
+    + 'start that one.';
+};
 
 /**
  * Starts the tracker, a step at a time. Resolves to how the start ended: 'running', or why it ended early ('not on
@@ -97,8 +108,7 @@ async function runStart(s) {
     app = s.unpack();
   } catch (e) {
     s.say(`Unpacking failed: ${e.message}`);
-    s.stop('The tracker couldn\'t unpack its files. Download RumbleTracker.exe again from the tracker\'s GitHub '
-      + 'Releases and start that one.', { rollback: true });
+    s.stop(unpackWords(e), { rollback: true });
     return 'unpack failed';
   }
   const failed = await s.startServer(app);

@@ -1,6 +1,6 @@
 // The API: one handler per "METHOD /path", each returning [status, body] and optionally extra headers. The routes
-// that act on the exe (quitting, updates, screenshots, showing the window, uninstalling) exist only when the server
-// runs inside it.
+// that act on the exe (quitting, updates, screenshots, moving the tracker's folder, uninstalling) exist only when the
+// server runs inside it.
 import { buildBackup, listDailyBackups, readDailyBackup, backupFileName, beforeRestoreInfo, readBeforeRestore }
   from '../backup.mjs';
 import { NOTIFY_TYPES } from '../notifications/notify.mjs';
@@ -57,7 +57,7 @@ const rateLimit = (n, ms) => ({
 const AFTER_ANSWER = 200; // ms
 
 /**
- * deps: { shutdown(reason), notifier: { test }, gameRunning(),
+ * deps: { shutdown(reason), notifier: { test }, gameRunning(), afterAnswer(fn),
  *   autostart: { get(), set(on) } | null, gameData: { check(), gameFolder() } }.
  * The ones a test leaves out are not used by what it tests.
  * Returns a Map of "METHOD /path" to handler(req, url).
@@ -176,6 +176,8 @@ export function createRoutes(ctx, deps) {
     },
     // Diagnostics shown before opening an issue (already cleaned).
     'GET /api/report': async (req, url) => {
+      // (the launcher asks this with no key, to see whether a tracker is there: it is told no more than that)
+      if (!req.keyed) return [200, { repo: ISSUES_REPO, appVersion: ctx.appVersion }];
       const t = ctx.tables;
       const details = diagnostics({
         appVersion: ctx.appVersion, gameBuild: ctx.scan.gameBuild, accounts: ctx.accounts.size, errors: ctx.errorLog.list(),

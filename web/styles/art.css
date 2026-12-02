@@ -113,7 +113,6 @@ body {
 .card .flag.wild, .card .flag.boost { flex: none; padding: 1px 4px; }
 .card .flag.wild .icon { width: 14px; height: 14px; flex: none; }
 .card .flag.boost .boost-bolt { width: 11px; height: 11px; flex: none; }
-.card .flag-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .card .level { top: -6px; right: 0; z-index: 3; }
 
 .frame-alliance  { --frame: url("/static/ui/frame-alliance.webp"); }

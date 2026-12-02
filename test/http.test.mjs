@@ -88,6 +88,13 @@ test('talents, army slots, plans, drafts and saved armies are cleaned', async ()
   assert.equal(ctx.user.plans[ACC].ev.cost, 50);
   await api('POST', '/api/plans', { account: ACC, eventId: 'ev', plan: null });
   assert.equal(ctx.user.plans[ACC].ev, undefined);
+  // a goal for an event the game data has none of is refused; clearing is open to any text
+  ctx.tables.events = { events: [{ id: 'ev' }] };
+  assert.equal((await api('POST', '/api/plans', { account: ACC, eventId: '__proto__', plan: { cost: 5, label: 'x' } })).status, 400);
+  assert.equal((await api('POST', '/api/plans', { account: ACC, eventId: 'nope', plan: { cost: 5, label: 'x' } })).status, 400);
+  assert.equal((await api('POST', '/api/plans', { account: ACC, eventId: 'nope', plan: null })).status, 200);
+  assert.equal(Object.keys(ctx.user.plans[ACC]).length, 0);
+  ctx.tables.events = null;
   const rev = ctx.rev;
   assert.equal((await api('POST', '/api/draft', { account: ACC,
     draft: { name: 'D', leader: 'kobold-miner', minis: ['footmen', 'Not A Key'] } })).status, 200);

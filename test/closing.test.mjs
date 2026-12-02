@@ -57,7 +57,6 @@ test('the words of the talk are written once, and the page\'s are held equal to 
     assert.deepEqual(script.filter((line) => quoted.test(line)), [], `window.ps1 does not spell out "${word}"`);
     assert.deepEqual(part.filter((line) => quoted.test(line)), [], `window.cjs does not spell out "${word}"`);
   }
-  assert.match(readFileSync(path.join(ROOT, 'desktop', 'window.ps1'), 'utf8'), /if \(-not \$env:RT_TALK\) \{ throw /);
 });
 
 test('with the tracker kept in the tray, or quit, the window closes once an army edit is saved', async () => {

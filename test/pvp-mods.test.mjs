@@ -35,7 +35,11 @@ test('this season\'s matches are listed, with their record', async () => {
 
 test('a modifier picked in an open past season filters that season only, and is not kept for next time', async () => {
   await renderPvp();
-  click(await until(() => doc.querySelector('tr[data-pvp-past="s1"]')));
+  // (the season's name is a real button, so the keyboard reaches it; the row is not a button of its own)
+  const open = await until(() => doc.querySelector('tr[data-pvp-past="s1"] button.season-name'));
+  assert.equal(open.getAttribute('aria-pressed'), 'false');
+  assert.equal(open.closest('tr').getAttribute('role'), null);
+  click(open);
   await until(() => sums().length === 2);
   click(doc.querySelector('[data-pvp-scope="past"][data-pvp-modifier="fog"]'));
   await until(() => /^With Fog/.test(sums()[1] || ''));

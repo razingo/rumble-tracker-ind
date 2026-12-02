@@ -219,3 +219,50 @@ test('a new version that can\'t start puts the previous one back and starts it',
     s.cleanup();
   }
 });
+
+test('the new exe is written whole beside the old one, and a write that fails leaves the old one in place', async () => {
+  const s = scratch();
+  try {
+    const target = s.file('RumbleTracker.exe', 'version 1');
+    const exe = s.file('download/RumbleTracker.exe', 'version 2');
+    const { start } = starter();
+    await update.updateTo({ target, exe, version: '2.0.0', sha256: sum('version 2'), args: [], start, say: quiet });
+    assert.equal(s.read('RumbleTracker.exe'), 'version 2');
+    assert.equal(s.has('RumbleTracker.exe.new'), false, 'nothing is left beside it');
+    // a disk that stops the write: the exe in its place has not been touched, and nothing is left beside it
+    const failing = s.file('RumbleTracker2.exe', 'version 1');
+    const real = fs.writeFileSync;
+    fs.writeFileSync = () => { throw Object.assign(new Error('no space'), { code: 'ENOSPC' }); };
+    try {
+      await assert.rejects(update.updateTo({ target: failing, exe, version: '2.0.0', sha256: sum('version 2'), args: [], start,
+        say: quiet }), /could not be replaced/);
+    } finally {
+      fs.writeFileSync = real;
+    }
+    assert.equal(s.read('RumbleTracker2.exe'), 'version 1');
+    assert.deepEqual([s.has('RumbleTracker2.exe.new'), s.has('RumbleTracker2.exe.old')], [false, false]);
+  } finally {
+    s.cleanup();
+  }
+});
+
+test('an unpack that fails leaves no half written folder, and earlier ones are swept', () => {
+  const s = scratch();
+  try {
+    fs.mkdirSync(s.at('app', '9.9.9-abc.tmp-123'), { recursive: true });
+    fs.writeFileSync(s.at('app', '9.9.9-abc.tmp-123', 'half.txt'), 'x');
+    const real = fs.writeFileSync;
+    fs.writeFileSync = (file, ...rest) => {
+      if (String(file).endsWith('main.mjs')) throw Object.assign(new Error('no space'), { code: 'ENOSPC' });
+      return real(file, ...rest);
+    };
+    try {
+      assert.throws(() => update.unpack(packApp(APP, '1.2.3').blob, s.at('app')), (e) => e.code === 'ENOSPC');
+    } finally {
+      fs.writeFileSync = real;
+    }
+    assert.deepEqual(fs.readdirSync(s.at('app')), [], 'the half folder of this try and the one of an earlier try are gone');
+  } finally {
+    s.cleanup();
+  }
+});

@@ -62,11 +62,11 @@ async function renderBackupList() {
     const label = (day) => (day === today ? 'today' : shortDay(`${day}T12:00:00`));
     // (when it was saved shows beside it: the day's backup is replaced through the day)
     const name = (b) => (b.day === today ? 'Today' : shortDay(`${b.day}T12:00:00`));
-    const undo = beforeRestore ? `<button role="menuitem" data-backup-undo
+    const undo = beforeRestore ? `<button data-backup-undo
       title="Put back what the last restore replaced (on ${esc(dateTime(beforeRestore.created))})">Undo the last restore</button>`
       : '';
     el.innerHTML = undo + (backups.length
-      ? backups.map((b) => `<button role="menuitem" data-backup-day="${esc(b.day)}" data-backup-label="${esc(label(b.day))}"
+      ? backups.map((b) => `<button data-backup-day="${esc(b.day)}" data-backup-label="${esc(label(b.day))}"
         title="Restore the backup saved ${esc(dateTime(b.created))}"><span>${esc(name(b))}</span><small>${
           esc(timeOnly(b.created))}</small></button>`).join('')
       : '<p class="small muted">None yet. The tracker saves one when it starts, every 24 hours and when it stops.</p>');

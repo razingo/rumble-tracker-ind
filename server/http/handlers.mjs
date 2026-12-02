@@ -4,7 +4,7 @@
 import { cleanPlan, isId } from '../rules.mjs';
 import { addArmory } from './armory.mjs';
 import { unitSlug, BACKUP_LABELS } from '../userdata.mjs';
-import { isBackup, writeBeforeRestore } from '../backup.mjs';
+import { isBackup, writeBeforeRestore, readBeforeRestore } from '../backup.mjs';
 import { tidySlots } from '../../web/scripts/lib/army-slots.js';
 import { LIMITS } from '../../web/scripts/lib/limits.js';
 import { APP_NAME } from '../../web/scripts/lib/constants.js';
@@ -14,6 +14,7 @@ const STALE = [400, { error: 'The tracker could not save this. Close and open it
 
 export function createHandlers(ctx) {
   const u = () => ctx.user;
+  let restoring = false; // a restore is running (one at a time)
   // (a save tells the page that what it shows changed: the store does it, userdata.mjs save)
   /** The answer once `saved` (the write of what changed) is done. */
   const ok = async (saved, body = { ok: true }) => {
@@ -61,6 +62,12 @@ export function createHandlers(ctx) {
       if (!isId(account) || typeof eventId !== 'string' || eventId.length > 80) return STALE;
       const goal = cleanPlan(plan); // (what a goal is: rules.mjs)
       const clean = goal ? { ...goal, set: new Date().toISOString() } : null;
+      // (a goal is for an event the game data has, once the data is read: any other text would stay for ever, as
+      // nothing says when that event is over; clearing a goal is open to any)
+      const events = ctx.tables.events?.events;
+      if (clean && Array.isArray(events) && events.length && !events.some((e) => e.id === eventId)) {
+        return [400, { error: 'That event is not in the game data, so no goal can be set for it.' }];
+      }
       return ok(u().setPlan(account, eventId, clean));
     },
 
@@ -118,12 +125,27 @@ export function createHandlers(ctx) {
      */
     async restore({ backup }) {
       if (!isBackup(backup)) return [400, { error: `This file is not a ${APP_NAME} backup.` }];
-      await writeBeforeRestore(ctx.paths.BACKUPS, u().backupFiles());
-      const r = await u().restore(backup);
-      // (settings that changed set off what a change in Settings does: a check that also forgets a version found)
-      if (r.restored.includes('settings')) ctx.appUpdate.check();
-      // (what each part is called, for the page to say what was restored)
-      return [200, { ok: true, ...r, labels: BACKUP_LABELS, created: backup.created }];
+      // (a second restore while one runs would keep the data the first one brought as the copy to go back to)
+      if (restoring) return [409, { error: 'A restore is already running. Wait for it to finish.' }];
+      restoring = true;
+      try {
+        await writeBeforeRestore(ctx.paths.BACKUPS, u().backupFiles());
+        let r;
+        try {
+          r = await u().restore(backup);
+        } catch (e) {
+          // (a file that could not be saved part-way: what was kept is put back, so the files and the page agree)
+          const kept = await readBeforeRestore(ctx.paths.BACKUPS);
+          if (kept) await u().restore(kept).catch(() => {});
+          throw e;
+        }
+        // (settings that changed set off what a change in Settings does: a check that also forgets a version found)
+        if (r.restored.includes('settings')) ctx.appUpdate.check();
+        // (what each part is called, for the page to say what was restored)
+        return [200, { ok: true, ...r, labels: BACKUP_LABELS, created: backup.created }];
+      } finally {
+        restoring = false;
+      }
     },
   };
 }

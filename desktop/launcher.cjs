@@ -40,9 +40,15 @@ const { createLog } = require('./launcher/log.cjs');
 const { runStart, createStop, portsTaken, TRY_AGAIN } = require('./launcher/run.cjs');
 
 const TITLE = 'Rumble Collection Tracker';
-// First free port from 8765 to 8784; PORT forces one port, RUMBLE_FIRST_PORT moves the range (for testing).
-const FIRST_PORT = Number(process.env.RUMBLE_FIRST_PORT || 8765);
-const PORTS = process.env.PORT ? [Number(process.env.PORT)] : Array.from({ length: 20 }, (_, i) => FIRST_PORT + i);
+// First free port from 8765 to 8784; RUMBLE_PORT forces one port (a whole number from 1 to 65535, else it is
+// ignored: the common name PORT is not read, as another program's shell may set it), RUMBLE_FIRST_PORT moves the
+// range (for testing).
+// The variables that only the tests of the window scripts set are not passed on to what the launcher starts.
+for (const name of ['RT_CHECK', 'RT_SHOT', 'RT_NEW', 'RT_FILES_ONLY']) delete process.env[name];
+const portOf = (text) => (/^d{1,5}$/.test(String(text)) && Number(text) >= 1 && Number(text) <= 65535 ? Number(text) : null);
+const FIRST_PORT = portOf(process.env.RUMBLE_FIRST_PORT) || 8765;
+const FORCED_PORT = portOf(process.env.RUMBLE_PORT);
+const PORTS = FORCED_PORT ? [FORCED_PORT] : Array.from({ length: 20 }, (_, i) => FIRST_PORT + i);
 let PORT = PORTS[0];
 // (the window is opened with a key made for this start, which the API wants back: server/guard.mjs)
 const KEY = require('node:crypto').randomBytes(16).toString('hex');
@@ -71,7 +77,6 @@ const NOTE = path.join(NOTE_DIR, 'location.json');
 const FIXED_DATA = process.env.RUMBLE_DATA_DIR ? path.resolve(process.env.RUMBLE_DATA_DIR) : null;
 let HOME = DEFAULT_HOME; // the tracker's folder: unpacked app, the window's WebView2 data and, in data, the rest
 let DATA = null; // set once the folder is known (useHome)
-let LOG = null;
 let APP_DIR = null; // this version's unpacked files (set by main)
 let host = null; // server/host.mjs, loaded by main before the server starts
 
@@ -87,8 +92,7 @@ function useHome(home, data = path.join(home, 'data')) {
   HOME = home;
   DATA = data;
   fs.mkdirSync(DATA, { recursive: true });
-  LOG = path.join(DATA, 'tracker.log');
-  log.use(LOG);
+  log.use(path.join(DATA, 'tracker.log'));
 }
 // A tracker that has its folder knows its log from the start; one that still asks for it, once it has it.
 if (!FIXED_DATA) {
@@ -198,7 +202,7 @@ function popupSources() {
       fs.mkdirSync(LAUNCHER_TEMP, { recursive: true });
       fs.writeFileSync(f, Buffer.from(sea.getAsset(path.basename(f))));
     } catch {
-      // in use by a pop-up that is open, so it is there already
+      // not written (a pop-up that is open uses it, or a security program holds it): the one that is there is used
     }
   }
   return popupFiles;
@@ -394,7 +398,6 @@ const main = () => runStart({
   whileLocked: () => {
     // (nothing is written to the log: the other start may be moving the folder it is in)
     log.drop();
-    LOG = null;
     if (!NO_WINDOW) startLock.askToShow();
     showStartQuestion();
   },
@@ -423,7 +426,8 @@ const main = () => runStart({
 
 // Windows integration
 // The Start menu shortcut gives notifications the tracker's name and icon (app ID AUMID). Clicking one opens a
-// rumble-tracker: link, which starts this exe with --open, and a running tracker then shows its window.
+// rumble-tracker: link, which starts this exe with no argument (the link's text is not passed on), and the second start
+// asks the running tracker to show its window.
 const AUMID = 'razingo.RumbleCollectionTracker';
 const INTEGRATE_DELAY = 5000; // ms after the start
 function integrate() {

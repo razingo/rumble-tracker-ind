@@ -114,3 +114,16 @@ test('a backup that can\'t be written leaves no temporary file, and two at once 
     s.cleanup();
   }
 });
+
+test('a clock that jumps forward, or back, does not delete the backups that are there', async (t) => {
+  const { dir, cleanup } = scratchDir('rumble-daily-clock-');
+  t.after(cleanup);
+  const files = { names: { accounts: {} } };
+  for (let d = 1; d <= 3; d++) await writeDailyBackup(dir, files, { now: new Date(2026, 0, d, 12) });
+  // a year later by the clock: the three before are the newest there are
+  await writeDailyBackup(dir, files, { now: new Date(2027, 0, 1, 12) });
+  assert.equal((await readdir(dir)).length, 4);
+  // and a clock set back: today's backup is written and kept, though older by its name than the others
+  const back = await writeDailyBackup(dir, files, { now: new Date(2025, 5, 1, 12), keepDays: 2 });
+  assert.ok((await readdir(dir)).includes(path.basename(back)));
+});

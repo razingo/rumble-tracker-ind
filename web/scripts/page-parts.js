@@ -4,8 +4,9 @@
 import { RULES, MINIS, state } from './core.js';
 import { esc, fmt } from './lib/format.js';
 
-/** An icon from the game data as a small picture, with a tooltip when it has a title. */
-export const iconImage = (path, title = '') => (path ? `<img class="icon" src="/static/${path}" alt="" title="${esc(title)}">` : '');
+/** An icon from the game data as a small picture, with a tooltip if it has a title, and a class of its own if given. */
+export const iconImage = (path, title = '', cls = '') => (path
+  ? `<img class="icon${cls ? ` ${cls}` : ''}" src="/static/${path}" alt="" title="${esc(title)}">` : '');
 
 /** A currency chip with its icon, name and balance; the tooltip has the total earned. */
 export function currencyChip(c) {

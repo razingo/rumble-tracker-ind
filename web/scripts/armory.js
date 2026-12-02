@@ -47,7 +47,7 @@ function armoryCard(a) {
     <div class="armory-actions">
       <button class="button" data-armory-action="edit" title="Open this army on the Army tab">Edit</button>
       <button class="chip" data-armory-action="copy" title="Copy the army code to paste into the game">Copy code</button>
-      <span class="armory-message small"></span>
+      <span class="armory-message small" role="status"></span>
       <button class="chip danger armory-delete" data-armory-action="delete" title="Remove this saved army">Delete</button>
     </div>
   </article>`;

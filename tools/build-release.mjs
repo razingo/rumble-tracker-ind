@@ -58,14 +58,11 @@ for (const file of [...WEBVIEW2_LIBS, 'LICENSE.txt', 'NOTICE.txt']) {
   }
 }
 
-// The game-data builder (its working folder, tools/gamedata/work, and what Python leaves behind when the scripts are
-// run from source have no place in the exe; of its Python every file goes in)
-{
-  try {
-    await stat(path.join(ROOT, 'tools', 'gamedata', 'python', 'python.exe'));
-  } catch {
-    fail('tools/gamedata/python is missing: run  npm run fetch-python  first.');
-  }
+// The game-data builder's private Python goes into the exe whole (its working folder, tools/gamedata/work, does not)
+try {
+  await stat(path.join(ROOT, 'tools', 'gamedata', 'python', 'python.exe'));
+} catch {
+  fail('tools/gamedata/python is missing: run  npm run fetch-python  first.');
 }
 async function walk(rel, exts) {
   const abs = path.join(ROOT, rel);

@@ -106,7 +106,7 @@ export function renderPool(kind) {
         <h2>${kind === 'leaders' ? 'Leaders' : 'Units & Spells'}</h2>
         <div class="pool-head-tools">
           <input class="pool-search" type="search" data-pool-search="${kind}" placeholder="Search…"
-            aria-label="Search ${kind === 'leaders' ? 'leaders' : 'units and spells'}" title="Search by name, trait or ability"
+            aria-label="Search ${kind === 'leaders' ? 'leaders' : 'units and spells'}" title="Search by name"
             value="${esc(p.q)}">
           <select data-pool-sort="${kind}" aria-label="Sort" title="Sort the cards">${sorts.map(([k, l]) =>
             `<option value="${k}" ${p.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select>

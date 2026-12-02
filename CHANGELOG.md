@@ -3,6 +3,39 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.7.11
+
+- Safer: the window's key now covers the first-start page and the folder browser too. Every write, and the browse
+  page, answers only requests that carry it. What stays open is the launcher's look at the port, which now says only the
+  version and where to report problems, and its "show your window" call.
+- Safer: the Python package the exe carries as source is no longer built with pip's own tools. Its file from PyPI is
+  checked against the SHA-256 listed in `tools/python-source.txt` and the package folder is copied. A cached helper DLL
+  that no longer loads is deleted and compiled again in memory, and the tracker's link type is registered as just the
+  exe, with nothing from the link passed on.
+- Fixed: a new version is written next to the exe as `RumbleTracker.exe.new`, flushed, and then renamed in, so a power
+  cut or a full disk can't leave half an exe. A failed unpack removes what it wrote and sweeps the old attempts, and its
+  pop-up says whether the disk is full or a security program blocked the files.
+- Fixed: two restores can't run at once (the second is told to wait) and one that fails part-way puts back what you
+  had. Notifications share one running check instead of starting a second one over it. Backups keep the newest seven
+  days by name, so a clock that jumps ahead can't delete good ones, and the one just written is never removed. A goal
+  can be set only for an event the game data has, and the note about moving the tracker's folder is flushed to the disk
+  before the restart.
+- Setting the port: the exe reads `RUMBLE_PORT` only, as a whole number from 1 to 65535. From source `PORT` works too.
+  The switches only the tests use are dropped from the exe's environment.
+- Keyboard and screen readers: the Backup menu is a plain list of buttons that opens and closes, not a menu that
+  promises arrow keys. A past PvP season opens with a real button, a focused card gets the gold ring, a reward in the
+  tree is named, and the messages under the buttons are announced. A talent that is not ticked as owned says so in its
+  tip, the Rewards button says Hide while its tree is open, the army search says it searches by name, and the account
+  list says "1 mini".
+- Looks: one rule gives every tab the same column, one class hides text for screen readers, the six rules that forced
+  the talent icon with `!important` are gone, disabled fields look disabled, the pickers in the filter bar open over
+  the cards under them, and the three near-identical border colours are one.
+- Tests: dragging on the Army tab, the command Start with Windows registers and the chart's parts are tested, two
+  waits for a set time wait for a turn of the event loop instead, and the check for long dashes reads the files git
+  tracks. The Backup line of the guide says the 7 most recent days are kept.
+- Cleaned up: comments that were out of date (the port range, the launcher's log, the unpack pop-up) are corrected and
+  a test ties the launcher's repository name to the page's.
+
 ## 0.7.10
 
 - Safer: in the exe the window is opened with a key made at each start, which becomes a cookie, and the tracker's API
