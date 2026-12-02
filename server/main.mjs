@@ -133,7 +133,10 @@ setInterval(life.scanTick, SCAN_MS);
 setInterval(notify, NOTIFY_MS);
 notify();
 // A reward goal ends with the run of its event it was set in (web/scripts/lib/reward-goal.js).
-const endGoals = () => ctx.user.dropPlans((id, goal) => goalOver(goal, ctx.tables.events?.events?.find((e) => e.id === id), Date.now()));
+const endGoals = () => ctx.user.dropPlans((id, goal) => {
+  const events = ctx.tables.events?.events;
+  return goalOver(goal, events?.find?.((e) => e.id === id), Date.now(), events);
+});
 endGoals();
 setInterval(endGoals, HOUR);
 checkForUpdate();

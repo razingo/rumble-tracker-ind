@@ -921,6 +921,9 @@ p.picker-list { padding: 12px; }
 .notify-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 /* the time in a column of its own, so a long line wraps under its own text */
 .notify-log li { display: grid; grid-template-columns: 112px 1fr; gap: 0 8px; align-items: baseline; }
+.gone-accounts { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.gone-accounts li { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+img.art-missing { opacity: .7; }
 
 /* The note about the game data, and the page's foot */
 .site-foot { max-width: var(--page-width); margin: 8px auto 24px; padding: 0 20px; font-size: 12px; color: var(--muted);

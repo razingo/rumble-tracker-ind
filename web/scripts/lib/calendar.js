@@ -7,6 +7,7 @@ import { fmt } from './format.js';
 import { eventName } from './game-rules.js';
 import { rewardKey } from './reward-tree.js';
 import { occurrences } from './schedule.js';
+import { LIMITS } from './limits.js';
 
 export const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
   'November', 'December'];
@@ -137,7 +138,8 @@ export function rewardPlan(planner, picks) {
 export function nextPicks(picks, key, multi) {
   const now = picks || [];
   if (!key) return [];
-  if (multi) return now.includes(key) ? now.filter((x) => x !== key) : [...now, key];
+  // (a goal keeps at most LIMITS.goalPicks rewards: one more is not added)
+  if (multi) return now.includes(key) ? now.filter((x) => x !== key) : now.length >= LIMITS.goalPicks ? now : [...now, key];
   return now.length === 1 && now[0] === key ? [] : [key];
 }
 

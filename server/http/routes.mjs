@@ -1,7 +1,7 @@
 // The API: one handler per "METHOD /path", each returning [status, body] and optionally extra headers. The routes
 // that act on the exe (quitting, updates, screenshots, moving the tracker's folder, uninstalling) exist only when the
 // server runs inside it.
-import { buildBackup, listDailyBackups, loadDailyBackup, backupFileName, beforeRestoreInfo, loadBeforeRestore }
+import { writeDailyBackup, buildBackup, listDailyBackups, loadDailyBackup, backupFileName, beforeRestoreInfo, loadBeforeRestore }
   from '../backup.mjs';
 import { NOTIFY_TYPES } from '../notifications/notify.mjs';
 import { awayAccount } from '../notifications/runner.mjs';
@@ -14,6 +14,9 @@ import picker from '../../desktop/picker.cjs';
 import { host } from '../host.mjs';
 import { createSettings } from '../settings.mjs';
 import { noteMove } from '../storage.mjs';
+import { accountLabel } from '../userdata.mjs';
+import { rm } from 'node:fs/promises';
+import path from 'node:path';
 import { isRecord } from '../store.mjs';
 import { platform } from '../platform/index.mjs';
 import { MINUTE, MB } from '../../web/scripts/lib/constants.js';
@@ -66,6 +69,9 @@ export function createRoutes(ctx, deps) {
   // (`deps.afterAnswer(fn)` runs fn once the answer is on its way: after AFTER_ANSWER, unless a test hands in its own)
   const afterAnswer = deps.afterAnswer || ((fn) => setTimeout(fn, AFTER_ANSWER));
   const h = createHandlers(ctx);
+  /** The accounts something is kept for that the save no longer lists: [{ id, label }]. */
+  const goneAccounts = () => ctx.user.accountsKept().filter((id) => !ctx.accounts.has(id))
+    .map((id) => ({ id, label: accountLabel(ctx, id) }));
   // at most 20 page error reports a minute
   const clientErrors = rateLimit(20, MINUTE);
   const json = (handler, limit) => async (req) => handler(await readBody(req, limit));
@@ -190,6 +196,20 @@ export function createRoutes(ctx, deps) {
         page: url.searchParams.get('page'),
       });
       return [200, { repo: ISSUES_REPO, appVersion: ctx.appVersion, details, errors: ctx.errorLog.list().length }];
+    },
+    // Accounts the tracker keeps something for that the game's save no longer has (an account removed from this PC),
+    // and removing what is kept for one: a backup is written first, so it can be had back from Backups.
+    'GET /api/accounts/gone': async () => [200, { accounts: goneAccounts() }],
+    'POST /api/accounts/remove': async (req) => {
+      const { id } = await readBody(req);
+      if (!goneAccounts().some((a) => a.id === id)) {
+        return [400, { error: 'Only an account the game no longer has on this PC can be removed.' }];
+      }
+      await writeDailyBackup(ctx.paths.BACKUPS, ctx.user.backupFiles());
+      await ctx.user.removeAccount(id);
+      await rm(path.join(ctx.paths.STATE, `${id}.json`), { force: true });
+      ctx.bump();
+      return [200, { ok: true }];
     },
     'POST /api/report/clear': async () => {
       ctx.errorLog.clear();

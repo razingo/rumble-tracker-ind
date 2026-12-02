@@ -255,7 +255,8 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
      */
     async setArmies(account, armies) {
       const kept = uniqueIds((Array.isArray(armies) ? armies : []).map((a) => cleanArmy(a)));
-      if (kept.length > LIMITS.savedArmies) throw tooManyArmies();
+      // (an account that has more already, from a restored backup, keeps them: only more than it has is refused)
+      if (kept.length > Math.max(LIMITS.savedArmies, (u.armies[account] || []).length)) throw tooManyArmies();
       return u.change('armies', () => {
         u.armies[account] = kept;
         return kept;

@@ -12,12 +12,39 @@ let notify = null; // { settings, types, log, pending, playing, away }
 // { startWithWindows, closeWindow (both null from source), checkUpdates, lastUpdateCheck, updateCheckError, gameFolder,
 // gameFolderUsed, storageFolder (null from source) }
 let general = null;
+let gone = []; // accounts the tracker keeps something for that the game's save no longer has: [{ id, label }]
 
 async function loadSettings() {
-  [notify, general] = await Promise.all([
+  let accounts;
+  [notify, general, { accounts }] = await Promise.all([
     getJson('/api/notifications', 'the notification settings'),
     getJson('/api/settings', 'the settings'),
+    getJson('/api/accounts/gone', 'the accounts'),
   ]);
+  gone = accounts || [];
+}
+
+/** The accounts the game's save no longer has, each with a button that removes what the tracker keeps for it. */
+function goneSection() {
+  if (!gone.length) return '';
+  return `<p class="muted small">The tracker still keeps names, armies, goals and history for these accounts, but the
+    game on this PC no longer has them.</p>
+    <ul class="gone-accounts">${gone.map((a) => `<li><span>${esc(a.label)}</span><button type="button" class="chip danger"
+      data-remove-account="${esc(a.id)}">Remove saved data for this account…</button></li>`).join('')}</ul>`;
+}
+
+/** Removes what is kept for an account the save no longer has, once confirmed; a backup is written first. */
+async function removeAccount(dlg, id) {
+  const a = gone.find((x) => x.id === id);
+  if (!a || !(await confirmDialog(`Remove everything the tracker kept for ${a.label}? A backup is written first.`,
+    { title: 'Remove saved data?', ok: 'Remove', danger: true }))) return;
+  try {
+    await post('/api/accounts/remove', { id });
+  } catch (err) {
+    return alertDialog(err.message, { title: 'Not removed' });
+  }
+  gone = gone.filter((x) => x.id !== id);
+  renderSettings();
 }
 
 /** One section of the dialog, in a card of its own; nothing when it has nothing to show. */
@@ -220,6 +247,7 @@ function renderSettings() {
   redraw(dlg, () => {
     dlg.innerHTML = `<form method="dialog" class="dialog-form">${dialogHead}${section('General', generalSection())}
       ${section('Notifications', notificationsSection())}${section('Recent', recentSection())}
+      ${section('Accounts no longer in the game', goneSection())}
       ${section('Uninstall', uninstallSection(), 'danger')}</form>`;
   });
 }
@@ -320,6 +348,7 @@ export function bindSettings() {
     if (e.target === dlg) dlg.close();
     else if (e.target.closest('[data-notify-test]')) sendTest(dlg);
     else if (e.target.closest('[data-uninstall]')) uninstall(dlg);
+    else if (e.target.closest('[data-remove-account]')) removeAccount(dlg, e.target.closest('[data-remove-account]').dataset.removeAccount);
     else if (e.target.closest('[data-browse-folder]')) browse(dlg, e.target.closest('[data-browse-folder]').dataset.browseFolder);
     else if (e.target.closest('[data-open-folder]')) {
       post('/api/open-folder', { which: e.target.closest('[data-open-folder]').dataset.openFolder }).catch(() => {});

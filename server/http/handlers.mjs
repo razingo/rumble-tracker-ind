@@ -8,7 +8,7 @@ import { isBackup, writeBeforeRestore, readBeforeRestore } from '../backup.mjs';
 import { SCHEMA } from '../migrations.mjs';
 import playerFiles from '../../desktop/launcher/player-files.cjs';
 import { tidySlots } from '../../web/scripts/lib/army-slots.js';
-import { LIMITS } from '../../web/scripts/lib/limits.js';
+import { LIMITS, tidyText, charsOf } from '../../web/scripts/lib/limits.js';
 import { APP_NAME } from '../../web/scripts/lib/constants.js';
 
 // The page only sends these for accounts and units it shows, so they mean the page is out of date.
@@ -39,8 +39,12 @@ export function createHandlers(ctx) {
         if (v && takenBy) return [409, { error: 'Another mini in your collection already has that name.', takenBy }];
         return ok(u().setUnitSlug(id, v));
       }
-      if (v.length > LIMITS.accountName) return [400, { error: `An account name can be at most ${LIMITS.accountName} characters long.` }];
-      return ok(u().setAccountName(id, v));
+      const name = tidyText(value);
+      if (!name && typeof value === 'string' && value.length) return [400, { error: 'An account name needs more than spaces.' }];
+      if (charsOf(name).length > LIMITS.accountName) {
+        return [400, { error: `An account name can be at most ${LIMITS.accountName} characters long.` }];
+      }
+      return ok(u().setAccountName(id, name));
     },
 
     /** Talents the user picked for a unit: { account, unitId, picks: [0..2] }. */
@@ -65,12 +69,18 @@ export function createHandlers(ctx) {
     /** Sets or clears a reward goal: { account, eventId, plan: { cost, label } | null }. */
     async plan({ account, eventId, plan }) {
       if (!known(account) || !isEventId(eventId)) return STALE;
+      if (Array.isArray(plan?.picks) && plan.picks.length > LIMITS.goalPicks) {
+        return [400, { error: `A goal can have at most ${LIMITS.goalPicks} rewards.` }];
+      }
       const goal = cleanPlan(plan); // (what a goal is: rules.mjs)
       const clean = goal ? { ...goal, set: new Date().toISOString() } : null;
-      // (a goal is for an event the game data has, once the data is read: any other text would stay for ever, as
-      // nothing says when that event is over; clearing a goal is open to any)
+      // (a goal is for an event the game data has: any other would stay for ever, as nothing says when that event is
+      // over. Without the events read, none can be told apart, so none is set; clearing a goal is open to any.)
       const events = ctx.tables.events?.events;
-      if (clean && Array.isArray(events) && events.length && !events.some((e) => e.id === eventId)) {
+      if (clean && !(Array.isArray(events) && events.length)) {
+        return [400, { error: 'The game data has no events yet, so no goal can be set. Try again once it is read.' }];
+      }
+      if (clean && !events.some((e) => e.id === eventId)) {
         return [400, { error: 'That event is not in the game data, so no goal can be set for it.' }];
       }
       return ok(u().setPlan(account, eventId, clean));
@@ -108,8 +118,10 @@ export function createHandlers(ctx) {
       if (!known(account)) return STALE;
       const r = addArmory(u().armies[account] || [], file);
       if (!r) return [400, { error: 'This file is not an Armory exported from the tracker.' }];
-      return ok(u().setArmies(account, r.armies), { ok: true, added: r.added, duplicates: r.duplicates, full: r.full,
-        leftOut: r.leftOut });
+      const told = { ok: true, added: r.added, duplicates: r.duplicates, full: r.full, leftOut: r.leftOut };
+      // (nothing added, as when the saved armies are full: nothing is written, and the page says how many did not fit)
+      if (!r.added) return [200, told];
+      return ok(u().setArmies(account, r.armies), told);
     },
 
     /**

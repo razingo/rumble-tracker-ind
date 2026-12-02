@@ -10,8 +10,25 @@ export const LIMITS = {
   goalPicks: 50, // rewards picked for one goal
 };
 
-/** A tag as stored: trimmed, single spaces, at most LIMITS.tag characters. */
-export const cleanTag = (raw) => String(raw ?? '').trim().replace(/\s+/g, ' ').slice(0, LIMITS.tag);
+// Characters that show nothing but can turn text around or hide in it: zero-width ones and the ones that set the
+// direction of the text. A name holding them could look like another, or turn the text after it around.
+const HIDDEN = /[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g;
+const letters = typeof Intl?.Segmenter === 'function' ? new Intl.Segmenter() : null;
+/** The characters of a text as a reader counts them: an emoji or a letter with its accent is one. */
+export const charsOf = (s) => (letters ? Array.from(letters.segment(s), (x) => x.segment) : Array.from(s));
+
+/**
+ * Text as the tracker keeps it: without hidden characters, trimmed, and at most `max` characters, cut between whole
+ * characters (never in the middle of an emoji), then trimmed again.
+ */
+export function tidyText(raw, max = Infinity) {
+  const s = String(raw ?? '').replace(HIDDEN, '').trim();
+  const chars = charsOf(s);
+  return chars.length <= max ? s : chars.slice(0, max).join('').trim();
+}
+
+/** A tag as stored: tidy, single spaces, at most LIMITS.tag characters. */
+export const cleanTag = (raw) => tidyText(String(raw ?? '').replace(/\s+/g, ' '), LIMITS.tag);
 
 const sameTag = (a, b) => a.toLowerCase() === b.toLowerCase();
 

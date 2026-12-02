@@ -109,6 +109,9 @@ test('a tree\'s totals, the cheapest way to the rewards picked, and what a click
   // one click picks, a second clears; Ctrl adds and takes away; no key clears
   assert.deepEqual(nextPicks([], 'x', false), ['x']);
   assert.deepEqual(nextPicks(['x'], 'x', false), []);
+  const full = Array.from({ length: 50 }, (_, i) => `${i}-0`);
+  assert.equal(nextPicks(full, 'more', true).length, 50, 'a goal keeps at most 50 rewards');
+  assert.equal(nextPicks(full, '0-0', true).length, 49);
   assert.deepEqual(nextPicks(['x', 'y'], 'x', false), ['x']);
   assert.deepEqual(nextPicks(['x'], 'y', true), ['x', 'y']);
   assert.deepEqual(nextPicks(['x', 'y'], 'x', true), ['y']);

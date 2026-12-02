@@ -115,3 +115,32 @@ test('an army keeps a mini the game data does not know, whichever way it comes i
     ctx.accounts.delete(account);
   }
 });
+
+test('a mini is in an army once, and a talent is kept only for a mini that is in it', () => {
+  const a = cleanArmy({ id: 'x', name: 'Twice', leader: 'footmen', minis: ['a', 'footmen', 'a', 'b'],
+    talents: { a: 1, b: 2, gone: 0, footmen: 1 } });
+  assert.deepEqual(a.minis, ['a', null, null, 'b', null, null]);
+  assert.deepEqual(a.talents, { a: 1, b: 2, footmen: 1 });
+});
+
+test('an import into full saved armies adds nothing and says so; an account over the limit keeps what it has', async () => {
+  const account = hexId(8, 8);
+  ctx.accounts.set(account, { snapshot: null, events: [] });
+  try {
+    // more than the limit, as a restored backup can leave
+    ctx.user.armies[account] = Array.from({ length: 55 }, (_, i) => cleanArmy({ id: `o${i}`, name: `Old ${i}` }));
+    const res = await api('POST', '/api/armory/import', { account,
+      file: armoryFile([{ name: 'New', leader: 'footmen', minis: [] }]) });
+    assert.equal(res.status, 200);
+    assert.deepEqual([res.body.added, res.body.full], [0, 1]);
+    assert.equal(ctx.user.armies[account].length, 55);
+    // saving all of them again is no change in number, so it is not refused
+    assert.equal((await api('POST', '/api/armies', { account, armies: ctx.user.armies[account] })).status, 200);
+    assert.equal(ctx.user.armies[account].length, 55);
+    // an army that differs only in its talents is the one already saved
+    const one = armoryFile([{ name: 'Old 0', leader: null, minis: [], talents: { a: 1 } }]);
+    assert.equal(addArmory(ctx.user.armies[account], one).duplicates, 1);
+  } finally {
+    ctx.accounts.delete(account);
+  }
+});

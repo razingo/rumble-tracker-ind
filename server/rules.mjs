@@ -7,7 +7,7 @@
 // know yet is kept, whether saved from the page, restored or loaded, as a backup or an Armory file can be newer than
 // the game data and the mini would be lost for good.
 import { isRecord } from './store.mjs';
-import { LIMITS, cleanTags } from '../web/scripts/lib/limits.js';
+import { LIMITS, cleanTags, tidyText } from '../web/scripts/lib/limits.js';
 import { newId } from '../web/scripts/lib/ids.js';
 
 /** An account's or a unit's ID, as the save gives them. */
@@ -34,13 +34,23 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
  */
 export function cleanArmy(a, { keepEmptyId = false } = {}) {
   const minis = Array.isArray(a?.minis) ? a.minis : []; // (a text is no list of minis, though it has places too)
+  // (a mini is in an army once: a later copy of the leader or of a mini is an empty place; a talent is kept only for a
+  // mini that is in the army)
+  const leader = isSlug(a?.leader) ? a.leader : null;
+  const seen = new Set(leader ? [leader] : []);
+  const places = Array.from({ length: ARMY_MINIS }, (_, i) => {
+    const m = isSlug(minis[i]) && !seen.has(minis[i]) ? minis[i] : null;
+    if (m) seen.add(m);
+    return m;
+  });
   return {
     id: String(a?.id || '').slice(0, 40) || (keepEmptyId ? null : newId()),
-    name: String(a?.name || 'Army').trim().slice(0, LIMITS.armyName) || 'Army',
-    leader: isSlug(a?.leader) ? a.leader : null,
-    minis: Array.from({ length: ARMY_MINIS }, (_, i) => (isSlug(minis[i]) ? minis[i] : null)),
-    talents: Object.fromEntries(Object.entries(isRecord(a?.talents) ? a.talents : {}).filter(([k, v]) => isSlug(k) && isTalent(v))),
-    description: String(a?.description || '').slice(0, LIMITS.description),
+    name: tidyText(a?.name, LIMITS.armyName) || 'Army',
+    leader,
+    minis: places,
+    talents: Object.fromEntries(Object.entries(isRecord(a?.talents) ? a.talents : {})
+      .filter(([k, v]) => seen.has(k) && isTalent(v))),
+    description: tidyText(a?.description, LIMITS.description),
     tags: cleanTags(a?.tags),
   };
 }
@@ -82,13 +92,13 @@ export function cleanSlots(slots, layout = null) {
 export function cleanPlan(plan) {
   if (!isRecord(plan) || !Number.isInteger(plan.cost) || plan.cost <= 0) return null;
   const picks = Array.isArray(plan.picks) ? plan.picks.filter((k) => typeof k === 'string' && /^\d{1,3}-\d{1,3}$/.test(k)) : null;
-  return { cost: plan.cost, label: String(plan.label || 'your picks').slice(0, LIMITS.goalLabel),
+  return { cost: plan.cost, label: tidyText(plan.label, LIMITS.goalLabel) || 'your picks',
     ...(picks ? { picks: [...new Set(picks)].slice(0, LIMITS.goalPicks) } : {}),
     ...(typeof plan.set === 'string' ? { set: plan.set } : {}) };
 }
 
 /** The name the player gave an account ('' when it is none). */
-export const cleanAccountName = (name) => (typeof name === 'string' ? name.trim().slice(0, LIMITS.accountName) : '');
+export const cleanAccountName = (name) => (typeof name === 'string' ? tidyText(name, LIMITS.accountName) : '');
 
 // An entry is right when each part of it that a rule knows is what the rule would keep. A part it may leave out (a
 // description, tags, a leader) is no fault. What it holds beyond what the rules know is none either, and stays when
