@@ -5,8 +5,8 @@ installed on the PC it runs on; the game's files are only read, never changed.
 
 ## Build the exe
 
-You need Windows 10 or 11 (64-bit), [Node.js](https://nodejs.org) 25.5 or newer (the release builds use 26.13.1; the tests also run on 22, the oldest the
-tracker supports), any
+You need Windows 10 or 11 (64-bit), [Node.js](https://nodejs.org) 25.5 or newer (the release builds use the version in
+`.node-version`; the tests also run on 22, the oldest the tracker supports), any
 [Python](https://www.python.org/downloads/) 3 (only its pip is used) and an internet connection.
 
 ```
@@ -15,7 +15,9 @@ npm run fetch-python
 npm run build-release
 ```
 
-The two `fetch` commands run once. Everything they download is pinned to a version and a SHA-256 checksum.
+The two `fetch` commands run once, and again when a pin changes. Everything they download is pinned to a version and
+a SHA-256 checksum. Each leaves a `pins.json` when it is done, and the build stops if that is missing or names older
+pins.
 
 | Command | What it gets | Where |
 |---|---|---|
@@ -23,7 +25,12 @@ The two `fetch` commands run once. Everything they download is pinned to a versi
 | `fetch-python` | The private Python the exe carries: Python's embeddable package from python.org and the image packages from PyPI (about 28 MB) | `tools\gamedata\python` |
 
 `build-release` then writes `RumbleTracker.exe` (about 124 MB), its zip and `SHA256SUMS.txt` to `dist\release`. It
-takes under a minute and does not need the game.
+takes under a minute and does not need the game. It builds in `dist\release.work` and moves the result into place only
+at the end, so a build that stops halfway leaves the last one as it was.
+
+Building the same commit twice gives the same exe and zip, byte for byte: the files go in a fixed order and the zip's
+files get the commit's time. Your build's checksums still differ from a release's, because only the release workflow
+marks its exe as the one that installs updates.
 
 An exe built this way works like a released one, with one difference: when a newer version is out it tells you, and
 leaves replacing the exe to you. Only exes built by this repository's release workflow replace themselves.

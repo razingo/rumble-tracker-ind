@@ -15,6 +15,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { TAR } from '../server/platform/windows/system.mjs';
+import { PINS_MARKER, pinsOf } from './pins.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'tools', 'gamedata', 'python');
@@ -133,3 +134,5 @@ const walk = (d) => {
 walk(OUT);
 console.log(`\nPython ${VERSION} with UnityPy ${check.stdout.trim()} in tools/gamedata/python`
   + ` (${count} files, ${(size / 1048576).toFixed(0)} MB).`);
+// last, so a fetch that stopped halfway leaves no marker and the build refuses it
+writeFileSync(path.join(OUT, PINS_MARKER), JSON.stringify(pinsOf('tools/fetch-python.mjs')) + '\n');

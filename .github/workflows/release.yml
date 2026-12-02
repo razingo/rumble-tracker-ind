@@ -5,7 +5,13 @@
 #   notes, publish.
 #   Run manually (Actions > Release > Run workflow): builds and attests only; the files are a workflow artifact.
 #
-# Verify a downloaded file:  gh attestation verify RumbleTracker.exe --repo razingo/rumble-tracker-ind
+# Verify a downloaded file (the tag and this workflow, so a manual run from another branch does not pass):
+#   gh attestation verify RumbleTracker.exe --repo razingo/rumble-tracker-ind --source-ref refs/tags/v<version>
+#     --signer-workflow razingo/rumble-tracker-ind/.github/workflows/release.yml
+#
+# Before publishing the draft, sign its checksums on the PC that holds the release key:
+#   npm run sign-release -- v<version>
+# (it adds SHA256SUMS.txt.sig, which the tracker's own update checks; the key is never on GitHub).
 #
 # Hardening: no permissions by default; the build job, which runs the build tools, can only read the repository (and
 # keeps no git credentials) and holds no signing right; the attest job, which runs no repository code, is the only one
@@ -32,13 +38,13 @@ jobs:
         with:
           persist-credentials: false
 
-      # must match desktop/node-LICENSE.txt, which ships in the zip
+      # .node-version, which check-pins reads too; must match desktop/node-LICENSE.txt, which ships in the zip
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '26.13.1'
+          node-version-file: .node-version
 
       # the node.exe that goes into the exe is the one Node.js published for this version
-      # (SHASUMS256.txt of nodejs.org/dist/v<node-version>, the line for win-x64/node.exe; change it with node-version)
+      # (SHASUMS256.txt of nodejs.org/dist/v<.node-version>, the line for win-x64/node.exe; change it with that file)
       - name: Node.js is the pinned build
         shell: pwsh
         run: |
@@ -52,6 +58,11 @@ jobs:
         run: |
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME does not match package.json version $version" }
+
+      # the version's section of CHANGELOG.md becomes the top of the release notes; a tag needs one, so a tag without
+      # it stops here, before anything is built
+      - name: Changes in this version
+        run: node tools/release-notes.mjs "${{ runner.temp }}/CHANGES.md"
 
       # The Test workflow ran for this commit when it was pushed. The release waits for that run and needs it to pass.
       - name: Tests passed for this commit
@@ -88,24 +99,10 @@ jobs:
       - name: Build
         run: npm run build-release
 
-      # the version's section of CHANGELOG.md becomes the top of the release notes; a tag needs one
-      - name: Changes in this version
+      # (the build makes dist/release anew, so the changes taken at the start join it now)
+      - name: Release notes next to the build
         shell: pwsh
-        run: |
-          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          $lines = Get-Content CHANGELOG.md
-          $start = [array]::IndexOf($lines, "## $version")
-          if ($start -lt 0) {
-            if ($env:GITHUB_REF_TYPE -eq 'tag') { throw "CHANGELOG.md has no section '## $version'" }
-            $section = @()
-          } else {
-            $end = $start + 1
-            while ($end -lt $lines.Count -and -not $lines[$end].StartsWith('## ')) { $end++ }
-            $section = if ($end -gt $start + 1) { $lines[($start + 1)..($end - 1)] } else { @() }
-          }
-          New-Item -ItemType Directory -Force dist/release | Out-Null
-          # ends with LF: Set-Content's own line ending is CRLF, which would show up in the notes
-          Set-Content -Path dist/release/CHANGES.md -Value (($section -join [char]10).Trim() + [char]10) -Encoding utf8NoBOM -NoNewline
+        run: Copy-Item -LiteralPath "$env:RUNNER_TEMP/CHANGES.md" -Destination dist/release/CHANGES.md
 
       - name: Upload build artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -137,6 +134,7 @@ jobs:
           subject-path: |
             dist/RumbleTracker.exe
             dist/RumbleTracker-*-win-x64.zip
+            dist/SHA256SUMS.txt
 
   release:
     timeout-minutes: 30
@@ -183,7 +181,8 @@ jobs:
             echo '```'
             echo
             echo "Built by GitHub Actions from this repository. Verify a download with:"
-            echo '`gh attestation verify RumbleTracker.exe --repo razingo/rumble-tracker-ind`'
+            printf '%s' '`gh attestation verify RumbleTracker.exe --repo razingo/rumble-tracker-ind '
+            echo "--source-ref refs/tags/${GITHUB_REF_NAME} --signer-workflow razingo/rumble-tracker-ind/.github/workflows/release.yml\`"
             echo
             echo "Not affiliated with or endorsed by Blizzard Entertainment."
           } > release-notes.md

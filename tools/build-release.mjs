@@ -1,5 +1,13 @@
 // Builds the Windows release: npm run build-release (Windows, Node.js 25.5+ for --build-sea).
 //
+// It builds in dist/release.work and puts the result in dist/release only at the end, so a build that stops halfway
+// never leaves a mix of old and new files. The zip's files get the commit's time, so a commit gives the same zip.
+//
+// For the manual tests of the app update only:  npm run build-release -- --test-build [--version 9.9.9]
+// makes an exe that installs updates as a release would and also reads RUMBLE_TEST_GITHUB and RUMBLE_TEST_KEY (a
+// fake GitHub on this PC and its key, server/update/tracker-update.mjs). --version gives it another version number,
+// to make a "newer release" for it. Never published: a release build ignores those switches.
+//
 // Output in dist/release/:
 //   RumbleTracker.exe                     Node.js runtime, launcher and app files
 //   RumbleTracker-<version>-win-x64.zip   exe, README, LICENSE, NOTICE, and in THIRD-PARTY-NOTICES the licenses of
@@ -10,7 +18,8 @@
 // Only what APP_FILES lists (tools/release-parts.mjs, with the build's other lists and its parts that have logic of
 // their own) is bundled. No game data is: the exe reads it from the game install, with the builder in tools/gamedata
 // and its own Python (npm run fetch-python).
-import { readFile, writeFile, mkdir, rm, readdir, stat } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rm, readdir, stat, rename } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,19 +29,28 @@ import { APP_NAME, EXE_NAME, REPO } from '../web/scripts/lib/constants.js';
 import { megabytes } from '../web/scripts/lib/format.js';
 import { joinLauncher } from './join-launcher.mjs';
 import { packApp } from './pack-app.mjs';
-import { WEBVIEW2_LIBS, APP_FILES, builderFiles, ZIP_FILES, versionInfo, markAsGui, zip } from './release-parts.mjs';
+import { GIT } from './git.mjs';
+import { PINS_MARKER, pinsOf } from './pins.mjs';
+import { WEBVIEW2_LIBS, APP_FILES, builderFiles, ZIP_FILES, versionInfo, markAsGui, zip, setPeChecksum, peResources,
+  NODE_MANIFEST_SHA256, plainOrder } from './release-parts.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DESKTOP = path.join(ROOT, 'desktop');
 const OUT = path.resolve(ROOT, process.env.RUMBLE_RELEASE_OUT || path.join('dist', 'release'));
-const BUILD = path.join(OUT, 'build');
+const WORK = `${OUT}.work`; // (built here, and moved to OUT once all of it is there)
+const BUILD = path.join(WORK, 'build');
 
-const pkg = JSON.parse(await readFile(path.join(ROOT, 'package.json'), 'utf8'));
-const version = pkg.version;
 const fail = (msg) => {
   console.error(`build-release: ${msg}`);
   process.exit(1);
 };
+const args = process.argv.slice(2);
+const testBuild = args.includes('--test-build');
+const asked = args.includes('--version') ? args[args.indexOf('--version') + 1] : null;
+if (asked && !testBuild) fail('--version is for --test-build only: a release has the version of package.json.');
+if (asked && !/^\d+\.\d+\.\d+$/.test(asked)) fail(`--version wants a version such as 9.9.9 (not ${asked}).`);
+const pkg = JSON.parse(await readFile(path.join(ROOT, 'package.json'), 'utf8'));
+const version = asked || pkg.version;
 
 // Checks before building
 if (process.platform !== 'win32') fail('build on Windows (the exe is made from this Node.js binary).');
@@ -57,6 +75,17 @@ for (const file of [...WEBVIEW2_LIBS, 'LICENSE.txt', 'NOTICE.txt']) {
     fail(`desktop/webview2/${file} is missing: run  npm run fetch-webview2  first.`);
   }
 }
+/**
+ * Stops the build when a fetch step's marker (tools/pins.mjs) is missing or names other pins than its file holds now:
+ * the fetch did not finish, or ran before a pin changed.
+ */
+async function checkMarker(dir, file, command) {
+  const there = await readFile(path.join(dir, PINS_MARKER), 'utf8').then(JSON.parse, () => null);
+  if (JSON.stringify(there) !== JSON.stringify(pinsOf(file))) {
+    fail(`${path.relative(ROOT, dir)} is not what ${file} pins now (or its fetch did not finish): run  ${command}  again.`);
+  }
+}
+await checkMarker(WEBVIEW2, 'tools/fetch-webview2.ps1', 'npm run fetch-webview2');
 
 // The game-data builder's private Python goes into the exe whole (its working folder, tools/gamedata/work, does not)
 try {
@@ -64,6 +93,7 @@ try {
 } catch {
   fail('tools/gamedata/python is missing: run  npm run fetch-python  first.');
 }
+await checkMarker(path.join(ROOT, 'tools', 'gamedata', 'python'), 'tools/fetch-python.mjs', 'npm run fetch-python');
 async function walk(rel, exts) {
   const abs = path.join(ROOT, rel);
   if (!(await stat(abs)).isDirectory()) return [rel];
@@ -80,25 +110,31 @@ async function walk(rel, exts) {
 const files = [];
 const toBundle = [...APP_FILES, ...builderFiles(await readdir(path.join(ROOT, 'tools', 'gamedata')))];
 for (const [rel, exts] of toBundle) for (const r of await walk(rel, exts)) files.push([r, await readFile(path.join(ROOT, r))]);
-files.sort((a, b) => a[0].localeCompare(b[0]));
+files.sort((a, b) => plainOrder(a[0], b[0]));
 // Minimal package.json (version) and the launcher's import helper.
 // (official: built by this repository's release workflow. Only such an exe replaces itself with a newer release; one
 // built by hand is told about it and left as it is.)
-const official = process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_REPOSITORY === REPO;
+// (a test build installs updates as an official one does, from the fake GitHub its tests start)
+const official = testBuild || (process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_REPOSITORY === REPO);
 files.push(['package.json', Buffer.from(JSON.stringify({ name: pkg.name, version, private: true, type: 'module',
-  ...(official ? { official: true } : {}) }, null, 2) + '\n')]);
+  ...(official ? { official: true } : {}), ...(testBuild ? { testBuild: true } : {}) }, null, 2) + '\n')]);
+if (testBuild) console.log(`A TEST BUILD (${version}): for the manual tests of the update only, never to publish.`);
 files.push(['import.cjs', Buffer.from("// Loaded by the exe's launcher: a single executable can only import ES "
   + "modules through a file on disk.\nmodule.exports = (url) => import(url);\n")]);
 
 // One blob, which the launcher unpacks at a version's first start
 const app = packApp(files, version);
 
-try {
-  await rm(OUT, { recursive: true, force: true });
-} catch (e) {
-  fail(e.code === 'EBUSY' || e.code === 'EPERM' ? 'dist/release is in use: quit RumbleTracker.exe (tray icon → '
-    + 'Quit the tracker) and build again.' : e.message);
+/** Removes the folder `dir`, or stops the build when the exe in it still runs. */
+async function clear(dir) {
+  try {
+    await rm(dir, { recursive: true, force: true });
+  } catch (e) {
+    fail(e.code === 'EBUSY' || e.code === 'EPERM' ? `${path.relative(ROOT, dir)} is in use: quit RumbleTracker.exe (tray `
+      + 'icon → Quit the tracker) and build again.' : e.message);
+  }
 }
+await clear(WORK);
 await mkdir(BUILD, { recursive: true });
 await writeFile(path.join(BUILD, 'app.bin'), app.blob);
 console.log(`App files: ${files.length} (${megabytes(app.bytes)} MB), version ${version}`);
@@ -170,7 +206,7 @@ public static class ExeResources {
 await writeFile(path.join(BUILD, 'launcher.cjs'), joinLauncher(path.join(DESKTOP, 'launcher.cjs')));
 await writeFile(path.join(BUILD, 'sea-config.json'), JSON.stringify({
   main: 'launcher.cjs',
-  output: path.join(OUT, EXE_NAME),
+  output: path.join(WORK, EXE_NAME),
   disableExperimentalSEAWarning: true,
   useCodeCache: false,
   useSnapshot: false,
@@ -191,15 +227,22 @@ await writeFile(path.join(BUILD, 'version.bin'), versionInfo(version, {
   ProductName: APP_NAME,
   ProductVersion: version,
 }));
-setExeResources(path.join(OUT, EXE_NAME), path.join(ROOT, 'web', 'favicon.ico'), path.join(BUILD, 'version.bin'));
-const exe = await readFile(path.join(OUT, EXE_NAME));
-// Mark the exe as a GUI program (no console window).
+setExeResources(path.join(WORK, EXE_NAME), path.join(ROOT, 'web', 'favicon.ico'), path.join(BUILD, 'version.bin'));
+const exe = await readFile(path.join(WORK, EXE_NAME));
+// Mark the exe as a GUI program (no console window), and set the checksum in its header last, over all of it.
 try {
   markAsGui(exe);
+  setPeChecksum(exe);
 } catch (e) {
   fail(e.message);
 }
-await writeFile(path.join(OUT, EXE_NAME), exe);
+// The manifest stays Node's own (no admin rights asked for): a Node.js update that changes it is looked at first.
+const manifests = peResources(exe, 24);
+if (manifests.length !== 1 || createHash('sha256').update(manifests[0].data).digest('hex') !== NODE_MANIFEST_SHA256) {
+  fail('the exe\'s Windows manifest is not the one NODE_MANIFEST_SHA256 pins (tools/release-parts.mjs). Node.js may '
+    + 'have changed it: read it, and update the pin when it is fine.');
+}
+await writeFile(path.join(WORK, EXE_NAME), exe);
 console.log(`Built ${EXE_NAME} (${megabytes(exe.length)} MB, Node.js ${process.versions.node})`);
 
 // The zip players download
@@ -222,10 +265,23 @@ const contents = (from) => (from.exe ? exe : from.root ? notice(path.join(ROOT, 
   : from.python ? notice(path.join(PYTHON, from.python)) : packageNotice(...from.package));
 const entries = [];
 for (const [name, from] of ZIP_FILES) entries.push([`${folder}/${name}`, await contents(from)]);
-const zipBuf = zip(entries);
-await writeFile(path.join(OUT, zipName), zipBuf);
-await writeFile(path.join(OUT, 'SHA256SUMS.txt'), `${sha256(zipBuf)}  ${zipName}\n${sha256(exe)}  ${EXE_NAME}\n`);
+const zipBuf = zip(entries, commitTime());
+await writeFile(path.join(WORK, zipName), zipBuf);
+await writeFile(path.join(WORK, 'SHA256SUMS.txt'), `${sha256(zipBuf)}  ${zipName}\n${sha256(exe)}  ${EXE_NAME}\n`);
 console.log(`Built ${zipName} (${megabytes(zipBuf.length)} MB)`);
 
+// All of it is there: it takes the place of the last build
 await rm(BUILD, { recursive: true, force: true });
+await clear(OUT);
+await rename(WORK, OUT);
 console.log(`\nDone: ${path.relative(ROOT, OUT)}\\`);
+
+/** The time of the commit built (SOURCE_DATE_EPOCH when set), so the same commit makes the same zip. */
+function commitTime() {
+  if (process.env.SOURCE_DATE_EPOCH) return new Date(Number(process.env.SOURCE_DATE_EPOCH) * 1000);
+  try {
+    return new Date(execFileSync(GIT, ['log', '-1', '--format=%cI'], { cwd: ROOT, encoding: 'utf8' }).trim());
+  } catch {
+    fail('git could not tell the commit\'s time; set SOURCE_DATE_EPOCH to build without git.');
+  }
+}

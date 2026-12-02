@@ -32,6 +32,9 @@ if ((Get-FileHash $package -Algorithm SHA256).Hash -ne $sha256) {
 }
 
 New-Item -ItemType Directory -Force $lib | Out-Null
+# the marker of a finished fetch goes first and comes back last (tools/pins.mjs, which the build checks)
+$marker = Join-Path $lib 'pins.json'
+Remove-Item -LiteralPath $marker -ErrorAction SilentlyContinue
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [IO.Compression.ZipFile]::OpenRead($package)
 try {
@@ -50,4 +53,5 @@ try {
 } finally {
   $zip.Dispose()
 }
+[IO.File]::WriteAllText($marker, (@{ 'WebView2 libraries' = $version } | ConvertTo-Json -Compress) + "`n")
 "WebView2 $version is in $lib"

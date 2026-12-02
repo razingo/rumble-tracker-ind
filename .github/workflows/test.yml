@@ -37,7 +37,7 @@ jobs:
 
       # jsdom, the page the tests of the page's scripts draw into (a release holds none of it)
       - name: Test packages
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Test
         run: npm test
@@ -63,7 +63,7 @@ jobs:
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '26.13.1'
+          node-version-file: .node-version
 
       - name: WebView2 libraries
         run: npm run fetch-webview2

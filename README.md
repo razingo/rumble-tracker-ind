@@ -51,9 +51,17 @@ while it runs just shows the window. To start it whenever you sign in to Windows
 
 The exe isn't code-signed (that costs money every year), so Windows SmartScreen may warn you the first time. Click
 **More info → Run anyway**. You can check that your download is the published one: each release lists the SHA-256
-checksums of the zip and the exe; in PowerShell, `Get-FileHash .\RumbleTracker.exe` should show the same value.
-Releases are built by GitHub Actions from this repository's source; with the GitHub CLI you can confirm that too:
-`gh attestation verify RumbleTracker.exe --repo razingo/rumble-tracker-ind`.
+checksums of the zip and the exe. In PowerShell, check the zip before you extract it, then the exe; each line should
+print the same value the release lists:
+
+```powershell
+(Get-FileHash .\RumbleTracker-0.7.14-win-x64.zip).Hash.ToLower()
+(Get-FileHash .\RumbleTracker.exe).Hash.ToLower()
+```
+
+Releases are built by GitHub Actions from this repository's source; with the GitHub CLI you can confirm that too,
+naming the release's tag:
+`gh attestation verify RumbleTracker.exe --repo razingo/rumble-tracker-ind --source-ref refs/tags/v0.7.14 --signer-workflow razingo/rumble-tracker-ind/.github/workflows/release.yml`.
 
 ## Your data
 

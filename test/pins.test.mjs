@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { readPins } from '../tools/pins.mjs';
+import { readPins, pinsOf } from '../tools/pins.mjs';
 
 test('Node.js, Python, its packages and the WebView2 libraries are each pinned to a version', () => {
   const pins = readPins();
@@ -14,16 +14,25 @@ test('Node.js, Python, its packages and the WebView2 libraries are each pinned t
   assert.equal(new Set(names).size, names.length, 'each once');
 });
 
-test('every workflow that sets up Node.js uses the pinned version, and the test matrix has it beside the oldest supported', () => {
+test('every workflow that sets up Node.js reads .node-version, and the test matrix has it beside the oldest supported', () => {
   const pinned = readPins().find((p) => p.what === 'Node.js').version;
-  const found = [];
+  let fromFile = 0;
   for (const file of readdirSync('.github/workflows').filter((f) => f.endsWith('.yml'))) {
     const text = readFileSync(`.github/workflows/${file}`, 'utf8');
-    for (const m of text.matchAll(/node-version: '([\d.]+)'/g)) found.push([file, m[1]]);
+    assert.doesNotMatch(text, /node-version: '/, `${file}: no version of its own`);
+    fromFile += [...text.matchAll(/node-version-file: \.node-version/g)].length;
+    // (the matrix keeps its versions written out: the required checks are named after them)
     for (const m of text.matchAll(/node: \[([^\]]*)\]/g)) assert.ok(m[1].includes(`'${pinned}'`), `${file}: the matrix has ${pinned}`);
   }
-  assert.ok(found.length >= 3, 'the workflows that set up Node.js were found');
-  assert.deepEqual(found.filter(([, v]) => v !== pinned), []);
+  assert.ok(fromFile >= 3, 'the workflows that set up Node.js were found');
+});
+
+test('the fetch steps leave a marker with their pins, which the build checks', () => {
+  assert.deepEqual(Object.keys(pinsOf('tools/fetch-webview2.ps1')), ['WebView2 libraries']);
+  assert.ok(Object.keys(pinsOf('tools/fetch-python.mjs')).includes('Python'));
+  assert.match(readFileSync('tools/fetch-python.mjs', 'utf8'), /PINS_MARKER\), JSON\.stringify\(pinsOf\(/);
+  assert.match(readFileSync('tools/fetch-webview2.ps1', 'utf8'), /'WebView2 libraries' = \$version/);
+  assert.match(readFileSync('tools/build-release.mjs', 'utf8'), /checkMarker\(/);
 });
 
 test('what the release downloads is held to a SHA-256: Node.js, Python\'s packages, and the signing is a job of its own', () => {
