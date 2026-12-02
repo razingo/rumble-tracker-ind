@@ -20,7 +20,8 @@ const { pathToFileURL } = require('node:url');
 const sea = require('node:sea');
 // The launcher's parts (desktop/launcher). An exe starts from one file: tools/join-launcher.mjs puts them into it.
 // The tracker's folder:
-const { FOLDER_NAME, locate: findFolder, readNote } = require('./launcher/folder.cjs');
+const { FOLDER_NAME, locate: findFolder, warnIfShared, readNote } = require('./launcher/folder.cjs');
+const { folderRisk } = require('./launcher/folder-risk.cjs');
 // Its own pop-ups, and how PowerShell is given a script:
 const { createPopups, psArgs, PS_RUN_FILE } = require('./launcher/popup.cjs');
 // The look, which the pop-ups and the window are handed (RT_LOOK), and the folder pickers' rules (RT_PICKER):
@@ -276,9 +277,17 @@ function showStartQuestion() {
  * Finds the tracker's folder (launcher/folder.cjs): as noted, or asked for on the first start; a move asked for in
  * Settings is done there, before anything uses the files. Returns false when the tracker should not start.
  */
+/** Runs a PowerShell script with more environment, and resolves to what it printed. */
+const runScript = (script, env) => new Promise((resolve) => {
+  execFile(POWERSHELL, psArgs(script), { windowsHide: true, timeout: 30000, env: { ...process.env, ...env } },
+    (err, out) => resolve(out));
+});
+/** The warning that others can change the folder `home`, or null (launcher/folder-risk.cjs). */
+const riskOf = (home) => folderRisk(home, runScript);
+
 async function locate() {
   const { folder, stop } = await findFolder({ noteDir: NOTE_DIR, defaultHome: DEFAULT_HOME, suggest: LOCAL,
-    ask: popups.show, wait: popups.wait, say: (line) => console.log(line), useOldLog: log.useOld });
+    ask: popups.show, wait: popups.wait, say: (line) => console.log(line), useOldLog: log.useOld, risk: riskOf });
   if (stop) fatal(stop);
   if (!folder) return false;
   useHome(folder);
@@ -390,6 +399,20 @@ function uninstall() {
   quitFromTray('Uninstall from Settings');
 }
 
+/**
+ * Warns once when the tracker's folder is one others can change, after the start so it slows nothing down; a move to
+ * another folder is done by a restart (launcher/folder.cjs, warnIfShared).
+ */
+async function warnShared() {
+  try {
+    const done = await warnIfShared({ noteDir: NOTE_DIR, suggest: LOCAL, ask: popups.show, risk: riskOf }, HOME);
+    if (done !== 'fine') console.log(`The tracker's folder can be changed by others: ${done}`);
+    if (done === 'move') restart();
+  } catch (e) {
+    console.log(`Looking at who can change the tracker's folder failed: ${e.message}`);
+  }
+}
+
 /** Stops the tracker and starts it again, which waits for this instance to stop (to move its files, see locate). */
 function restart() {
   console.log('Restarting');
@@ -485,6 +508,7 @@ const main = () => runStart({
     update.removeLeftovers(process.execPath); // (the previous exe, kept since an update, and a rolled-back one)
     // not needed right away, so it doesn't slow down the window opening
     setTimeout(integrate, INTEGRATE_DELAY);
+    setTimeout(warnShared, INTEGRATE_DELAY);
   },
 });
 
