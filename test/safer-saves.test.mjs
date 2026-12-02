@@ -9,6 +9,7 @@ import { writeJson, readJson, pruneCorrupt, CORRUPT_KEPT, flushWrites } from '..
 import { buildBackup, removeLeftovers } from '../server/backup.mjs';
 import { SCHEMA, giveIds } from '../server/migrations.mjs';
 import { trimHistory, capSeasons, HISTORY_LIMITS } from '../server/rules.mjs';
+import { logGrid } from '../server/scan/history.mjs';
 import { testContext, hexId } from './helpers.mjs';
 
 const ACC = hexId(1, 1);
@@ -55,11 +56,22 @@ test('the long history files are written compact, and older pretty ones still lo
   assert.ok((await text('names.json')).includes('\n  '), 'a file the player may edit stays readable');
 });
 
+test('a G.R.I.D. as the tracker writes it passes the check at the next start', () => {
+  const gridHistory = {};
+  const rows = [[{ mini: 'b4b4ad108e4de308913624a0534677d8', rarity: 'e424917f7b22838e46c39ae79180b90a' },
+    { xpBoost: '5ec4de04fd452ec035fcd8d8f44cf73a' }, { mini: 'c454bb31', rarity: 'e46fc707', bought: true }, {}]];
+  assert.equal(logGrid(gridHistory, ACC, { refresh: '2026-12-03T18:00:00.000Z', rows }, '2026-12-02T20:52:10.535Z'), true);
+  const files = { gridHistory: JSON.parse(JSON.stringify(gridHistory)) };
+  assert.deepEqual(trimHistory(files), [], 'nothing is left out');
+  assert.equal(files.gridHistory[ACC].length, 1);
+});
+
 test('history that is not as the tracker writes it is left out, and so is what is past the limits', () => {
   const files = {
     progress: { [ACC]: { first: { day: 'x' }, days: [sample('2026-01-01'), { ...sample('2026-01-02'), lv: 'a lot' },
       { ...sample('2026-01-03'), cur: { [`${'x'.repeat(81)}`]: [1, 2] } }, sample('2026-01-04')] } },
-    gridHistory: { [ACC]: [{ seen: 't', items: [{ mini: 'a', rarity: 1 }] }, { seen: 't', items: [{ mini: 'a', rarity: '1' }] }] },
+    gridHistory: { [ACC]: [{ seen: 't', items: [{ mini: 'a', rarity: 'e424' }, { xpBoost: '5ec4' }] },
+      { seen: 't', items: [{ mini: 'a', rarity: { r: 1 } }] }] },
     pvpHistory: { [ACC]: [{ t: 't', season: 's', honor: 5 }, { t: 't', season: 's', honor: 'many' }, { t: 't', season: {} }] },
   };
   const out = trimHistory(files);
