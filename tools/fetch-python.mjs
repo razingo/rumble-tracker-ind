@@ -123,7 +123,7 @@ writeFileSync(path.join(OUT, 'versions.json'), JSON.stringify({ python: VERSION,
 
 // it must be able to do its job
 const exe = path.join(OUT, 'python.exe');
-const check = spawnSync(exe, ['-I', '-c',
+const check = spawnSync(exe, ['-I', '-B', '-c',
   'import UnityPy, PIL; from UnityPy.export import Texture2DConverter; print(UnityPy.__version__)'], { encoding: 'utf8' });
 if (check.status !== 0) fail(`the prepared Python cannot load its packages:\n${check.stderr}`);
 let size = 0, count = 0;
