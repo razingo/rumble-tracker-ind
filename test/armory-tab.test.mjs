@@ -1,19 +1,16 @@
 // The Armory tab (web/scripts/armory.js), drawn in a page with the tracker stood in for: what a card saves when its
 // name is changed or cleared, and that an army gone meanwhile is not said to be saved.
-import { test, after } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fakePage, RULES, until } from './helpers.mjs';
+import { fakePage, RULES, until, mockFetch } from './helpers.mjs';
 
 const window = await fakePage('<!doctype html><body><div id="tab-armory"></div></body>');
 window.CSS.escape ??= (s) => String(s);
 const saved = [];
-const realFetch = globalThis.fetch;
-globalThis.fetch = async (url, options) => {
-  if (options?.method === 'POST') saved.push([String(url), JSON.parse(options.body)]);
-  return new Response(JSON.stringify(options?.method === 'POST' ? { ok: true } : { unchanged: true, rev: 1 }),
-    { headers: { 'content-type': 'application/json' } });
-};
-after(() => { globalThis.fetch = realFetch; });
+mockFetch((url, options) => {
+  if (options?.method === 'POST') saved.push([url, JSON.parse(options.body)]);
+  return options?.method === 'POST' ? { ok: true } : { unchanged: true, rev: 1 };
+});
 const { setTables, setState, ui } = await import('../web/scripts/core.js');
 const { renderArmory, bindArmory } = await import('../web/scripts/armory.js');
 setTables(RULES, { minis: [{ slug: 'thrall', name: 'Thrall', category: 'Leader', cost: 4, family: 'Horde', art: 'a.png',

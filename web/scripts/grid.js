@@ -2,7 +2,8 @@
 // a number of other minis have been (the numbers are store.json's). The cooldowns come from the grids the
 // tracker has seen (grid_history.json).
 import { currencyChip } from './page-parts.js';
-import { $, imageUrl, getJson, RULES, MINIS, BY_SLUG, state, onTablesReload, ui } from './core.js';
+import { $, imageUrl, RULES, MINIS, BY_SLUG, state, ui } from './core.js';
+import { STORE, loadStore } from './shop-table.js';
 import { cooldownLimits as limitsOf, specialSlugs as specialsOf, gridCooldowns as cooldownsOf } from './lib/planning.js';
 import { SECOND, HOUR, DAY } from './lib/constants.js';
 import { esc, fmt, plural, dateTime, dayWithYear, weekdayTime, span } from './lib/format.js';
@@ -10,12 +11,6 @@ import { redraw } from './redraw.js';
 import { rarityColor, ownedUnit, gridRarityOf, totalLevel } from './units.js';
 import { newMiniName, isLeaderMini } from './lib/game-rules.js';
 
-export let STORE = null; // static/store.json
-onTablesReload(() => { STORE = null; });
-export async function loadStore() {
-  if (!STORE) STORE = await getJson('/static/store.json', 'the shop data');
-  return STORE;
-}
 
 const isLeaderSlug = (slug) => isLeaderMini(BY_SLUG.get(slug));
 

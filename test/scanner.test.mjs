@@ -73,7 +73,8 @@ test('read failures are reported only when they persist', async (t) => {
     assert.equal(ctx.scan.lastError, null);
   }
   await scan();
-  assert.equal(ctx.scan.lastError, 'key busy');
+  assert.match(ctx.scan.lastError, /Couldn't read the game's save/);
+  assert.match(ctx.scan.lastErrorLog, /key busy/);
   assert.equal(ctx.errorLog.list().length, 1);
   fail = false;
   await scan();

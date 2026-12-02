@@ -2,7 +2,7 @@
 // Armory exported to a file or imported from one.
 import { encodeArmyCode } from './army-code.js';
 import { nameField, descriptionField, tagEditor, armyStats, persistArmy, editArmy, deleteSavedArmy,
-  unknownNote } from './army.js';
+  unknownNote } from './army-parts.js';
 import { armyDraft } from './army-draft.js';
 import { toggleIn } from './page-parts.js';
 import { $, showMessage, copyText, BY_SLUG, state, openTab } from './core.js';

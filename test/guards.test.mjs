@@ -72,3 +72,13 @@ test('no long dash is written in the code, the docs or the words the page says',
   walk('.');
   assert.deepEqual(found, []);
 });
+
+test('no tab of the page imports another tab: what they share is in a module of its own', () => {
+  const tabs = ['collection', 'army', 'armory', 'grid', 'calendar', 'pvp'];
+  const found = [];
+  for (const tab of tabs) {
+    const text = readFileSync(`web/scripts/${tab}.js`, 'utf8');
+    for (const other of tabs) if (other !== tab && new RegExp(`from '\./${other}\.js'`).test(text)) found.push(`${tab} imports ${other}`);
+  }
+  assert.deepEqual(found, []);
+});

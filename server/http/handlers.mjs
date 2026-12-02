@@ -1,49 +1,16 @@
 // API handlers that change the user's data. Each takes the parsed JSON body and returns [status, body]; error
 // messages are shown to the player as they are. What an entry may hold is in rules.mjs, which a restore and a load
 // are held to as well. A mini the game data on this PC doesn't know yet stays in an army, whichever way it comes.
-import { cleanArmy, cleanPlan, minisLeftOut, isId } from '../rules.mjs';
+import { cleanPlan, isId } from '../rules.mjs';
+import { addArmory } from './armory.mjs';
 import { unitSlug, BACKUP_LABELS } from '../userdata.mjs';
 import { isBackup, writeBeforeRestore } from '../backup.mjs';
 import { tidySlots } from '../../web/scripts/lib/army-slots.js';
 import { LIMITS } from '../../web/scripts/lib/limits.js';
 import { APP_NAME } from '../../web/scripts/lib/constants.js';
-import { newId } from '../../web/scripts/lib/ids.js';
 
 // The page only sends these for accounts and units it shows, so they mean the page is out of date.
 const STALE = [400, { error: 'The tracker could not save this. Close and open its window again, then try again.' }];
-
-// An exported armory: one account's saved armies, to keep or share, and to import into any account.
-const ARMORY_FORMAT = 'rumble-tracker-armory';
-
-/** The file Export armory downloads: the armies without their IDs, which only matter inside one tracker. */
-export function armoryFile(armies, now = new Date()) {
-  return { format: ARMORY_FORMAT, version: 1, exported: now.toISOString(), armies: armies.map(({ id, ...a }) => a) };
-}
-
-/**
- * The saved armies with the armies of an exported armory added: cleaned, with new IDs, skipping ones already there
- * (same name, leader, minis and talents) and ones beyond the limit. Returns { armies, added, duplicates, full }, or
- * null when `file` isn't an exported armory.
- */
-export function addArmory(saved, file) {
-  if (file?.format !== ARMORY_FORMAT || !Array.isArray(file.armies)) return null;
-  const key = (a) => JSON.stringify([a.name, a.leader, a.minis, Object.entries(a.talents).sort()]);
-  const have = new Set(saved.map(key));
-  const armies = [...saved];
-  let added = 0, duplicates = 0, full = 0, leftOut = 0;
-  for (const raw of file.armies.slice(0, 10 * LIMITS.savedArmies)) {
-    const army = cleanArmy({ ...raw, id: newId() });
-    if (have.has(key(army))) duplicates++;
-    else if (armies.length >= LIMITS.savedArmies) full++;
-    else {
-      armies.push(army);
-      have.add(key(army));
-      added++;
-      leftOut += minisLeftOut(raw); // (of the armies added: one left out keeps nothing to tell of)
-    }
-  }
-  return { armies, added, duplicates, full, leftOut };
-}
 
 export function createHandlers(ctx) {
   const u = () => ctx.user;

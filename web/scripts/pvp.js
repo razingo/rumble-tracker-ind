@@ -2,7 +2,7 @@
 // the server works out from honor and Victory Point changes, and past seasons (each one's matches asked for when it
 // is opened: GET /api/pvp/season). The calculations are in lib/pvp-season.js.
 import { chartFrame, yLabel, linePath, timeScale } from './chart.js';
-import { $, store, imageUrl, getJson, state, onTablesReload, ui } from './core.js';
+import { $, store, imageUrl, getJson, cachedTable, state, ui } from './core.js';
 import { save } from './data.js';
 import { alertDialog } from './dialogs.js';
 import { esc, fmt, plural, when, dayOnly, span, ago } from './lib/format.js';
@@ -22,12 +22,7 @@ let marked = null;
 let past = null;
 
 let PVP = null;
-onTablesReload(() => { PVP = null; });
-async function loadPvp() {
-  if (PVP) return PVP;
-  PVP = await getJson('/static/pvp.json', 'the PvP data');
-  return PVP;
-}
+const loadPvp = cachedTable('/static/pvp.json', 'the PvP data', { keep: (t) => { PVP = t; } });
 
 const pvpSeasonAt = (t) => seasonAt(PVP, t);
 const pvpRankOf = (honor) => rankOf(PVP, honor);
@@ -129,7 +124,7 @@ function recordCard({ log, label }) {
       this account are not included.${season.honorOnly ? ' Victory Points stopped moving, so some results come '
         + 'from honor alone and losses at a rank floor may be missing.' : ''}</div>
     ${unexplained ? `<div class="small"><span class="flag warn">${unexplained}
-      unexplained</span> ${unexplained > 1 ? 'changes are' : 'change is'} listed under Honor below. Mark
+      with no reason found</span> ${unexplained > 1 ? 'changes are' : 'change is'} listed under Honor below. Mark
       ${unexplained > 1 ? 'them' : 'it'} as a win or a loss.</div>` : ''}
   </div>`;
 }
@@ -186,7 +181,7 @@ function matchTable(log, label) {
   if (!recent.length) return `<p class="muted small">No matches seen yet${label ? '' : ' this season'}.</p>`;
   const result = (e) => {
     if (e.unexplained && !e.manual) {
-      return `<td><span class="flag warn" title="No combination of wins and losses gives this change">unexplained</span>
+      return `<td><span class="flag warn" title="No combination of wins and losses gives this change">No reason found</span>
         <button class="chip" data-pvp-result="win" data-entry="${esc(e.id)}" title="Count this change as a win">Win</button>
         <button class="chip" data-pvp-result="loss" data-entry="${esc(e.id)}" title="Count this change as a loss">Loss</button></td>`;
     }
@@ -274,7 +269,7 @@ function pastSeasonsPanel(mine, now) {
       title="${on ? 'Close this season' : 'Open this season\'s matches'}"><td><span class="season-name">${esc(seasonName(PVP,
       s.season))}</span>${s.unexplained ? ` <span class="flag warn"
         title="Changes no combination of wins and losses explains: open the season to mark them">${
-        s.unexplained} unexplained</span>` : ''}</td>
+        s.unexplained} with no reason found</span>` : ''}</td>
       <td>${esc(dates)}</td><td class="num">${fmt(s.wins)}-${fmt(s.losses)} · ${percent(s.wins, s.losses)}</td>
       <td>${esc(pvpRankOf(s.honor).name)}</td><td class="num">${fmt(s.vp)}</td></tr>`;
   };

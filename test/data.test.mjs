@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { state, setState, ui, onTablesReload, MINIS } from '../web/scripts/core.js';
 import { refresh, save, loadTables, onState, nextRefreshMs } from '../web/scripts/data.js';
 import { SECOND, MINUTE, SCAN_MS } from '../web/scripts/lib/constants.js';
+import { mockFetch } from './helpers.mjs';
 
 const ACC = 'a'.repeat(32);
 const tracker = {
@@ -15,7 +16,7 @@ const tracker = {
   refuse: null, // a sentence: the next POST is refused with it
 };
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-globalThis.fetch = async (url, options = {}) => {
+mockFetch(async (url, options = {}) => {
   const method = options.method || 'GET';
   tracker.asked.push(`${method} ${url}`);
   const [path, query] = String(url).split('?');
@@ -30,7 +31,7 @@ globalThis.fetch = async (url, options = {}) => {
     return json(200, { ok: true, echo: JSON.parse(options.body) });
   }
   return json(404, { error: 'no such thing' });
-};
+});
 const aState = (more = {}) => ({ rev: 1, account: ACC, accounts: [], units: [{ id: 'u1', slug: 'footmen' }], appVersion: '1.0.0',
   dataStatus: { dataVersion: 'd1' }, lastScan: null, lastError: null, problems: 0, gameRunning: false, update: {}, ...more });
 const stateAsks = () => tracker.asked.filter((a) => a.startsWith('GET /api/state'));

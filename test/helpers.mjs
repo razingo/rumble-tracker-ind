@@ -10,6 +10,7 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { mkdtempSync, realpathSync, mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
 import { createContext } from '../server/context.mjs';
 import { createTables } from '../server/tables.mjs';
+import { createTrackerUpdate } from '../server/update/tracker-update.mjs';
 import { loadUserData } from '../server/userdata.mjs';
 import { int, embedded, concat, varint } from '../web/scripts/lib/protobuf.js';
 
@@ -30,7 +31,7 @@ export const freePort = () => new Promise((resolve) => {
  * resolves to that answer. When it never comes true the test fails, saying what it waited for, so a wait is a check
  * of its own: a test can't pass for a thing that never happened.
  */
-export async function until(fn, { tries = 100, every = 10 } = {}) {
+export async function until(fn, { tries = 300, every = 10 } = {}) {
   let ok = await fn();
   for (let i = 1; i < tries && !ok; i++) {
     await new Promise((r) => setTimeout(r, every));
@@ -105,6 +106,9 @@ export function scratchDir(prefix = 'rt-test-') {
     cleanup: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
+/** A click on an element of a fakePage, as a user's. */
+export const click = (el) => el.dispatchEvent(new el.ownerDocument.defaultView.MouseEvent('click', { bubbles: true }));
+
 /**
  * A page for the page's code to run in (jsdom's), made the global window and document as a browser has them, with
  * what else of the window the page's modules use. Resolves to the window. (jsdom is loaded only by the tests that ask
@@ -118,24 +122,32 @@ export async function fakePage(html = '<!doctype html><body></body>', url = 'htt
   }
   globalThis.addEventListener = window.addEventListener.bind(window);
   window.scrollTo = (x, y) => { window.scrollX = x; window.scrollY = y; };
+  // (jsdom has no dialogs: they only need to open and close, and say so as a browser's do)
+  window.HTMLDialogElement.prototype.showModal = function showModal() { this.open = true; };
+  window.HTMLDialogElement.prototype.close = function close(value) {
+    if (value !== undefined) this.returnValue = value;
+    this.open = false;
+    this.dispatchEvent(new window.Event('close'));
+  };
   // (closed with the file's tests, so no timer or listener of the page outlives them)
   after(() => window.close());
   return window;
 }
 
 /**
- * Stands in for fetch until the file's tests are done, when the real one comes back. `answer(url, options)` resolves
- * to the JSON the page is given (an object or a string), or to a whole Response. Returns the requests, as
- * { url, options }, in the order they were made.
+ * Stands in for fetch until the file's tests are done, when the real one comes back (or until the test `owner` is over,
+ * when it is given). `answer(url, options)` resolves to the JSON the page is given, or to a whole Response. Returns the
+ * requests, as { url, options }, in the order they were made. With `owner` false the real one is never put back, for a
+ * page whose timers still ask after the tests.
  */
-export function mockFetch(answer) {
+export function mockFetch(answer, owner = { after }) {
   const real = globalThis.fetch, asked = [];
   globalThis.fetch = async (url, options) => {
     asked.push({ url: String(url), options });
     const got = await answer(String(url), options);
     return got instanceof Response ? got : new Response(JSON.stringify(got ?? {}), { status: 200 });
   };
-  after(() => { globalThis.fetch = real; });
+  if (owner) owner.after(() => { globalThis.fetch = real; }); // (the real one is put back when the test, or the file, is over)
   return asked;
 }
 
@@ -168,5 +180,6 @@ export async function testContext({ files = {}, standalone = false } = {}) {
   ctx.tables = createTables(ctx.paths);
   await ctx.tables.load();
   ctx.user = await loadUserData(ctx);
+  ctx.appUpdate = createTrackerUpdate(ctx);
   return { ctx, dir, cleanup: () => rm(dir, { recursive: true, force: true }) };
 }

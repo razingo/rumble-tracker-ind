@@ -4,7 +4,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
-import { armoryFile } from '../server/http/handlers.mjs';
+import { armoryFile } from '../server/http/armory.mjs';
 import { FAILED } from '../server/http/server.mjs';
 import { flushWrites } from '../server/store.mjs';
 import { RULES, hexId } from './helpers.mjs';

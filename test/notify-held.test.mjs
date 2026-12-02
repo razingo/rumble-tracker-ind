@@ -61,3 +61,30 @@ test('fresh: true until a time, with a countdown worked out at the time asked', 
   const always = { type: 'upgradeReady', title: 'Ready to upgrade' };
   assert.equal(fresh(always, 1e15), always, 'one that is always true is as it is');
 });
+
+test('a notification Windows did not show is tried again, told of once, and counted as sent only when it shows', async () => {
+  const settings = defaultSettings();
+  const events = { events: [{ id: 'ev', name: 'Some Event',
+    schedule: { kind: 'once', start: new Date(end - 3 * 24 * HOUR).toISOString(), end: new Date(end).toISOString() } }] };
+  const user = { notifySettings: settings, sentLog: { sent: {}, pending: [], log: [] }, notifyBaseline: false,
+    plans: {}, names: { accounts: {}, units: {} }, save: async () => {} };
+  const told = [];
+  const ctx = { user, tables: { minis: [], builtinUnits: {}, events, store: null, rules: null, pvp: null },
+    accounts: new Map(), scan: { lastScan: 'x' }, appUpdate: { newVersion: null }, errorLog: { add: (...a) => told.push(a) } };
+  let works = false;
+  const shown = [];
+  const n = createNotifier(ctx, { gameRunning: async () => false, now: () => at(6, 23, 30),
+    toast: async (title) => { if (works) shown.push(title); return works; } });
+  await n.tick();
+  await n.tick();
+  assert.deepEqual(shown, []);
+  assert.equal(user.sentLog.pending.length, 1, 'it waits for the next check');
+  assert.equal(told.length, 1, 'and is told of once');
+  assert.deepEqual(user.sentLog.log.map((l) => l.delivered), [false]);
+  works = true;
+  await n.tick();
+  assert.equal(shown.length, 1);
+  assert.deepEqual(user.sentLog.pending, []);
+  await n.tick();
+  assert.equal(shown.length, 1, 'and not again');
+});

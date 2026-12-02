@@ -7,10 +7,10 @@ import { requestPath } from '../guard.mjs';
 import { createBasics, send, serveFile } from './basics.mjs';
 import { createRoutes } from './routes.mjs';
 
-/** `deps` are passed to the routes (routes.mjs). Returns the http.Server, not listening yet. */
 // What the page is told when something went wrong in the tracker
 export const FAILED = 'The tracker couldn\'t do that. Try again; if it keeps happening, Report a problem has the details.';
 
+/** `deps` are passed to the routes (routes.mjs). Returns the http.Server, not listening yet. */
 export function createHttpServer(ctx, deps) {
   const basics = createBasics(ctx, { showWindow: deps.showWindow });
   const { PUBLIC, STATIC, GAMEDATA } = ctx.paths;

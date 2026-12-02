@@ -620,4 +620,4 @@ async function locate({ now = () => new Date(), ...given }) {
 
 // What the launcher uses (FOLDER_NAME, locate), and what the server uses too (server/storage.mjs): homeIn, and
 // checkTarget for a move asked for in Settings. The rest is reached through locate.
-module.exports = { FOLDER_NAME, locate, homeIn, checkTarget };
+module.exports = { FOLDER_NAME, locate, homeIn, checkTarget, readNote };

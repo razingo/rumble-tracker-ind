@@ -8,7 +8,7 @@ import { APP_NAME, SECOND } from '../../../web/scripts/lib/constants.js';
 
 // Toasts need a registered app identity; PowerShell's is there on Windows 10 and 11 when the tracker's isn't.
 const POWERSHELL_APP_ID = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe';
-const SCRIPT = `
+export const SCRIPT = `
 $ErrorActionPreference = 'Stop'
 [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null
 [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] > $null
@@ -23,12 +23,12 @@ $toast = [Windows.UI.Notifications.ToastNotification]::new($xml)
 [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($env:RT_APP).Show($toast)
 `;
 
-/** Shows a notification. Resolves to true if Windows accepted it. */
-export function showToast(title, body) {
-  if (process.platform !== 'win32') return Promise.resolve(false);
+/** Shows a notification. Resolves to true if Windows accepted it. `run` and `system` are given by tests. */
+export function showToast(title, body, { run = execFile, system = process.platform } = {}) {
+  if (system !== 'win32') return Promise.resolve(false);
   const id = host.notificationIdentity();
   return new Promise((resolve) => {
-    execFile(POWERSHELL, powershellArgs(SCRIPT), {
+    run(POWERSHELL, powershellArgs(SCRIPT), {
       windowsHide: true,
       timeout: 15 * SECOND,
       env: { ...process.env, RT_TITLE: String(title).slice(0, 120), RT_BODY: String(body).slice(0, 400),

@@ -2,7 +2,7 @@
 // Through real requests to a tracker's server (test/tracker-server.mjs).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { addArmory, armoryFile } from '../server/http/handlers.mjs';
+import { addArmory, armoryFile } from '../server/http/armory.mjs';
 import { cleanArmy } from '../server/rules.mjs';
 import { hexId } from './helpers.mjs';
 import { startTracker, ACC } from './tracker-server.mjs';

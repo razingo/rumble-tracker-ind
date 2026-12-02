@@ -2,11 +2,11 @@
 // have yet as a "?", not as an XP boost.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fakePage, RULES } from './helpers.mjs';
+import { fakePage, RULES, mockFetch } from './helpers.mjs';
 
 const window = await fakePage('<!doctype html><body><div id="tab-grid"></div></body>');
 const store = { gridRarity: { 0: { name: 'Common', coins: 90 } }, xpBoosts: { 7: { name: 'Modest XP Boost' } } };
-globalThis.fetch = async () => new Response(JSON.stringify(store), { status: 200 });
+mockFetch(() => store);
 const { setTables, setState, ui } = await import('../web/scripts/core.js');
 const { renderGridTab } = await import('../web/scripts/grid.js');
 setTables(RULES, { minis: [{ slug: 'footmen', name: 'Footmen', art: 'art/footmen.png', category: 'Unit' }] });

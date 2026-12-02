@@ -20,7 +20,7 @@ const { pathToFileURL } = require('node:url');
 const sea = require('node:sea');
 // The launcher's parts (desktop/launcher). An exe starts from one file: tools/join-launcher.mjs puts them into it.
 // The tracker's folder:
-const { FOLDER_NAME, locate: findFolder } = require('./launcher/folder.cjs');
+const { FOLDER_NAME, locate: findFolder, readNote } = require('./launcher/folder.cjs');
 // Its own pop-ups, and how PowerShell is given a script:
 const { createPopups, psArgs, PS_RUN_FILE } = require('./launcher/popup.cjs');
 // The look, which the pop-ups and the window are handed (RT_LOOK), and the folder pickers' rules (RT_PICKER):
@@ -90,13 +90,9 @@ function useHome(home, data = path.join(home, 'data')) {
 }
 // A tracker that has its folder knows its log from the start; one that still asks for it, once it has it.
 if (!FIXED_DATA) {
-  try {
-    // (a whole path only, as soundNote asks of the note further down)
-    const known = JSON.parse(fs.readFileSync(NOTE, 'utf8')).folder;
-    if (typeof known === 'string' && path.isAbsolute(known) && fs.existsSync(path.join(known, 'data'))) useHome(known);
-  } catch {
-    // no note yet, or its folder is not there
-  }
+  // (a whole path only, as soundNote asks of the note further down; no note yet, or its folder is not there: none)
+  const known = readNote(NOTE)?.folder;
+  if (typeof known === 'string' && path.isAbsolute(known) && fs.existsSync(path.join(known, 'data'))) useHome(known);
 }
 
 // PowerShell helpers

@@ -2,16 +2,17 @@
 // folder it never leaves, and a plain answer for a file that is missing against one that can't be read.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
-import os from 'node:os';
+import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { serveFile } from '../server/http/basics.mjs';
+import { scratchDir } from './helpers.mjs';
 
-const base = await mkdtemp(path.join(os.tmpdir(), 'rumble-static-'));
-await mkdir(path.join(base, 'fonts', 'inner'), { recursive: true });
-await writeFile(path.join(base, 'fonts', 'a.woff2'), 'font bytes');
-await writeFile(path.join(base, 'secret.txt'), 'not for the page');
-after(() => rm(base, { recursive: true, force: true }));
+const scratch = scratchDir('rumble-static-');
+const base = scratch.dir;
+mkdirSync(scratch.at('fonts', 'inner'), { recursive: true });
+scratch.file('fonts/a.woff2', 'font bytes');
+scratch.file('secret.txt', 'not for the page');
+after(scratch.cleanup);
 
 /** Asks for `rel` and resolves to what was answered. */
 async function ask(rel, headers = {}, folder = path.join(base, 'fonts')) {

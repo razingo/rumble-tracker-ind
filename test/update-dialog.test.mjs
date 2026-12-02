@@ -5,8 +5,6 @@ import assert from 'node:assert/strict';
 import { fakePage } from './helpers.mjs';
 
 const window = await fakePage('<!doctype html><body><dialog id="updateDialog"></dialog></body>');
-window.HTMLDialogElement.prototype.showModal = function show() { this.open = true; };
-window.HTMLDialogElement.prototype.close = function close() { this.open = false; };
 const { setState } = await import('../web/scripts/core.js');
 const { renderUpdate } = await import('../web/scripts/update.js');
 const dlg = window.document.querySelector('#updateDialog');

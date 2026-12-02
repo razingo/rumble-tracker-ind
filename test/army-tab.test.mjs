@@ -3,20 +3,18 @@
 // the lists mark the minis already on the board.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fakePage, RULES, until } from './helpers.mjs';
+import { fakePage, RULES, until, mockFetch, click } from './helpers.mjs';
 
 const window = await fakePage(`<!doctype html><body><div id="tab-army"></div><dialog id="messageDialog"></dialog></body>`);
-window.HTMLDialogElement.prototype.showModal = function show() { this.open = true; };
-window.HTMLDialogElement.prototype.close = function close() { this.open = false; };
 const saved = [];
 let refuse = false;
-globalThis.fetch = async (url, options) => {
-  if (options?.method === 'POST' && String(url) === '/api/armies/save') {
+mockFetch((url, options) => {
+  if (options?.method === 'POST' && url === '/api/armies/save') {
     if (refuse) return new Response(JSON.stringify({ error: 'The Armory is full.' }), { status: 400 });
     saved.push(JSON.parse(options.body).army);
   }
-  return new Response(JSON.stringify({ ok: true, unchanged: true, rev: 1 }), { headers: { 'content-type': 'application/json' } });
-};
+  return { ok: true, unchanged: true, rev: 1 };
+}, false);
 // (the page closes after the tests, with its timers; the tracker stays stood in for, as a save of the army being
 // edited may still be waiting to go)
 
@@ -35,7 +33,6 @@ setState({ account: 'acc', rev: 1, units: [unit('u1', 'thrall'), unit('u2', 'gru
 ui.tab = 'army';
 bindArmy();
 const doc = window.document;
-const click = (el) => el.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
 const action = (name) => doc.querySelector(`[data-army-action="${name}"]`);
 
 test('an empty board draws while the account owns a mini the game data doesn\'t know yet', () => {

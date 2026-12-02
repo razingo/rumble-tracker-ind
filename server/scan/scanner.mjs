@@ -172,7 +172,7 @@ export function createScanner(ctx, { readPrefs }) {
         prefs = await readPrefs();
         noteSuccess('read');
       } catch (e) {
-        noteFailure('read', e.message);
+        noteFailure('read', `Couldn't read the game's save. ${DETAILS}`, `Could not read the game's save: ${e.message}`);
         return;
       }
       const now = new Date().toISOString();

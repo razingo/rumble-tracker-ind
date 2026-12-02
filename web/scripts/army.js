@@ -1,21 +1,22 @@
 // Army tab: the army builder, a leader and six minis, with the level each mini plays at in its slot. The army being
 // edited and how it gets to the tracker is army-draft.js; where a mini goes and an army's totals are lib/army.js.
 import { encodeArmyCode, decodeArmyCode } from './army-code.js';
-import { armyDraft, builder, emptyDraft, boardLeader, draftLeader, saveAsPageCloses } from './army-draft.js';
+import { armyDraft, builder, emptyDraft, draftLeader, saveAsPageCloses } from './army-draft.js';
+import { nameField, descriptionField, tagEditor, armyStats, unknownNote, persistArmy, deleteSavedArmy } from './army-parts.js';
+import { bindDragAndDrop } from './army-drop.js';
 import { pools, savePools, matchingSlots, renderPool, renderPoolGrid, updatePool, poolClick, poolFiltered } from './army-pools.js';
 import { toggleIn, iconImage } from './page-parts.js';
 import { $, copyText, RULES, BY_SLUG, TAG_ICONS, FAMILY_PAIRS, state } from './core.js';
 import { save } from './data.js';
-import { confirmDialog, alertDialog } from './dialogs.js';
+import { alertDialog } from './dialogs.js';
 import { openDrawer } from './drawer.js';
-import { armyTotals, nameToSave, moveRefused, boardAfter } from './lib/army.js';
-import { edgeSpeed } from './lib/edge-scroll.js';
+import { nameToSave, moveRefused, boardAfter } from './lib/army.js';
 import { esc, plural } from './lib/format.js';
 import { newId } from './lib/ids.js';
-import { LIMITS, withTag, tagKey } from './lib/limits.js';
+import { withTag, tagKey } from './lib/limits.js';
 import { redraw } from './redraw.js';
 import { bindTraitPicker } from './trait-picker.js';
-import { rarityColor, ownedUnit, miniOf, effectivePicks, armyOf, levelInSlot, talentIndex } from './units.js';
+import { rarityColor, ownedUnit, miniOf, effectivePicks, armyOf, talentIndex } from './units.js';
 import { factionsOf } from './lib/mini-filter.js';
 
 // Faction pennant
@@ -31,40 +32,6 @@ function familyFlag(m) {
   return `<span class="family-flag family-split"
     style="--family-a:var(--family-${fams[0].toLowerCase()});--family-b:var(--family-${fams[1].toLowerCase()})"
     title="${esc(fams.join(' + '))}">${icon}</span>`;
-}
-
-// The name, description and tag fields of an army, the same on the Army and Armory tabs. `attrs` are the field's own
-// attributes (id, cls for its classes, data-*).
-const attributes = ({ cls, ...rest }) => [cls ? `class="${cls}"` : '',
-  ...Object.entries(rest).map(([k, v]) => `${k}="${esc(v)}"`)].filter(Boolean).join(' ');
-
-export const nameField = (attrs, value, placeholder = 'Name this army') =>
-  `<input ${attributes(attrs)} value="${esc(value || '')}" maxlength="${LIMITS.armyName}"
-    placeholder="${esc(placeholder)}" aria-label="Army name">`;
-
-export const descriptionField = (attrs, description,
-  placeholder = 'Description (optional). When to use it, what it counters.') =>
-  `<textarea ${attributes(attrs)} rows="1" maxlength="${LIMITS.description}"
-    placeholder="${esc(placeholder)}"
-    aria-label="Army description">${esc(description || '')}</textarea>`;
-
-/**
- * Tag chips with remove buttons (`removeAttr` is the buttons' data attribute) and an input for new tags. With
- * `suggestions` it brings its own suggestion list; without, `listId` names one already on the page.
- */
-export function tagEditor(tags, { attrs, removeAttr, listId, suggestions, cls = '',
-  placeholder = 'Tags (optional). Press Enter after each.' }) {
-  const chips = tags.map((t) => `<span class="tag-chip">${esc(t)}<button ${removeAttr}="${esc(t)}"
-    aria-label="Remove tag ${esc(t)}">×</button></span>`).join('');
-  const list = suggestions
-    ? `<datalist id="${listId}">${suggestions.filter((t) => !tags.some((x) =>
-      x.toLowerCase() === t.toLowerCase())).map((t) => `<option value="${esc(t)}">`).join('')}</datalist>`
-    : '';
-  return `<div class="tag-editor${cls ? ` ${cls}` : ''}" aria-label="Tags">${chips}
-    <input ${attributes(attrs)} list="${listId}" maxlength="${LIMITS.tag}"
-      placeholder="${esc(tags.length ? 'Add a tag' : placeholder)}">
-    ${list}
-  </div>`;
 }
 
 /** Tags in use, most used first: the saved armies' (from the server) and the draft's. */
@@ -84,22 +51,6 @@ function draftUnit(i) {
 }
 
 const equippedTalent = (u) => talentIndex(builder.draft, miniOf(u), u);
-
-/**
- * An army's slots (the leader first), each with its mini, the player's unit, the level it plays at there and its
- * talent; and the average level and cost, and the minis the account doesn't own.
- */
-export function armyStats(army) {
-  const leader = boardLeader(army.leader);
-  const slots = [army.leader, ...army.minis].map((slug, i) => {
-    const m = slug ? BY_SLUG.get(slug) : null;
-    const u = slug ? ownedUnit(slug) : null;
-    const lv = leader ? levelInSlot(u, leader, i) : { level: u && !u.synthetic ? u.level : null, match: false, bonus: 0 };
-    const ti = talentIndex(army, m, u);
-    return { slug, m, u, lv, level: lv.level, bonus: lv.bonus || 0, ti, talent: m && ti != null ? m.talents[ti] : null };
-  });
-  return { slots, ...armyTotals(slots) };
-}
 
 // Rendering
 function armyToolbar(d) {
@@ -177,10 +128,6 @@ function armySlot(i, s, leader) {
     ${builder.talentPop === i && u && talent ? talentPopup(i, u) : ''}
   </div>`;
 }
-
-/** What is said of an army's minis that the game data doesn't list yet. */
-export const unknownNote = (count) => `${count === 1 ? 'One mini of this army isn\'t' : `${count} minis of this army aren't`} in the `
-  + `tracker's game data yet (likely from a game patch it hasn't read). ${count === 1 ? 'It stays' : 'They stay'} in the army.`;
 
 /**
  * Hints beside the board: missing slot setup, the minis that miss their slot's bonus (one short list), and minis the
@@ -280,11 +227,6 @@ function talentPopup(i, u) {
 }
 
 // Saving
-/** Saves one army: a new one, or over the saved army with its ID. */
-export async function persistArmy(army) {
-  await save('/api/armies/save', { account: state.account, army });
-}
-
 /** Replaces the draft, saves it and redraws the board. */
 function setDraft(draft) {
   armyDraft.set(draft);
@@ -432,67 +374,6 @@ function bindTyping(page) {
   });
 }
 
-/** Dragging minis from the pools onto the board, between slots, or off the board. */
-function bindDragAndDrop(page) {
-  let drag = null; // { slug, kind: 'leaders'|'units' } or { fromSlot }
-  /** The move dropping what is dragged on slot i would make, or null where it can't be dropped. */
-  const dropMove = (i) => {
-    if (!drag) return null;
-    if (drag.fromSlot != null) return { swap: [drag.fromSlot, i] };
-    if (drag.kind === 'leaders') return i === 0 ? { setLeader: drag.slug } : null;
-    return { place: drag.slug, slot: i };
-  };
-  // (the same rule as a click: lib/army.js)
-  const canDrop = (i) => { const m = dropMove(i); return !!m && !moveRefused(board(), m); };
-  // While dragging, the page scrolls when the pointer nears the top or bottom of the window (lib/edge-scroll.js), so a
-  // mini low in the lists can be taken up to the board. The browser repeats dragover many times a second while a drag
-  // goes on, even with the pointer still, anywhere in the window: each one scrolls a step.
-  const scrollStep = (e) => window.scrollBy(0, edgeSpeed(e.clientY, window.innerHeight));
-  const startScrolling = () => document.addEventListener('dragover', scrollStep);
-  const stopScrolling = () => document.removeEventListener('dragover', scrollStep);
-  page.addEventListener('dragstart', (e) => {
-    const card = e.target.closest('[data-pool-slug]');
-    const fromBoard = e.target.closest('[data-army-slot][draggable="true"]'); // (a slot with a mini in it)
-    if (card) drag = { slug: card.dataset.poolSlug, kind: card.dataset.poolKind };
-    else if (fromBoard) drag = { fromSlot: Number(fromBoard.dataset.armySlot) };
-    else return;
-    e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', drag.slug || `slot:${drag.fromSlot}`);
-    page.classList.add('dragging');
-    for (const s of page.querySelectorAll('[data-army-drop-slot]')) s.classList.toggle('drop-ok', canDrop(Number(s.dataset.armyDropSlot)));
-    startScrolling();
-  });
-  page.addEventListener('dragend', () => {
-    stopScrolling();
-    drag = null;
-    page.classList.remove('dragging');
-    for (const s of page.querySelectorAll('.drop-ok,.drop-hover')) s.classList.remove('drop-ok', 'drop-hover');
-  });
-  page.addEventListener('dragover', (e) => {
-    const slot = e.target.closest('[data-army-drop-slot]');
-    const remove = !slot && drag?.fromSlot != null && e.target.closest('[data-army-drop-remove]');
-    if (!(slot && canDrop(Number(slot.dataset.armyDropSlot))) && !remove) return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-    for (const s of page.querySelectorAll('.drop-hover')) if (s !== slot) s.classList.remove('drop-hover');
-    slot?.classList.add('drop-hover');
-  });
-  page.addEventListener('drop', (e) => {
-    stopScrolling();
-    if (!drag) return;
-    e.preventDefault();
-    const slot = e.target.closest('[data-army-drop-slot]');
-    const d = drag;
-    drag = null;
-    if (slot) {
-      drag = d;
-      const m = dropMove(Number(slot.dataset.armyDropSlot));
-      drag = null;
-      if (m) move(m);
-    } else if (d.fromSlot != null) removeSlot(d.fromSlot);
-  });
-}
-
 // What a click on the Army tab can act on: the board, the talent pop-up, the pools and the tags.
 const CLICKABLE = [
   'data-army-slot', 'data-army-talent', 'data-army-talent-pick', 'data-army-action', 'data-pool-slug', 'data-pool-family', 'data-pool-type',
@@ -503,7 +384,7 @@ export function bindArmy() {
   const page = $('#tab-army');
   saveAsPageCloses();
   bindTyping(page);
-  bindDragAndDrop(page);
+  bindDragAndDrop(page, { board, move, removeSlot });
   for (const kind of ['leaders', 'units']) {
     // Opening one pool's picker closes the other's.
     const show = (open) => {
@@ -555,22 +436,5 @@ export function bindArmy() {
   });
   // (not an Esc the side panel took: that one closes the panel alone)
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented) closePopups(); });
-}
-
-/** Opens a saved army in the builder (the Armory's Edit). */
-export function editArmy(saved) {
-  armyDraft.open(state.account, saved);
-  builder.nameText = '';
-  builder.codeMsg = { ok: true, text: `Editing "${saved.name}". Save it to update the Armory.` };
-}
-
-/** Asks, then deletes a saved army; a draft editing it becomes a new army. Returns whether it was deleted. */
-export async function deleteSavedArmy(army) {
-  const ok = await confirmDialog(`"${army.name}" is removed from your saved armies.`,
-    { title: 'Delete this army?', ok: 'Delete', danger: true });
-  if (!ok) return false;
-  await save('/api/armies/delete', { account: state.account, id: army.id });
-  armyDraft.detach(army.id);
-  return true;
 }
 

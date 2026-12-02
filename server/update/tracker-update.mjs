@@ -8,8 +8,8 @@
 import { latestRelease, downloadUpdate } from './appupdate.mjs';
 import { compareVersions } from '../game/model.mjs';
 import { host } from '../host.mjs';
+import { MINUTE } from '../../web/scripts/lib/constants.js';
 
-const MINUTE = 60 * 1000;
 export const CHECK_AGAIN_MS = 5 * MINUTE; // a check asked for by the page (checkIfDue), at the soonest
 
 /**
