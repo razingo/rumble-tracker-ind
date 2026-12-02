@@ -43,8 +43,11 @@ async function restoreBackup(what, restore, undos = 0) {
     }
     // (an undo puts back what was there before: a second one puts back the restore again)
     const undone = undos % 2 === 1;
+    // (said plainly which data is there now: a restore and its undo look much alike otherwise)
     const again = await showDialog({ title: undone ? 'Restore undone' : 'Backup restored',
-      message: `${undone ? 'Put back' : 'Restored'} ${named(r.restored)}.${notes}`,
+      message: undone ? `Your data is back as it was before the restore: ${named(r.restored)}. Redo restore brings the `
+        + `backup's data back.${notes}`
+        : `Your data is now the backup's: ${named(r.restored)}. Undo restore puts back what you had a moment ago.${notes}`,
       // (OK goes first: Esc gives the first button's value, and closing a dialog must not change the data)
       buttons: [{ label: 'OK', value: false, primary: true }, { label: undone ? 'Redo restore' : 'Undo restore', value: true }] });
     if (again) await undoRestore(undos);

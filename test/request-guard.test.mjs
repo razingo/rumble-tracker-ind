@@ -36,6 +36,10 @@ test('every post must come from the page itself, also the form of the page shown
   assert.match(refusal(req({ 'sec-fetch-site': 'cross-site' }, 'POST'), '/game-folder'), /not other websites/);
   assert.match(refusal(req({ 'sec-fetch-site': 'same-site' }, 'POST'), '/game-folder'), /not other websites/);
   assert.equal(refusal(req({ 'sec-fetch-site': 'same-origin' }, 'POST'), '/game-folder'), null);
+  // the page sends no referrer, so the browser posts its forms with Origin "null": ours only when it says same-origin
+  assert.equal(refusal(req({ origin: 'null', 'sec-fetch-site': 'same-origin' }, 'POST'), '/retry'), null);
+  assert.match(refusal(req({ origin: 'null', 'sec-fetch-site': 'cross-site' }, 'POST'), '/retry'), /not other websites/);
+  assert.match(refusal(req({ origin: 'null' }, 'POST'), '/retry'), /not other websites/, 'no word from the browser: refused');
 });
 
 test('API writes must be JSON (a form cannot send it)', () => {

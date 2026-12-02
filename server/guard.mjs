@@ -35,7 +35,10 @@ export function createGuard(port, key = null) {
   return function refusal(req, p) {
     if (!hosts.has(String(req.headers.host || '').toLowerCase())) return 'The tracker only answers requests for its own address.';
     const origin = req.headers.origin;
-    if (origin && !origins.has(origin)) return 'The tracker only answers its own page, not other websites.';
+    // (a form of the tracker's own page is posted with Origin "null", as its pages send no referrer: the browser's
+    // Sec-Fetch-Site, which no page can set, then says whether it is ours)
+    const ownForm = origin === 'null' && req.headers['sec-fetch-site'] === 'same-origin';
+    if (origin && !origins.has(origin) && !ownForm) return 'The tracker only answers its own page, not other websites.';
     const api = p.startsWith('/api/');
     // (the same for every call that changes something: also the form of the page shown while the game is not found)
     if (api || req.method !== 'GET') {
