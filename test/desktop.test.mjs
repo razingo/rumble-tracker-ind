@@ -66,6 +66,10 @@ test('the tray icon reports ready, then the game state', { skip: !windows && 'Wi
   }
 });
 
+// A temporary folder of the test's own: the uninstall removes the tracker's folders in it, and must not touch those of
+// a tracker running on this PC.
+const ownTemp = (dir) => ({ TEMP: path.join(dir, 'temp'), TMP: path.join(dir, 'temp') });
+
 test("uninstalling removes the data, the program files and the zip's files, and nothing else", {
   skip: !windows && 'Windows only', timeout: 60000 }, async () => {
   const { dir, file, cleanup } = scratchDir('rt-uninstall-');
@@ -81,12 +85,16 @@ test("uninstalling removes the data, the program files and the zip's files, and 
       path.join(dir, 'old', 'RumbleTracker', 'data', 'state'), path.join(dir, 'old', 'RumbleTracker', 'webview2'),
       path.join(dir, 'old', 'keep.txt'), path.join(dir, 'old2', 'RumbleTracker', 'Saves', 'my.txt')] }));
     // the tracker's folder in the one the player picked, and the note of where it is
-    const env = { RT_FILES_ONLY: '1', RT_PARENT: '0', RT_HOME: path.join(dir, 'picked', 'RumbleTracker') };
+    const env = { RT_FILES_ONLY: '1', RT_PARENT: '0', RT_HOME: path.join(dir, 'picked', 'RumbleTracker'), ...ownTemp(dir) };
+    for (const f of ['temp/RumbleTracker-helpers/window-x.dll', 'temp/RumbleTracker-launcher/popup-x/popup.ps1', 'temp/other.txt']) {
+      file(f);
+    }
     // (the usual place in %LOCALAPPDATA% goes too, with what an earlier version left there)
     await run({ ...env, RT_NOTE: path.join(dir, 'appdata', 'RumbleTracker'), RT_LOCAL: path.join(dir, 'local', 'RumbleTracker'),
       RT_EXE: path.join(dir, 'zip', 'RumbleTracker.exe') }, 'uninstall.ps1');
-    assert.deepEqual(['appdata/RumbleTracker', 'local/RumbleTracker', 'picked/RumbleTracker', 'zip']
-      .filter((f) => existsSync(path.join(dir, f))), [], 'all removed');
+    assert.deepEqual(['appdata/RumbleTracker', 'local/RumbleTracker', 'picked/RumbleTracker', 'zip', 'temp/RumbleTracker-helpers',
+      'temp/RumbleTracker-launcher'].filter((f) => existsSync(path.join(dir, f))), [], 'all removed');
+    assert.ok(existsSync(path.join(dir, 'temp', 'other.txt')), 'the rest of the temporary folder stays');
     assert.deepEqual([existsSync(path.join(dir, 'old', 'RumbleTracker')), existsSync(path.join(dir, 'old', 'keep.txt'))],
       [false, true], 'what a move left behind goes with its folder, and nothing outside a RumbleTracker folder');
     assert.ok(existsSync(path.join(dir, 'old2', 'RumbleTracker', 'Saves', 'my.txt')), 'nor a folder the player made in one');
@@ -114,7 +122,7 @@ test('uninstalling removes a junction inside the tracker\'s folder as a link, an
     symlinkSync(path.join(dir, 'precious'), path.join(dir, 'picked', 'RumbleTracker', 'data', 'link'), 'junction');
     file('zip/RumbleTracker.exe');
     await run({ RT_FILES_ONLY: '1', RT_PARENT: '0', RT_HOME: path.join(dir, 'picked', 'RumbleTracker'), RT_NOTE: '', RT_LOCAL: '',
-      RT_EXE: path.join(dir, 'zip', 'RumbleTracker.exe') }, 'uninstall.ps1');
+      RT_EXE: path.join(dir, 'zip', 'RumbleTracker.exe'), ...ownTemp(dir) }, 'uninstall.ps1');
     assert.ok(!existsSync(path.join(dir, 'picked', 'RumbleTracker')), 'the tracker\'s folder is gone');
     assert.ok(existsSync(path.join(dir, 'precious', 'keep.txt')), 'what the junction pointed to is not touched');
   } finally {
