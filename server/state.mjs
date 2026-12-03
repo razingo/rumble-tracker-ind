@@ -5,6 +5,7 @@ import { unitSlug } from './userdata.mjs';
 import { accountView } from './account-view.mjs';
 import { liveGoals } from '../web/scripts/lib/reward-goal.js';
 import { seasonSummaries } from '../web/scripts/lib/pvp-season.js';
+import { host } from './host.mjs';
 
 /** The requested account if the tracker knows it, else the first one, or null when there is none yet. */
 export function resolveAccount(ctx, requested) {
@@ -23,7 +24,7 @@ export const dataStale = (ctx) => {
 export function liveState(ctx) {
   return {
     lastScan: ctx.scan.lastScan, lastError: ctx.scan.lastError, problems: ctx.errorLog.list().length,
-    gameRunning: ctx.game.running(), update: ctx.appUpdate.view(),
+    gameRunning: ctx.game.running(), update: ctx.appUpdate.view(), launcherAsking: host.launcherAsking,
     // what closing the exe's window does (null from source): the page answers the window from this, at once
     closeWindow: ctx.standalone ? ctx.user?.appSettings?.closeWindow ?? null : null,
   };

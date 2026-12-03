@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const playerFiles = require('./player-files.cjs');
 const picker = require('../picker.cjs');
+const risk = require('./folder-risk.cjs');
 
 const FOLDER_NAME = 'RumbleTracker';
 
@@ -317,14 +318,20 @@ const stillToClear = (clear, to) => (clear || []).filter((p) => !samePath(p, to)
 
 /**
  * A note as the tracker writes it, whatever the file holds (it may have been changed by hand): the folders it names
- * are whole paths, and of what it lists to remove only whole paths inside a folder named as the tracker's own count,
- * as when uninstalling (desktop/uninstall.ps1). Anything else is left out, so a note that names no folder is asked
- * about like a first start, and nothing outside the tracker's folders is ever removed.
+ * are whole paths, and of what it lists to remove only whole paths right in a folder named as the tracker's own, or in
+ * its data folder, count, as when uninstalling (desktop/uninstall.ps1). Anything else is left out, so a note that
+ * names no folder is asked about like a first start, and nothing outside the tracker's folders is ever removed.
  */
 function soundNote(note) {
   if (!note || typeof note !== 'object' || Array.isArray(note)) return {};
   const whole = (p) => typeof p === 'string' && path.isAbsolute(p);
-  const own = (p) => whole(p) && path.dirname(path.resolve(p)).toLowerCase().split(path.sep).includes(FOLDER_NAME.toLowerCase());
+  // (what a move leaves: something right in a folder named as the tracker's, or in its data folder)
+  const named = (p, name) => path.basename(p).toLowerCase() === name.toLowerCase();
+  const own = (p) => {
+    if (!whole(p)) return false;
+    const parent = path.dirname(path.resolve(p));
+    return named(parent, FOLDER_NAME) || (named(parent, 'data') && named(path.dirname(parent), FOLDER_NAME));
+  };
   const out = { ...note };
   for (const key of ['folder', 'moveTo']) if (!whole(out[key])) delete out[key];
   // (a move starts from the folder the note names: only the first one, from before there was a choice, has none)
@@ -342,6 +349,10 @@ function soundNote(note) {
   const clear = Array.isArray(out.clear) ? out.clear.filter(own) : [];
   if (clear.length) out.clear = clear;
   else delete out.clear;
+  // the folders the player kept after the warning that others can change them (launcher/folder-risk.cjs)
+  const kept = Array.isArray(out.riskOk) ? out.riskOk.filter(whole).slice(-5) : [];
+  if (kept.length) out.riskOk = kept;
+  else delete out.riskOk;
   return out;
 }
 
@@ -454,7 +465,7 @@ const homeProblem = (home, noteDir) => notWhole(home) || holdsNote(home, noteDir
  * own folder there, or null when the user pressed Cancel. `made` is given the folders that were made for it: the
  * tracker's own, and those above it that were not there.
  */
-async function askFolder(the, existing, made = []) {
+async function askFolder(the, existing, made = [], kept = []) {
   let folder = the.suggest;
   let problem = '';
   for (;;) {
@@ -469,6 +480,13 @@ async function askFolder(the, existing, made = []) {
     const missing = folder && path.isAbsolute(folder) ? notThere(home) : [];
     problem = folder ? homeProblem(home, the.noteDir) : 'Pick a folder.';
     if (!problem) {
+      // (a folder others can change is warned of: the player picks another, or keeps it)
+      const warning = the.risk ? await the.risk(home) : null;
+      if (warning && await the.ask('message', risk.HEAD, warning, { RT_BUTTONS: risk.BUTTONS }) !== 'ok 1') {
+        dropEmpty(missing);
+        continue;
+      }
+      if (warning) kept.push(home);
       made.push(...missing);
       return home;
     }
@@ -487,7 +505,8 @@ function relocate(the, note) {
   const file = path.join(the.noteDir, 'location.json');
   const gb = (bytes) => (bytes / 2 ** 30).toFixed(1);
   const before = stillToClear(note.clear, moving.to);
-  const back = moving.legacy ? {} : { folder: note.folder, ...(before.length && { clear: before }) };
+  const kept = note.riskOk ? { riskOk: note.riskOk } : {};
+  const back = moving.legacy ? {} : { folder: note.folder, ...(before.length && { clear: before }), ...kept };
   let list = [];
   // What a move that is not done leaves no trace of: the copies (also those of an earlier try that was cut off) and
   // the folders made for it. A folder in use there that is not made ready yet holds another tracker's files, not
@@ -535,7 +554,7 @@ function relocate(the, note) {
     }
     // (an earlier version kept its window's helpers in the usual place: they go, wherever the files went)
     const moved = { folder: moving.to,
-      clear: [...before, ...old, ...(moving.legacy ? [path.join(the.defaultHome, 'window')] : [])] };
+      clear: [...before, ...old, ...(moving.legacy ? [path.join(the.defaultHome, 'window')] : [])], ...kept };
     writeNote(file, moved);
     return { note: cleared(the, moved, moving.from) };
   } finally {
@@ -596,14 +615,17 @@ async function locate({ now = () => new Date(), ...given }) {
     const legacy = fs.existsSync(the.noteDir) && fs.readdirSync(the.noteDir).some((n) => !n.startsWith('location.json'));
     if (legacy) the.useOldLog(path.join(the.noteDir, 'tracker.log'));
     const made = [];
-    const to = await askFolder(the, legacy, made);
+    const kept = [];
+    const to = await askFolder(the, legacy, made, kept);
     if (!to) return { folder: null };
     // (`made`: the folders made for the pick, which go again if the move can't be done)
-    if (legacy) note = { moving: { legacy: true, from: the.defaultHome, to, ...(made.length && { made }) } };
-    else {
+    if (legacy) {
+      note = { moving: { legacy: true, from: the.defaultHome, to, ...(made.length && { made }) },
+        ...(kept.length && { riskOk: kept }) };
+    } else {
       // a tracker's folder found there is used, with what the tracker makes again by itself made fresh
       if (inUse(to)) takeOver(to, false);
-      note = { folder: to };
+      note = { folder: to, ...(kept.length && { riskOk: kept }) };
     }
   } else if (note.folder && !reachable(note.folder)) {
     const to = await unreachable(the, note.folder);
@@ -636,6 +658,52 @@ async function locate({ now = () => new Date(), ...given }) {
   return { folder: note.folder };
 }
 
-// What the launcher uses (FOLDER_NAME, locate), and what the server uses too (server/storage.mjs): homeIn, and
-// checkTarget for a move asked for in Settings. The rest is reached through locate.
-module.exports = { FOLDER_NAME, locate, homeIn, checkTarget, readNote };
+/**
+ * After a start: warns once that the tracker's folder `home` is one others can change (launcher/folder-risk.cjs,
+ * through `the.risk(home)`), unless the player kept it before. "Use it anyway" is noted, and the warning does not
+ * come again for that folder. "Pick another folder" asks for one and notes the move, which a restart does. Resolves to
+ * 'move' then (the launcher restarts), else to 'fine', 'kept', or 'later' (closed: it comes again at the next start).
+ */
+async function warnIfShared(the, home) {
+  const file = path.join(the.noteDir, 'location.json');
+  const note = soundNote(readNote(file));
+  if (!note.folder || !samePath(note.folder, home) || note.moveTo || note.moving) return 'fine';
+  if ((note.riskOk || []).some((p) => samePath(p, home))) return 'kept';
+  const warning = await the.risk(home);
+  if (!warning) return 'fine';
+  const out = await the.ask('message', risk.HEAD, warning, { RT_BUTTONS: risk.BUTTONS });
+  // (read again: a move may have been noted in Settings meanwhile)
+  const now = soundNote(readNote(file));
+  if (out === 'ok 1') {
+    writeNote(file, { ...now, riskOk: [...(now.riskOk || []), home] });
+    return 'kept';
+  }
+  if (out !== 'ok 0' || now.moveTo) return 'later';
+  const text = `The tracker makes a folder of its own named ${FOLDER_NAME} in the folder you pick, and moves its files `
+    + 'there. It restarts to do that.';
+  for (let folder = the.suggest, problem = ''; ;) {
+    const asked = await the.ask('ask', 'Where should the tracker keep its files?', text,
+      { RT_FOLDER: folder, RT_PROBLEM: problem });
+    if (!asked.startsWith('ok')) return 'later';
+    folder = asked.slice(2).trim();
+    const target = checkTarget(folder, { folder: home, note: file });
+    if (target.problem) {
+      problem = target.problem;
+      continue;
+    }
+    const again = await the.risk(target.home);
+    if (again && await the.ask('message', risk.HEAD, again, { RT_BUTTONS: risk.BUTTONS }) !== 'ok 1') {
+      target.undo();
+      problem = '';
+      continue;
+    }
+    const latest = soundNote(readNote(file));
+    writeNote(file, { ...latest, moveTo: target.home, ...(target.made.length && { made: target.made }),
+      ...(again && { riskOk: [...(latest.riskOk || []), target.home] }) });
+    return 'move';
+  }
+}
+
+// What the launcher uses (FOLDER_NAME, locate, warnIfShared), and what the server uses too (server/storage.mjs):
+// homeIn, and checkTarget for a move asked for in Settings. The rest is reached through locate.
+module.exports = { FOLDER_NAME, locate, warnIfShared, homeIn, checkTarget, readNote };

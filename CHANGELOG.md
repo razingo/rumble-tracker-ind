@@ -3,6 +3,37 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.7.14
+
+- Signed updates: each release's checksums are signed with the tracker's own release key, which is never on GitHub,
+  and the tracker installs a new version only when that signature is right. A release without it is shown with
+  *Open GitHub Releases* instead.
+- The update dialog: *Cancel* or Esc stops a download, and *Try again* looks at the release once more before it
+  downloads again. *Later* hides the dialog for a day, also after a restart, or until a newer version is out. If the
+  new version can't start, the one you had is back at once, and says why. The check goes through your proxy, waits
+  half an hour after a failure, and says when GitHub is busy, you are offline or a network sign-in page is in the way.
+- G.R.I.D. history: 0.7.13 took every G.R.I.D. it had logged for a wrong one and set the whole history aside at each
+  start. That is fixed, and the G.R.I.D.s that were set aside are brought back from the copies in the data folder.
+- A warning for folders others can change: when the tracker's folder is one other Windows users of this PC can change,
+  or on a network, subst or removable drive, the tracker says so and offers *Pick another folder* or *Use it anyway*.
+  The answer is kept for that folder.
+- Pop-ups open on the screen the tracker's window is on, one at a time, and the "please wait" one shows only when the
+  wait is long enough to see it. The update dialog waits for the folder warning.
+- The program's files: the launcher checks each script against the exe right before it runs it, every unpacked file is
+  checked, and a folder with a file too many is unpacked again. Python is unpacked once and shared by the versions.
+  The compiled window helpers are kept in your own temporary folder and checked before use.
+- The window: developer tools, autofill, password saving and the browser's own keys are off, the right-click menu is
+  there only in text fields, and F5 still reloads.
+- The local server: an address that isn't plain is refused before anything reads it, names Windows reads as another
+  file are not served, only plain files are, every answer carries security headers, and slow requests time out.
+- The problem report and `tracker.log` leave out your Windows user name in every form a path can have.
+- Game data: a name from the game becomes a file name only when it can't lead out of its folder, and the game's files
+  are never read past their size.
+- Releases you can check: the exe, the zip and the checksums are attested by the release workflow, and the verify
+  command in the README names the tag and the workflow. The build uses the Node.js version pinned in `.node-version`,
+  the same commit builds the same exe and zip, and a build that stops halfway leaves the last one as it was.
+- Uninstall removes only what a moved folder left behind, and says what it could not remove.
+
 ## 0.7.13
 
 - Safer saves: a save that Windows refuses for a moment (a virus scanner holding the file) is tried again, and a change

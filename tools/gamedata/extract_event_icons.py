@@ -7,11 +7,20 @@ list to name each event's icon.
 """
 import json
 import os
+import re
 import sys
 
 import UnityPy
 
 BUNDLES = os.environ["RUMBLE_BUNDLES"]
+# What a family's name may be to become a file's name (and a bundle's, to be looked for), as
+# tools/gamedata/build.mjs checks (safeName): letters, digits, dots, dashes, underscores and spaces inside.
+SAFE_NAME = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9 ._-]*")
+
+
+def safe_name(name):
+    return (isinstance(name, str) and SAFE_NAME.fullmatch(name) is not None and not name.endswith((" ", "."))
+            and ".." not in name and len(name) <= 240)
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "..", "..", "gamedata", "events")
 SIZE = 96
@@ -30,6 +39,9 @@ def find(bundle):
 def main():
     os.makedirs(OUT, exist_ok=True)
     for fam, (bundle, name) in WANT.items():
+        if not safe_name(fam) or not safe_name(bundle):
+            print(f"UNSAFE NAME: {fam!r} ({bundle!r})")
+            continue
         path = find(bundle)
         img = None
         if path:

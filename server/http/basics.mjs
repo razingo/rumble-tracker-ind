@@ -5,7 +5,7 @@
 //   - the look (the style sheet written from desktop/look.cjs) and the fonts
 //   - in the exe, "show your window": the exe was started again, or a notification was clicked
 // Also here: how a file and an answer in JSON are sent, with the headers every answer has.
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, lstat } from 'node:fs/promises';
 import path from 'node:path';
 import { createGuard, keyCookieName, same } from '../guard.mjs';
 import { host } from '../host.mjs';
@@ -31,6 +31,16 @@ export const SECURITY_HEADERS = {
   'cross-origin-resource-policy': 'same-origin',
 };
 
+/**
+ * The time limits of both of the tracker's servers (this one and the first-start page's): the headers of a request
+ * must arrive within 30 seconds and the whole request within 60, so a connection that sends nothing is closed.
+ */
+export function withTimeLimits(server) {
+  server.headersTimeout = 30_000;
+  server.requestTimeout = 60_000;
+  return server;
+}
+
 /** Answers with JSON (`body` as an object or already serialized) and any extra headers. */
 // What kind of refusal an answer is, by its status, for an answer { error } that doesn't say: { error, code }.
 const CODES = { 400: 'refused', 403: 'forbidden', 404: 'not_found', 405: 'not_allowed', 409: 'busy', 413: 'too_large',
@@ -44,6 +54,9 @@ export function send(res, status, body, headers = {}) {
   res.end(typeof out === 'string' ? out : JSON.stringify(out));
 }
 
+/** Whether a path has a name Windows would read as another (a colon, or a dot or space at the end of a name). */
+export const oddName = (rel) => rel.split(/[\\/]/).some((name) => name.includes(':') || /[. ]$/.test(name));
+
 /**
  * Sends a file. Its size and the time it was last changed go along as its tag; a window that already has the file
  * with that tag asks with it, and is told the file is the same (304) without it being read or sent again.
@@ -51,8 +64,13 @@ export function send(res, status, body, headers = {}) {
 export async function serveFile(req, res, base, rel) {
   const file = path.resolve(base, `.${rel}`);
   if (!file.startsWith(base + path.sep)) return send(res, 403, { error: 'That file is outside the tracker\'s folders.' });
+  // (Windows reads index.html::$DATA and index.html. as index.html: such names are no file of the tracker's)
+  if (oddName(rel)) return send(res, 404, { error: 'The tracker has no such file.' });
   try {
-    const { size, mtimeMs } = await stat(file);
+    // only a plain file: not a folder, and not a link to somewhere else
+    const info = await lstat(file);
+    if (!info.isFile()) return send(res, 404, { error: 'The tracker has no such file.' });
+    const { size, mtimeMs } = info;
     const etag = `"${size.toString(36)}-${Math.round(mtimeMs).toString(36)}"`;
     const head = { ...SECURITY_HEADERS, 'content-type': TYPES[path.extname(file)] || 'application/octet-stream',
       'cache-control': 'no-cache', etag };
@@ -86,8 +104,10 @@ export function createBasics(ctx, { showWindow = () => host.showWindow() } = {})
     if (ctx.key && req.method === 'GET' && !p.startsWith('/api/')) {
       const url = new URL(req.url, 'http://localhost');
       if (same(url.searchParams.get('k') || '', ctx.key)) {
-        // (to a path on this server, never to another host: a path that starts with two slashes names one)
-        res.writeHead(302, { location: `/${p.replace(/^\/+/, '')}`, 'cache-control': 'no-store',
+        // (to a path on this server, never to another host: a path that starts with two slashes, or a slash and a
+        // backslash, names one. The path is written encoded, as a header holds only plain characters.)
+        res.writeHead(302, { ...SECURITY_HEADERS, location: `/${encodeURI(p.replace(/^[\\/]+/, ''))}`,
+          'cache-control': 'no-store',
           'set-cookie': `${keyCookieName(ctx.port)}=${ctx.key}; Path=/; HttpOnly; SameSite=Strict` });
         res.end();
         return true;

@@ -458,16 +458,19 @@ test('a note changed by hand names no folder that is not a whole path, and lists
     });
   }
   await inScratch(async (s) => {
-    for (const f of ['home/RumbleTracker/data/names.json', 'home/RumbleTracker/data/old.log', 'docs/mine.txt']) s.file(f);
+    for (const f of ['home/RumbleTracker/data/names.json', 'home/RumbleTracker/data/old.log', 'docs/mine.txt',
+      'home/RumbleTracker/Saves/mine.txt']) s.file(f);
     const home = s.at('home', 'RumbleTracker');
-    // what is listed to remove: a list, and of it only whole paths inside a RumbleTracker folder
+    // what is listed to remove: a list, and of it only whole paths right in a RumbleTracker folder or its data folder
+    // (a folder the player made in it is not what a move leaves)
     s.setNote({ folder: home, clear: path.join(home, 'data', 'names.json') });
     assert.equal((await start(s)).folder, home);
     assert.deepEqual(s.note(), { folder: home });
     s.setNote({ folder: home, clear: [path.join(home, 'data', 'old.log'), s.dir, s.at('docs'), s.at('docs', 'mine.txt'), home,
-      'data', 7, null] });
+      'data', 7, null, path.join(home, 'Saves', 'mine.txt')] });
     assert.equal((await start(s)).folder, home);
-    assert.deepEqual(s.files(), ['docs/mine.txt', 'home/RumbleTracker/data/names.json', 'roaming/RumbleTracker/location.json']);
+    assert.deepEqual(s.files(), ['docs/mine.txt', 'home/RumbleTracker/Saves/mine.txt', 'home/RumbleTracker/data/names.json',
+      'roaming/RumbleTracker/location.json']);
     // a move that names no whole paths is no move; the folders made for one are a list of whole paths, or none
     s.setNote({ folder: home, moving: { from: 7, to: home }, made: 'E:\\' });
     const r = await start(s);
@@ -478,3 +481,68 @@ test('a note changed by hand names no folder that is not a whole path, and lists
     assert.ok(!fs.existsSync(s.at('to', 'RumbleTracker')));
   });
 });
+
+test('a folder others can change, or on a drive outside this PC, is warned of in words', async () => {
+  const { riskOf, folderRisk } = await import('../desktop/launcher/folder-risk.cjs').then((m) => m.default);
+  const home = 'D:/RumbleTracker';
+  assert.equal(riskOf(home, { type: 'Fixed', subst: false, others: [] }), null);
+  assert.equal(riskOf(home, null), null, 'a look that failed warns of nothing');
+  assert.match(riskOf(home, { type: 'Fixed', others: ['NT AUTHORITY/Authenticated Users', 'BUILTIN/Users'] }),
+    /^Other Windows users of this PC can change the files in D:\/RumbleTracker \(Authenticated Users, Users\)\. Your data/);
+  assert.match(riskOf(home, { type: 'Fixed', others: 'BUILTIN/Users' }), /\(Users\)/, 'one name alone, as JSON may give it');
+  assert.match(riskOf(home, { type: 'Network', others: [] }), /is on a network drive\. .*anyone who can change that folder/);
+  assert.match(riskOf(home, { type: 'Removable' }), /is on a removable drive/);
+  assert.match(riskOf(home, { type: 'Fixed', subst: true }), /is on a drive made with subst/);
+  assert.equal(await folderRisk(home, async () => 'not json'), null);
+  assert.match(await folderRisk(home, async (script, env) => {
+    assert.equal(env.RT_FOLDER, home);
+    return '{"type":"Network","subst":false,"others":[]}';
+  }), /network drive/);
+});
+
+test('at the first start, a folder others can change is warned of: another one is picked, or it is kept', async () => {
+  await inScratch(async (s) => {
+    const shared = s.at('shared');
+    const risk = async (home) => (home.startsWith(shared) ? 'Others can change it.' : null);
+    // pick another: the question again, and nothing made in the first stays
+    const r = await start(s, [`ok ${s.at('shared', 'deep')}`, 'ok 0', `ok ${s.at('mine')}`], { risk });
+    assert.equal(r.folder, s.at('mine', 'RumbleTracker'));
+    assert.deepEqual(r.shown.map((p) => [p.kind, p.RT_BUTTONS]), [['ask', undefined],
+      ['message', 'Pick another folder|Use it anyway'], ['ask', undefined]]);
+    assert.equal(fs.existsSync(s.at('shared', 'deep')), false, 'what was made for the first pick goes');
+    assert.deepEqual(s.note(), { folder: r.folder });
+  });
+  await inScratch(async (s) => {
+    const risk = async () => 'Others can change it.';
+    const r = await start(s, [`ok ${s.at('shared')}`, 'ok 1'], { risk });
+    assert.deepEqual(s.note(), { folder: r.folder, riskOk: [r.folder] }, 'kept: the answer is noted');
+  });
+});
+
+test('after a start, the folder is warned of once, and kept or moved by the player\'s answer', () => inScratch(async (s) => {
+  const home = s.at('shared', 'RumbleTracker');
+  fs.mkdirSync(home, { recursive: true });
+  s.setNote({ folder: home });
+  const asked = [];
+  const the = (answers) => ({ noteDir: s.at('roaming', 'RumbleTracker'), suggest: s.at('local'),
+    risk: async (h) => (h.startsWith(s.at('shared')) ? 'Others can change it.' : null),
+    ask: async (kind, head, text, env = {}) => {
+      asked.push([kind, head, env.RT_BUTTONS]);
+      return answers.shift();
+    } });
+  assert.equal(await launcher.warnIfShared(the(['cancel']), home), 'later', 'closed: it comes again');
+  assert.deepEqual(s.note(), { folder: home });
+  assert.equal(await launcher.warnIfShared(the(['ok 1']), home), 'kept');
+  assert.deepEqual(s.note(), { folder: home, riskOk: [home] });
+  asked.length = 0;
+  assert.equal(await launcher.warnIfShared(the([]), home), 'kept');
+  assert.deepEqual(asked, [], 'not asked again for that folder');
+  // pick another: the move is noted, and the launcher restarts for it
+  s.setNote({ folder: home });
+  assert.equal(await launcher.warnIfShared(the(['ok 0', `ok ${s.at('mine')}`]), home), 'move');
+  assert.equal(s.note().moveTo, s.at('mine', 'RumbleTracker'));
+  assert.equal(await launcher.warnIfShared(the([]), home), 'fine', 'nothing more while a move waits');
+  // a folder nobody else can change: nothing to say
+  s.setNote({ folder: s.at('mine', 'RumbleTracker') });
+  assert.equal(await launcher.warnIfShared(the([]), s.at('mine', 'RumbleTracker')), 'fine');
+}));

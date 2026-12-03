@@ -200,7 +200,8 @@ const keysOk = (o) => Object.keys(o).every((k) => k.length <= TEXT);
 export const rightSample = (p) => isRecord(p) && typeof p.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.day)
   && time(p.t) && isRecord(p.cur) && keysOk(p.cur) && Object.values(p.cur).every((v) => numbers(v, 2))
   && ['lv', 'xp', 'stars', 'n'].every((k) => maybe(num)(p[k])) && maybe((r) => numbers(r, 20))(p.rar);
-const rightItem = (x) => isRecord(x) && (x.mini !== undefined ? text(x.mini) && maybe(num)(x.rarity) : time(x.xpBoost));
+// (a mini, its rarity and an XP boost are the game's IDs, as text, as logGrid writes them; a slot may have none)
+const rightItem = (x) => isRecord(x) && ['mini', 'rarity', 'xpBoost'].every((k) => maybe(text)(x[k]));
 /** Whether a G.R.I.D. is as the tracker writes it. */
 export const rightGrid = (g) => isRecord(g) && maybe(text)(g.id) && maybe(time)(g.seen) && maybe(time)(g.refresh)
   && Array.isArray(g.items) && g.items.length <= 100 && g.items.every(rightItem);

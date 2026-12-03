@@ -17,8 +17,10 @@ export const APP_FILES = [
   ['desktop/LilitaOne-Regular.ttf', []], // the title bar's font
   ['desktop/Nunito-SemiBold.ttf', []], // the tray menu's font, the page's for text
   ['desktop/integration.ps1', []],
+  ['desktop/helpers.ps1', []], // what the window and the integration share: compiling their helpers
   ['desktop/uninstall.ps1', []],
   ['desktop/launcher/folder.cjs', []], // the launcher's part that the server uses too (server/storage.mjs)
+  ['desktop/launcher/folder-risk.cjs', []], // which folder.cjs uses
   ['desktop/launcher/log.cjs', []], // how a user name is left out of a line, which the problem report does too
   ['desktop/launcher/player-files.cjs', []], // the table of the player's files, the launcher's and the server's
   ['desktop/look.cjs', []], // the look, which the server writes the page's style sheet from
@@ -112,12 +114,102 @@ export function markAsGui(exe) {
   return exe;
 }
 
-/** Minimal zip writer (deflate, no zip64): [[name, contents]] to the zip's bytes. `now` is the time the entries get. */
+/** Where an exe's PE header starts, checked to be a 64-bit Windows program's; -1 when it is not one. */
+function peStart(exe) {
+  const pe = exe.length > 0x40 ? exe.readUInt32LE(0x3c) : -1;
+  return pe >= 0 && pe + 24 + 240 <= exe.length && exe.readUInt32LE(pe) === 0x4550 && exe.readUInt16LE(pe + 24) === 0x20b ? pe : -1;
+}
+
+/**
+ * The checksum Windows keeps in an exe's header (what imagehlp's CheckSumMappedFile works out): its 16-bit words added
+ * with the carry folded back, the checksum's own field left out, plus the file's length.
+ */
+export function peChecksum(exe) {
+  const pe = peStart(exe);
+  if (pe < 0) throw new Error('unexpected exe header: cannot work out its checksum.');
+  const field = pe + 24 + 64;
+  let sum = 0;
+  for (let i = 0; i < exe.length; i += 2) {
+    if (i === field || i === field + 2) continue;
+    sum += i + 1 < exe.length ? exe.readUInt16LE(i) : exe[i];
+    sum = (sum & 0xffff) + (sum >>> 16);
+  }
+  sum = (sum & 0xffff) + (sum >>> 16);
+  return (sum + exe.length) >>> 0;
+}
+
+/** Writes peChecksum() into the exe's header (its bytes, changed in place). */
+export function setPeChecksum(exe) {
+  exe.writeUInt32LE(peChecksum(exe), peStart(exe) + 24 + 64);
+  return exe;
+}
+
+/**
+ * The resources of one numbered type in an exe (24 is the manifest), as [{ id, lang, data }]: read from its resource
+ * directory, as Windows reads them. Throws when the exe is not a 64-bit Windows program.
+ */
+export function peResources(exe, type) {
+  const pe = peStart(exe);
+  if (pe < 0) throw new Error('unexpected exe header: cannot read its resources.');
+  const opt = pe + 24;
+  const rsrcRva = exe.readUInt32LE(opt + 112 + 2 * 8);
+  if (!rsrcRva) return [];
+  const sections = opt + exe.readUInt16LE(pe + 20);
+  const offsetOf = (rva) => {
+    for (let i = 0; i < exe.readUInt16LE(pe + 6); i++) {
+      const s = sections + 40 * i;
+      const [va, size, raw] = [exe.readUInt32LE(s + 12), Math.max(exe.readUInt32LE(s + 8), exe.readUInt32LE(s + 16)),
+        exe.readUInt32LE(s + 20)];
+      if (rva >= va && rva < va + size) return raw + rva - va;
+    }
+    throw new Error(`no section holds RVA ${rva}`);
+  };
+  const base = offsetOf(rsrcRva);
+  /** The entries of the directory at `at`: [{ id, to, dir }] (ids only; named entries are skipped). */
+  const entries = (at) => {
+    const d = base + at;
+    const named = exe.readUInt16LE(d + 12);
+    const all = named + exe.readUInt16LE(d + 14);
+    const out = [];
+    for (let i = named; i < all; i++) {
+      const e = d + 16 + 8 * i;
+      const to = exe.readUInt32LE(e + 4);
+      out.push({ id: exe.readUInt32LE(e) & 0xffff, to: to & 0x7fffffff, dir: (to & 0x80000000) !== 0 });
+    }
+    return out;
+  };
+  const out = [];
+  for (const t of entries(0).filter((e) => e.id === type && e.dir)) {
+    for (const name of entries(t.to).filter((e) => e.dir)) {
+      for (const lang of entries(name.to).filter((e) => !e.dir)) {
+        const leaf = base + lang.to;
+        const at = offsetOf(exe.readUInt32LE(leaf));
+        out.push({ id: name.id, lang: lang.id, data: exe.subarray(at, at + exe.readUInt32LE(leaf + 4)) });
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * The SHA-256 of the Windows manifest in Node.js's node.exe (as .node-version pins it), which the exe keeps as it is:
+ * it asks for no admin rights and names the Windows versions Node supports. The build checks the exe it made still has
+ * it, so a Node update that changes it is looked at before a release goes out.
+ */
+export const NODE_MANIFEST_SHA256 = '29fa0e9c7f58da6f0bfb8096deab389c628aa6f7fe79d740b7a4c98e18c3a5bf';
+
+/** The order the build lists files in: by their bytes, the same on every PC (localeCompare depends on the language). */
+export const plainOrder = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * Minimal zip writer (deflate, no zip64): [[name, contents]] to the zip's bytes. `now` is the time the entries get,
+ * written as UTC so the same time makes the same zip on any PC (the build gives the commit's time).
+ */
 export function zip(entries, now = new Date()) {
   const local = [], central = [];
   let pos = 0;
-  const dosTime = (d) => ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xffff;
-  const dosDate = (d) => (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xffff;
+  const dosTime = (d) => ((d.getUTCHours() << 11) | (d.getUTCMinutes() << 5) | (d.getUTCSeconds() >> 1)) & 0xffff;
+  const dosDate = (d) => (((d.getUTCFullYear() - 1980) << 9) | ((d.getUTCMonth() + 1) << 5) | d.getUTCDate()) & 0xffff;
   for (const [name, buf] of entries) {
     const nameBuf = Buffer.from(name, 'utf8');
     const comp = deflateRawSync(buf, { level: 9 });

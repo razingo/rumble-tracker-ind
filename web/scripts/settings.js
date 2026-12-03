@@ -125,7 +125,8 @@ function generalSection() {
   const updates = general?.checkUpdates == null ? '' : `<label class="dialog-toggle"><input type="checkbox"
       data-setting="checkUpdates" ${general.checkUpdates ? 'checked' : ''}> Check for new versions</label>
       <p class="muted small">Asks GitHub for the tracker's latest version when the tracker starts, when its window comes
-        into view, and once a day. Nothing about you is sent.${general.checkUpdates ? lastCheck() : ''}</p>`;
+        into view, and once a day. GitHub sees your PC's internet address, as any website does; nothing else is
+        sent.${general.checkUpdates ? lastCheck() : ''}</p>`;
   return `${autostart}${close}${updates}${gameFolderSection()}${storageSection()}<span class="dialog-message small"
     data-setting-message role="status"></span>`;
 }

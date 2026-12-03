@@ -20,7 +20,8 @@ const { pathToFileURL } = require('node:url');
 const sea = require('node:sea');
 // The launcher's parts (desktop/launcher). An exe starts from one file: tools/join-launcher.mjs puts them into it.
 // The tracker's folder:
-const { FOLDER_NAME, locate: findFolder, readNote } = require('./launcher/folder.cjs');
+const { FOLDER_NAME, locate: findFolder, warnIfShared, readNote } = require('./launcher/folder.cjs');
+const { folderRisk } = require('./launcher/folder-risk.cjs');
 // Its own pop-ups, and how PowerShell is given a script:
 const { createPopups, psArgs, PS_RUN_FILE } = require('./launcher/popup.cjs');
 // The look, which the pop-ups and the window are handed (RT_LOOK), and the folder pickers' rules (RT_PICKER):
@@ -44,9 +45,10 @@ const { portsFrom } = require('./launcher/ports.cjs');
 const TITLE = 'Rumble Collection Tracker';
 // First free port from 8765 to 8784; RUMBLE_PORT forces one, RUMBLE_FIRST_PORT moves the range (launcher/ports.cjs)
 // The common name PORT is not read, as another program's shell may set it. The variables that only the tests of the
-// window scripts set, and the two that point the server at another data folder or repository (for source runs), are
-// not passed on to what the launcher starts.
-for (const name of ['RT_CHECK', 'RT_SHOT', 'RT_NEW', 'RT_FILES_ONLY', 'RUMBLE_DATA_DIR', 'RUMBLE_ISSUES_REPO']) delete process.env[name];
+// window scripts set, those that point the server at another data folder, repository, Python or game folder (for
+// source runs), and those the launcher sets itself for what it starts, are not passed on from outside.
+for (const name of ['RT_CHECK', 'RT_SHOT', 'RT_NEW', 'RT_FILES_ONLY', 'RT_PYTHON', 'RT_HELPERS', 'RT_CACHE', 'RUMBLE_DATA_DIR',
+  'RUMBLE_ISSUES_REPO', 'RUMBLE_PYTHON', 'RUMBLE_GAME_DIR']) delete process.env[name];
 const PORTS = portsFrom(process.env);
 let PORT = PORTS[0];
 // (the window is opened with a key made for this start, which the API wants back: server/guard.mjs)
@@ -64,6 +66,10 @@ const afterUpdate = (() => {
   const m = /^--after-update=(\d+):(\d+)$/.exec(process.argv.slice(2).find((a) => a.startsWith('--after-update=')) || '');
   return m ? { pid: Number(m[1]), port: Number(m[2]) } : null;
 })();
+// The first thing a version started by an update does: it says it runs, and the old one stops only then
+// (launcher/update.cjs). Before anything else, as anything else may fail; a failure after this is rolled back below.
+const RUN_NOTES = path.join(os.tmpdir(), 'RumbleTracker-launcher');
+if (afterUpdate) update.sayItRuns(RUN_NOTES, afterUpdate.pid);
 // --restart=<pid>: started by the tracker itself, to move its files (Settings); waits for that instance (pid) to stop
 const restartOf = Number(/^--restart=(\d+)$/.exec(process.argv.slice(2).find((a) => a.startsWith('--restart=')) || '')?.[1]) || null;
 const LOCAL = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
@@ -75,7 +81,10 @@ const NOTE = path.join(NOTE_DIR, 'location.json');
 let HOME = DEFAULT_HOME; // the tracker's folder: unpacked app, the window's WebView2 data and, in data, the rest
 let DATA = null; // set once the folder is known (useHome)
 let APP_DIR = null; // this version's unpacked files (set by main)
+let APP_INDEX = null; // and their list, with each file's checksum
 let APP_VERSION = ''; // and their version
+// The window's and the integration's compiled helpers, in the user's own temporary folder (desktop/helpers.ps1)
+const HELPERS_CACHE = path.join(os.tmpdir(), 'RumbleTracker-helpers');
 let host = null; // server/host.mjs, loaded by main before the server starts
 
 process.title = TITLE;
@@ -149,12 +158,13 @@ function shellOpen(url) {
 const windowProgram = keepWindow({
   start: (show) => spawn(POWERSHELL, psArgs(PS_RUN_FILE), {
     windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
-    env: { ...process.env, RT_SCRIPT: path.join(APP_DIR, 'desktop', 'window.ps1'), RT_TITLE: TITLE, RT_AUMID: AUMID,
+    env: { ...process.env, RT_SCRIPT: freshScript('desktop/window.ps1'), RT_HELPERS: freshScript('desktop/helpers.ps1'),
+      RT_TITLE: TITLE, RT_AUMID: AUMID,
       RT_LOOK: lookForScripts(), RT_TALK: talkForScripts(), RT_PAGE: PAGE, RT_DATA: DATA, RT_EXE: process.execPath,
       RT_PARENT: String(process.pid), RT_GAME: 'WarcraftRumble', RT_LIB: path.join(APP_DIR, 'desktop', 'webview2'),
       RT_PROFILE: path.join(HOME, 'webview2'), RT_FONT: path.join(APP_DIR, 'desktop', 'LilitaOne-Regular.ttf'),
       RT_FONT_TEXT: path.join(APP_DIR, 'desktop', 'Nunito-SemiBold.ttf'),
-      RT_CACHE: path.join(APP_DIR, 'desktop', 'window-helpers.dll'),
+      RT_CACHE: HELPERS_CACHE,
       RT_SHOW: show ? '1' : '' },
   }),
   on: {
@@ -188,20 +198,41 @@ const findPort = () => start.findPort(PORTS, OWN_REPO);
 const LAUNCHER_TEMP = path.join(os.tmpdir(), 'RumbleTracker-launcher');
 // Why a new version could not start, left for the previous version that is started again (see fatal).
 const RESTORED = path.join(LAUNCHER_TEMP, 'restored.txt');
-let popupFiles = null;
+const POPUP_ASSETS = { script: 'popup.ps1', font: 'LilitaOne-Regular.ttf', textFont: 'Nunito-SemiBold.ttf' };
+const sha256 = (bytes) => require('node:crypto').createHash('sha256').update(bytes).digest('hex');
+let popupDir = null;
+/**
+ * The pop-ups' script and fonts, in a folder of the temporary folder named by their checksums, so another version's
+ * are never used. Each is checked right before a pop-up runs and written again when it differs; a script that can't
+ * be made right is not run (Windows' own pop-up shows instead).
+ */
 function popupSources() {
-  if (popupFiles) return popupFiles;
-  popupFiles = { script: path.join(LAUNCHER_TEMP, 'popup.ps1'), font: path.join(LAUNCHER_TEMP, 'LilitaOne-Regular.ttf'),
-    textFont: path.join(LAUNCHER_TEMP, 'Nunito-SemiBold.ttf') };
-  for (const f of Object.values(popupFiles)) {
+  const assets = Object.fromEntries(Object.entries(POPUP_ASSETS).map(([k, name]) => [k, Buffer.from(sea.getAsset(name))]));
+  popupDir ??= path.join(LAUNCHER_TEMP, `popup-${sha256(Buffer.concat(Object.values(assets))).slice(0, 12)}`);
+  const files = {};
+  for (const [k, bytes] of Object.entries(assets)) {
+    const file = path.join(popupDir, POPUP_ASSETS[k]);
+    let same = false;
     try {
-      fs.mkdirSync(LAUNCHER_TEMP, { recursive: true });
-      fs.writeFileSync(f, Buffer.from(sea.getAsset(path.basename(f))));
+      same = sha256(fs.readFileSync(file)) === sha256(bytes);
+      if (!same) {
+        fs.mkdirSync(popupDir, { recursive: true });
+        fs.writeFileSync(`${file}.${process.pid}.tmp`, bytes);
+        fs.renameSync(`${file}.${process.pid}.tmp`, file);
+        same = true;
+      }
     } catch {
-      // not written (a pop-up that is open uses it, or a security program holds it): the one that is there is used
+      try {
+        fs.mkdirSync(popupDir, { recursive: true });
+        fs.writeFileSync(file, bytes);
+        same = true;
+      } catch {
+        // not written (a security program holds it)
+      }
     }
+    files[k] = same ? file : '';
   }
-  return popupFiles;
+  return files;
 }
 
 /** The pop-ups (launcher/popup.cjs), run with PowerShell. */
@@ -211,8 +242,9 @@ const popups = createPopups({
   }),
   start: (args, options) => spawn(POWERSHELL, args, options),
   files: popupSources,
+  // (RT_OWNER: the window program, whose window's screen the pop-ups show on)
   env: () => ({ ...process.env, RT_TITLE: TITLE, RT_EXE: process.execPath, RT_LOOK: lookForScripts(),
-    RT_PICKER: pickerForScripts() }),
+    RT_PICKER: pickerForScripts(), RT_OWNER: String(windowProgram.pid() ?? '') }),
   say: (line) => console.log(line),
 });
 
@@ -246,9 +278,17 @@ function showStartQuestion() {
  * Finds the tracker's folder (launcher/folder.cjs): as noted, or asked for on the first start; a move asked for in
  * Settings is done there, before anything uses the files. Returns false when the tracker should not start.
  */
+/** Runs a PowerShell script with more environment, and resolves to what it printed. */
+const runScript = (script, env) => new Promise((resolve) => {
+  execFile(POWERSHELL, psArgs(script), { windowsHide: true, timeout: 30000, env: { ...process.env, ...env } },
+    (err, out) => resolve(out));
+});
+/** The warning that others can change the folder `home`, or null (launcher/folder-risk.cjs). */
+const riskOf = (home) => folderRisk(home, runScript);
+
 async function locate() {
   const { folder, stop } = await findFolder({ noteDir: NOTE_DIR, defaultHome: DEFAULT_HOME, suggest: LOCAL,
-    ask: popups.show, wait: popups.wait, say: (line) => console.log(line), useOldLog: log.useOld });
+    ask: popups.show, wait: popups.wait, say: (line) => console.log(line), useOldLog: log.useOld, risk: riskOf });
   if (stop) fatal(stop);
   if (!folder) return false;
   useHome(folder);
@@ -286,12 +326,36 @@ async function handOver() {
 /** Asks the running tracker for its window (POST /api/show-window). */
 const askToShow = () => start.askRunningToShow(PORT);
 
-/** Unpacks the app this exe carries (once per version) and returns its folder. */
-const unpack = () => update.unpack(Buffer.from(sea.getAsset('app.bin')), path.join(HOME, 'app'));
+const appBlob = () => Buffer.from(sea.getAsset('app.bin'));
+/**
+ * Unpacks the app this exe carries (once per version) and returns { dir, python, index }. When its Python has to be
+ * unpacked too, which takes a while, a pop-up says so meanwhile.
+ */
+function unpack() {
+  let close = null;
+  try {
+    return update.unpack(appBlob(), path.join(HOME, 'app'), { slow: () => {
+      ({ close } = popups.wait('Getting the tracker ready', 'Unpacking the program\'s files. The first start of a new version '
+        + 'can take a minute.'));
+    } });
+  } finally {
+    close?.();
+  }
+}
+/**
+ * The path of one of the app's scripts, checked against its checksum right before it runs: one changed since the start
+ * is written again from the exe (launcher/update.cjs).
+ */
+const freshScript = (rel) => update.freshFile(APP_DIR, APP_INDEX, appBlob(), rel);
 
 /** Waits up to 30 s for a process to stop. */
+/**
+ * Waits up to 2 minutes for the instance this one takes over from to stop (after an update it finishes its last read
+ * of the game first, which can take a while while the game runs). One still running after that keeps running: the
+ * start then finds it on its port and hands over to it.
+ */
 async function waitForExit(pid) {
-  for (let i = 0; i < 150; i++) {
+  for (let i = 0; i < 600; i++) {
     try {
       process.kill(pid, 0);
     } catch {
@@ -299,13 +363,16 @@ async function waitForExit(pid) {
     }
     await sleep(200);
   }
+  console.log(`The tracker before (process ${pid}) did not stop within 2 minutes, so it keeps running`);
 }
 
 // App updates
 // The server downloads and verifies the new exe (server/update/appupdate.mjs), and it is swapped in for this one
 // (launcher/update.cjs) and started: it waits for this instance to stop.
 const applyUpdate = ({ exe, version, sha256 }) => update.updateTo({ target: process.execPath, exe, version, sha256,
-  args: [`--after-update=${process.pid}:${PORT}`], start: startApart });
+  args: [`--after-update=${process.pid}:${PORT}`], start: startApart,
+  // (one that ends without saying it runs is given up on at once: launcher/update.cjs)
+  runs: (child) => update.waitForRun(RUN_NOTES, process.pid, { child }) });
 
 /** Quit from the tray, or Windows shutting down. As with Quit on the page, the scan and writes finish first. */
 let quitting = false;
@@ -328,11 +395,27 @@ function uninstall() {
   console.log('Uninstalling');
   spawn(path.join(SYSTEM32, 'cmd.exe'), ['/d', '/c', 'start', '""', '/b', POWERSHELL, ...psArgs(PS_RUN_FILE)], {
     stdio: 'ignore', windowsHide: true,
-    env: { ...process.env, RT_SCRIPT: path.join(APP_DIR, 'desktop', 'uninstall.ps1'), RT_PARENT: String(process.pid),
+    env: { ...process.env, RT_SCRIPT: freshScript('desktop/uninstall.ps1'), RT_PARENT: String(process.pid),
       RT_EXE: process.execPath, RT_HOME: HOME, RT_NOTE: NOTE_DIR,
       RT_LOCAL: DEFAULT_HOME, RT_TITLE: TITLE },
   }).unref();
   quitFromTray('Uninstall from Settings');
+}
+
+/**
+ * Warns once when the tracker's folder is one others can change, after the start so it slows nothing down; a move to
+ * another folder is done by a restart (launcher/folder.cjs, warnIfShared).
+ */
+async function warnShared() {
+  try {
+    const done = await warnIfShared({ noteDir: NOTE_DIR, suggest: LOCAL, ask: popups.show, risk: riskOf }, HOME);
+    if (done !== 'fine') console.log(`The tracker's folder can be changed by others: ${done}`);
+    if (done === 'move') restart();
+  } catch (e) {
+    console.log(`Looking at who can change the tracker's folder failed: ${e.message}`);
+  } finally {
+    host?.setLauncherAsking(false);
+  }
 }
 
 /** Stops the tracker and starts it again, which waits for this instance to stop (to move its files, see locate). */
@@ -411,7 +494,10 @@ const main = () => runStart({
   unpack: () => {
     const app = unpack();
     APP_DIR = app.dir;
+    APP_INDEX = app.index;
     APP_VERSION = app.index.version;
+    // (the game-data build finds the exe's Python there: tools/gamedata/build.mjs)
+    if (app.python) process.env.RT_PYTHON = app.python;
     console.log(`${TITLE} ${app.index.version}, unpacked in ${app.dir}`);
     handOverOnPortRace();
     return app;
@@ -427,6 +513,9 @@ const main = () => runStart({
     update.removeLeftovers(process.execPath); // (the previous exe, kept since an update, and a rolled-back one)
     // not needed right away, so it doesn't slow down the window opening
     setTimeout(integrate, INTEGRATE_DELAY);
+    // (the page holds back its pop-up of a new version until this has looked, and asked when it has to)
+    host?.setLauncherAsking(true);
+    setTimeout(warnShared, INTEGRATE_DELAY);
   },
 });
 
@@ -453,10 +542,10 @@ function integrate() {
     host.setNotificationIdentity({ launch: 'rumble-tracker:open' });
     return;
   }
-  // (the script runs from its file: the program's files are checked at each start, and no script text is passed along)
-  const env = { ...process.env, RT_SCRIPT: path.join(APP_DIR, 'desktop', 'integration.ps1'), RT_EXE: process.execPath,
-    RT_AUMID: AUMID, RT_TITLE: TITLE, RT_REFRESH: afterUpdate ? '1' : '',
-    RT_CACHE: path.join(APP_DIR, 'desktop', 'integration-helpers.dll') };
+  // (the script runs from its file, checked right before: no script text is passed along)
+  const env = { ...process.env, RT_SCRIPT: freshScript('desktop/integration.ps1'), RT_EXE: process.execPath,
+    RT_AUMID: AUMID, RT_TITLE: TITLE, RT_REFRESH: afterUpdate ? '1' : '', RT_HELPERS: freshScript('desktop/helpers.ps1'),
+    RT_CACHE: HELPERS_CACHE };
   execFile(POWERSHELL, psArgs(PS_RUN_FILE), { windowsHide: true, timeout: 60000, env }, (err, out, stderr) => {
     const done = new Set(String(out || '').split(/\r?\n/).map((l) => l.trim()));
     if (done.has('shortcut')) host.setNotificationIdentity({ appId: AUMID });

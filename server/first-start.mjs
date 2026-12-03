@@ -6,7 +6,7 @@ import http from 'node:http';
 import { createHash } from 'node:crypto';
 import { ISSUES_REPO } from './report.mjs';
 import { requestPath } from './guard.mjs';
-import { createBasics, SECURITY_HEADERS } from './http/basics.mjs';
+import { createBasics, SECURITY_HEADERS, withTimeLimits } from './http/basics.mjs';
 import { listFolders } from './folders.mjs';
 import picker from '../desktop/picker.cjs';
 import { platform } from './platform/index.mjs';
@@ -120,7 +120,7 @@ ${page.folderError ? `<p style="color:var(--warn)">${esc(page.folderError)}</p>`
     const boot = http.createServer(async (req, res) => {
       const p = requestPath(req.url);
       if (p === null) {
-        res.writeHead(400);
+        res.writeHead(400, SECURITY_HEADERS);
         res.end();
         return;
       }
@@ -163,7 +163,7 @@ ${page.folderError ? `<p style="color:var(--warn)">${esc(page.folderError)}</p>`
           res.writeHead(200, PAGE);
           res.end(text);
         }, () => {
-          res.writeHead(500);
+          res.writeHead(500, SECURITY_HEADERS);
           res.end();
         });
         return;
@@ -182,5 +182,5 @@ ${page.folderError ? `<p style="color:var(--warn)">${esc(page.folderError)}</p>`
       res.writeHead(p === '/' ? 200 : 503, PAGE);
       res.end(html());
     });
-  return boot;
+  return withTimeLimits(boot);
 }

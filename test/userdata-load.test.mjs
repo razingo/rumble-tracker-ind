@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { writeFile, readFile, readdir } from 'node:fs/promises';
 import { flushWrites } from '../server/store.mjs';
+import { bringBackGrids } from '../server/userdata.mjs';
 import { testContext } from './helpers.mjs';
 
 test('a damaged user file is moved aside and reported; the rest loads', async (t) => {
@@ -51,6 +52,29 @@ test('what a file holds for one account that is something else is dropped, and t
   ctx.user.plans.a = 7;
   assert.deepEqual(ctx.user.repair(), { dropped: ['plans'], corrected: [] });
   assert.deepEqual(ctx.user.plans, {});
+});
+
+test('G.R.I.D.s that 0.7.13 set aside come back once, in the order they were seen', async (t) => {
+  const grid = (seen, mini) => ({ seen, refresh: `${seen}r`, items: [{ mini, rarity: 'e424917f' }] });
+  const now = { id: 'n1', ...grid('2026-12-02T20:00:00Z', 'c') };
+  const { ctx, cleanup } = await testContext({ files: {
+    'grid_history.json': { a: [now], b: [] },
+    // the history as 0.7.13 set it aside: older G.R.I.D.s, one also in the file, one broken, and a gone account
+    'grid_history.json.corrupt-2026-12-02T20-52-10-479Z': { a: [grid('2026-11-17T22:05:27Z', 'a'), grid('2026-11-20T10:00:00Z', 'b'),
+      { ...now, id: undefined }, { seen: 'x', items: 7 }], gone: [grid('2026-11-18T00:00:00Z', 'z')] },
+    'grid_history.json.corrupt-2026-12-02T23-29-18-903Z': '{"broken": ' } });
+  t.after(cleanup); // (also when the test fails)
+  const a = ctx.user.gridHistory.a;
+  assert.deepEqual(a.map((g) => g.items[0].mini), ['a', 'b', 'c'], 'in the order seen, the one in the file not twice');
+  assert.ok(a.every((g) => typeof g.id === 'string' && g.id), 'each has an ID');
+  assert.deepEqual([ctx.user.gridHistory.b, ctx.user.gridHistory.gone], [[], undefined]);
+  await flushWrites();
+  assert.equal(JSON.parse(await readFile(path.join(ctx.paths.DATA, 'grid_history.json'), 'utf8')).a.length, 3, 'saved');
+  const names = (await readdir(ctx.paths.DATA)).filter((n) => n.startsWith('grid_history.json.')).sort();
+  assert.deepEqual(names, ['grid_history.json.brought-back-2026-12-02T20-52-10-479Z',
+    'grid_history.json.corrupt-2026-12-02T23-29-18-903Z'], 'a copy read is renamed; one that can\'t be read stays');
+  // read once: the next start brings nothing back
+  assert.equal(await bringBackGrids(ctx.paths.DATA, ctx.user.gridHistory), 0);
 });
 
 test('of a list, only the entries that are something else are dropped', async (t) => {

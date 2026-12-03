@@ -18,6 +18,14 @@ from PIL import Image, ImageFilter
 
 BUNDLES = os.environ["RUMBLE_BUNDLES"]
 HERE = os.path.dirname(os.path.abspath(__file__))
+# What a name from the list may be to become a file's name, as tools/gamedata/build.mjs checks (safeName): letters,
+# digits, dots, dashes, underscores and spaces inside, and no way out of the folder.
+SAFE_NAME = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9 ._-]*")
+
+
+def safe_name(name):
+    return (isinstance(name, str) and SAFE_NAME.fullmatch(name) is not None and not name.endswith((" ", "."))
+            and ".." not in name and len(name) <= 240)
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "..", "..", "gamedata", "rewards")
 LIST = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, "event_reward_sprites.json")
 SIZE = int(sys.argv[3]) if len(sys.argv) > 3 else 96
@@ -55,6 +63,9 @@ def main():
     raw = json.load(open(os.path.join(HERE, LIST) if not os.path.isabs(LIST) else LIST, encoding="utf-8"))
     files_of = {}  # sprite -> [(file, crop spec or None)]
     for file, spec in (raw.items() if isinstance(raw, dict) else ((s, s) for s in raw)):
+        if not safe_name(file):
+            print(f"UNSAFE NAME: {file!r}")
+            continue
         sprite, crop = (spec["sprite"], spec) if isinstance(spec, dict) else (spec, None)
         files_of.setdefault(sprite, []).append((file, crop))
     os.makedirs(OUT, exist_ok=True)

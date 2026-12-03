@@ -212,7 +212,8 @@ tracker*, or *Ask me*. With *Ask me*, the first close asks (*Cancel* keeps the w
 the setting. Both settings are only in `RumbleTracker.exe`.
 
 **Check for new versions** has the tracker ask GitHub whether a newer version is out, when the tracker starts, when its window comes into
-view, and once a day. The line under it says when it last looked.
+view, and once a day. The line under it says when it last looked, or why the last look did not work (no
+connection, GitHub busy, or a network sign-in page in the way).
 
 **Warcraft Rumble's folder** shows where the tracker reads its game data from. Leave it empty unless that is wrong,
 for example after moving the game by hand: then give the folder that holds `WarcraftRumble.exe`. The tracker uses
@@ -302,7 +303,8 @@ data you have now: green arrows turning forward for a restore, amber arrows turn
 | *The game was updated to …* | Right after a patch, the tracker reads its game data again from your game install, in the background; the banner goes when that is done, and the minis the patch added have their names. |
 | *The tracker was updated* | A new version of the tracker reads its game data again from your game install, in the background; the banner goes when that is done. |
 | *Warcraft Rumble was not found on this PC* (at the start) | The game is installed but Windows has no entry for it, as with a copied folder. Type its folder, the one that holds `WarcraftRumble.exe`, into the field and press *Use this folder*, or find it with *Browse…*. It can be changed later in **⚙ Settings**. |
-| A dialog about a new version | *Download now* downloads it with a progress bar, checks it and restarts the tracker with it, keeping your data. If the new version can't start, the previous one is put back and started, and says why. *Later* hides the pop-up until the tracker restarts. |
+| A dialog about a new version | *Download now* downloads it with a progress bar, checks that it is the published release, signed with the tracker's key, and restarts the tracker with it, keeping your data. *Cancel* or Esc stops the download. If it fails or arrives damaged, *Try again* has another go, or get it from *Open GitHub Releases*. If the new version can't start, the one you had keeps running and says why. *Later* hides the pop-up for a day, also after a restart, or until a newer version is out. A release that isn't signed with the tracker's key is never installed by the tracker: the dialog says so and offers *Open GitHub Releases*. |
+| *Others can change this folder* | Other Windows users of this PC can change the files in the tracker's folder (as in the root of a drive), or it is on a removable drive. As the tracker runs its program from there, it is safer in a folder only you can change, such as the one it suggests. *Pick another folder* moves it there, and the tracker restarts. *Use it anyway* keeps it, and the tracker doesn't ask again for that folder. |
 | *The tracker can't find Warcraft Rumble* (banner) | The game's folder the tracker uses holds no game, often after moving the game. Give the folder that holds `WarcraftRumble.exe` in **⚙ Settings** under *Warcraft Rumble's folder*. |
 | The first start stopped trying | Reading the game data failed three times in a row. Close the game or finish its update, then click *Try again*, or *Quit* to try later. |
 | *The tracker isn't responding* | The tracker was stopped. Start `RumbleTracker.exe` again. |

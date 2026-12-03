@@ -7,10 +7,11 @@ import { readRumblePrefs } from './prefs.mjs';
 import { watchGame, watchGameFromTray, gameRunningOnce } from './watch.mjs';
 import { showToast } from './toast.mjs';
 import { readAutostart, setAutostart, refreshAutostart, autostartCommand } from './autostart.mjs';
+import { internetProxy } from './proxy.mjs';
 
 export const name = 'windows';
 export const readSave = readRumblePrefs;
-export { watchGame, watchGameFromTray, gameRunningOnce, places };
+export { watchGame, watchGameFromTray, gameRunningOnce, places, internetProxy };
 export const showNotification = showToast;
 export const autostart = { command: autostartCommand, read: readAutostart, set: setAutostart, refresh: refreshAutostart };
 /**

@@ -2,14 +2,14 @@
 // changes them goes through the object loadUserData returns, so there is one place that knows what changed. The rest
 // of the server reads its parts (user.armies, user.talents, ...) and leaves them as they are.
 import path from 'node:path';
-import { mkdir } from 'node:fs/promises';
-import { readJson, writeJson, isRecord, keepCopy } from './store.mjs';
+import { mkdir, readdir } from 'node:fs/promises';
+import { readJson, writeJson, isRecord, keepCopy, renameRetry } from './store.mjs';
 import { buildBackup, restoreBackup, replaceContents } from './backup.mjs';
 import { SCHEMA, migrate, giveIds } from './migrations.mjs';
 import { cleanSettings, othersOf } from './notifications/notify.mjs';
 import { manualResult } from './game/pvp.mjs';
 import { cleanArmy, cleanDraft, cleanPicks, cleanSlots, cleanPlan, cleanAccountName, isSlug, correctFiles,
-  trimHistory, rightReading } from './rules.mjs';
+  trimHistory, rightReading, rightGrid } from './rules.mjs';
 import { recordProgress, logGrid, recordPvp } from './scan/history.mjs';
 import playerFiles from '../desktop/launcher/player-files.cjs';
 import { CLOSE_CHOICES } from '../web/scripts/lib/constants.js';
@@ -411,6 +411,7 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
   // A file something was dropped from or put right in is written as it is now, so the same is not found at every
   // start; a copy of it as it was stays beside it. With data of a newer tracker the problems are only noted: what this
   // tracker takes for wrong may be what the newer one keeps there.
+  const gridsBack = newer ? 0 : await bringBackGrids(dir, u.gridHistory);
   fillIn();
   const files = newer ? Object.fromEntries(Object.keys(FILES).map((k) => [k, structuredClone(u[k])])) : u;
   const dropped = [...dropBadParts(files), ...trimHistory(files)], corrected = correctFiles(files, layoutOf(ctx));
@@ -422,13 +423,51 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
   }
   const fixed = new Set([...report(dropped, kept), ...reportCorrected(corrected, kept)]);
   const migrated = await upgrade();
-  const changed = newer ? [] : [...new Set([...fixed, ...migrated])];
+  const changed = newer ? [] : [...new Set([...fixed, ...migrated, ...(gridsBack ? ['gridHistory'] : [])])];
   if (before && changed.length) {
     await mkdir(ctx.paths.BACKUPS, { recursive: true });
     await writeJson(path.join(ctx.paths.BACKUPS, `rumble-tracker-backup-before-data-v${schema}.json`), JSON.parse(before));
   }
   for (const prop of changed) await u.save(prop);
   return u;
+}
+
+// A copy of the G.R.I.D. history set aside as damaged, and one whose G.R.I.D.s were brought back (bringBackGrids)
+const GRIDS_ASIDE = `${playerFiles.FILES.find((f) => f.prop === 'gridHistory').file}.corrupt-`;
+const GRIDS_BACK = '.brought-back-';
+
+/**
+ * Brings back into `gridHistory` the G.R.I.D.s of the copies of its file that were set aside as damaged. Tracker 0.7.13
+ * took a mini's rarity for a number and set the whole history aside at each start, while it was fine. A G.R.I.D. comes
+ * back to an account the file still has, unless it is there already (the same time seen and refresh); then all are in
+ * the order they were seen. Each copy read is renamed to <name>.brought-back-<time>, so it is read once: a copy that
+ * can't be read stays as it is. Resolves with the number of G.R.I.D.s brought back.
+ */
+export async function bringBackGrids(dir, gridHistory) {
+  const names = (await readdir(dir).catch(() => [])).filter((n) => n.startsWith(GRIDS_ASIDE)).sort();
+  const keyOf = (g) => `${g.seen}|${g.refresh}`;
+  const timeOf = (g) => (typeof g.seen === 'number' ? g.seen : Date.parse(g.seen)) || 0;
+  let back = 0;
+  for (const name of names) {
+    const file = path.join(dir, name);
+    const copy = await readJson(file).catch(() => null);
+    if (!isRecord(copy)) continue;
+    for (const [account, list] of Object.entries(copy)) {
+      const now = gridHistory[account];
+      if (!Array.isArray(now) || !Array.isArray(list)) continue;
+      const have = new Set(now.filter(isRecord).map(keyOf));
+      const add = list.filter((g) => rightGrid(g) && !have.has(keyOf(g)));
+      for (const g of add) {
+        have.add(keyOf(g));
+        now.push({ ...g, id: g.id ?? newId() });
+      }
+      back += add.length;
+      if (add.length) now.sort((a, b) => timeOf(a) - timeOf(b));
+    }
+    await renameRetry(file, file.replace('.corrupt-', GRIDS_BACK)).catch(() => {});
+  }
+  if (back) console.log(`${back} G.R.I.D.s that were set aside were brought back into the G.R.I.D. history`);
+  return back;
 }
 
 /** `armies` with a new ID for each one whose ID an earlier one has. */

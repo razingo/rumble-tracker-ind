@@ -14,7 +14,8 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { TAR } from '../server/platform/windows/system.mjs';
+import { TAR, pythonPrograms } from '../server/platform/windows/system.mjs';
+import { PINS_MARKER, pinsOf } from './pins.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'tools', 'gamedata', 'python');
@@ -54,7 +55,10 @@ const pth = readdirSync(OUT).find((f) => f.endsWith('._pth'));
 writeFileSync(path.join(OUT, pth), `${readFileSync(path.join(OUT, pth), 'utf8').trim()}\nLib\\site-packages\n`);
 
 // 2. the packages
-const pip = [['py', ['-3']], ['python', []]].find(([cmd, a]) => spawnSync(cmd, [...a, '-m', 'pip', '--version']).status === 0);
+// (each by its full path: a python.exe in the current folder is never run)
+const { py: launcher, python: onPath } = pythonPrograms();
+const pip = [...(launcher ? [[launcher, ['-3']]] : []), ...(onPath ? [[onPath, []]] : [])]
+  .find(([cmd, a]) => spawnSync(cmd, [...a, '-m', 'pip', '--version']).status === 0);
 if (!pip) fail('needs a Python 3 with pip on this PC to fetch the packages (the exe built afterwards needs none).');
 const install = (...a) => {
   const r = spawnSync(pip[0], [...pip[1], '-m', 'pip', 'install', '--disable-pip-version-check', '--no-deps', '--target', site, ...a],
@@ -119,7 +123,7 @@ writeFileSync(path.join(OUT, 'versions.json'), JSON.stringify({ python: VERSION,
 
 // it must be able to do its job
 const exe = path.join(OUT, 'python.exe');
-const check = spawnSync(exe, ['-I', '-c',
+const check = spawnSync(exe, ['-I', '-B', '-c',
   'import UnityPy, PIL; from UnityPy.export import Texture2DConverter; print(UnityPy.__version__)'], { encoding: 'utf8' });
 if (check.status !== 0) fail(`the prepared Python cannot load its packages:\n${check.stderr}`);
 let size = 0, count = 0;
@@ -133,3 +137,5 @@ const walk = (d) => {
 walk(OUT);
 console.log(`\nPython ${VERSION} with UnityPy ${check.stdout.trim()} in tools/gamedata/python`
   + ` (${count} files, ${(size / 1048576).toFixed(0)} MB).`);
+// last, so a fetch that stopped halfway leaves no marker and the build refuses it
+writeFileSync(path.join(OUT, PINS_MARKER), JSON.stringify(pinsOf('tools/fetch-python.mjs')) + '\n');

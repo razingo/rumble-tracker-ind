@@ -67,6 +67,12 @@ export async function boot() {
     next.focus();
   });
   setTab(ui.tab);
+  // F5 reloads the page, also in the tracker's window, which turns the browser's own keys off (desktop/window.ps1)
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'F5' || e.ctrlKey || e.altKey || e.metaKey) return;
+    e.preventDefault();
+    location.reload();
+  });
   // a #tab typed into the address is followed
   addEventListener('hashchange', () => {
     const tab = location.hash.slice(1);

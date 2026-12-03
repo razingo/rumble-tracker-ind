@@ -23,11 +23,19 @@ the tracker's own page; links to other sites open in your default browser. If We
 a small window explains how to install it from Microsoft. The tracker doesn't install it, open the page in your
 browser or stay in the tray: closing that window stops it, and once WebView2 is installed you start it again. The
 window's own WebView2 data (cache, zoom) is kept apart from your browser's, in `webview2` in the tracker's folder.
+As the window only ever shows the tracker, the browser's own tools are off in it: no developer tools (F12), no saved
+form entries or passwords, no browser keys, and right-click shows a menu only in text fields, for copy and paste. F5
+still reloads the page.
 
 The window opens the page at `http://127.0.0.1:<port>/` with a key made at each start in its address. The server turns
 it into a cookie and the page's requests carry it; the API, every write (the buttons of the first-start page too) and the
 folder browser answer nothing without it, so another program on the PC can't use the tracker as if it were the page. This also means the page in an ordinary browser tab, opened by hand while the exe
 runs, shows but gets no data. (From source, with `npm start`, there is no key and a browser tab works.)
+
+Every address is checked before anything else reads it. One that isn't a valid address gets a 400, so a website
+can't fill *Report a problem* with text of its own. A file name Windows would read as another file (with `::$DATA`,
+or ending in a dot or a space) gets a 404, only plain files are served, every answer carries the same security
+headers, and a request that takes too long is ended.
 
 ## The tray icon
 
@@ -70,6 +78,10 @@ without it. A file that is whole but holds something else in places (one changed
 and a copy of it as it was stays beside it under the same kind of name. Automatic backups pause until the next start,
 so the damage doesn't replace a good backup: restore the last good one.
 
+Tracker 0.7.13 took the G.R.I.D. history for damaged at each start, while it was fine, and set it aside as
+`grid_history.json.corrupt-<date>`. From 0.7.14 the first start brings those G.R.I.D.s back, without the ones already
+there, and renames each copy it read to `grid_history.json.brought-back-<date>`.
+
 An entry of yours that is whole but not as the tracker keeps it (a saved army with more than six minis, or with text
 where its tags belong) is put right the way it is when you save it: what can be kept of it stays. The file as it was
 is kept beside it too, and *Report a problem* says how many entries were put right. A backup you restore is treated
@@ -101,21 +113,38 @@ nothing is downloaded.
 - New data is loaded and checked before it takes the old one's place. If the tracker was stopped in the middle of
   that swap, the next start puts back whichever of the two is whole. A read that keeps failing is noted once under
   *Report a problem*, and a read that finds few of its images fails.
+- A name from the game's files becomes a file name only when it can't lead out of its folder, and a game file is
+  never read past its own size, so a damaged or odd game file is skipped rather than followed.
 - If the game's folder the tracker uses holds no game (the game was moved or removed), a banner says so: give the
   right folder in **⚙ Settings**. A mini whose picture is missing shows a plain shield.
 
 ## App updates
 
 At start, when its window comes into view and once a day the tracker asks GitHub for the latest release of its
-repository. The request carries nothing about you, and the check can be turned off in **⚙ Settings**. When there's a
-newer version, a dialog offers:
+repository. The request carries nothing about you, goes through the PC's proxy when Windows has one set, and the check
+can be turned off in **⚙ Settings**. A check that fails waits half an hour before the next one, and when GitHub is
+busy, as long as GitHub asks. Settings says why in plain words: no connection, GitHub busy, or a network that showed
+its own page (a hotel's sign-in page, say) in place of GitHub's answer.
 
-- **Download now**: the tracker downloads the release from GitHub, checks the zip and the exe against the checksums
-  published with that release, and has the exe replaced and restarted. If the new version fails to start, the previous
-  one is put back and started, and says why. The exe is checked against its checksum once more just before it is copied
-  into place, and one that changed on the disk meanwhile is not installed. The checksums show the download arrived whole; who published it is
-  taken on trust from GitHub, as when you download the zip there yourself.
-- **Later**: hides the dialog until the tracker restarts.
+Each release carries `SHA256SUMS.txt`, the checksums of its zip and exe, and `SHA256SUMS.txt.sig`, a signature of that
+file made with the tracker's release key. The key never leaves the maintainer's PC; the tracker has its public half
+built in. A download is installed only when the signature is the release key's and the zip and the exe match the
+checksums, so a release someone else put up, or files changed on the way, are never installed. A release without a
+valid signature is still shown as a new version, with *Open GitHub Releases* and the reason in place of *Download
+now*.
+
+When there's a newer version, a dialog offers:
+
+- **Download now**: the tracker downloads the release with a progress bar, checks it, and has the exe replaced and
+  restarted, keeping your data. *Cancel* (or Esc) stops the download. A download that fails, stops coming for a
+  minute or arrives damaged says so, with *Try again*, which looks at the release once more first, and *Open GitHub
+  Releases*. The exe is checked against its checksum once more just before it is copied into place, and one that
+  changed on the disk meanwhile is not installed. If the new version doesn't start, the previous one is put back and
+  keeps running, and says why: at once when the new one ends, after a minute at the most when it hangs.
+- **Later**: hides the dialog for a day, also across restarts, or until a newer version is out.
+
+The dialog waits while the tracker looks at its own folder after a start, and asks about it when it has to (see
+[Files and folders](#files-and-folders)), so the two don't come at once.
 
 An exe you built yourself gets the dialog without *Download now*: it opens GitHub Releases instead, and the exe is
 never replaced by a released one.
@@ -162,13 +191,20 @@ A `RumbleTracker` folder that holds anything but what the tracker keeps there (i
 folders and its exe) is not used, and neither is a network folder (`\servershare`): the first start says so and asks
 again. Uninstall removes the tracker's folder with all that is in it, so it must hold nothing of anyone else's.
 
+The tracker also runs its program from that folder, so anyone who can change the folder can change the program. When
+other Windows users of the PC can write to it (as in the root of a drive like `C:\` or `E:\`, or in Public), or it is
+on a removable or `subst` drive, the tracker warns: at the first start right away, and otherwise once, a few seconds
+after a start. *Pick another folder* moves it (the tracker restarts to do that), *Use it anyway* keeps it and is
+remembered for that folder. A folder in your own user folder, such as `%LOCALAPPDATA%`, never gets the warning.
+
 If the folder is not there when the tracker starts (its disk is not connected, or the folder was moved, renamed or
 deleted), the tracker does not make a new one by itself. It asks: try again, pick a folder, or quit. In a folder you
 pick it starts empty, also when you pick the same one again, or with a tracker's files if it finds them there; files
 in another place are left as they are.
 
-The question, and a message that the tracker can't start, are shown before the tracker's own window can open. They
-have the tracker's look, and **Browse…** in the question opens the tracker's own folder picker: the folders of your
+The question, the warning, and a message that the tracker can't start, are shown before or beside the tracker's own
+window. They open on the screen the window is on (or the one the mouse is on when no window is open), have the
+tracker's look, and **Browse…** in the question opens the tracker's own folder picker: the folders of your
 PC as a list to click through, with Desktop, Documents, Downloads and your other own folders one click away. If
 that can't be shown, Windows' own message box and folder picker are.
 
@@ -176,11 +212,12 @@ What each data file holds is described in [The tracker's data files](DATA-FORMAT
 
 | Where | What |
 |---|---|
-| `%APPDATA%\RumbleTracker\location.json` | The note of where the tracker's folder is. It stays here wherever the folder is |
-| `data` | Your data: what you entered, the history, settings, the game data read from your game install (`gamedata`, with the reading's working files in `gamedata-build`), the game's folder if you gave one (`config.json`), automatic backups (`backups`), a downloaded update (`update`, removed once installed), the log (`tracker.log`, `tracker.previous.log`) and, while the tracker runs, `tracker.lock` (which tracker uses this folder and its port, so a second one started on the same folder brings the first one's window up, or says how to end it when it does not answer) |
+| `%APPDATA%\RumbleTracker\location.json` | The note of where the tracker's folder is, and of the folders you said to use anyway after the warning. It stays here wherever the folder is |
+| `data` | Your data: what you entered, the history, settings, the game data read from your game install (`gamedata`, with the reading's working files in `gamedata-build`), the game's folder if you gave one (`config.json`), automatic backups (`backups`), a downloaded update (`update`, removed once installed), the log (`tracker.log`, `tracker.previous.log`, with your user name and other personal details taken out, as in a report) and, while the tracker runs, `tracker.lock` (which tracker uses this folder and its port, so a second one started on the same folder brings the first one's window up, or says how to end it when it does not answer) |
 | `data\state` | The last read of each account's save (rebuilt by the next read; not in backups) |
-| `%TEMP%\RumbleTracker-launcher` | The script and the two fonts of the pop-ups the tracker shows before its window can open (the folder question, a message that it can't start), written again at each use. While the tracker starts, also `starting.lock`, so that a second start does not ask or move files too; it brings the first one's question to the front and leaves an empty file, `show`, so the first one opens its window once it runs. After a new version that could not start, `restored.txt` holds the reason until the previous version has shown it. Removed by Uninstall |
-| `app` | The program's files, unpacked from the exe once per version. At each start every file is looked at for its size, the program's own files for their checksum too (not the bundled Python), and a folder with a file gone, cut short or changed is unpacked again. What the window and the integration compiled and kept there is removed at each start, so only what this start compiled is loaded. An unpack that fails removes what it wrote, and the pop-up says whether the disk is full or a security program blocked it |
+| `%TEMP%\RumbleTracker-launcher` | The script and the two fonts of the pop-ups the tracker shows before its window can open (the folder question, a message that it can't start), checked against the exe right before each use and written again when they differ. While the tracker starts, also `starting.lock`, so that a second start does not ask or move files too; it brings the first one's question to the front and leaves an empty file, `show`, so the first one opens its window once it runs. After a new version that could not start, `restored.txt` holds the reason until the previous version has shown it. Removed by Uninstall |
+| `%TEMP%\RumbleTracker-helpers` | The small helpers the window and the Windows integration compile, each named by the checksum of its source, with a `.sha256` file beside it: a helper is loaded only when it matches that, and compiled again otherwise. Removed by Uninstall |
+| `app` | The program's files, unpacked from the exe once per version (`app\<version>-<id>`), and the bundled Python, unpacked once and shared by the versions that carry the same one (`app\python-<id>`), removed once no version uses it. At each start every file is checked against its checksum, and a folder with a file gone, changed or added is unpacked again. The scripts the tracker runs (the window, the integration, Uninstall) are checked again right before each run. The first unpack of a new Python takes a while on a slow PC, and then a small pop-up says so. An unpack that fails removes what it wrote, and the pop-up says whether the disk is full or a security program blocked it |
 | `webview2` | The window's WebView2 data (Microsoft Edge WebView2 shows the page). The files there are WebView2's own (cache, settings); the tracker stores nothing of yours in it, and deleting the folder only resets the window |
 
 ## Uninstalling
@@ -193,14 +230,16 @@ shortcut, the `rumble-tracker:` link (`HKEY_CURRENT_USER\Software\Classes\rumble
 notification settings Windows keeps for the tracker are removed. Next to the exe, only the files from the release zip
 go (the README, license and notice files only when the release's `THIRD-PARTY-NOTICES` folder is beside the exe, as
 in the zip); the folder goes too if nothing else is left in it. Of the folder you picked, only the `RumbleTracker` folder in it
-is removed.
+is removed, and of what a move of the folder left behind, only what is in a `RumbleTracker` folder or its `data`. If
+another program holds a file open so it can't be removed, a message lists what is left for you to delete.
 
 By hand:
 
 1. In **⚙ Settings**, untick *Start with Windows* if you ticked it.
 2. Quit the tracker.
 3. Delete `RumbleTracker.exe`, the tracker's folder (**⚙ Settings** shows where it is; look before you quit),
-   `%APPDATA%\RumbleTracker` and `%LOCALAPPDATA%\RumbleTracker`.
+   `%APPDATA%\RumbleTracker` and `%LOCALAPPDATA%\RumbleTracker`, and if you like `%TEMP%\RumbleTracker-launcher`
+   and `%TEMP%\RumbleTracker-helpers`.
 4. Delete the Start menu shortcut *Rumble Collection Tracker* (in the Start menu, right-click it → *Open file
    location*) and, if you like, the registry keys `HKEY_CURRENT_USER\Software\Classes\rumble-tracker` and
    `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\razingo.RumbleCollectionTracker`

@@ -50,6 +50,16 @@ test('each line the window program writes is heard for what it reports', () => {
   assert.deepEqual(said, ['Window: WebView2 can\'t run (The WebView2 runtime is not installed)']);
 });
 
+test('the window program\'s process ID is known while it runs, for the pop-ups to find its window', () => {
+  const { window, started } = kept({ quitting: () => true });
+  assert.equal(window.pid(), null);
+  window.open(false);
+  started[0].child.pid = 4242;
+  assert.equal(window.pid(), 4242);
+  started[0].child.emit('exit', 0);
+  assert.equal(window.pid(), null);
+});
+
 test('the window is asked to show through the program that runs, and a line says when none does', () => {
   const { window, started, said } = kept();
   window.show();

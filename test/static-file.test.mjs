@@ -4,7 +4,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { serveFile } from '../server/http/basics.mjs';
+import { serveFile, withTimeLimits } from '../server/http/basics.mjs';
 import { scratchDir } from './helpers.mjs';
 
 const scratch = scratchDir('rumble-static-');
@@ -48,4 +48,10 @@ test('a missing file, or a folder, is "no such file"; one that can\'t be read sa
   const broken = await ask('/a\0b.woff2');
   assert.equal(broken.status, 500);
   assert.match(broken.body, /could not read that file/);
+});
+
+test('both servers close a request that takes too long', () => {
+  const s = withTimeLimits({});
+  assert.equal(s.headersTimeout, 30_000);
+  assert.equal(s.requestTimeout, 60_000);
 });

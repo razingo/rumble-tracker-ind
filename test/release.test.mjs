@@ -8,7 +8,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateRawSync, crc32 } from 'node:zlib';
-import { WEBVIEW2_LIBS, APP_FILES, builderFiles, ZIP_FILES, versionInfo, markAsGui, zip } from '../tools/release-parts.mjs';
+import { WEBVIEW2_LIBS, APP_FILES, builderFiles, ZIP_FILES, versionInfo, markAsGui, zip, peChecksum, setPeChecksum, peResources,
+  NODE_MANIFEST_SHA256, plainOrder } from '../tools/release-parts.mjs';
+import { changesOf } from '../tools/release-notes.mjs';
+import { createHash } from 'node:crypto';
 import { TAR } from '../server/platform/windows/system.mjs';
 import { EXE_NAME } from '../web/scripts/lib/constants.js';
 import { windows, scratchDir } from './helpers.mjs';
@@ -50,12 +53,12 @@ test('the zip writer makes a zip that reads back as what went in', () => {
   const entries = [['Folder/RumbleTracker.exe', Buffer.from([0, 1, 2, 255, 254])], ['Folder/README.md', Buffer.from('# Read me\n')],
     ['Folder/THIRD-PARTY-NOTICES/Żółw-LICENSE.txt', Buffer.from('zażółć gęślą jaźń')], ['Folder/empty.txt', Buffer.alloc(0)],
     ['Folder/big.txt', big]];
-  const made = zip(entries, new Date(2026, 4, 10, 13, 37, 42));
+  const made = zip(entries, new Date(Date.UTC(2026, 4, 10, 13, 37, 42)));
   const back = unzip(made);
   assert.deepEqual(back.map(([name]) => name), entries.map(([name]) => name));
   for (const [i, [, data]] of back.entries()) assert.ok(data.equals(entries[i][1]), entries[i][0]);
   assert.ok(made.length < big.length / 10, 'the contents are packed');
-  // the time the entries get: 10 May 2026, 13:37:42, as DOS keeps it (two-second steps)
+  // the time the entries get: 10 May 2026, 13:37:42 UTC on any PC, as DOS keeps it (two-second steps)
   const first = made.readUInt32LE(made.length - 22 + 16);
   const [time, date] = [made.readUInt16LE(first + 12), made.readUInt16LE(first + 14)];
   assert.deepEqual([(date >> 9) + 1980, (date >> 5) & 15, date & 31, time >> 11, (time >> 5) & 63, (time & 31) * 2], [2026, 5, 10, 13, 37,
@@ -178,4 +181,50 @@ test('uninstalling knows every file the release zip puts next to the exe', () =>
   const earlier = ['three.js-LICENSE.txt', 'vgmstream-COPYING.txt']; // in the zip of an earlier version, and still removed
   const removed = [...uninstall.matchAll(/'([\w.-]+\.(?:md|txt))'/g)].map((m) => m[1]).sort();
   assert.deepEqual(removed, [...inZip, ...earlier].sort());
+});
+
+test('the exe\'s header checksum is the one Windows works out, and Node\'s manifest is the one pinned', () => {
+  // (node.exe as Node.js publishes it carries its checksum: the one worked out here must match it)
+  const node = fs.readFileSync(process.execPath);
+  const pe = node.readUInt32LE(0x3c);
+  if (windows) assert.equal(peChecksum(node), node.readUInt32LE(pe + 24 + 64));
+  const copy = Buffer.from(node);
+  copy.writeUInt32LE(0, pe + 24 + 64);
+  copy[copy.length - 1] ^= 1; // a change anywhere changes it
+  assert.equal(setPeChecksum(copy), copy);
+  assert.equal(copy.readUInt32LE(pe + 24 + 64), peChecksum(copy));
+  assert.notEqual(peChecksum(copy), peChecksum(node));
+  assert.throws(() => peChecksum(Buffer.from('not a program')), /unexpected exe header/);
+  // the manifest the release exe keeps from Node: when the Node.js the build uses changes it, this fails, so the
+  // change is looked at (the build checks the exe it made too)
+  const manifests = windows ? peResources(node, 24) : [];
+  if (windows) assert.equal(manifests.length, 1, 'one manifest');
+  const pinned = fs.readFileSync(path.join(ROOT, '.node-version'), 'utf8').trim();
+  if (windows && process.versions.node === pinned) {
+    assert.equal(createHash('sha256').update(manifests[0].data).digest('hex'), NODE_MANIFEST_SHA256);
+    assert.match(manifests[0].data.toString('utf8'), /requestedExecutionLevel level="asInvoker"/);
+  }
+});
+
+test('the build lists files in the same order on every PC', () => {
+  assert.deepEqual(['b', 'B', 'a', 'Ä', 'a_b', 'a-b'].sort(plainOrder), ['B', 'a', 'a-b', 'a_b', 'b', 'Ä']);
+});
+
+test('the release notes take the version\'s section of the changelog', () => {
+  const log = '# Changelog\r\n\r\n## 1.2.0\r\n\r\n- New: a thing\r\n  that wraps.\r\n\r\n## 1.1.0\r\n\r\n- Old\r\n## 1.0.0\r\n';
+  assert.equal(changesOf(log, '1.2.0'), '- New: a thing\n  that wraps.\n');
+  assert.equal(changesOf(log, '1.1.0'), '- Old\n');
+  assert.equal(changesOf(log, '1.0.0'), '', 'a section with nothing in it');
+  assert.equal(changesOf(log, '1.3.0'), null, 'no section');
+  assert.equal(changesOf(log, '1.2'), null, 'only the whole version');
+  const workflow = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
+  assert.ok(workflow.indexOf('node tools/release-notes.mjs') < workflow.indexOf('npm run build-release'),
+    'taken before the build, so a tag without its section stops early');
+});
+
+test('the release attests the checksum file too, and the build checks what it made', () => {
+  const workflow = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
+  assert.match(workflow, /subject-path: \|[^]*dist\/SHA256SUMS\.txt/);
+  const build = fs.readFileSync(path.join(ROOT, 'tools', 'build-release.mjs'), 'utf8');
+  for (const part of ['setPeChecksum(', 'NODE_MANIFEST_SHA256', 'plainOrder', 'commitTime']) assert.ok(build.includes(part), part);
 });

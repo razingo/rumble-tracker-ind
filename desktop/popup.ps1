@@ -6,10 +6,13 @@
 # RT_FONT and RT_FONT_TEXT (the files of the title's font and the text's; Segoe UI without them), for ask RT_PICKER
 # (the folder pickers' rules, as desktop/picker.cjs gives them to a script), RT_FOLDER (the
 # folder filled in) and RT_PROBLEM (why the last answer would not do), and for message RT_BUTTONS (the buttons'
-# labels with | between them, the main one first; OK without it). RT_CHECK builds the pop-up without showing it and
-# prints "built" (for the tests); with RT_SHOT, the start of a file's path, it also saves what it looks like there as
-# -<kind>.png, and for ask the folder picker's. For ask, RT_CHECK as "folders" also prints the folders listed, one
-# to a line, and as "make" it makes a folder named RT_NEW in the one open and prints what the picker says to that.
+# labels with | between them, the main one first; OK without it), and for wait RT_SHOW_AT (when it may show, in ms
+# since 1970: a wait that ends sooner closes it unseen). RT_OWNER is the window program's process ID: the pop-up shows
+# on the screen of the tracker's window while it is open, else where the mouse is. RT_CHECK builds the pop-up without
+# showing it and prints "built" (for the tests); with RT_SHOT, the start of a file's path, it also saves what it
+# looks like there as -<kind>.png, and for ask the folder picker's. For ask, RT_CHECK as "folders" also prints the
+# folders listed, one to a line, and as "make" it makes a folder named RT_NEW in the one open and prints what the
+# picker says to that.
 # Prints what was pressed: "ok <folder>" for ask, "ok <the button's number, from 0>" for a message with RT_BUTTONS,
 # "ok" for a plain message, and "cancel" when it was closed another way. The launcher takes anything else as the
 # pop-up not having been shown.
@@ -510,6 +513,27 @@ if ($env:RT_CHECK) {
     }
   } else { [Console]::Out.Write('built') }
   exit 0
+}
+# On the screen of the tracker's window while it is open; without it (not open yet, or closed to the tray), on the
+# screen the mouse is on, as a new window opens. The picker opens over this pop-up.
+$screen = $null
+if ($env:RT_OWNER) {
+  try {
+    $owner = (Get-Process -Id ([int]$env:RT_OWNER) -ErrorAction Stop).MainWindowHandle
+    if ($owner -ne [IntPtr]::Zero) { $screen = [System.Windows.Forms.Screen]::FromHandle($owner) }
+  } catch {
+    # the window program has ended: as without one
+  }
+}
+if (-not $screen) { $screen = [System.Windows.Forms.Screen]::FromPoint([System.Windows.Forms.Cursor]::Position) }
+$area = $screen.WorkingArea
+$f.StartPosition = 'Manual'
+$f.Location = New-Object System.Drawing.Point(($area.X + [Math]::Max(0, ($area.Width - $f.Width) / 2)),
+  ($area.Y + [Math]::Max(0, ($area.Height - $f.Height) / 2)))
+# A wait shows only once it has gone on a moment: one that ends sooner closes this before it is seen.
+if ($kind -eq 'wait' -and $env:RT_SHOW_AT) {
+  $left = [long]$env:RT_SHOW_AT - [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+  if ($left -gt 0) { Start-Sleep -Milliseconds ([Math]::Min($left, 10000)) }
 }
 # PowerShell is started hidden, and Windows applies that to the first window shown. Showing it hidden once uses that
 # up, so the window appears (as in desktop/window.ps1).

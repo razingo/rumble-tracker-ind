@@ -41,6 +41,7 @@ const ctx = createContext({
 });
 // a released exe (tools/build-release.mjs marks the ones GitHub builds) may replace itself with a newer release
 ctx.official = STANDALONE && PACKAGE.official === true;
+ctx.testBuild = STANDALONE && PACKAGE.testBuild === true;
 process.on('unhandledRejection', (e) => {
   console.log(`Unexpected error: ${e?.message || e}`);
   ctx.errorLog.add('server', e?.stack || String(e));

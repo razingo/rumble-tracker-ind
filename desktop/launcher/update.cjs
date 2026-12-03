@@ -29,84 +29,137 @@ function renameWhenFree(from, to, wait = waitHere) {
   }
 }
 
-// The bundled Python is the one part that is only checked by its size: it is most of the app's bytes, and it is not
-// code of the tracker's (its files are checked once, when the build packs them).
+// The bundled Python (about 650 files) is unpacked into a folder of its own beside the versions' folders, named by its
+// files' checksums, so versions with the same Python share it and an update unpacks it only when it changed.
 const PYTHON = 'tools/gamedata/python/';
-// What a run of the window and of the integration compiles once and keeps in the app's folder (desktop/*.ps1).
-const HELPER_CACHES = ['desktop/window-helpers.dll', 'desktop/integration-helpers.dll'];
+const isPython = ([rel]) => rel.startsWith(PYTHON);
+/** The name of the Python's folder for an app `index`: python-<its files' checksums, hashed>, or null without one. */
+function pythonFolder(index) {
+  const files = index.files.filter(isPython);
+  if (!files.length) return null;
+  const key = crypto.createHash('sha256').update(files.map(([rel, , , sha]) => `${rel} ${sha}`).join('\n')).digest('hex');
+  return `python-${key.slice(0, 12)}`;
+}
+
+/** Every file below `dir`, as paths from it with / between folders. */
+function filesIn(dir, from = '') {
+  const out = [];
+  for (const e of fs.readdirSync(path.join(dir, from), { withFileTypes: true })) {
+    const rel = from ? `${from}/${e.name}` : e.name;
+    if (e.isDirectory() && !e.isSymbolicLink()) out.push(...filesIn(dir, rel));
+    else out.push(rel);
+  }
+  return out;
+}
 
 /**
- * Whether every file of the app is in its folder as it was packed: the same size, and for the program's own files
- * (not the Python) the same checksum, so a script that was changed on the disk since is found at the next start and
- * the folder is unpacked again. Reading a few MB takes a moment, and runs once at each start. A file that was deleted
- * or cut short (a scanner's quarantine, a full disk) is found the same way.
+ * Whether `dir` holds `files` ([rel, offset, size, sha] with `strip` taken off rel) as they were packed, each by its
+ * checksum, and nothing else but the .complete mark: a file that was changed, cut short or removed (a scanner's
+ * quarantine, a full disk), or one put there since (the folder is where another program could write), has it
+ * unpacked again. Reading it all takes a moment (about 0.2 s, most of it the Python), once at each start.
  */
-function isWhole(dir, index) {
+function isWhole(dir, files, strip = '') {
   try {
-    return index.files.every(([rel, , size, sha]) => {
-      const file = path.join(dir, ...rel.split('/'));
+    if (!fs.existsSync(path.join(dir, '.complete'))) return false;
+    const wanted = new Set(files.map(([rel]) => rel.slice(strip.length)));
+    if (filesIn(dir).some((rel) => rel !== '.complete' && !wanted.has(rel))) return false;
+    return files.every(([rel, , size, sha]) => {
+      const file = path.join(dir, ...rel.slice(strip.length).split('/'));
       if (fs.statSync(file).size !== size) return false;
-      return rel.startsWith(PYTHON) || crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') === sha;
+      return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') === sha;
     });
   } catch {
     return false;
   }
 }
 
-/** Removes the helpers the app compiled and kept (they are compiled again when a window or the integration runs). */
-function dropHelperCaches(dir) {
-  for (const rel of HELPER_CACHES) {
-    try {
-      fs.rmSync(path.join(dir, ...rel.split('/')), { force: true });
-    } catch {
-      // loaded by a window of another start that is still running: it is left as it is
-    }
-  }
+/** The packed files' bytes (they are stored deflated together). */
+function dataOf(blob, index) {
+  const indexLen = blob.readUInt32LE(0);
+  return index.deflated ? zlib.inflateSync(blob.subarray(4 + indexLen)) : blob.subarray(4 + indexLen);
 }
 
 /**
- * Unpacks the app (`blob`, as tools/pack-app.mjs packs it) into a folder of its version in `base`, once per version,
- * and returns { dir, index }. Every file is checked against its checksum; the folder appears only when all of them
- * are written, and the folders of other versions are removed then. A folder from an earlier start is checked again,
- * and what was compiled in it is not trusted: the folder is where another program of the user's could put a file.
+ * The path of one of the app's files (`rel`, as the index names it) in its unpacked folder `dir`, checked against its
+ * checksum right before it is run: one that was changed or removed since the start is written again from the exe's
+ * `blob` (as unpack has it), and `say` tells the log. For the scripts the launcher runs, which are read at each run.
  */
-function unpack(blob, base) {
-  const indexLen = blob.readUInt32LE(0);
-  const index = JSON.parse(blob.subarray(4, 4 + indexLen).toString('utf8'));
-  const dir = path.join(base, `${index.version}-${index.hash.slice(0, 12)}`);
-  if (fs.existsSync(path.join(dir, '.complete')) && isWhole(dir, index)) {
-    dropHelperCaches(dir);
-    return { dir, index };
+function freshFile(dir, index, blob, rel, say = console.log) {
+  const entry = index.files.find(([r]) => r === rel);
+  if (!entry || isPython(entry)) throw new Error(`${rel} is not one of the program's own files`);
+  const [, offset, size, sha] = entry;
+  const file = path.join(dir, ...rel.split('/'));
+  try {
+    if (crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') === sha) return file;
+  } catch {
+    // gone: written again below
   }
-  // (the files are stored deflated together)
-  const data = index.deflated ? zlib.inflateSync(blob.subarray(4 + indexLen)) : blob.subarray(4 + indexLen);
+  const buf = dataOf(blob, index).subarray(offset, offset + size);
+  if (crypto.createHash('sha256').update(buf).digest('hex') !== sha) throw new Error(`The program file is damaged (${rel}).`);
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, buf);
+  fs.renameSync(tmp, file);
+  say(`${rel} had changed since the start, so it was written again from the exe`);
+  return file;
+}
 
-  // What an earlier try that stopped half way left goes first (each try has a name of its own, by its process).
-  fs.mkdirSync(base, { recursive: true });
-  for (const name of fs.readdirSync(base)) {
-    if (/\.tmp-\d+$/.test(name)) fs.rmSync(path.join(base, name), { recursive: true, force: true });
-  }
+/**
+ * Writes `files` of the packed `data` into `dir` (rel with `strip` taken off), through a folder of this process's own
+ * that becomes `dir` only once all of it is written and checked.
+ */
+function writeFolder(dir, files, data, strip, mark) {
   const tmp = `${dir}.tmp-${process.pid}`;
   try {
-    for (const [rel, offset, size, sha] of index.files) {
+    for (const [rel, offset, size, sha] of files) {
       const buf = data.subarray(offset, offset + size);
       if (crypto.createHash('sha256').update(buf).digest('hex') !== sha) {
         throw new Error(`The program file is damaged (${rel}). Please download it again.`);
       }
-      const target = path.join(tmp, ...rel.split('/'));
+      const target = path.join(tmp, ...rel.slice(strip.length).split('/'));
       fs.mkdirSync(path.dirname(target), { recursive: true });
       fs.writeFileSync(target, buf);
     }
-    fs.writeFileSync(path.join(tmp, '.complete'), `${index.version} ${index.hash}\n`);
+    fs.writeFileSync(path.join(tmp, '.complete'), mark);
   } catch (e) {
     fs.rmSync(tmp, { recursive: true, force: true }); // (a full disk is not made worse by what was written so far)
     throw e;
   }
   fs.rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
   renameWhenFree(tmp, dir);
-  // Remove older versions. One may still be running, so this is best effort.
+}
+
+/**
+ * Unpacks the app (`blob`, as tools/pack-app.mjs packs it) into a folder of its version in `base`, once per version,
+ * and its Python into a folder that versions with the same Python share. Returns { dir, python, index }: `python` is
+ * the Python's folder (null in an app without one). Every file is checked against its checksum, and a folder appears
+ * only when all of it is written. A folder from an earlier start is checked again, file by file, and unpacked anew when
+ * anything in it differs. `slow()` is called first when the Python has to be unpacked, which takes a while. Once
+ * anything was unpacked, the folders of other versions, and Pythons no version here uses, are removed.
+ */
+function unpack(blob, base, { slow = () => {} } = {}) {
+  const indexLen = blob.readUInt32LE(0);
+  const index = JSON.parse(blob.subarray(4, 4 + indexLen).toString('utf8'));
+  const dir = path.join(base, `${index.version}-${index.hash.slice(0, 12)}`);
+  const pyName = pythonFolder(index);
+  const python = pyName && path.join(base, pyName);
+  const own = index.files.filter((f) => !isPython(f));
+  const py = index.files.filter(isPython);
+  const ownWhole = isWhole(dir, own);
+  const pyWhole = !python || isWhole(python, py, PYTHON);
+  if (ownWhole && pyWhole) return { dir, python, index };
+  if (!pyWhole) slow();
+  const data = dataOf(blob, index);
+
+  // What an earlier try that stopped half way left goes first (each try has a name of its own, by its process).
+  fs.mkdirSync(base, { recursive: true });
   for (const name of fs.readdirSync(base)) {
-    if (name !== path.basename(dir)) {
+    if (/\.tmp-\d+$/.test(name)) fs.rmSync(path.join(base, name), { recursive: true, force: true });
+  }
+  if (!ownWhole) writeFolder(dir, own, data, '', `${index.version} ${index.hash}\n`);
+  if (!pyWhole) writeFolder(python, py, data, PYTHON, `${pyName}\n`);
+  // Remove older versions and their Python. One may still be running, so this is best effort.
+  for (const name of fs.readdirSync(base)) {
+    if (name !== path.basename(dir) && name !== pyName) {
       try {
         fs.rmSync(path.join(base, name), { recursive: true, force: true });
       } catch {
@@ -114,7 +167,7 @@ function unpack(blob, base) {
       }
     }
   }
-  return { dir, index };
+  return { dir, python, index };
 }
 
 const oldExe = (exe) => `${exe}.old`; // the previous version, kept since an update until the new one runs
@@ -126,13 +179,14 @@ const hasPrevious = (target) => fs.existsSync(oldExe(target));
 
 /**
  * Replaces the running exe (`target`) with a newer one (`exe`, of `version`) and starts that with `args`. `start` is
- * (file, args) => the started program, as child_process.spawn gives it. Resolves once the new one has started.
+ * (file, args) => the started program, as child_process.spawn gives it. Resolves once the new one has started, and
+ * with `runs(child)` (resolving to true or false) once the new one says it runs.
  * `sha256` is the checksum the download was checked against: the file is checked against it again here, as it has
  * been on the disk since, and one that changed is not installed. Rejects with a sentence for the user when the file
  * can't be replaced or the new one can't be started; the exe that was there is back in its place then. `say` gets
  * the lines for the log.
  */
-function updateTo({ target, exe, version, sha256, args, start, say = console.log }) {
+function updateTo({ target, exe, version, sha256, args, start, runs = null, say = console.log }) {
   try {
     // (the bytes that are checked are the bytes that are written: the file is read once)
     const bytes = fs.readFileSync(exe);
@@ -171,24 +225,74 @@ function updateTo({ target, exe, version, sha256, args, start, say = console.log
     return Promise.reject(new Error(`The program file could not be replaced. Download version ${version} from GitHub `
       + 'Releases instead.'));
   }
+  /** Puts the exe that was there back in its place. */
+  const putBack = () => {
+    try {
+      fs.rmSync(target, { force: true });
+      fs.renameSync(oldExe(target), target);
+    } catch {
+      // keep what is there
+    }
+  };
   return new Promise((resolve, reject) => {
     const child = start(target, args);
-    child.once('spawn', () => {
+    child.once('spawn', async () => {
       child.unref();
+      // Started is not yet running: a blocked file or a missing part can end it before its own code runs. It says
+      // it runs as its first step (`runs` waits for that), and one that doesn't is ended and the old exe put back.
+      if (runs && !(await runs(child))) {
+        say(`App update: ${version} was started but did not say it runs`);
+        try {
+          child.kill();
+        } catch {
+          // it ended by itself
+        }
+        putBack();
+        reject(new Error('The new version did not start, so this version keeps running. Try again, or download it from '
+          + 'GitHub Releases.'));
+        return;
+      }
       say(`App update: started ${version}`);
       resolve();
     });
     child.once('error', (e) => {
       say(`App update: could not start the new version: ${e.message}`);
-      try {
-        fs.rmSync(target, { force: true });
-        fs.renameSync(oldExe(target), target);
-      } catch {
-        // keep what is there
-      }
+      putBack();
       reject(new Error('The new version could not be started. Download it from GitHub Releases instead.'));
     });
   });
+}
+
+/**
+ * What an exe started by an update does first, and what the exe that started it waits for: a note in `dir` named by
+ * the old one's process id. waitForRun resolves to whether it came within `ms`; with `child` (the new exe, as
+ * child_process.spawn gives it), to false as soon as that ends without having left it, so one that can't run is
+ * not waited for.
+ */
+const runNote = (dir, oldPid) => path.join(dir, `update-runs-${oldPid}`);
+function sayItRuns(dir, oldPid) {
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(runNote(dir, oldPid), String(process.pid));
+  } catch {
+    // the old one then puts itself back after its wait
+  }
+}
+async function waitForRun(dir, oldPid, { ms = 60_000, every = 250, child = null } = {}) {
+  const note = runNote(dir, oldPid);
+  let ended = child ? child.exitCode !== null || child.signalCode !== null : false;
+  child?.once('exit', () => { ended = true; });
+  for (let waited = 0; waited <= ms; waited += every) {
+    // (the note is looked for once more after the end: it may have been left just before)
+    const over = ended;
+    if (fs.existsSync(note)) {
+      fs.rmSync(note, { force: true });
+      return true;
+    }
+    if (over) return false;
+    await new Promise((r) => setTimeout(r, every));
+  }
+  return false;
 }
 
 /**
@@ -213,4 +317,5 @@ function removeLeftovers(target) {
   }
 }
 
-module.exports = { renameWhenFree, unpack, hasPrevious, updateTo, restorePrevious, removeLeftovers };
+module.exports = { renameWhenFree, unpack, freshFile, hasPrevious, updateTo, restorePrevious, removeLeftovers, sayItRuns,
+  waitForRun };
