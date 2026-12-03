@@ -147,6 +147,9 @@ export function createTrackerUpdate(ctx, { onNews = () => {}, shutdown = () => {
 
     /** Download now, or Try again after a failure: [status, body]. The download goes on after the answer. */
     async start() {
+      // Try again looks at the release once more first: one whose files were put right since, under the same version,
+      // is then the one downloaded, and not the one that failed.
+      if (u.state === 'failed') await check();
       const app = ctx.official ? u.latestApp : null;
       if (!app || app.version !== u.newVersion) return [409, { error: 'No update to install.' }];
       if (busy()) return [200, { ok: true }];

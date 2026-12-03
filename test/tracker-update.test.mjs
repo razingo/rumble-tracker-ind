@@ -135,6 +135,30 @@ test('a failed download can be tried again, and a download can be cancelled', as
   assert.equal(tries, 2);
 });
 
+test('Try again looks at the release again, so files put right under the same version are the ones downloaded', async (t) => {
+  const { ctx, cleanup } = await testContext({ standalone: true });
+  t.after(cleanup); // (also when the test fails)
+  ctx.official = true;
+  let release = { version: '9.9.9', app };
+  const got = [];
+  const download = async (a) => {
+    got.push(a.exeSha256);
+    if (got.length === 1) throw new Error('The new version did not start.');
+    return 'x.exe';
+  };
+  const { update, calls } = tracker(ctx, { found: () => release, download, shutdown: () => {} });
+  host.attach({ options: {}, applyUpdate: async () => {} });
+  await update.check();
+  await update.start();
+  await until(() => update.view().state === 'failed');
+  release = { version: '9.9.9', app: { ...app, exeSha256: 'c'.repeat(64) } };
+  const before = calls.latest;
+  await update.start();
+  assert.equal(calls.latest, before + 1, 'GitHub is asked once more');
+  await until(() => got.length === 2);
+  assert.deepEqual(got, ['b'.repeat(64), 'c'.repeat(64)]);
+});
+
 test('the new version stays offered from GitHub Releases, saying why it can\'t be installed here', async (t) => {
   const { ctx, cleanup } = await testContext({ standalone: true });
   t.after(cleanup); // (also when the test fails)
