@@ -35,6 +35,15 @@ marks its exe as the one that installs updates.
 An exe built this way works like a released one, with one difference: when a newer version is out it tells you, and
 leaves replacing the exe to you. Only exes built by this repository's release workflow replace themselves.
 
+A release's `SHA256SUMS.txt` is signed after the workflow made the draft, with `npm run sign-release -- v<version>`,
+and the tracker installs a release only when that signature is made with its release key. The key stays on the
+maintainer's PC, so a build of your own can't make a release your tracker or anyone else's installs by itself.
+
+`npm run build-release -- --test-build` (with `--version <version>` to give it another one) makes an exe for testing
+the update by hand: it installs updates as a release does, but from the address in `RUMBLE_TEST_GITHUB` and checked
+with the key in `RUMBLE_TEST_KEY`. `npm run sign-release -- --file <SHA256SUMS.txt>` signs a test release with a test
+key (`RUMBLE_SIGNING_DIR`).
+
 ## What the exe does on a PC
 
 It needs Warcraft Rumble for PC installed, and nothing else: no Python, and no internet connection for its game data.
