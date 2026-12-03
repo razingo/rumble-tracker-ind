@@ -265,7 +265,9 @@ function updateTo({ target, exe, version, sha256, args, start, runs = null, say 
 
 /**
  * What an exe started by an update does first, and what the exe that started it waits for: a note in `dir` named by
- * the old one's process id. waitForRun resolves to whether it came within `ms`.
+ * the old one's process id. waitForRun resolves to whether it came within `ms`; with `child` (the new exe, as
+ * child_process.spawn gives it), to false as soon as that ends without having left it, so one that can't run is
+ * not waited for.
  */
 const runNote = (dir, oldPid) => path.join(dir, `update-runs-${oldPid}`);
 function sayItRuns(dir, oldPid) {
@@ -276,13 +278,18 @@ function sayItRuns(dir, oldPid) {
     // the old one then puts itself back after its wait
   }
 }
-async function waitForRun(dir, oldPid, { ms = 60_000, every = 250 } = {}) {
+async function waitForRun(dir, oldPid, { ms = 60_000, every = 250, child = null } = {}) {
   const note = runNote(dir, oldPid);
+  let ended = child ? child.exitCode !== null || child.signalCode !== null : false;
+  child?.once('exit', () => { ended = true; });
   for (let waited = 0; waited <= ms; waited += every) {
+    // (the note is looked for once more after the end: it may have been left just before)
+    const over = ended;
     if (fs.existsSync(note)) {
       fs.rmSync(note, { force: true });
       return true;
     }
+    if (over) return false;
     await new Promise((r) => setTimeout(r, every));
   }
   return false;

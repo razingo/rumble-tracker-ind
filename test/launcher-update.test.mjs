@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import update from '../desktop/launcher/update.cjs';
 import { packApp } from '../tools/pack-app.mjs';
@@ -388,5 +389,27 @@ test('the old exe stops only once the new one says it runs; one that does not is
     assert.match(said.join('\n'), /did not say it runs/);
   } finally {
     s.cleanup();
+  }
+});
+
+test('a new version that ends without saying it runs is not waited for', async () => {
+  const notes = fs.mkdtempSync(path.join(os.tmpdir(), 'rt-notes-'));
+  try {
+    const child = Object.assign(new EventEmitter(), { exitCode: null, signalCode: null });
+    const started = Date.now();
+    const waiting = update.waitForRun(notes, 4250, { ms: 60_000, every: 5, child });
+    setTimeout(() => child.emit('exit', 1), 20);
+    assert.equal(await waiting, false);
+    assert.ok(Date.now() - started < 5000, 'given up on when it ends, not after the whole wait');
+    // one that said so just before it ended counts as running
+    const other = Object.assign(new EventEmitter(), { exitCode: null, signalCode: null });
+    update.sayItRuns(notes, 4251);
+    other.emit('exit', 0);
+    assert.equal(await update.waitForRun(notes, 4251, { ms: 60_000, every: 5, child: other }), true);
+    // and one that had already ended before the wait began
+    const gone = Object.assign(new EventEmitter(), { exitCode: 1, signalCode: null });
+    assert.equal(await update.waitForRun(notes, 4252, { ms: 60_000, every: 5, child: gone }), false);
+  } finally {
+    fs.rmSync(notes, { recursive: true, force: true });
   }
 });

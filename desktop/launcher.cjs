@@ -370,7 +370,9 @@ async function waitForExit(pid) {
 // The server downloads and verifies the new exe (server/update/appupdate.mjs), and it is swapped in for this one
 // (launcher/update.cjs) and started: it waits for this instance to stop.
 const applyUpdate = ({ exe, version, sha256 }) => update.updateTo({ target: process.execPath, exe, version, sha256,
-  args: [`--after-update=${process.pid}:${PORT}`], start: startApart, runs: () => update.waitForRun(RUN_NOTES, process.pid) });
+  args: [`--after-update=${process.pid}:${PORT}`], start: startApart,
+  // (one that ends without saying it runs is given up on at once: launcher/update.cjs)
+  runs: (child) => update.waitForRun(RUN_NOTES, process.pid, { child }) });
 
 /** Quit from the tray, or Windows shutting down. As with Quit on the page, the scan and writes finish first. */
 let quitting = false;
