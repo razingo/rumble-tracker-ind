@@ -6,10 +6,18 @@ import { ENTER_STAYS } from './dialogs.js';
 import { esc, plural } from './lib/format.js';
 import { issueText, issueUrl as makeUrl, detailsText } from './lib/issue-report.js';
 
+// At most ERRORS_AN_HOUR are sent in any hour, so an error that comes again and again (in a loop, or at every redraw)
+// is not sent on and on. Clear errors in the dialog starts the count again.
+const ERRORS_AN_HOUR = 30;
+let sentAt = []; // when the errors of the last hour were sent
+const forgetSentErrors = () => { sentAt = []; };
+
 (() => {
-  let sent = 0;
   const report = (message, stack) => {
-    if (++sent > 30) return; // cap error loops
+    const now = Date.now();
+    sentAt = sentAt.filter((t) => now - t < 60 * 60 * 1000);
+    if (sentAt.length >= ERRORS_AN_HOUR) return;
+    sentAt.push(now);
     fetch('/api/client-error', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ where: location.hash.slice(1), message: String(message || '').slice(0, 500),
@@ -115,7 +123,8 @@ export function bindReport() {
       openExternal(issueUrl());
       msg('The issue opened in your browser. Check it and press Submit there.', true);
     } else if (e.target.closest('[data-report-screenshot]')) {
-      // The dialog closes for Windows' snipping overlay and comes back once the window has the focus again.
+      // The dialog closes for Windows' snipping overlay, and comes back as soon as the tracker opened it, saying what
+      // to do (the overlay stays in front of it).
       dlg.close();
       try {
         await post('/api/screenshot', {});
@@ -125,11 +134,8 @@ export function bindReport() {
         return;
       }
       REPORT.screenshot = true;
-      const back = () => { if (!dlg.open) {
-        dlg.showModal();
-        msg('Screenshot copied. Paste it into the issue with Ctrl+V.', true);
-      } };
-      setTimeout(() => window.addEventListener('focus', back, { once: true }), 500);
+      dlg.showModal();
+      msg('Select an area. It is copied, so paste it into the issue with Ctrl+V.', true);
     } else if (e.target.closest('[data-report-copy]')) {
       const { title, body } = reportText();
       if (await copyText(`${title}\n\n${body}`)) msg('Copied.', true);
@@ -137,6 +143,7 @@ export function bindReport() {
     } else if (e.target.closest('[data-report-clear]')) {
       try {
         await post('/api/report/clear', {});
+        forgetSentErrors(); // (errors that come from now on are new)
         REPORT.data = await reportDetails();
       } catch (err) {
         msg(err.message, false);
