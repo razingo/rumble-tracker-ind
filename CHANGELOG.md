@@ -3,6 +3,25 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.7.15
+
+- Starting: when the tracker's port is taken in the moment it starts (by another program, or a second start at the same
+  time), it shows the tracker that now runs or moves to the next free port, instead of quietly ending. Closing the
+  window during the first read follows your setting, and a part of the start that fails is noted in *Report a problem*
+  while the rest keeps running.
+- Stopping: once the tracker begins to stop, changes from the page are refused with a plain message instead of being
+  lost, its timers stop, and a round of notifications or a game-data read is finished before the last backup.
+  Starting the exe while the tracker is still closing waits for it to end, then opens a fresh window.
+- Quit: *Quit* on the page says so when the tracker did not stop, and points to the tray menu. With *Ask me*, a *Quit*
+  that can't be saved keeps the window open and says why, and a close pressed before the page has loaded waits for it.
+- The window: one minimized while maximized comes back maximized, and is brought to the front without a flicker where
+  Windows allows it. A request to show the window while its program restarts is kept. *Open data folder* says when the
+  folder is gone.
+- Report a problem: the page sends at most 30 errors an hour, and *Clear errors* starts the count again. *Take a
+  screenshot* brings the dialog back at once, saying to select an area and paste it.
+- An error nothing caught is noted in *Report a problem*, and the tracker keeps running. A server failure while it runs
+  stops it the normal way, with its backup.
+
 ## 0.7.14
 
 - Signed updates: each release's checksums are signed with the tracker's own release key, which is never on GitHub,
