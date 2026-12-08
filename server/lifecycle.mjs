@@ -36,14 +36,22 @@ export async function loadTables({ tables, gameData, errors, log = console.log }
  *   checkGameData()    looks whether the installed game is newer than the game data
  *   writeBackup()      writes today's backup and resolves to its file
  *   flush()            resolves when every queued write of the user's data is done
+ *   busy()             the other work that runs now and is waited for before the backup when the tracker stops (a
+ *                      round of notifications, a read of the game data), as promises
  *   exit(code)         ends the process
- *   now(), sleep(ms)   the clock and waiting
- * Gives { onGame, scanTick, autoBackup, backupIfMissing, shutdown, backupsPaused(), stopping }.
+ *   now(), sleep(ms)   the clock and waiting; timers, the setInterval and clearInterval the tracker's timers use
+ * Gives { onGame, scanTick, autoBackup, backupIfMissing, repeat, shutdown, backupsPaused(), stopping }.
  */
-export function createLifecycle({ ctx, scan, checkGameData, writeBackup, flush, exit = (code) => process.exit(code),
-  now = Date.now, sleep = wait, log = console.log }) {
+export function createLifecycle({ ctx, scan, checkGameData, writeBackup, flush, busy = () => [],
+  exit = (code) => process.exit(code), now = Date.now, sleep = wait, log = console.log, timers = globalThis }) {
   let scansLeft = 0;
   let stopping = false;
+  const running = []; // the tracker's timers, stopped when it stops
+
+  /** Runs `fn` every `ms`, until the tracker stops. */
+  function repeat(fn, ms) {
+    if (!stopping) running.push(timers.setInterval(fn, ms));
+  }
 
   // Reading the save. It only changes while Warcraft Rumble runs, so it is read at every tick then, a few more
   // times after the game closes, and not at all otherwise. While it isn't known whether the game runs (the watch
@@ -100,19 +108,24 @@ export function createLifecycle({ ctx, scan, checkGameData, writeBackup, flush, 
   }
 
   /**
-   * Stops the tracker, for Quit on the page or in the tray, Windows shutting down, or an app update: once a running
-   * read is done, today's backup is written, then every queued write is waited for, and the process ends. All of it
-   * takes STOP_WITHIN at most: what is not done by then is left. A second call while stopping does nothing.
+   * Stops the tracker, for Quit on the page or in the tray, Windows shutting down, or an app update. From the first
+   * moment it is stopping (ctx.stopping: the server refuses changes) and its timers stop. Once a running read, a
+   * restore and the other work that runs are done, today's backup is written, then every queued write is waited for,
+   * and the process ends. All of it takes STOP_WITHIN at most: what is not done by then is left. A second call while
+   * stopping does nothing.
    */
   async function shutdown(reason, code = 0) {
     if (stopping) return;
     stopping = true;
+    ctx.stopping = true;
     log(reason);
+    for (const timer of running.splice(0)) timers.clearInterval(timer);
     const deadline = now() + STOP_WITHIN;
     const left = () => sleep(Math.max(0, deadline - now()));
     while (ctx.scan.scanning && now() < deadline) await sleep(100);
     // (a restore writes its files one after another: they are not left half done)
     if (ctx.restoring) await Promise.race([ctx.restoring, left()]);
+    await Promise.race([Promise.allSettled(busy()), left()]);
     await Promise.race([autoBackup(), left()]);
     await Promise.race([flush(), left()]);
     exit(code);
@@ -121,5 +134,5 @@ export function createLifecycle({ ctx, scan, checkGameData, writeBackup, flush, 
   /** Writes today's backup when none was written today (the PC slept through the daily one, say). */
   const backupIfMissing = () => (!stopping && lastBackupDay !== localDay(new Date(now())) ? autoBackup() : null);
 
-  return { onGame, scanTick, autoBackup, backupIfMissing, shutdown, backupsPaused, stopping: () => stopping };
+  return { onGame, scanTick, autoBackup, backupIfMissing, repeat, shutdown, backupsPaused, stopping: () => stopping };
 }

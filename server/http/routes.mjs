@@ -15,7 +15,7 @@ import { host } from '../host.mjs';
 import { createSettings } from '../settings.mjs';
 import { noteMove } from '../storage.mjs';
 import { accountLabel } from '../userdata.mjs';
-import { rm } from 'node:fs/promises';
+import { rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { isRecord } from '../store.mjs';
 import { platform } from '../platform/index.mjs';
@@ -155,6 +155,10 @@ export function createRoutes(ctx, deps) {
       const { which } = await readBody(req);
       const folder = which === 'storage' ? host.options.storage?.folder : which === 'game' ? await deps.gameData?.gameFolder() : null;
       if (!folder) return [400, { error: 'There is no such folder to open.' }];
+      // (Explorer, given a folder that is gone, opens another one in its place)
+      if (which === 'storage' && !(await stat(folder).catch(() => null))?.isDirectory()) {
+        return [404, { error: `The tracker's data folder is not there any more: ${folder}` }];
+      }
       platform.openFolder(folder);
       return [200, { ok: true }];
     },

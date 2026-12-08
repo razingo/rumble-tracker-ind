@@ -16,7 +16,7 @@ let windowClosedListener = null;
 export const host = {
   /**
    * Called by the launcher with { options: { port, dataDir, storage: { folder, note } | null }, applyUpdate,
-   * takeScreenshot, showWindow, restart, uninstall }.
+   * takeScreenshot, showWindow, restart, uninstall, portTaken }.
    */
   attach(hooks) { launcher = hooks; },
 
@@ -73,6 +73,11 @@ export const host = {
   takeScreenshot() { launcher?.takeScreenshot(); },
   /** Opens the window or brings it to the front. */
   showWindow() { launcher?.showWindow(); },
+  /**
+   * The port was taken before the server could open it: the launcher looks over its ports again. Resolves to the port
+   * to try next, or to null when the launcher took over (it showed the tracker that runs, or said no port is free).
+   */
+  async portTaken(port) { return launcher?.portTaken ? launcher.portTaken(port) : null; },
   /** Stops the tracker and starts it again (to move its files, server/storage.mjs). */
   restart() { launcher?.restart(); },
   /** Stops the tracker and removes it from this PC (desktop/uninstall.ps1). */

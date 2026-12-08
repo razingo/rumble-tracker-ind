@@ -16,6 +16,7 @@ import { createFirstStartPage } from './first-start.mjs';
 import { replaceFolder } from './store.mjs';
 import { createTables } from './tables.mjs';
 import { host } from './host.mjs';
+import { listen } from './listen.mjs';
 import { givenGameFolder, setGameFolder } from './game/folder.mjs';
 import { SECOND, HOUR } from '../web/scripts/lib/constants.js';
 
@@ -87,10 +88,7 @@ export async function createGameData(ctx, { builder, showWindow, retryMs = RETRY
       tries = 0;
       retryNow();
     } });
-    await new Promise((resolve, reject) => {
-      boot.once('error', reject);
-      boot.listen(ctx.port, '127.0.0.1', resolve);
-    });
+    if (!await listen(boot, ctx)) return new Promise(() => {}); // (the launcher took over, and this process ends)
     console.log('First start: reading the game data from the game install');
     for (;;) {
       try {
@@ -210,7 +208,10 @@ export async function createGameData(ctx, { builder, showWindow, retryMs = RETRY
   /** The game's folder in use, or '' when the game is not found. */
   const gameFolder = async () => (builder ? await findGame() || '' : '');
 
-  return { firstRead, check, discard, gameFolder };
+  /** The check (and read) that runs now, if any (waited for when the tracker stops: server/lifecycle.mjs). */
+  const busy = () => checking;
+
+  return { firstRead, check, discard, gameFolder, busy };
 }
 
 /**

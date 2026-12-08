@@ -70,7 +70,9 @@ const unpackWords = (e) => {
  *   waitForOld()       waits for the instance this one takes over from (after an update or a restart), if any
  *   findPort()         { running, port }: a tracker's port when one runs already, else the first free one (or none)
  *   usePort(port)      this start uses that port
- *   handOver()         asks the tracker that runs to show its window
+ *   handOver()         asks the tracker that runs to show its window, and ends this process; resolves (and this
+ *                      process goes on) only to 'stopping', when that tracker is closing
+ *   waitForEnd(port)   waits up to 30 s for the tracker at that port to end: whether it did
  *   takeLock()         whether this start may go on: false when another start is under way
  *   whileLocked()      what is done when another start is under way (that one is brought to the front)
  *   locate()           finds the tracker's folder (asking on a first start); false when the tracker is not to start
@@ -91,17 +93,20 @@ async function runStart(s) {
     return 'not on Windows';
   }
   await s.waitForOld();
-  const found = await s.findPort();
-  if (found.running) {
+  for (let looked = 1; ; looked++) {
+    const found = await s.findPort();
+    if (found.running) {
+      const went = await handOverTo(s, found.port, looked);
+      if (went) return went;
+      continue;
+    }
+    if (!found.port) {
+      s.stop(portsTaken(s.ports));
+      return 'no port';
+    }
     s.usePort(found.port);
-    await s.handOver();
-    return 'handed over';
+    break;
   }
-  if (!found.port) {
-    s.stop(portsTaken(s.ports));
-    return 'no port';
-  }
-  s.usePort(found.port);
   if (!s.takeLock()) {
     s.whileLocked();
     return 'another start';
@@ -109,12 +114,13 @@ async function runStart(s) {
   if (!await s.locate()) return 'no folder';
   // another tracker runs on this folder (on another port): it shows its window, or, when it says nothing, the player
   // is told how to end it
-  const holder = s.holdFolder();
-  if (holder) {
+  for (let looked = 1; ; looked++) {
+    const holder = s.holdFolder();
+    if (!holder) break;
     if (holder.port && await s.answers(holder.port)) {
-      s.usePort(holder.port);
-      await s.handOver();
-      return 'handed over';
+      const went = await handOverTo(s, holder.port, looked);
+      if (went) return went;
+      continue;
     }
     s.stop(NOT_ANSWERING);
     return 'folder in use';
@@ -137,4 +143,43 @@ async function runStart(s) {
   return 'running';
 }
 
-module.exports = { runStart, createStop, portsTaken, TRY_AGAIN, NOT_ANSWERING };
+/** Times a start waits for a tracker that is closing before it gives up on it. */
+const CLOSING_WAITS = 2;
+
+/**
+ * Hands over to the tracker at `port`, the `looked`th time one was found. A tracker that is closing (its data is still
+ * being written) is waited for: resolves to null when this start goes on, else to how it ended.
+ */
+async function handOverTo(s, port, looked) {
+  s.usePort(port);
+  if (await s.handOver() !== 'stopping') return 'handed over';
+  s.say(`The tracker at port ${port} is closing, so this start waits for it to end`);
+  if (looked <= CLOSING_WAITS && await s.waitForEnd(port)) return null;
+  s.stop(NOT_ANSWERING);
+  return 'folder in use';
+}
+
+/**
+ * The server's port (`port`) was taken between findPort and its listen, by another program or a second start at the
+ * same moment (server/listen.mjs). The ports are looked over again: a tracker that now runs is shown (or waited for
+ * while it closes), else the next free port is used. Resolves to that port, or to null when this start ends here (the
+ * steps are runStart's).
+ */
+async function portTaken(s, port) {
+  s.say(`Port ${port} was taken while the tracker started`);
+  for (let looked = 1; ; looked++) {
+    const found = await s.findPort();
+    if (found.running) {
+      if (await handOverTo(s, found.port, looked)) return null;
+      continue;
+    }
+    if (!found.port) {
+      s.stop(portsTaken(s.ports));
+      return null;
+    }
+    s.usePort(found.port);
+    return found.port;
+  }
+}
+
+module.exports = { runStart, portTaken, createStop, portsTaken, TRY_AGAIN, NOT_ANSWERING };

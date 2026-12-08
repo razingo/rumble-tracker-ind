@@ -37,13 +37,16 @@ export const imageUrl = (folder, name) => `/static/${folder}/${encodeURIComponen
 
 const NOT_RESPONDING = 'The tracker isn\'t responding. Is it still running?';
 
-/** Sends a request and returns its JSON answer. Errors are sentences the page can show as they are. */
+/**
+ * Sends a request and returns its JSON answer. Errors are sentences the page can show as they are: one with no answer
+ * at all (the connection was lost) has `lost`, one the tracker answered has its `status`.
+ */
 async function request(url, options, what) {
   let r;
   try {
     r = await fetch(url, options);
   } catch {
-    throw new Error(NOT_RESPONDING);
+    throw Object.assign(new Error(NOT_RESPONDING), { lost: true });
   }
   const data = await r.json().catch(() => null);
   if (!r.ok) {

@@ -10,31 +10,19 @@ import { renderCurrencies, renderSummary, renderNeeds, renderPlanner, renderFilt
   bindCollection } from './collection.js';
 import { $, store, post, state, ui } from './core.js';
 import { refresh, save, keepRefreshing, loadTables, onState, noAnswer } from './data.js';
-import { confirmDialog, alertDialog } from './dialogs.js';
+import { alertDialog } from './dialogs.js';
 import { panel, renderDrawer, bindDrawer } from './drawer.js';
 import { renderGridTab, bindGridTab } from './grid.js';
 import { SECOND } from './lib/constants.js';
 import { esc, ago, plural } from './lib/format.js';
 import { LIMITS } from './lib/limits.js';
 import { renderProgress } from './progress.js';
+import { quitTracker } from './quit.js';
 import { renderPvp, bindPvp } from './pvp.js';
 import { bindRedraws, requestRedraw } from './redraw.js';
 import { renderReportBadge, bindReport } from './report.js';
 import { bindSettings } from './settings.js';
 import { renderDataBanner, renderUpdate, bindUpdate } from './update.js';
-
-async function quitTracker() {
-  if (!(await confirmDialog('The tracker stops reading your game and sending notifications until you start '
-    + 'RumbleTracker.exe again.', { title: 'Quit the tracker?', ok: 'Quit', danger: true }))) return;
-  try {
-    await post('/api/quit', {});
-  } catch {
-    // already gone
-  }
-  document.body.innerHTML = '<main class="quit-page"><h1>The tracker has stopped</h1>'
-    + '<p>You can close this window. Start RumbleTracker.exe to open it again.</p></main>';
-  setTimeout(() => window.close(), 300);
-}
 
 /** Starts the page: binds what is on it, shows the tab last open, and asks the tracker for its state from then on. */
 export async function boot() {

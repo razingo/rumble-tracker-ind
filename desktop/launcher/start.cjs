@@ -67,19 +67,35 @@ async function findPort(ports, repo) {
   return { running: false, port: null };
 }
 
-/** Asks the tracker at `port` to show its window (POST /api/show-window); `say` gets a line when it didn't. */
+/**
+ * Asks the tracker at `port` to show its window (POST /api/show-window). Resolves to 'shown', 'stopping' (it is
+ * closing: server/http/basics.mjs) or 'no answer'; `say` gets a line when it didn't show it.
+ */
 function askRunningToShow(port, say = console.log) {
   return new Promise((resolve) => {
     const req = http.request({ host: '127.0.0.1', port, path: '/api/show-window', method: 'POST', timeout: 5000,
       headers: { host: `localhost:${port}`, 'content-type': 'application/json' } }, (res) => {
-      res.resume();
-      if (res.statusCode !== 200) say(`The running tracker didn't show its window (HTTP ${res.statusCode})`);
-      res.on('end', resolve);
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (d) => { body += d; });
+      res.on('end', () => {
+        if (res.statusCode !== 200) {
+          say(`The running tracker didn't show its window (HTTP ${res.statusCode})`);
+          return resolve('no answer');
+        }
+        let answer = null;
+        try {
+          answer = JSON.parse(body);
+        } catch {
+          // an earlier version's answer, or none: it showed it
+        }
+        resolve(answer?.stopping ? 'stopping' : 'shown');
+      });
     });
     req.on('timeout', () => req.destroy(new Error('timeout')));
     req.on('error', (e) => {
       say(`The running tracker didn't answer: ${e.message}`);
-      resolve();
+      resolve('no answer');
     });
     req.end('{}');
   });
@@ -198,6 +214,15 @@ function trackerLock({ dir, pid = process.pid, port, isTracker }) {
         // nowhere to leave it: this one goes on without
       }
       return null;
+    },
+    /** Notes another port for this tracker when the folder is its own (its first port was taken at the last moment). */
+    moveTo(next) {
+      if (read()?.pid !== pid) return;
+      try {
+        fs.writeFileSync(file, JSON.stringify({ pid, port: next }));
+      } catch {
+        // the port it started with stays noted
+      }
     },
     /** Lets the folder go, when it is this tracker's. */
     drop() {
