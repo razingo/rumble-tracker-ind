@@ -15,6 +15,11 @@ function program() {
   child.stdin = Object.assign(new EventEmitter(), { write: (line) => child.told.push(line) });
   child.says = (text) => child.stdout.emit('data', text);
   child.complains = (text) => child.stderr.emit('data', text);
+  // (it ends: Node says 'exit', and 'close' once all its output was read)
+  child.ends = (code) => {
+    child.emit('exit', code);
+    child.emit('close', code);
+  };
   return child;
 }
 /** A window kept with stand-ins: what was started, what was reported on, and what went to the log. */
@@ -56,7 +61,7 @@ test('the window program\'s process ID is known while it runs, for the pop-ups t
   window.open(false);
   started[0].child.pid = 4242;
   assert.equal(window.pid(), 4242);
-  started[0].child.emit('exit', 0);
+  started[0].child.ends(0);
   assert.equal(window.pid(), null);
 });
 
@@ -77,7 +82,7 @@ test('a window program that stops is started again without its window, a few tim
   window.open(true);
   for (let i = 0; i < MAX_RESTARTS; i++) {
     started.at(-1).child.complains('#< CLIXML\r\nSomething went wrong');
-    started.at(-1).child.emit('exit', 1);
+    started.at(-1).child.ends(1);
     assert.equal(started.length, i + 2, 'started again');
   }
   assert.deepEqual(started.map((p) => p.show), [true, ...Array(MAX_RESTARTS).fill(false)]);
@@ -85,7 +90,7 @@ test('a window program that stops is started again without its window, a few tim
   assert.equal(said[0], 'The window and tray icon stopped (1): Something went wrong');
   assert.deepEqual(heard, []);
   // once more: it is left stopped, and the tracker is told it no longer hears whether the game runs
-  started.at(-1).child.emit('exit', 0);
+  started.at(-1).child.ends(0);
   assert.equal(started.length, MAX_RESTARTS + 1);
   assert.deepEqual(heard, [['gaveUp']]);
   assert.equal(said.length, MAX_RESTARTS, 'one that ends without an error or a complaint is not in the log');
@@ -99,7 +104,7 @@ test('a window program that stops while the tracker is stopping is left stopped'
   const { window, started, heard } = kept({ quitting: () => stopping });
   window.open(false);
   stopping = true;
-  started[0].child.emit('exit', 0);
+  started[0].child.ends(0);
   assert.equal(started.length, 1);
   assert.deepEqual(heard, []);
 });
@@ -125,15 +130,50 @@ test('stops far apart are each started again, however many: only quick ones in a
   // a tracker in the tray for weeks: a stop every few days
   for (let i = 0; i < 10; i++) {
     at += 3 * 24 * 60 * 60 * 1000;
-    started.at(-1).emit('exit', 1);
+    started.at(-1).ends(1);
   }
   assert.equal(started.length, 11, 'started again every time');
   assert.deepEqual(heard, []);
   // then stops a minute apart (the last stop above among them): the program can't run, and is given up on
   for (let i = 0; i < MAX_RESTARTS; i++) {
     at += 60 * 1000;
-    started.at(-1).emit('exit', 1);
+    started.at(-1).ends(1);
   }
   assert.deepEqual(heard, ['gaveUp']);
   assert.ok(RESTART_SPAN >= 5 * 60 * 1000);
+});
+
+test('the window program\'s last lines are heard before it is decided whether to start it again', () => {
+  let stopping = false;
+  const started = [], heard = [];
+  const window = keepWindow({
+    start: () => {
+      const child = program();
+      started.push(child);
+      return child;
+    },
+    on: { closed() {}, quit: (reason) => { stopping = true; heard.push(reason); }, game() {}, cantStart() {}, gaveUp() {} },
+    quitting: () => stopping,
+    say: () => {},
+  });
+  window.open(true);
+  // Quit in the tray: the program ends, and its "quit" line is read only after Node said it exited
+  started[0].emit('exit', 0);
+  started[0].says('quit\n');
+  started[0].emit('close', 0);
+  assert.deepEqual(heard, ['Quit from the tray']);
+  assert.equal(started.length, 1, 'no second window program is started');
+});
+
+test('a request to show the window while the program restarts is kept, and the window opens once it is back', () => {
+  const { window, started, said } = kept();
+  window.open(false);
+  started[0].child.emit('exit', 1); // (it stopped; its output is still being read)
+  window.show();
+  started[0].child.emit('close', 1);
+  assert.deepEqual(started.map((p) => p.show), [false, true], 'started again with its window');
+  assert.ok(!said.some((line) => /isn't running/.test(line)));
+  // the next restart, with no request, is without the window again
+  started[1].child.ends(1);
+  assert.equal(started[2].show, false);
 });

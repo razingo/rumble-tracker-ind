@@ -54,10 +54,27 @@ public static class RtWin {
   // Started hidden (the launcher starts PowerShell that way), Windows applies that to the first window shown. Showing
   // one hidden once uses that up, so the window itself appears.
   public static void UseUpHiddenStart(IntPtr hwnd) { ShowWindow(hwnd, 0); }
-  // Windows lets a program take the foreground only right after the user clicked it; otherwise restoring the window
-  // from minimized still brings it up.
+  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
+  [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr hwnd);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, IntPtr process);
+  [DllImport("user32.dll")] static extern bool AttachThreadInput(uint thread, uint to, bool attach);
+  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+  // A minimized window comes back as it was before (SW_RESTORE: maximized stays maximized). Windows lets a program
+  // take the foreground only right after the user clicked it: joined for a moment to the input of the window in front,
+  // it may. Only when that fails too is the window minimized and restored, which brings it up with a flicker.
   public static void Front(IntPtr hwnd) {
+    if (IsIconic(hwnd)) ShowWindow(hwnd, 9); // SW_RESTORE
     if (SetForegroundWindow(hwnd)) return;
+    uint mine = GetCurrentThreadId(), front = GetWindowThreadProcessId(GetForegroundWindow(), IntPtr.Zero);
+    if (front != 0 && front != mine && AttachThreadInput(mine, front, true)) {
+      try {
+        BringWindowToTop(hwnd);
+        if (SetForegroundWindow(hwnd)) return;
+      } finally {
+        AttachThreadInput(mine, front, false);
+      }
+    }
     ShowWindow(hwnd, 6); // SW_MINIMIZE
     ShowWindow(hwnd, 9); // SW_RESTORE
   }
@@ -461,10 +478,10 @@ function Show-Form($f) {
   $f.Activate()
 }
 
+# (a window minimized while maximized comes back maximized: RtWin's Front restores it as it was)
 function Show-Front($f) {
-  if ($f.WindowState -eq 'Minimized') { $f.WindowState = 'Normal' }
-  $f.Activate()
   [RtWin]::Front($f.Handle)
+  $f.Activate()
 }
 
 # Without WebView2 there's no window, and the tracker doesn't open the page in a browser or stay in the tray: this
@@ -598,8 +615,15 @@ foreach ($item in @($open, $folder, $quit)) {
 }
 $open.ForeColor = Get-Hue 'gold-1'
 $open.add_Click({ Show-TrackerWindow })
-# (Explorer by its full path, not the first explorer.exe the search path finds)
-$folder.add_Click({ Start-Process (Join-Path $env:SystemRoot 'explorer.exe') -ArgumentList ('"' + $env:RT_DATA + '"') })
+# (Explorer by its full path, not the first explorer.exe the search path finds; given a folder that is gone, it would
+# open another one in its place, so that is said instead)
+$folder.add_Click({
+  if (Test-Path -LiteralPath $env:RT_DATA -PathType Container) {
+    Start-Process (Join-Path $env:SystemRoot 'explorer.exe') -ArgumentList ('"' + $env:RT_DATA + '"')
+  } else {
+    $tray.ShowBalloonTip(8000, $env:RT_TITLE, "The tracker's data folder is not there any more: $env:RT_DATA", 'Warning')
+  }
+})
 $quit.add_Click({ $tray.Visible = $false; Say $toLauncher.quit; [System.Windows.Forms.Application]::Exit() })
 $tray.add_MouseClick({ param($s, $e) if ($e.Button -eq 'Left') { Show-TrackerWindow } })
 $tray.ContextMenuStrip = $menu

@@ -57,7 +57,8 @@ test('the words of the talk are written once, and the page\'s are held equal to 
   const code = (file, comment) => readFileSync(path.join(ROOT, ...file), 'utf8').split(/\r?\n/)
     .map((line) => line.replace(comment, '')).filter((line) => line.trim());
   const script = code(['desktop', 'window.ps1'], /(^|\s)#\s.*$/);
-  const part = code(['desktop', 'launcher', 'window.cjs'], /(^|\s)\/\/\s.*$/);
+  // (the name of an event of Node's, as child.on('close'), is no word of the talk)
+  const part = code(['desktop', 'launcher', 'window.cjs'], /(^|\s)\/\/\s.*$/).map((line) => line.replace(/\.on\('\w+'/g, '.on('));
   for (const word of [...Object.values(talk.PAGE), ...Object.values(talk.WINDOW)]) {
     const quoted = new RegExp(`['"]${word.replace(/[?]/g, '\\?')}['"\\\\ ]`);
     assert.deepEqual(script.filter((line) => quoted.test(line)), [], `window.ps1 does not spell out "${word}"`);

@@ -352,7 +352,9 @@ export function bindSettings() {
     else if (e.target.closest('[data-remove-account]')) removeAccount(dlg, e.target.closest('[data-remove-account]').dataset.removeAccount);
     else if (e.target.closest('[data-browse-folder]')) browse(dlg, e.target.closest('[data-browse-folder]').dataset.browseFolder);
     else if (e.target.closest('[data-open-folder]')) {
-      post('/api/open-folder', { which: e.target.closest('[data-open-folder]').dataset.openFolder }).catch(() => {});
+      // (a folder that is gone is said where the settings say what happened)
+      post('/api/open-folder', { which: e.target.closest('[data-open-folder]').dataset.openFolder })
+        .catch((err) => showMessage(dlg.querySelector('[data-setting-message]'), err.message, 'warn'));
     }
   });
 }

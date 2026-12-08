@@ -137,6 +137,10 @@ test("the tracker's folder: a move from Settings is noted, then the tracker rest
     // (a folder of a kind that is known would open in Explorer, so only the refusal is tried)
     assert.equal((await api('POST', '/api/open-folder', { which: path.join(dir, 'games') })).status, 400);
     assert.equal((await api('POST', '/api/open-folder', {})).status, 400);
+    // a folder that is gone is said, not handed to Explorer (which would open another folder in its place)
+    host.attach({ options: { storage: { ...storage, folder: path.join(dir, 'gone') } } });
+    const gone = await api('POST', '/api/open-folder', { which: 'storage' });
+    assert.deepEqual([gone.status, gone.body.error], [404, `The tracker's data folder is not there any more: ${path.join(dir, 'gone')}`]);
   } finally {
     ctx.gameData = reading;
     host.attach({ options: {} });

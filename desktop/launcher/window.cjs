@@ -13,7 +13,8 @@ const MAX_RESTARTS = 3;
 const RESTART_SPAN = 10 * 60 * 1000;
 
 /**
- * Returns { open(show), pid(), show() } for the window program.
+ * Returns { open(show), pid(), show() } for the window program. A request to show the window while the program is
+ * being started again is kept: it then starts with the window.
  * `start(show)` starts it and returns the program as child_process.spawn gives it, with its input, output and error
  * output as pipes; with `show` the window opens right away. `on` says what is done about what it reports:
  * closed(), quit(reason), game(running), cantStart(message), and gaveUp() once it has stopped more than MAX_RESTARTS
@@ -23,6 +24,8 @@ const RESTART_SPAN = 10 * 60 * 1000;
 function keepWindow({ start, on, quitting, say = console.log, now = Date.now }) {
   let program = null; // the window program while it runs
   let stops = []; // when it stopped, within RESTART_SPAN
+  let ending = false; // it stopped, and what it wrote last is still being read
+  let showOnRestart = false; // a request to show the window while it was not running, for when it is back
 
   function open(show) {
     const child = start(show);
@@ -47,15 +50,24 @@ function keepWindow({ start, on, quitting, say = console.log, now = Date.now }) 
       say(`Window: the program could not start (${e.message})`);
       on.cantStart('The tracker\'s window and tray icon could not start. Restart the PC, then start the tracker again.');
     });
-    child.on('exit', (code) => {
+    child.on('exit', () => {
       program = null;
+      ending = true;
+    });
+    // Decided once all it wrote was read ('close', not 'exit'): Quit in the tray ends it right after its last line.
+    child.on('close', (code) => {
+      program = null;
+      ending = false;
       // PowerShell starts redirected error output with an empty "#< CLIXML" header
       const msg = err.replace(/^#< CLIXML\s*/, '').trim();
       if (code || msg) say(`The window and tray icon stopped (${code}): ${msg.slice(0, 1000)}`);
       if (quitting()) return;
-      // started again (without opening the window), so the tracker isn't left running without its tray icon
+      // started again, so the tracker isn't left running without its tray icon: without opening the window, unless
+      // that was asked for meanwhile
       stops = [...stops.filter((t) => now() - t < RESTART_SPAN), now()];
-      if (stops.length <= MAX_RESTARTS) open(false);
+      const show = showOnRestart;
+      showOnRestart = false;
+      if (stops.length <= MAX_RESTARTS) open(show);
       else on.gaveUp();
     });
   }
@@ -68,6 +80,7 @@ function keepWindow({ start, on, quitting, say = console.log, now = Date.now }) 
     /** Opens the window or brings it to the front. */
     show() {
       if (program) program.stdin.write(`${WINDOW.show}\n`);
+      else if (ending && !quitting()) showOnRestart = true;
       else say('Window: asked to open, but the window program isn\'t running');
     },
   };
