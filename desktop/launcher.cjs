@@ -38,7 +38,7 @@ const { keepWindow } = require('./launcher/window.cjs');
 // The log:
 const { createLog } = require('./launcher/log.cjs');
 // The order of a start, and stopping (with a roll back after a failed update) when it fails:
-const { runStart, createStop, portsTaken, TRY_AGAIN } = require('./launcher/run.cjs');
+const { runStart, portTaken, createStop, TRY_AGAIN } = require('./launcher/run.cjs');
 // The ports it may use, from RUMBLE_PORT and RUMBLE_FIRST_PORT:
 const { portsFrom } = require('./launcher/ports.cjs');
 
@@ -57,6 +57,7 @@ let PAGE = `http://127.0.0.1:${PORT}/?k=${KEY}`;
 const usePort = (p) => {
   PORT = p;
   PAGE = `http://127.0.0.1:${p}/?k=${KEY}`;
+  folderLock?.moveTo(p); // (once this tracker holds its folder: a port taken at the last moment, see startServer)
 };
 const args = new Set(process.argv.slice(2));
 // --background (used by Start with Windows) starts with only the tray icon
@@ -316,11 +317,24 @@ async function waitForServer() {
   return false;
 }
 
-/** Asks the running instance to show its window (unless started in the background), and exits. */
+/**
+ * Asks the running instance to show its window (unless started in the background), and exits. One that is closing
+ * says so: this start then goes on, and waits for it to end (launcher/run.cjs).
+ */
 async function handOver() {
   console.log(`Already running${NO_WINDOW ? '' : ': showing its window'}`);
-  if (!NO_WINDOW) await askToShow();
+  if (!NO_WINDOW && await askToShow() === 'stopping') return 'stopping';
   process.exit(0);
+}
+
+/** Waits up to 30 s for the tracker at `port` to end (it was closing): whether it did. */
+async function waitForEnd(port) {
+  const until = Date.now() + 30000;
+  while (Date.now() < until) {
+    if (await probe(port) !== 'tracker') return true;
+    await sleep(250);
+  }
+  return false;
 }
 
 /** Asks the running tracker for its window (POST /api/show-window). */
@@ -425,22 +439,11 @@ function restart() {
   quitFromTray('Restart to move the files');
 }
 
-/** Another instance can start at the same time and win the port; this one then hands over to it. */
-function handOverOnPortRace() {
-  process.on('uncaughtException', async (e) => {
-    if (e?.code !== 'EADDRINUSE') {
-      console.log(`Unexpected error: ${e?.stack || e}`);
-      return;
-    }
-    const again = await findPort();
-    if (!again.running) {
-      console.log(`Port ${PORT} was taken while the tracker started`);
-      return fatal(portsTaken(PORTS));
-    }
-    usePort(again.port);
-    await handOver();
-  });
-}
+/**
+ * An error nothing caught, before the server is loaded, goes to the log. Once the server runs, its own handler notes
+ * them in Report a problem as well (server/main.mjs), and this one is taken away.
+ */
+const noteUnexpected = (e) => console.log(`Unexpected error: ${e?.stack || e}`);
 
 /**
  * Loads the server from the unpacked files, connected through server/host.mjs. The first start reads the game data
@@ -467,19 +470,22 @@ async function startServer(app) {
     takeScreenshot: () => shellOpen('ms-screenclip:'),
     showWindow,
     uninstall,
+    // (a port taken at the last moment, by another program or a start at the same time: server/listen.mjs)
+    portTaken: (port) => portTaken(startSteps, port),
   });
   let failed = null;
   load(pathToFileURL(path.join(app.dir, 'server', 'main.mjs')).href).catch((e) => { failed = why(e); });
   const answered = await waitForServer();
+  if (answered) process.off('uncaughtException', noteUnexpected);
   if (!failed && !answered) console.log(`The page at ${PAGE.replace(/[?]k=.*/, "")} did not answer within 20 s`);
   return failed || (answered ? null : `The tracker started but its window couldn't load. ${TRY_AGAIN}`);
 }
 
-/** The start, in the order launcher/run.cjs keeps. */
-const main = () => runStart({
+/** The start, in the order launcher/run.cjs keeps (and a port taken at the last moment: portTaken). */
+const startSteps = {
   onWindows: process.platform === 'win32', title: TITLE, ports: PORTS, stop: fatal, say: (line) => console.log(line),
   waitForOld: async () => { if (afterUpdate || restartOf) await waitForExit(afterUpdate?.pid || restartOf); },
-  findPort, usePort, handOver,
+  findPort, usePort, handOver, waitForEnd,
   takeLock: takeStartLock,
   whileLocked: () => {
     // (nothing is written to the log: the other start may be moving the folder it is in)
@@ -499,7 +505,7 @@ const main = () => runStart({
     // (the game-data build finds the exe's Python there: tools/gamedata/build.mjs)
     if (app.python) process.env.RT_PYTHON = app.python;
     console.log(`${TITLE} ${app.index.version}, unpacked in ${app.dir}`);
-    handOverOnPortRace();
+    process.on('uncaughtException', noteUnexpected);
     return app;
   },
   startServer,
@@ -517,7 +523,8 @@ const main = () => runStart({
     host?.setLauncherAsking(true);
     setTimeout(warnShared, INTEGRATE_DELAY);
   },
-});
+};
+const main = () => runStart(startSteps);
 
 // Windows integration
 // The Start menu shortcut gives notifications the tracker's name and icon (app ID AUMID). Clicking one opens a

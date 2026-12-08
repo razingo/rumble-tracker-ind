@@ -93,7 +93,12 @@ export async function serveFile(req, res, base, rel) {
  * (`p` is the request's path). `showWindow` is what brings the exe's window to the front.
  */
 export function createBasics(ctx, { showWindow = () => host.showWindow() } = {}) {
-  const refusal = createGuard(ctx.port, ctx.key);
+  // (made again when the port changes: the exe moves to another port when its first one was taken, server/listen.mjs)
+  let guard = null;
+  const refusal = (req, p) => {
+    if (guard?.port !== ctx.port) guard = { port: ctx.port, refusal: createGuard(ctx.port, ctx.key) };
+    return guard.refusal(req, p);
+  };
   return async function basics(req, res, p) {
     const refused = refusal(req, p);
     if (refused) {
@@ -123,6 +128,11 @@ export function createBasics(ctx, { showWindow = () => host.showWindow() } = {})
       return true;
     }
     if (req.method === 'POST' && p === '/api/show-window' && ctx.standalone) {
+      // (a tracker that is closing shows nothing: the start that asked waits for it to end, desktop/launcher/run.cjs)
+      if (ctx.stopping) {
+        send(res, 200, { stopping: true });
+        return true;
+      }
       showWindow();
       send(res, 200, { ok: true });
       return true;

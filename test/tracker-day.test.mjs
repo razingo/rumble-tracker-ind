@@ -9,7 +9,7 @@ import { DAY, HOUR } from '../web/scripts/lib/constants.js';
 
 /** A tracker to play a day with: what it did is in `did`, in order. `game` is what the watch says (null: not known). */
 function tracker({ game = null, damaged = false, backup = async () => 'C:\\data\\backups\\today.json', flush = async () => {},
-  sleep = null } = {}) {
+  sleep = null, busy = () => [] } = {}) {
   const did = [], errors = damaged ? [{ source: 'data file', message: 'names.json was damaged' }] : [];
   const at = { t: 0, game, scanning: false };
   const ctx = { errorLog: { list: () => errors, add: (source, message) => errors.push({ source, message }) },
@@ -19,7 +19,8 @@ function tracker({ game = null, damaged = false, backup = async () => 'C:\\data\
     scan: () => did.push('scan'), checkGameData: () => did.push('check game data'),
     writeBackup: () => { did.push('backup'); return backup(); },
     flush: () => { did.push('flush'); return flush(); },
-    exit: (code) => did.push(`exit ${code}`), now: () => at.t,
+    exit: (code) => did.push(`exit ${code}`), now: () => at.t, busy: () => { did.push('wait for work'); return busy(); },
+    timers: { setInterval: (fn, ms) => ({ fn, ms }), clearInterval: (t) => did.push(`clear timer ${t.ms}`) },
     sleep: sleep || (async (ms) => { at.t += ms; at.slept?.(); }) });
   return { life, ctx, did, at, errors, only: (what) => did.filter((x) => x === what).length };
 }
@@ -104,7 +105,7 @@ test('stopping waits for a running read, writes the backup, waits for the writes
   t.at.scanning = true;
   t.at.slept = () => { if (t.at.t >= 300) t.at.scanning = false; }; // (the read is done after 300 ms)
   await t.life.shutdown('Quit from the page', 3);
-  assert.deepEqual(t.did, ['log: Quit from the page', 'backup', 'log: Backup: today.json', 'flush', 'exit 3']);
+  assert.deepEqual(t.did, ['log: Quit from the page', 'wait for work', 'backup', 'log: Backup: today.json', 'flush', 'exit 3']);
   assert.equal(t.life.stopping(), true);
   // while stopping nothing more is read, and a second stop does nothing
   assert.equal(t.life.scanTick(), false);
@@ -126,12 +127,12 @@ test('stopping takes 15 seconds at most, whatever hangs', async () => {
   const never = () => new Promise(() => {});
   const hung = tracker({ backup: never, flush: never });
   await hung.life.shutdown('Quit');
-  assert.deepEqual(hung.did, ['log: Quit', 'backup', 'flush', 'exit 0']);
+  assert.deepEqual(hung.did, ['log: Quit', 'wait for work', 'backup', 'flush', 'exit 0']);
   assert.equal(hung.at.t, STOP_WITHIN);
   // a damaged data file: no backup on the way out either
   const hurt = tracker({ damaged: true });
   await hurt.life.shutdown('Quit');
-  assert.deepEqual(hurt.did.slice(1), ['log: Quit', 'flush', 'exit 0']);
+  assert.deepEqual(hurt.did.slice(1), ['log: Quit', 'wait for work', 'flush', 'exit 0']);
 });
 
 test('game tables that are damaged are read anew once', async () => {
@@ -276,10 +277,31 @@ test('quitting waits for a restore that is running, and does not wait for ever w
   assert.deepEqual(t.did, ['log: Quit'], 'nothing is written while the restore runs');
   finish();
   await stopped;
-  assert.deepEqual(t.did.slice(1), ['backup', 'log: Backup: today.json', 'flush', 'exit 0']);
+  assert.deepEqual(t.did.slice(1), ['wait for work', 'backup', 'log: Backup: today.json', 'flush', 'exit 0']);
 
   const hung = tracker({ sleep: real });
   hung.ctx.restoring = new Promise(() => {});
   await hung.life.shutdown('Quit');
   assert.deepEqual(hung.did.slice(-1), ['exit 0'], 'it still ends');
+});
+
+test('stopping marks the tracker as stopping, stops its timers, and waits for the work that runs before the backup', async () => {
+  let done;
+  const work = new Promise((resolve) => { done = resolve; });
+  const real = (ms) => new Promise((resolve) => { setTimeout(resolve, Math.min(ms, 40)); });
+  const t = tracker({ sleep: real, busy: () => [work] });
+  t.life.repeat(() => {}, 1000);
+  t.life.repeat(() => {}, 2000);
+  const stopped = t.life.shutdown('Quit');
+  assert.equal(t.ctx.stopping, true, 'from the first moment (the server refuses changes: server/http/server.mjs)');
+  await new Promise((resolve) => { setTimeout(resolve, 10); });
+  assert.deepEqual(t.did, ['log: Quit', 'clear timer 1000', 'clear timer 2000', 'wait for work'],
+    'no backup while a notification round or a game data read runs');
+  done();
+  await stopped;
+  assert.deepEqual(t.did.slice(4), ['backup', 'log: Backup: today.json', 'flush', 'exit 0']);
+  // work that never ends is given up on in time
+  const hung = tracker({ sleep: real, busy: () => [new Promise(() => {})] });
+  await hung.life.shutdown('Quit');
+  assert.equal(hung.did.at(-1), 'exit 0');
 });

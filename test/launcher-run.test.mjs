@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import run from '../desktop/launcher/run.cjs';
 
-const { runStart, createStop, portsTaken } = run;
+const { runStart, createStop, portsTaken, portTaken } = run;
 
 /** A start with every step noting itself in `did`. `change` replaces steps for a case. */
 function starting(change = {}) {
@@ -30,9 +30,10 @@ function starting(change = {}) {
     started: () => { did.push('started'); },
     stop: (message, options = {}) => { did.push(`stop${options.rollback ? ' (roll back)' : ''}: ${message}`); },
     say: (line) => did.push(`log: ${line}`),
+    waitForEnd: async (port) => { did.push(`wait for end ${port}`); return true; },
     ...change,
   };
-  return { did, go: () => runStart(steps) };
+  return { did, steps, go: () => runStart(steps) };
 }
 
 test('a start goes step by step, the window and the rest only once the server answers', async () => {
@@ -153,4 +154,48 @@ test('another tracker on the same folder: it shows its window when it answers, e
   assert.equal(await silent.go(), 'folder in use');
   assert.match(silent.did.at(-1), /^stop: Another RumbleTracker is already using this folder but is not answering\./);
   assert.ok(!silent.did.includes('open log') && !silent.did.includes('unpack'));
+});
+
+test('a tracker that is closing is waited for, then the start looks for a port again and goes on', async () => {
+  let looks = 0;
+  const s = starting({
+    findPort: async () => {
+      s.did.push('find port');
+      return ++looks === 1 ? { running: true, port: 8767 } : { running: false, port: 8765 };
+    },
+    handOver: async () => { s.did.push('hand over'); return looks === 1 ? 'stopping' : undefined; },
+  });
+  assert.equal(await s.go(), 'running');
+  assert.deepEqual(s.did.slice(0, 7), ['wait for old', 'find port', 'use port 8767', 'hand over',
+    'log: The tracker at port 8767 is closing, so this start waits for it to end', 'wait for end 8767', 'find port']);
+  assert.equal(s.did.at(-1), 'started');
+  assert.ok(!s.did.some((x) => x.startsWith('stop')), 'no pop-up while it waits');
+});
+
+test('a closing tracker that has not ended after the wait: the player is told how to end it', async () => {
+  const s = starting({
+    findPort: async () => ({ running: true, port: 8767 }),
+    handOver: async () => 'stopping',
+    waitForEnd: async () => false,
+  });
+  assert.equal(await s.go(), 'folder in use');
+  assert.match(s.did.at(-1), /^stop: Another RumbleTracker is already using this folder but is not answering\./);
+});
+
+test('a port taken at the last moment: the ports are looked over again, and the next free one is used', async () => {
+  const s = starting({ findPort: async () => { s.did.push('find port'); return { running: false, port: 8766 }; } });
+  assert.equal(await portTaken(s.steps, 8765), 8766);
+  assert.deepEqual(s.did, ['log: Port 8765 was taken while the tracker started', 'find port', 'use port 8766']);
+});
+
+test('a port taken at the last moment by a tracker that now runs: its window is shown, and no port is given', async () => {
+  const s = starting({ findPort: async () => ({ running: true, port: 8765 }) });
+  assert.equal(await portTaken(s.steps, 8765), null);
+  assert.deepEqual(s.did.slice(1), ['use port 8765', 'hand over']);
+});
+
+test('a port taken at the last moment, and no port free now: the pop-up says so', async () => {
+  const s = starting({ findPort: async () => ({ running: false, port: null }) });
+  assert.equal(await portTaken(s.steps, 8765), null);
+  assert.match(s.did.at(-1), /^stop: Other programs are using every port/);
 });

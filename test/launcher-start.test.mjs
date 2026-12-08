@@ -60,17 +60,23 @@ test('a running tracker is asked to show its window, and a line says when it did
     res.writeHead(403);
     res.end();
   });
+  // (a tracker that is closing says so: server/http/basics.mjs)
+  const closing = await serve((req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ stopping: true }));
+  });
   const said = [];
   try {
-    await start.askRunningToShow(mine.port, (line) => said.push(line));
+    assert.equal(await start.askRunningToShow(mine.port, (line) => said.push(line)), 'shown');
     assert.deepEqual(seen, ['POST /api/show-window application/json']);
     assert.deepEqual(said, []);
-    await start.askRunningToShow(refuses.port, (line) => said.push(line));
+    assert.equal(await start.askRunningToShow(refuses.port, (line) => said.push(line)), 'no answer');
     assert.match(said[0], /didn't show its window \(HTTP 403\)/);
-    await start.askRunningToShow(await freePort(), (line) => said.push(line));
+    assert.equal(await start.askRunningToShow(await freePort(), (line) => said.push(line)), 'no answer');
     assert.match(said[1], /didn't answer/);
+    assert.equal(await start.askRunningToShow(closing.port, (line) => said.push(line)), 'stopping');
   } finally {
-    await Promise.all([mine.close(), refuses.close()]);
+    await Promise.all([mine.close(), refuses.close(), closing.close()]);
   }
 });
 
@@ -170,6 +176,10 @@ test('one tracker per data folder: a second is told who holds it, and a lock lef
     const second = lock(222, 8766);
     assert.equal(second.take(), null);
     assert.deepEqual(JSON.parse(s.read('data', 'tracker.lock')), { pid: 222, port: 8766 });
+    second.moveTo(8770); // (the server's port was taken at the last moment: launcher/run.cjs, portTaken)
+    assert.deepEqual(JSON.parse(s.read('data', 'tracker.lock')), { pid: 222, port: 8770 });
+    lock(333, 8771).moveTo(8772); // (not its own: left alone)
+    assert.deepEqual(JSON.parse(s.read('data', 'tracker.lock')), { pid: 222, port: 8770 });
     second.drop();
     assert.equal(s.has('data', 'tracker.lock'), false);
     // a damaged lock holds nothing

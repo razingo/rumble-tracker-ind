@@ -9,6 +9,10 @@ import { createRoutes } from './routes.mjs';
 
 // What the page is told when something went wrong in the tracker
 export const FAILED = 'The tracker couldn\'t do that. Try again; if it keeps happening, Report a problem has the details.';
+// and once it has begun to stop (server/lifecycle.mjs), when it would have changed something
+export const CLOSING = 'The tracker is closing, so this was not saved. Start RumbleTracker.exe again, then try again.';
+// What is still done while it stops: the page's error reports and Quit (the window's request is in basics.mjs)
+const WHILE_STOPPING = new Set(['/api/client-error', '/api/quit']);
 
 /** `deps` are passed to the routes (routes.mjs). Returns the http.Server, not listening yet. */
 export function createHttpServer(ctx, deps) {
@@ -24,6 +28,7 @@ export function createHttpServer(ctx, deps) {
       const p = requestPath(req.url);
       if (p === null) return send(res, 400, { error: 'The address is not valid.' });
       if (await basics(req, res, p)) return undefined;
+      if (ctx.stopping && req.method !== 'GET' && !WHILE_STOPPING.has(p)) return send(res, 503, { error: CLOSING });
       const url = new URL(req.url, 'http://localhost'); // (it parses: requestPath read it the same way)
       const route = routes.get(`${req.method} ${p}`);
       if (route) {

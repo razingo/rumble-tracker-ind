@@ -138,5 +138,8 @@ export function createNotifier(ctx, { gameRunning, toast = platform.showNotifica
   let running = null;
   const tick = () => (running ??= run().finally(() => { running = null; }));
 
-  return { tick, test };
+  /** The check that runs now, if any (waited for when the tracker stops: server/lifecycle.mjs). */
+  const busy = () => running;
+
+  return { tick, test, busy };
 }

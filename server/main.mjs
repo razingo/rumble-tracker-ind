@@ -19,6 +19,7 @@ import { cleanUpdates } from './update/appupdate.mjs';
 import { createNotifier } from './notifications/runner.mjs';
 import { writeDailyBackup, removeLeftovers } from './backup.mjs';
 import { createHttpServer } from './http/server.mjs';
+import { listen } from './listen.mjs';
 import { DEFAULT_PORT, SECOND, MINUTE, HOUR, DAY, SCAN_MS } from '../web/scripts/lib/constants.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -76,11 +77,13 @@ removeLeftovers(ctx.paths.DATA, ctx.paths.BACKUPS).then((gone) => {
 // Reading the save, the automatic backups and stopping (lifecycle.mjs)
 const scanner = createScanner(ctx, { readPrefs: platform.readSave });
 const { scan } = scanner;
+let notifier = null; // (made below; a stop waits for its round of notifications)
 // (the history a read changed that waits to be written is written first: scanner.mjs)
 const life = createLifecycle({ ctx, scan, checkGameData: () => gameData.check(),
   flush: () => scanner.flush().catch(() => {}).then(flushWrites),
-  writeBackup: () => scanner.flush().catch(() => {}).then(() => writeDailyBackup(ctx.paths.BACKUPS, ctx.user.backupFiles())) });
-const { shutdown, autoBackup } = life;
+  writeBackup: () => scanner.flush().catch(() => {}).then(() => writeDailyBackup(ctx.paths.BACKUPS, ctx.user.backupFiles())),
+  busy: () => [notifier?.busy(), gameData.busy()].filter(Boolean) });
+const { shutdown, autoBackup, repeat } = life;
 const onGameWatchFailed = (message) => {
   console.log(`Game check: ${message}; reading the save all the time`);
   ctx.errorLog.add('game check', message);
@@ -91,9 +94,20 @@ ctx.game = STANDALONE ? platform.watchGameFromTray(life.onGame, onGameWatchFaile
 const gameRunning = async () => ctx.game.running() ?? platform.gameRunningOnce();
 host.onQuit((reason) => shutdown(reason));
 if (!STANDALONE) for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK']) process.on(sig, () => shutdown(`Stopped (${sig})`));
+// Closing the window keeps the tracker running in the tray, or quits it when that's the setting. With "Ask me" the page
+// asked and saved the answer before the window closed (web/scripts/closing.js); without an answer it stays in the tray.
+// (set before the page is served: a window closed during the first read quits too)
+if (STANDALONE) host.onWindowClosed(() => { if (ctx.user.appSettings.closeWindow === 'quit') shutdown('Window closed'); });
+// An error nothing caught is noted in the log and in Report a problem, and the tracker goes on: one part that failed
+// doesn't take the reading of the save and the backups down with it. (In the exe the launcher notes those that come
+// before the server is loaded.)
+process.on('uncaughtException', (e) => {
+  console.log(`Unexpected error: ${e?.stack || e}`);
+  ctx.errorLog.add('server', e?.stack || String(e));
+});
 
 // Notifications, app updates
-const notifier = createNotifier(ctx, { gameRunning });
+notifier = createNotifier(ctx, { gameRunning });
 const notify = () => notifier.tick().catch((e) => {
   console.log(`Notifications: ${e.message}`);
   ctx.errorLog.add('notifications', e.message);
@@ -102,8 +116,10 @@ ctx.appUpdate = createTrackerUpdate(ctx, { onNews: notify, shutdown });
 const checkForUpdate = () => ctx.appUpdate.check();
 cleanUpdates(ctx.paths.UPDATE); // a download the launcher already copied into place
 
-// Start with Windows, in the exe only. The Run key always names the exe that is running.
-const autostart = STANDALONE && platform.autostart ? {
+// Start with Windows, in the exe only. The Run key always names the exe that is running, and never Node.js itself (the
+// tests start the server attached as the exe does: test/fake-launcher.mjs).
+const IN_EXE = STANDALONE && !/^node(\.exe)?$/i.test(path.basename(process.execPath));
+const autostart = IN_EXE && platform.autostart ? {
   get: async () => (await platform.autostart.read()) === platform.autostart.command(process.execPath),
   set: (on) => platform.autostart.set(on, process.execPath),
 } : null;
@@ -117,34 +133,43 @@ if (autostart) {
 // The page is served first: the first scan can take a while (it reads the game's registry), and a window that opens
 // meanwhile gets the tracker as it is so far, not a refused connection.
 const server = createHttpServer(ctx, { shutdown, notifier, gameRunning, autostart, gameData });
-server.on('error', cannotListen);
-server.listen(ctx.port, '127.0.0.1', () => {
-  console.log(`Rumble Collection Tracker running at http://localhost:${ctx.port}`);
-  console.log(`Data folder: ${ctx.paths.DATA}`);
+// (in the exe a port taken at the last moment is handed to the launcher, which gives the next free one: listen.mjs)
+if (!await listen(server, ctx).catch(cannotListen)) await new Promise(() => {}); // (the launcher took over)
+console.log(`Rumble Collection Tracker running at http://localhost:${ctx.port}`);
+console.log(`Data folder: ${ctx.paths.DATA}`);
+// The server failing later, while the tracker runs: it stops the normal way, with its backup and writes.
+server.on('error', (e) => {
+  console.log(`The server stopped working: ${e.message}`);
+  ctx.errorLog.add('server', `The server stopped working: ${e.message}`);
+  shutdown('The server stopped working', 1);
 });
 
-// Start
-await scan();
-// Only the count, as account names are chosen by the player and the log may be attached to bug reports.
-console.log(`Accounts found: ${ctx.accounts.size}${ctx.scan.lastErrorLog ? ` (error: ${ctx.scan.lastErrorLog})` : ''}`);
-autoBackup();
-setInterval(autoBackup, BACKUP_MS);
-setInterval(life.backupIfMissing, BACKUP_CHECK_MS);
-setInterval(life.scanTick, SCAN_MS);
-setInterval(notify, NOTIFY_MS);
-notify();
+// Start: the timers first, then the first read. A part of it that fails is noted (in the log, and in Report a problem
+// as "start"), and the rest of the tracker keeps running. Once the tracker stops, what is left of it is not begun.
 // A reward goal ends with the run of its event it was set in (web/scripts/lib/reward-goal.js).
 const endGoals = () => ctx.user.dropPlans((id, goal) => {
   const events = ctx.tables.events?.events;
   return goalOver(goal, events?.find?.((e) => e.id === id), Date.now(), events);
 });
-endGoals();
-setInterval(endGoals, HOUR);
-checkForUpdate();
-setInterval(checkForUpdate, UPDATE_CHECK_MS);
-gameData.check();
-setInterval(() => gameData.check(), GAME_DATA_CHECK_MS);
-
-// Closing the window keeps the tracker running in the tray, or quits it when that's the setting. With "Ask me" the page
-// asked and saved the answer before the window closed (web/scripts/closing.js); without an answer it stays in the tray.
-if (STANDALONE) host.onWindowClosed(() => { if (ctx.user.appSettings.closeWindow === 'quit') shutdown('Window closed'); });
+const startPart = async (part) => {
+  if (life.stopping()) return; // (the window was closed with "Quit" during the first read)
+  try {
+    await part();
+  } catch (e) {
+    console.log(`Part of the start failed: ${e?.stack || e}`);
+    ctx.errorLog.add('start', e?.message || String(e));
+  }
+};
+repeat(autoBackup, BACKUP_MS);
+repeat(life.backupIfMissing, BACKUP_CHECK_MS);
+repeat(life.scanTick, SCAN_MS);
+repeat(notify, NOTIFY_MS);
+repeat(endGoals, HOUR);
+repeat(checkForUpdate, UPDATE_CHECK_MS);
+repeat(() => gameData.check(), GAME_DATA_CHECK_MS);
+await startPart(async () => {
+  await scan();
+  // Only the count, as account names are chosen by the player and the log may be attached to bug reports.
+  console.log(`Accounts found: ${ctx.accounts.size}${ctx.scan.lastErrorLog ? ` (error: ${ctx.scan.lastErrorLog})` : ''}`);
+});
+for (const part of [autoBackup, notify, endGoals, checkForUpdate, () => gameData.check()]) startPart(part);
