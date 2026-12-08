@@ -44,7 +44,8 @@ arrive, or quit. Until you choose, closing the window asks in the window (*Cance
 saved there. Left-click the icon to bring the window back (an open one comes to the front, as it does when you start
 the exe again); right-click for *Open tracker*, *Open data folder* and *Quit the tracker*. *Quit the tracker*, **⏻ Quit** on the page
 and Windows signing out or shutting down all stop it the same way: it finishes a read in progress, writes the day's
-backup and saves everything first.
+backup and saves everything first. While it stops, the page saves nothing more and says so, and starting the exe in
+that time waits for it to end, then opens a fresh window.
 
 ## Backups
 

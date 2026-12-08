@@ -44,12 +44,30 @@ test('script errors are sent to the tracker, at most 30 an hour; Clear errors st
   assert.equal(sentErrors(), 61);
 });
 
-test('in the exe, the dialog comes back as soon as the tracker opened the snipping overlay, and says what to do', async () => {
+const SNIPPED = 'If you selected an area, it is copied: paste it into the issue with Ctrl+V.';
+const screenshot = async () => {
   if (!dlg.open) click(window.document.querySelector('#reportButton'));
   await until(() => dlg.querySelector('[data-report-screenshot]'));
+  const before = asked.filter((r) => r.url === '/api/screenshot').length;
   click(dlg.querySelector('[data-report-screenshot]'));
-  await until(() => asked.some((r) => r.url === '/api/screenshot'));
-  await until(() => dlg.open && /Select an area/.test(dlg.textContent));
-  assert.equal(dlg.querySelector('.dialog-message').textContent,
-    'Select an area. It is copied, so paste it into the issue with Ctrl+V.');
+  await until(() => asked.filter((r) => r.url === '/api/screenshot').length > before);
+};
+
+test('in the exe, the dialog stays out of the screenshot, and comes back once the snipping overlay is done', async () => {
+  await screenshot();
+  await new Promise((resolve) => { setTimeout(resolve, 100); });
+  assert.equal(dlg.open, false, 'not over the page while an area is selected');
+  window.dispatchEvent(new window.Event('blur')); // the snipping overlay takes the focus
+  await new Promise((resolve) => { setTimeout(resolve, 100); });
+  assert.equal(dlg.open, false);
+  window.dispatchEvent(new window.Event('focus')); // and gives it back once an area is selected
+  await until(() => dlg.open);
+  assert.equal(dlg.querySelector('.dialog-message').textContent, SNIPPED);
+});
+
+test('an overlay that never takes the focus: the dialog comes back after a few seconds all the same', async () => {
+  dlg.close();
+  await screenshot();
+  await until(() => dlg.open, { tries: 100, every: 50 });
+  assert.equal(dlg.querySelector('.dialog-message').textContent, SNIPPED);
 });
