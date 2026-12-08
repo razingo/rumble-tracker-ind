@@ -18,13 +18,19 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
  * A page whose close button was pressed. `did` is what happened, in order; the window hears what is in `heard`. With
  * `held`, saving the army edit waits until the test calls `save()`.
  */
-function page({ choice, pick, keepFails = false, held = false } = {}) {
+function page({ choice, pick, keepFails = false, held = false, later } = {}) {
   const did = [], heard = [];
   const answers = [];
   let save = () => {};
   const saved = held ? new Promise((done) => { save = done; }) : null;
   const closing = createClosing({
     choice: () => choice,
+    // (the page's state comes: with `later`, what closing does is then known)
+    waitForChoice: async () => {
+      did.push('waited for the state');
+      if (later !== undefined) choice = later;
+    },
+    warn: (message) => did.push(`warned: ${message}`),
     saveEdits: async () => {
       did.push('edits saving');
       await saved;
@@ -69,10 +75,17 @@ test('with the tracker kept in the tray, or quit, the window closes once an army
     await pressed;
     assert.deepEqual(p.did, ['edits saving', 'edits saved', 'said close'], choice);
   }
-  // what closing does is not known (the page has no state yet): the window closes, and the tracker follows its setting
+});
+
+test('pressed before the page has its state: the page waits for it, then does as usual', async () => {
+  const asks = page({ choice: undefined, later: 'ask', pick: 'tray' });
+  await asks.press();
+  assert.deepEqual(asks.did, ['said asking', 'waited for the state', 'asked', 'keep tray', 'edits saving', 'edits saved',
+    'said close'], 'the window is told at once, so it waits');
+  // a state that never comes: the window closes, and the tracker follows its saved setting
   const unknown = page({ choice: undefined });
   await unknown.press();
-  assert.deepEqual(unknown.heard, ['close']);
+  assert.deepEqual(unknown.heard, ['asking', 'close']);
   assert.ok(!unknown.did.includes('asked'));
 });
 
@@ -96,14 +109,19 @@ test('with "Ask me", the window is told at once that the page is asking, and the
   assert.deepEqual(again.heard, ['asking', 'close', 'asking', 'close']);
 });
 
-test('canceling the question keeps the window, and an answer that can\'t be saved still closes it', async () => {
+test('canceling the question keeps the window, and so does a Quit that can\'t be saved', async () => {
   const canceled = page({ choice: 'ask', pick: null });
   await canceled.press();
   assert.deepEqual(canceled.did, ['said asking', 'asked', 'said stay'], 'nothing is kept and nothing closes');
   const failing = page({ choice: 'ask', pick: 'quit', keepFails: true });
   await failing.press();
-  assert.deepEqual(failing.did, ['said asking', 'asked', 'keep quit', 'edits saving', 'edits saved', 'said close'],
-    'the window closes; the tracker then does what its setting says, which is still "Ask me": it stays in the tray');
+  assert.deepEqual(failing.did, ['said asking', 'asked', 'keep quit', 'warned: Your choice could not be saved, so the '
+    + 'tracker did not quit. Close the window to try again, or use Quit the tracker in the tray menu.', 'said stay'],
+  'the tracker would not quit: the window stays, and says why');
+  // keeping it in the tray that can't be saved: the window closes, and the tracker stays in the tray, as picked
+  const tray = page({ choice: 'ask', pick: 'tray', keepFails: true });
+  await tray.press();
+  assert.deepEqual(tray.did.slice(-4), ['keep tray', 'edits saving', 'edits saved', 'said close']);
 });
 
 test('the state the page holds says what closing does, in the exe; run from source there is nothing to close', () => {
