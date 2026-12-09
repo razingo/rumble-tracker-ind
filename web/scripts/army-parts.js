@@ -97,7 +97,7 @@ export function unsavedChanges(d = armyDraft.draft ?? state?.draft) {
   return Object.keys(BOARD).some((k) => part(d, k) !== part(saved, k));
 }
 
-/** Whether the army on the board may be replaced: at once when it has no unsaved changes, else when the player says so. */
+/** Whether the army on the board may be replaced: at once without unsaved changes, else when the player says so. */
 export async function mayReplaceDraft() {
   if (!unsavedChanges()) return true;
   return confirmDialog('The army on the board has changes that are not saved in the Armory. They are lost if you go on.',

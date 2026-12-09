@@ -26,7 +26,7 @@ export function createHandlers(ctx) {
     return [200, body];
   };
 
-  /** The answer of a change, or a 409 with the copy that is kept when it was made on an older one (changedMeanwhile). */
+  /** The answer of a change, or a 409 with the kept copy when it was made on an older one (changedMeanwhile). */
   const changes = async (fn) => {
     try {
       return [200, await fn()];

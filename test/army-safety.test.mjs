@@ -110,7 +110,8 @@ test('New, a pick in Saved armies and Import code ask before they replace an arm
   renderArmy();
   click(action('new'));
   await until(() => dialog.open);
-  assert.match(dialog.textContent, /Replace the army on the board\?[\s\S]*The army on the board has changes that are not saved in the Armory\. They are lost if you go on\./);
+  assert.match(dialog.textContent, /Replace the army on the board\?/);
+  assert.match(dialog.textContent, /The army on the board has changes that are not saved in the Armory\. They are lost if you go on\./);
   await answer('Keep editing');
   assert.equal(builder.draft.leader, 'thrall', 'kept');
   // the Saved armies list goes back to what it showed

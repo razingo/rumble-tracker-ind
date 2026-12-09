@@ -184,7 +184,8 @@ test('tables that could not be loaded again are tried at each refresh, and after
   assert.equal(MINIS.length, 1, 'the page keeps the tables it has');
   assert.equal(state.tablesError, TABLES_FAILED);
   // the next refresh, even with nothing new, tries them again, and they come
-  tracker.state = (q) => (q.get('rev') === '2' ? { ...aState({ rev: 2 }), unchanged: true } : aState({ rev: 2, dataStatus: { tablesId: 'd9' } }));
+  tracker.state = (q) => (q.get('rev') === '2' ? { ...aState({ rev: 2 }), unchanged: true }
+    : aState({ rev: 2, dataStatus: { tablesId: 'd9' } }));
   await refresh();
   assert.equal(MINIS.length, 2);
   assert.equal(state.tablesError, null);

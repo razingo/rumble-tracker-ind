@@ -96,7 +96,7 @@ const REFUSALS = 3; // refusals of the key in a row
 let refused = 0;
 let silentSince = null; // when the tracker stopped answering
 let lost = null; // 'key' | 'gone' | null
-/** Why the window lost its tracker ('key': it refuses this window; 'gone': it has not answered for a minute), or null. */
+/** Why the window lost its tracker ('key': it refuses this window; 'gone': no answer for a minute), or null. */
 export const lostTracker = () => lost;
 function noted(e) {
   if (e.code === 'not_this_window') {
