@@ -6,14 +6,14 @@ import { RELEASES_URL } from './lib/constants.js';
 import { esc, megabytes } from './lib/format.js';
 
 /**
- * The banner shown while the game is newer than the game data: it is being read again, or why it can't be. Also while
- * a new version of the tracker reads its game data anew.
+ * The banner shown while the game is newer than the game data, or the game data has no game build: it is being read
+ * again, or why it can't be. Also while a new version of the tracker reads its game data anew, and when a read failed.
  */
 export function renderDataBanner() {
   const el = $('#dataBanner');
   const d = state?.dataStatus;
   if (!el) return;
-  el.hidden = !(d?.stale || d?.reading || (d?.folderWrong && d?.canRead));
+  el.hidden = !(d?.stale || d?.reading || d?.readError || (d?.folderWrong && d?.canRead));
   if (el.hidden) return;
   if (d.folderWrong && !d.reading) {
     el.innerHTML = `<b>The tracker can't find Warcraft Rumble.</b> The game's folder it uses does not hold the game, so
@@ -25,12 +25,23 @@ export function renderDataBanner() {
       the background; this page picks it up when it is done.`;
     return;
   }
+  if (!d.stale && !d.reading && d.readError) {
+    el.innerHTML = `<b>Reading the game data did not work.</b> The tracker tries again in about an hour and a half. If it
+      keeps failing, a newer version of the tracker may be able to read it, and Report a problem has the details.`;
+    return;
+  }
   const now = d.reading ? 'The tracker is reading the new game data from your game install now; this page picks it up when it is done.'
     // (what went wrong is in Report a problem's details, not here)
     : d.readError ? `Reading the new game data did not work; the tracker tries again in about an hour and a half. If it keeps
       failing, a newer version of the tracker may be able to read it, and Report a problem has the details.`
       : d.canRead ? 'The tracker reads the new game data from your game install shortly.'
         : 'Run npm run build-gamedata to read the new game data.';
+  if (!d.dataBuild) {
+    el.innerHTML = `<b>The game data has no version.</b> The tracker's game data does not say which game version it was
+      read from, so new minis, events or shop offers may be missing or unnamed. ${now} Your own progress is read from the
+      game as usual.`;
+    return;
+  }
   el.innerHTML = `<b>The game was updated${d.stale ? ` to ${esc(d.gameBuild)}` : ''}.</b> The tracker's game data is from
     ${esc(d.dataBuild)}, so new minis, events or shop offers may be missing or unnamed for a moment. ${now}
     Your own progress is read from the game as usual.`;

@@ -3,6 +3,7 @@
 // what the player changed. Loading this file starts nothing: start.js calls boot().
 import { renderArmory, bindArmory } from './armory.js';
 import { renderArmy, bindArmy } from './army.js';
+import { offerUnsavedArmy } from './army-draft.js';
 import { bindBackupMenu } from './backup.js';
 import { renderCalendar, bindCalendar } from './calendar.js';
 import { bindClosing } from './closing.js';
@@ -93,6 +94,8 @@ function shown(what, { changed } = {}) {
       $('#appVersion').hidden = false;
     }
     if (changed) requestRedraw();
+    // (an army not saved as the window last closed is offered back, once its account is shown)
+    offerUnsavedArmy().catch(() => {});
   }
   if (what !== 'error' && what !== 'status') renderUpdate();
   renderStatus();

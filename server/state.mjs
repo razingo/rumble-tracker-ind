@@ -13,10 +13,25 @@ export function resolveAccount(ctx, requested) {
   return ids.includes(requested) ? requested : ids[0] || null;
 }
 
-/** Whether the game build that wrote the save is newer than the game data's. */
+const BUILD = /^\d+(\.\d+){3}$/; // a game build: four dotted numbers (16.1.2.119766)
+const uncompared = new Set(); // pairs of builds the problem list was told of
+
+/**
+ * Whether the game build that wrote the save is newer than the game data's. Data with no game build counts as old. Two
+ * builds are compared only when both are four dotted numbers; else it is not old, and the problem list says once that
+ * the two could not be compared.
+ */
 export const dataStale = (ctx) => {
   const built = ctx.tables.gameData?.gameBuild, seen = ctx.scan.gameBuild;
-  return !!(seen && built && compareVersions(seen, built) > 0);
+  if (!seen) return false;
+  if (!built) return true;
+  if (BUILD.test(seen) && BUILD.test(built)) return compareVersions(seen, built) > 0;
+  const pair = `${seen} ${built}`;
+  if (!uncompared.has(pair)) {
+    uncompared.add(pair);
+    ctx.errorLog?.add('game data', `The game's version and the game data's could not be compared: ${seen} and ${built}.`);
+  }
+  return false;
 };
 
 
@@ -87,6 +102,7 @@ export function buildState(ctx, account) {
     dataStatus: {
       dataBuild: t.gameData?.gameBuild || null,
       dataVersion: t.gameData?.dataVersion || null,
+      tablesId: t.tablesId || null, // (a new one: the page loads its tables again)
       gameBuild: ctx.scan.gameBuild,
       stale: dataStale(ctx),
       // reading: game data is being read now (readingForTracker: a new version of the tracker reads it anew);
