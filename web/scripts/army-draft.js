@@ -43,6 +43,7 @@ export function createArmyDraft({ send, later = setTimeout, cancel = clearTimeou
   let tries = 0; // failed saves in a row
   let status = null;
   let restoresSeen; // the tracker's count of restores, as this draft last saw it
+  let taken = 0; // how many times another army was taken up (a save's answer is put only on the army it saved)
   const setStatus = (next) => {
     if (JSON.stringify(next) === JSON.stringify(status)) return;
     status = next;
@@ -50,6 +51,7 @@ export function createArmyDraft({ send, later = setTimeout, cancel = clearTimeou
   };
   /** Takes up the tracker's draft `kept` (another window's, or a restored one) in place of this one. */
   const takeUp = (kept) => {
+    taken++;
     draft = kept && Array.isArray(kept.minis) ? { ...emptyDraft(), ...kept } : emptyDraft();
     rev = kept?.draftRev ?? 0;
   };
@@ -106,6 +108,7 @@ export function createArmyDraft({ send, later = setTimeout, cancel = clearTimeou
 
   /** Drops the draft and a save of it still waiting or being tried again. */
   function forget() {
+    taken++;
     cancel(timer);
     pending = null;
     draft = null;
@@ -116,6 +119,8 @@ export function createArmyDraft({ send, later = setTimeout, cancel = clearTimeou
   return {
     get draft() { return draft; },
     get account() { return account; },
+    /** Counts the armies taken up: the same number before and after a wait means the draft is the same army. */
+    get taken() { return taken; },
     flush,
     changed,
     status: () => status,
@@ -150,13 +155,20 @@ export function createArmyDraft({ send, later = setTimeout, cancel = clearTimeou
       takeUp(kept);
       return true;
     },
-    /** Replaces the draft and saves it. */
+    /** Replaces the draft and saves it (a change made on the board: the same army). */
     set(next) {
+      draft = next;
+      changed();
+    },
+    /** Puts another army in the draft's place and saves it (New, an imported code). */
+    replace(next) {
+      taken++;
       draft = next;
       changed();
     },
     /** A saved army is taken up for editing: the draft becomes a copy of it, for `forAccount`. */
     open(forAccount, saved) {
+      taken++;
       draft = { ...emptyDraft(), ...structuredClone(saved) };
       account = forAccount;
       changed();

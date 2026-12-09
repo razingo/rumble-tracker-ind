@@ -16,8 +16,17 @@ const PVP = { seasons: [season('s1', now - 80 * DAY, now - 20 * DAY), season('s2
   modifiers: { fog: { name: 'Fog' }, haste: { name: 'Haste' } }, ranks: [{ name: 'Bronze', from: 0 }], victoryPoints: null };
 const match = (season, t, i) => ({ id: `${season}-${i}`, t: iso(t), season, honor: 100, vp: 0, dh: 10, dv: 0, wins: 1 });
 const pastLog = [match('s1', now - 60 * DAY, 1), match('s1', now - 50 * DAY, 2)];
-mockFetch((url) => (url.startsWith('/static/pvp.json') ? PVP : { log: pastLog }));
-const { setState, ui } = await import('../web/scripts/core.js');
+// (`seasonAnswer` answers a past season's matches; a test can hold it back)
+let seasonAnswer = async () => ({ log: pastLog });
+const seasonAsks = [];
+mockFetch((url) => {
+  if (url.startsWith('/static/pvp.json')) return PVP;
+  seasonAsks.push(url);
+  return seasonAnswer(url);
+});
+const core = await import('../web/scripts/core.js');
+const { setState, ui } = core;
+const state = () => core.state;
 const { renderPvp, bindPvp } = await import('../web/scripts/pvp.js');
 ui.tab = 'pvp';
 setState({ account: 'acc', pvp: { season: 's2', honor: 100, vp: 0 },
@@ -52,4 +61,32 @@ test('a modifier picked in an open past season filters that season only, and is 
   await until(() => /^With Haste/.test(sums()[0]));
   assert.match(sums()[1], /^With Fog:/, 'the past season keeps its own');
   assert.match(window.localStorage.getItem('pvpMods') || '', /haste/);
+});
+
+test('a past season closed before its matches come stays closed, and an open one is asked for again after a restore', async () => {
+  await renderPvp();
+  const back = doc.querySelector('button[data-pvp-past=""]');
+  if (back) click(back); // (closed, from the test before)
+  await until(() => sums().length === 1);
+  let letGo;
+  seasonAnswer = () => new Promise((r) => { letGo = () => r({ log: pastLog }); });
+  click(await until(() => doc.querySelector('tr[data-pvp-past="s1"] button.season-name')));
+  await until(() => letGo);
+  // closed again before its answer came (the second click of a double click)
+  seasonAnswer = async () => ({ log: pastLog });
+  click(doc.querySelector('tr[data-pvp-past="s1"] button.season-name'));
+  await until(() => sums().length === 2);
+  click(doc.querySelector('button[data-pvp-past=""]'));
+  await until(() => sums().length === 1);
+  letGo(); // (the first answer comes last)
+  for (let i = 0; i < 5; i++) await new Promise((r) => { setImmediate(r); });
+  await renderPvp();
+  assert.equal(sums().length, 1, 'the season stays closed');
+  // an open past season, then a restore (another revision): its matches are asked for again
+  click(doc.querySelector('tr[data-pvp-past="s1"] button.season-name'));
+  await until(() => sums().length === 2);
+  const asks = seasonAsks.length;
+  setState({ ...state(), rev: 99 });
+  await renderPvp();
+  await until(() => seasonAsks.length === asks + 1);
 });

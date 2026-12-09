@@ -24,3 +24,31 @@ test('a second pick asked for while one is under way opens no second picker, and
   dlg.close('');
   assert.deepEqual(await Promise.all([first, second]), [null, null]);
 });
+
+test('two folders opened quickly show the second, though the first one\'s answer comes last', async (t) => {
+  const window = await fakePage('<!doctype html><body><dialog id="folderDialog"></dialog><div id="messageDialog"></div></body>');
+  const held = {}; // the answer to each folder, let go of by the test
+  const listing = (p) => ({ path: p, parent: '', folders: [{ name: 'A', path: 'C:/A' }, { name: 'B', path: 'C:/B' }], places: [],
+    words: {} });
+  mockFetch(async (url) => {
+    const dir = new URL(url, 'http://x').searchParams.get('dir');
+    if (dir === 'C:/A' || dir === 'C:/B') await new Promise((r) => { held[dir] = r; });
+    return listing(dir);
+  }, t);
+  const { pickFolder } = await import(`../web/scripts/folder-picker.js?again`);
+  const picked = pickFolder({ start: 'C:/' });
+  const dlg = window.document.querySelector('#folderDialog');
+  await until(() => dlg.open);
+  const open = (name) => [...dlg.querySelectorAll('.picker-folder')].find((b) => b.textContent.trim() === name).click();
+  open('A');
+  open('B');
+  await until(() => held['C:/A'] && held['C:/B']);
+  held['C:/B']();
+  await until(() => dlg.querySelector('#pickerPath').textContent === 'C:/B');
+  held['C:/A'](); // (the first one's answer comes last)
+  for (let i = 0; i < 5; i++) await new Promise((r) => { setImmediate(r); });
+  assert.equal(dlg.querySelector('#pickerPath').textContent, 'C:/B');
+  dlg.returnValue = 'use';
+  dlg.close('use');
+  assert.equal(await picked, 'C:/B');
+});

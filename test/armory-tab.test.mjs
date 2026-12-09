@@ -9,7 +9,7 @@ window.CSS.escape ??= (s) => String(s);
 const saved = [];
 mockFetch((url, options) => {
   if (options?.method === 'POST') saved.push([url, JSON.parse(options.body)]);
-  return options?.method === 'POST' ? { ok: true } : { unchanged: true, rev: 1 };
+  return options?.method === 'POST' ? { ok: true, army: { rev: 2 } } : { unchanged: true, rev: 1 };
 });
 const { setTables, setState, ui } = await import('../web/scripts/core.js');
 const { renderArmory, bindArmory } = await import('../web/scripts/armory.js');
@@ -31,7 +31,8 @@ test('a new name on a card is saved, and the card says so', async () => {
   renderArmory();
   change(nameOf('a1'), ' Molten Core ');
   await until(() => saved.length === 1);
-  assert.deepEqual([saved[0][0], saved[0][1].army.id, saved[0][1].army.name], ['/api/armies/save', 'a1', 'Molten Core']);
+  // (only the name is sent: what another window changed of the army stays)
+  assert.deepEqual(saved[0], ['/api/armies/change', { account: 'acc', id: 'a1', change: { name: 'Molten Core' } }]);
   await until(() => /Saved\./.test(doc.querySelector('[data-armory-id="a1"] .armory-message')?.textContent || ''));
 });
 
