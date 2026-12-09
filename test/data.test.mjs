@@ -32,7 +32,7 @@ mockFetch(async (url, options = {}) => {
   return json(404, { error: 'no such thing' });
 });
 const aState = (more = {}) => ({ rev: 1, account: ACC, accounts: [], units: [{ id: 'u1', slug: 'footmen' }], appVersion: '1.0.0',
-  dataStatus: { dataVersion: 'd1' }, lastScan: null, lastError: null, problems: 0, gameRunning: false, update: {}, ...more });
+  dataStatus: { tablesId: 'd1' }, lastScan: null, lastError: null, problems: 0, gameRunning: false, update: {}, ...more });
 const stateAsks = () => tracker.asked.filter((a) => a.startsWith('GET /api/state'));
 
 const heard = [];
@@ -105,7 +105,7 @@ test('a change is sent, and the page is then brought up to date once', async () 
   tracker.state = aState({ rev: 2 });
   const answer = await save('/api/talents', { account: ACC, unitId: 'u1', picks: [0] });
   assert.deepEqual(answer.echo, { account: ACC, unitId: 'u1', picks: [0] });
-  assert.deepEqual(tracker.asked, ['POST /api/talents', `GET /api/state?account=${ACC}&rev=1&for=${ACC}`]);
+  assert.deepEqual(tracker.asked, ['POST /api/talents', `GET /api/state?account=${ACC}&rev=1&for=${ACC}&draft=0`]);
   assert.equal(state.rev, 2);
 });
 
@@ -140,7 +140,7 @@ test('game data that was read again has the tables loaded again before the state
   await refresh();
   tracker.asked.length = 0;
   tracker.minis = [{ slug: 'footmen', name: 'Footmen' }, { slug: 'harpies', name: 'Harpies' }];
-  tracker.state = aState({ rev: 2, dataStatus: { dataVersion: 'd2' } });
+  tracker.state = aState({ rev: 2, dataStatus: { tablesId: 'd2' } });
   await refresh();
   assert.deepEqual(tracker.asked.slice(1).sort(), ['GET /static/minis.json', 'GET /static/rules.json']);
   assert.equal(MINIS.length, 2);

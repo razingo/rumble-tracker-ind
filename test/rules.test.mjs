@@ -162,7 +162,8 @@ test('what is saved through the tracker\'s own code is kept by the same rules', 
   await u.setAccountName(ACC, `  ${'n'.repeat(60)}`);
   await u.setUnitSlug(UNIT, 'Not A Mini');
   await u.setArmies('other', [{ name: 'One' }, 7]);
-  assert.deepEqual(u.armies[ACC], [{ id: 'a1', name: 'Rush', leader: null, minis: EMPTY, talents: {}, description: '', tags: [] }]);
+  assert.deepEqual(u.armies[ACC], [{ id: 'a1', name: 'Rush', leader: null, minis: EMPTY, talents: {}, description: '', tags: [],
+    rev: 1 }]);
   assert.deepEqual([u.talents[ACC][UNIT], u.army[ACC][UNIT]], [[2], [{ type: 'Leader', tier: 20 }]]);
   assert.deepEqual(u.plans[ACC], { goal: { cost: 300, label: '7' } });
   assert.deepEqual(u.drafts[ACC].minis, EMPTY);

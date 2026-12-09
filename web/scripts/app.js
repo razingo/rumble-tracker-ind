@@ -9,7 +9,7 @@ import { bindClosing } from './closing.js';
 import { renderCurrencies, renderSummary, renderNeeds, renderPlanner, renderFilters, renderGrid, renderEvents,
   bindCollection } from './collection.js';
 import { $, store, post, state, ui } from './core.js';
-import { refresh, save, keepRefreshing, loadTables, onState, noAnswer } from './data.js';
+import { refresh, save, keepRefreshing, loadTablesAtStart, onState, noAnswer, lostTracker } from './data.js';
 import { alertDialog } from './dialogs.js';
 import { panel, renderDrawer, bindDrawer } from './drawer.js';
 import { renderGridTab, bindGridTab } from './grid.js';
@@ -29,7 +29,8 @@ export async function boot() {
   bindClosing(); // first, so the window can close while the page loads
   bindRedraws(render);
   onState(shown);
-  await loadTables();
+  // (the tables are tried again when the tracker does not answer at once: it may be busy for a moment)
+  await loadTablesAtStart(() => { $('#status').textContent = 'Loading the game data...'; });
   $('#accountLabel').maxLength = LIMITS.accountName;
   bindHeader();
   bindBackupMenu();
@@ -93,9 +94,25 @@ function shown(what, { changed } = {}) {
     }
     if (changed) requestRedraw();
   }
-  if (what !== 'error') renderUpdate();
+  if (what !== 'error' && what !== 'status') renderUpdate();
   renderStatus();
+  renderLostBanner();
   renderReportBadge();
+}
+
+// What the banner says when the window lost its tracker (data.js lostTracker): from the exe, and from source.
+export const LOST_TRACKER = '<b>This window lost the tracker.</b> Close it, then open the tracker again from its tray icon or '
+  + 'the Start menu.';
+export const LOST_TRACKER_SOURCE = '<b>This page lost the tracker.</b> Start it again with npm start, then reload this page.';
+/** The banner on top of every tab while the window has lost its tracker. */
+function renderLostBanner() {
+  const el = $('#lostBanner');
+  if (!el) return;
+  const lost = lostTracker();
+  el.hidden = !lost;
+  // (a key refused is only ever the exe's: from source the tracker has no key)
+  const html = !lost ? '' : lost === 'key' || state?.standalone !== false ? LOST_TRACKER : LOST_TRACKER_SOURCE;
+  if (el.innerHTML !== html) el.innerHTML = html;
 }
 
 /** The Collection tab, which is made of several parts. */
@@ -137,7 +154,7 @@ function render() {
 let statusShown = ''; // the status line as it was last written
 function renderStatus() {
   const el = $('#status');
-  const err = state ? state.connError || state.lastError : noAnswer();
+  const err = state ? state.connError || state.drawError || state.tablesError || state.lastError : noAnswer();
   if (!state && !err) return;
   const live = state ? `${state.gameRunning === false ? 'Game closed' : 'Live'} · last read ${ago(state.lastScan)}` : '';
   const html = `<span class="dot"></span><span class="status-text">${err ? esc(err) : live}</span>`;
@@ -177,8 +194,12 @@ function bindHeader() {
     try {
       await save('/api/name', { kind: 'account', id: state.account, value: e.target.value });
     } catch (err) {
-      alertDialog(err.message, { title: 'Not saved' });
-      renderAccounts(); // (the field goes back to the name that is kept)
+      await alertDialog(err.message, { title: 'Not saved' });
+      // (the field goes back to the name that is kept, and keeps the focus with its text picked, to be typed over)
+      const input = $('#accountLabel');
+      input.value = state?.accounts.find((a) => a.id === state.account)?.name || '';
+      input.focus();
+      input.select();
     }
   });
   $('#quitButton').addEventListener('click', quitTracker);

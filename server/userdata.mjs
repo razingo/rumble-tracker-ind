@@ -8,7 +8,7 @@ import { buildBackup, restoreBackup, replaceContents } from './backup.mjs';
 import { SCHEMA, migrate, giveIds } from './migrations.mjs';
 import { cleanSettings, othersOf } from './notifications/notify.mjs';
 import { manualResult } from './game/pvp.mjs';
-import { cleanArmy, cleanDraft, cleanPicks, cleanSlots, cleanPlan, cleanAccountName, isSlug, correctFiles,
+import { cleanArmy, cleanDraft, revOf, draftRevOf, cleanPicks, cleanSlots, cleanPlan, cleanAccountName, isSlug, correctFiles,
   trimHistory, rightReading, rightGrid } from './rules.mjs';
 import { recordProgress, logGrid, recordPvp } from './scan/history.mjs';
 import playerFiles from '../desktop/launcher/player-files.cjs';
@@ -19,6 +19,14 @@ import { newId } from '../web/scripts/lib/ids.js';
 /** The answer to a change that would keep more saved armies than an account may have (a request's 400). */
 const tooManyArmies = () => Object.assign(new Error(`You can keep at most ${LIMITS.savedArmies} saved armies. Delete one `
   + 'first.'), { status: 400 });
+/**
+ * The answer to a save made on an older copy than the one kept (another window changed it meanwhile): a request's 409,
+ * with the copy that is kept (`more`: { army } or { draft }), for the page to take up or ask about.
+ */
+export const changedMeanwhile = (more) => Object.assign(new Error('This was changed in another window meanwhile.'),
+  { status: 409, code: 'changed', ...more });
+// What an Armory card changes of a saved army (changeArmy): the rest is the Army tab's.
+const CARD_FIELDS = ['name', 'description', 'tags'];
 
 // The data folder's files, by property (desktop/launcher/player-files.cjs; docs/DATA-FORMAT.md has what each holds)
 const { schemaOf } = playerFiles; // (the version a note or a backup names: a whole number from 1, else 1)
@@ -223,15 +231,26 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
       }
       return dropped ? u.save('plans') : null;
     },
-    setDraft(account, draft) {
-      u.drafts[account] = cleanDraft(draft);
-      return u.save('drafts');
+    /**
+     * Keeps the army being edited, moving its revision; resolves to the new revision. `base`, when given, is the
+     * revision the page made it on: another one (another window saved one since) is refused (changedMeanwhile).
+     */
+    async setDraft(account, draft, base) {
+      const at = draftRevOf(u.drafts[account]);
+      if (Number.isInteger(base) && base !== at) throw changedMeanwhile({ draft: u.drafts[account] ?? null });
+      u.drafts[account] = { ...cleanDraft(draft), draftRev: at + 1 };
+      await u.save('drafts');
+      return at + 1;
     },
     // Saved armies. What a saved army may be is the rulebook's (rules.mjs, cleanArmy), and how many an account keeps is
     // asked here, whichever way armies come in: a change that would keep more than LIMITS.savedArmies is refused
     // (tooManyArmies). A restored backup is taken as it is (backup.mjs): it never loses an army.
-    /** Adds a saved army, or puts it in the place of the one with its ID; resolves to the army as it is kept. */
-    async saveArmy(account, army) {
+    /**
+     * Adds a saved army, or puts it in the place of the one with its ID; resolves to the army as it is kept. Each save
+     * moves its revision. `base`, when given, is the revision the page opened it at: a saved army that has another
+     * one (it was changed since) is not saved over (changedMeanwhile).
+     */
+    async saveArmy(account, army, base) {
       const kept = cleanArmy(army);
       const list = u.armies[account] || [];
       const at = list.findIndex((a) => a.id === kept.id);
@@ -239,9 +258,25 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
       return u.change('armies', () => {
         const mine = (u.armies[account] ??= []);
         const i = mine.findIndex((a) => a.id === kept.id);
+        if (i >= 0 && Number.isInteger(base) && revOf(mine[i]) !== base) throw changedMeanwhile({ army: mine[i] });
+        kept.rev = i >= 0 ? revOf(mine[i]) + 1 : 1;
         if (i >= 0) mine[i] = kept;
         else mine.push(kept);
         return kept;
+      });
+    },
+    /**
+     * Changes the name, description or tags of a saved army (an Armory card's edit) in the copy that is kept, so that
+     * edits of other fields, from another window or made just before, stay; resolves to the army as it is kept.
+     */
+    changeArmy(account, id, change) {
+      return u.change('armies', () => {
+        const mine = u.armies[account] || [];
+        const i = mine.findIndex((a) => a.id === id);
+        if (i < 0) throw Object.assign(new Error('This army is not in the Armory any more.'), { status: 400 });
+        const fields = Object.fromEntries(CARD_FIELDS.filter((k) => k in change).map((k) => [k, change[k]]));
+        mine[i] = { ...cleanArmy({ ...mine[i], ...fields }), rev: revOf(mine[i]) + 1 };
+        return mine[i];
       });
     },
     deleteArmy(account, id) {
@@ -336,6 +371,7 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
     async restore(backup) {
       if (schemaOf(backup?.schema) > schema) throw Object.assign(new Error(NEWER_BACKUP), { status: 400 });
       const leftOut = [];
+      const draftRevs = Object.fromEntries(Object.entries(u.drafts).map(([account, d]) => [account, draftRevOf(d)]));
       const restored = restoreBackup(u.backupFiles(), backup, backupShape, leftOut);
       if (!restored) return null;
       // (notifications held back for later were for the data that was there: they would say what is no longer true)
@@ -346,7 +382,11 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
       const { dropped, corrected } = u.repair();
       // (a backup from an older tracker; its steps leave alone what is already up to date)
       const migrated = schemaOf(backup.schema) < schema ? migrate(u, schemaOf(backup.schema), steps) : [];
-      for (const prop of new Set([...restored.map((key) => BACKUP_KEYS[key]), ...migrated])) await u.save(prop);
+      // (every draft gets a revision newer than any a window has, so none saves an older one over it)
+      for (const [account, d] of Object.entries(u.drafts)) {
+        if (isRecord(d)) d.draftRev = Math.max(draftRevs[account] ?? 0, draftRevOf(d)) + 1;
+      }
+      for (const prop of new Set([...restored.map((key) => BACKUP_KEYS[key]), ...migrated, 'drafts'])) await u.save(prop);
       const of = (props) => restored.filter((key) => props.includes(BACKUP_KEYS[key]));
       return { restored, leftOut, incomplete: of(dropped), corrected: of(corrected) };
     },

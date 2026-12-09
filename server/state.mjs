@@ -27,6 +27,8 @@ export function liveState(ctx) {
     gameRunning: ctx.game.running(), update: ctx.appUpdate.view(), launcherAsking: host.launcherAsking,
     // what closing the exe's window does (null from source): the page answers the window from this, at once
     closeWindow: ctx.standalone ? ctx.user?.appSettings?.closeWindow ?? null : null,
+    // how many restores the tracker made: a window that sees it move drops its draft (web/scripts/army-draft.js)
+    restores: ctx.restores || 0,
   };
 }
 

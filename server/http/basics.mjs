@@ -7,7 +7,7 @@
 // Also here: how a file and an answer in JSON are sent, with the headers every answer has.
 import { readFile, lstat } from 'node:fs/promises';
 import path from 'node:path';
-import { createGuard, keyCookieName, same } from '../guard.mjs';
+import { createGuard, keyCookieName, same, NOT_THIS_WINDOW } from '../guard.mjs';
 import { host } from '../host.mjs';
 import look from '../../desktop/look.cjs';
 
@@ -102,7 +102,7 @@ export function createBasics(ctx, { showWindow = () => host.showWindow() } = {})
   return async function basics(req, res, p) {
     const refused = refusal(req, p);
     if (refused) {
-      send(res, 403, { error: refused });
+      send(res, 403, { error: refused, ...(refused === NOT_THIS_WINDOW ? { code: 'not_this_window' } : {}) });
       return true;
     }
     // The window's first request carries the key in its address: it is kept as a cookie, and the address is cleaned.

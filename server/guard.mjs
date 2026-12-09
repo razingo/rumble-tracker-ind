@@ -23,6 +23,9 @@ export const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.fr
 // What may be asked without the key: the launcher's look at a port (is a tracker there, which then answers only its
 // repository and version), and a second start asking the running one to show its window.
 const OPEN = new Set(['GET /api/report', 'POST /api/show-window']);
+// The refusal of a request without the key: the page tells it apart (its code, below), as its window lost its tracker
+// when the tracker started again with another key.
+export const NOT_THIS_WINDOW = 'The tracker only answers its own window.';
 
 /**
  * Returns refusal(req, pathname): the reason a request is refused, or null if it is allowed. With a `key`, the API,
@@ -47,7 +50,7 @@ export function createGuard(port, key = null) {
     }
     req.keyed = !key || same(cookieOf(req, keyCookieName(port)), key);
     if (!req.keyed && (api || req.method !== 'GET' || p === '/browse') && !OPEN.has(`${req.method} ${p}`)) {
-      return 'The tracker only answers its own window.';
+      return NOT_THIS_WINDOW;
     }
     if (api) {
       const json = /^application\/json\b/i.test(req.headers['content-type'] || '');
