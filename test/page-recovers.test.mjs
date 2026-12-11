@@ -9,6 +9,9 @@ import { fakePage, RULES, until, mockFetch, quietTimers } from './helpers.mjs';
 const window = await fakePage(readFileSync(new URL('../web/index.html', import.meta.url), 'utf8'), 'http://localhost:8765/#collection');
 window.HTMLElement.prototype.scrollIntoView = () => {};
 window.CSS.escape ??= (s) => String(s);
+// (the page's own timers are unref'd by quietTimers: this one keeps the tests running while they wait on the page's)
+const alive = setInterval(() => {}, 1000);
+after(() => clearInterval(alive));
 after(quietTimers());
 
 // What the tracker does: `mode.state` is 'answer', 'hang' or 'fail'; `mode.tablesFail` fails that many table loads.
