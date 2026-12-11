@@ -5,7 +5,8 @@ import { deflateRawSync, crc32 } from 'node:zlib';
 import { EXE_NAME } from '../web/scripts/lib/constants.js';
 
 // The window's WebView2 libraries, which the exe carries (npm run fetch-webview2 puts them in desktop/webview2)
-export const WEBVIEW2_LIBS = ['Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll', 'WebView2Loader.dll'];
+export const WEBVIEW2_LIBS = ['Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll', 'WebView2Loader.dll',
+  'arm64/WebView2Loader.dll'];
 
 // The app's files
 // [folder, allowed extensions (null: every file)]

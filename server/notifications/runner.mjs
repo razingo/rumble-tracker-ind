@@ -5,7 +5,7 @@ import { combined, dueNotifications, fresh, inQuietHours } from './notify.mjs';
 import { platform } from '../platform/index.mjs';
 import { accountView } from '../account-view.mjs';
 import { accountLabel } from '../userdata.mjs';
-import { DAY } from '../../web/scripts/lib/constants.js';
+import { DAY, HOUR } from '../../web/scripts/lib/constants.js';
 
 export const HELD_MAX = 20; // the notifications that wait at most: older ones give way
 /**
@@ -18,6 +18,8 @@ export const awayAccount = (ctx, settings) => (settings.account && !ctx.accounts
 // How long a notification is remembered as sent after it was last due. One that stays due (a mini that stays ready to
 // upgrade) stays remembered, so it is not told of again for being old.
 export const REMEMBERED_DAYS = 30;
+// Where Windows shows none (blocked, or no way to), every check asks only so many times in a row: then once an hour.
+const FAILURES_IN_A_ROW = 3;
 const LOG_MAX = 50; // the notifications kept in the log; Settings shows the last 20
 
 /** gameRunning(): Promise<boolean>; now(): the time in ms. Returns { tick, test }. */
@@ -26,10 +28,19 @@ export function createNotifier(ctx, { gameRunning, toast = platform.showNotifica
 
   // Whether the last notification could not be shown: that is told of once, in the log and in Report a problem.
   let failing = false;
+  let failures = 0; // in a row
+  let notBefore = 0; // when Windows is asked again after that many
+  /** What Windows said to one notification. */
+  const heard = (ok) => {
+    failures = ok ? 0 : failures + 1;
+    notBefore = failures >= FAILURES_IN_A_ROW ? clock() + HOUR : 0;
+    if (ok) failing = false;
+  };
   function noteFailing(stamp, n) {
     failing = true;
     u().sentLog.log.push({ t: stamp, type: n.type, title: n.title, body: n.body, delivered: false });
-    ctx.errorLog?.add('notification', 'Windows did not show a notification. It is tried again at the next check.');
+    ctx.errorLog?.add('notification', 'Windows did not show a notification. It is tried again at the next check, and after '
+      + `${FAILURES_IN_A_ROW} failures once an hour.`);
   }
 
   let dueKeys = new Set(); // the keys due at the last check
@@ -111,8 +122,14 @@ export function createNotifier(ctx, { gameRunning, toast = platform.showNotifica
     for (const [type, items] of byType) {
       const combine = items.length > 2;
       for (const n of combine ? [combined(type, items)] : items) {
-        if (await toast(n.title, n.body)) {
-          failing = false;
+        // (waiting: it stays in the list, and is not noted as another failure)
+        if (clock() < notBefore) {
+          failed.push(...(combine ? items : [n]));
+          continue;
+        }
+        const ok = await toast(n.title, n.body);
+        heard(ok);
+        if (ok) {
           log.log.push({ t: stamp, type: n.type, title: n.title, body: n.body, delivered: true });
         } else {
           failed.push(...(combine ? items : [n]));
@@ -128,6 +145,7 @@ export function createNotifier(ctx, { gameRunning, toast = platform.showNotifica
   async function test() {
     const title = 'Test notification', body = 'Notifications from the tracker are working.';
     const ok = await toast(title, body);
+    heard(ok);
     u().sentLog.log.push({ t: new Date(clock()).toISOString(), type: 'test', title, body, delivered: ok });
     await save();
     return ok;

@@ -39,8 +39,8 @@ contributors, MIT-licensed, with third-party components under their own licenses
 ## Microsoft Edge WebView2
 
 The window shows the page with Microsoft Edge WebView2. The exe contains Microsoft's WebView2 libraries
-(`Microsoft.Web.WebView2`, © Microsoft Corporation, under Microsoft's BSD-style license); the WebView2 runtime itself
-is part of Windows. The license ships in the zip as `THIRD-PARTY-NOTICES/WebView2-LICENSE.txt`, with
+(`Microsoft.Web.WebView2`, © Microsoft Corporation, under Microsoft's BSD-style license), with its loader built for
+x64 and for ARM64; the WebView2 runtime itself comes with Windows or from Microsoft. The license ships in the zip as `THIRD-PARTY-NOTICES/WebView2-LICENSE.txt`, with
 `WebView2-NOTICE.txt`.
 
 ## Python and its packages

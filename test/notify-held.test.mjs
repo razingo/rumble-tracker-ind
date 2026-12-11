@@ -128,3 +128,33 @@ test('one held in quiet hours is not sent when its kind was turned off meanwhile
   assert.deepEqual(shown, []);
   assert.deepEqual(user.sentLog.pending, []);
 });
+
+test('after 3 failures in a row Windows is asked only once an hour, until a notification shows again', async () => {
+  const settings = defaultSettings();
+  const events = { events: [{ id: 'ev', name: 'Some Event',
+    schedule: { kind: 'once', start: new Date(end - 3 * 24 * HOUR).toISOString(), end: new Date(end).toISOString() } }] };
+  const user = { notifySettings: settings, sentLog: { sent: {}, pending: [], log: [] }, notifyBaseline: false,
+    plans: {}, names: { accounts: {}, units: {} }, save: async () => {} };
+  const ctx = { user, tables: { minis: [], builtinUnits: {}, events, store: null, rules: null, pvp: null },
+    accounts: new Map(), scan: { lastScan: 'x' }, appUpdate: { newVersion: null }, errorLog: { add: () => {} } };
+  let now = at(6, 23, 30), works = false, asked = 0;
+  const n = createNotifier(ctx, { gameRunning: async () => false, now: () => now,
+    toast: async () => { asked++; return works; } });
+  const check = async (later = 30000) => {
+    now += later;
+    await n.tick();
+  };
+  for (let i = 0; i < 6; i++) await check();
+  assert.equal(asked, 3, 'three checks, then none for an hour');
+  assert.equal(user.sentLog.pending.length, 1, 'it still waits');
+  await check(HOUR);
+  assert.equal(asked, 4, 'once, an hour later');
+  await check();
+  assert.equal(asked, 4);
+  // the test button always asks, and one that shows brings the usual checks back
+  works = true;
+  assert.equal(await n.test(), true);
+  await check();
+  assert.equal(asked, 6, 'the waiting one went at once');
+  assert.deepEqual(user.sentLog.pending, []);
+});

@@ -12,8 +12,8 @@ your progress over time, and optional Windows notifications.
 
 ## Download and run
 
-You need Windows 10 or 11 (64-bit) and Warcraft Rumble for PC installed, played at least once on this PC. Nothing
-else: no Node.js, no Python, no installer.
+You need a [supported Windows PC](#supported-systems) and Warcraft Rumble for PC installed, played at least once on it.
+Nothing else to set up: no Node.js, no Python, no installer.
 
 1. Open [Releases](https://github.com/razingo/rumble-tracker-ind/releases/latest) and download
    `RumbleTracker-<version>-win-x64.zip`, or build the exe yourself ([SELF-BUILD.md](SELF-BUILD.md)).
@@ -29,14 +29,24 @@ the Warcraft Rumble installed on your PC; the exe carries none of them and fetch
 The tracker reads the game's save every few seconds, so the window updates on its own while you play. The
 **[player guide](https://github.com/razingo/rumble-tracker-ind/blob/main/docs/INSTRUCTIONS.md)** walks through every tab.
 
+### Supported systems
+
+- Windows 10 or 11 (64-bit) on Intel or AMD PCs.
+- Windows 11 on ARM PCs, where the tracker runs under Windows' x64 emulation (not tested on a real ARM PC).
+- Not supported: Windows 10 on ARM, 32-bit Windows, Windows in S mode, Server Core and other editions without a
+  desktop, and PCs where PowerShell is locked down (Constrained Language mode, AppLocker or a code integrity policy).
+
+The tracker needs Windows PowerShell 5.1 (part of Windows) and Microsoft Edge WebView2 111 or newer.
+
 ### Its own window
 
 The tracker is one program with its own window and tray icon. The window has a title bar in the tracker's look, with
 its own buttons to minimize, maximize and close; it is resized by its edges and snaps as any window. The window shows
-the tracker's page with Microsoft Edge WebView2, which comes with Windows 10 and 11. It doesn't use your browser, so
-your bookmarks, extensions and logins aren't touched; links to other sites open in your default browser. On the rare
-PC without WebView2, the tracker only explains how to install it from Microsoft; start it again once WebView2 is
-installed.
+the tracker's page with Microsoft Edge WebView2, version 111 or newer. It comes with Windows 11 and is on most Windows
+10 PCs, but not all (long-term servicing editions and managed or offline PCs may lack it or have an old one). It doesn't
+use your browser, so your bookmarks, extensions and logins aren't touched; links to other sites open in your default
+browser. Without a new enough WebView2 the tracker only explains how to get it: with the online installer, with the
+offline Evergreen Standalone Installer from the same Microsoft page, or through the PC's administrator.
 
 ### The tray icon
 

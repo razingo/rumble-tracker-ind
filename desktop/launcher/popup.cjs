@@ -36,6 +36,28 @@ if ($env:RT_KIND -eq 'ask') {
   [Console]::Out.Write('ok')
 }`;
 
+// What is told in Notepad, as it needs no PowerShell: that PowerShell is locked down (so there is no window, no tray
+// icon and no pop-up), and that neither pop-up could be shown for the question of the folder.
+const LOCKED = { head: 'Rumble Collection Tracker can\'t run on this PC', text: 'Windows PowerShell is locked down here '
+  + '(Constrained Language mode, AppLocker or a code integrity policy), or it can\'t start. The tracker needs it for its '
+  + 'window, tray icon and messages.\n\nThis is usually set on work or school PCs. Ask the PC\'s administrator, or use the '
+  + 'tracker on another PC.' };
+const NOT_ASKED = { head: 'Rumble Collection Tracker could not show its question', text: 'The tracker needs to ask where to '
+  + 'keep its files, but Windows did not show the question, so it has stopped. Restart the PC and start RumbleTracker.exe '
+  + 'again. If it keeps happening, report it on the tracker\'s GitHub page.' };
+const MODE_CHECK = '$ExecutionContext.SessionState.LanguageMode';
+
+/**
+ * Whether PowerShell is locked down: its language mode is not the full one, or it will not start. `run(args, options)`
+ * runs it and resolves to { err, out }. One that is only slow (stopped at the time limit) is not taken for locked.
+ */
+async function lockedDown(run) {
+  const { err, out } = await run(psArgs(MODE_CHECK), { windowsHide: true, timeout: 30000 });
+  const mode = String(out || '').trim();
+  if (mode) return mode !== 'FullLanguage';
+  return !err?.killed;
+}
+
 // How long a wait goes on before its pop-up shows
 const WAIT_SHOWN_AFTER = 1500;
 
@@ -46,8 +68,9 @@ const WAIT_SHOWN_AFTER = 1500;
  *   files()               where the script and the fonts are: { script, font, textFont }
  *   env()                 the environment every pop-up gets (with the title and the exe)
  *   say(line)             a line for the log
+ *   note(head, text)      shows the words in Notepad, for when no pop-up can be shown
  */
-function createPopups({ run, start, files, env, say = () => {} }) {
+function createPopups({ run, start, files, env, say = () => {}, note = () => {} }) {
   /** What starts a pop-up of a kind (ask, wait or message): PowerShell's arguments and options. */
   function startOf(kind, head, text, more = {}) {
     const { script, font, textFont } = files();
@@ -59,14 +82,20 @@ function createPopups({ run, start, files, env, say = () => {} }) {
   /**
    * Shows a pop-up and resolves to what was pressed once it is closed: "ok" (with the folder for ask, with the
    * button's number for a message with RT_BUTTONS) or "cancel". If the tracker's own pop-up says neither, it was not
-   * shown, and Windows' own is.
+   * shown, and Windows' own is. When that one says neither too, the words are shown in Notepad and the pop-up counts
+   * as closed ("cancel").
    */
   async function show(kind, head, text, more = {}) {
     const [args, options] = startOf(kind, head, text, more);
     const out = await said(args, options);
     if (/^(ok|cancel)\b/.test(out)) return out;
     say('The tracker\'s own pop-up could not be shown; Windows\' own is');
-    return said(psArgs(PLAIN_POPUP), options);
+    const plain = await said(psArgs(PLAIN_POPUP), options);
+    if (/^(ok|cancel)\b/.test(plain)) return plain;
+    say('Windows\' own pop-up could not be shown either; its words are in Notepad');
+    const words = kind === 'ask' ? NOT_ASKED : { head, text };
+    note(words.head, words.text);
+    return 'cancel';
   }
 
   /**
@@ -82,4 +111,4 @@ function createPopups({ run, start, files, env, say = () => {} }) {
   return { show, wait };
 }
 
-module.exports = { createPopups, psArgs, PS_RUN_FILE, PLAIN_POPUP, WAIT_SHOWN_AFTER };
+module.exports = { createPopups, lockedDown, LOCKED, psArgs, PS_RUN_FILE, PLAIN_POPUP, WAIT_SHOWN_AFTER };

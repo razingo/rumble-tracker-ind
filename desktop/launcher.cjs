@@ -23,12 +23,12 @@ const sea = require('node:sea');
 const { FOLDER_NAME, locate: findFolder, warnIfShared, readNote } = require('./launcher/folder.cjs');
 const { folderRisk } = require('./launcher/folder-risk.cjs');
 // Its own pop-ups, and how PowerShell is given a script:
-const { createPopups, psArgs, PS_RUN_FILE } = require('./launcher/popup.cjs');
+const { createPopups, lockedDown, LOCKED, psArgs, PS_RUN_FILE } = require('./launcher/popup.cjs');
 // The look, which the pop-ups and the window are handed (RT_LOOK), and the folder pickers' rules (RT_PICKER):
 const { lookForScripts } = require('./look.cjs');
 const { pickerForScripts } = require('./picker.cjs');
 // The words the window program says to the page and to the launcher (RT_TALK):
-const { talkForScripts } = require('./talk.cjs');
+const { talkForScripts, errorLine, ownerOf } = require('./talk.cjs');
 // The program's own files, unpacked from this exe and replaced by an update:
 const update = require('./launcher/update.cjs');
 // One tracker at a time: the ports, and the lock of a start that is under way:
@@ -47,7 +47,8 @@ const TITLE = 'Rumble Collection Tracker';
 // The common name PORT is not read, as another program's shell may set it. The variables that only the tests of the
 // window scripts set, those that point the server at another data folder, repository, Python or game folder (for
 // source runs), and those the launcher sets itself for what it starts, are not passed on from outside.
-for (const name of ['RT_CHECK', 'RT_SHOT', 'RT_NEW', 'RT_FILES_ONLY', 'RT_PYTHON', 'RT_HELPERS', 'RT_CACHE', 'RUMBLE_DATA_DIR',
+for (const name of ['RT_CHECK', 'RT_AREA', 'RT_ARCH', 'RT_THROW', 'RT_VERSION',
+  'RT_SHOT', 'RT_NEW', 'RT_FILES_ONLY', 'RT_PYTHON', 'RT_HELPERS', 'RT_CACHE', 'RUMBLE_DATA_DIR',
   'RUMBLE_ISSUES_REPO', 'RUMBLE_PYTHON', 'RUMBLE_GAME_DIR']) delete process.env[name];
 const PORTS = portsFrom(process.env);
 let PORT = PORTS[0];
@@ -186,10 +187,13 @@ const showWindow = () => windowProgram.show();
 // This tracker's repository, as its server names it.
 const OWN_REPO = 'razingo/rumble-tracker-ind';
 
+// This start's version and whose it is, as a running tracker says them (worked out when first asked).
+let self = null;
+const me = () => (self ||= { version: update.indexOf(appBlob()).version, ...ownerOf(os.homedir(), process.execPath) });
 /** What is at a port: 'tracker' (this tracker already runs there), 'free' or 'other'. */
-const probe = (port = PORT) => start.probe(port, OWN_REPO);
+const probe = (port = PORT) => start.probe(port, OWN_REPO, undefined, me());
 /** A running tracker's port, else the first usable port: { running, port }. */
-const findPort = () => start.findPort(PORTS, OWN_REPO);
+const findPort = () => start.findPort(PORTS, OWN_REPO, me());
 
 // Where the tracker keeps its files: asked on the first start, moved when the answer changes
 
@@ -236,6 +240,30 @@ function popupSources() {
   return files;
 }
 
+/** Shows words in Notepad, which needs no PowerShell and is allowed where scripts are not. */
+function openNote(head, text) {
+  try {
+    const file = path.join(LAUNCHER_TEMP, 'message.txt');
+    fs.mkdirSync(LAUNCHER_TEMP, { recursive: true });
+    fs.writeFileSync(file, `${head}\n\n${text}\n`.replace(/\n/g, '\r\n'));
+    startApart(path.join(SYSTEM32, 'notepad.exe'), [file]).on('error', () => {}).unref();
+  } catch (e) {
+    console.log(`The message could not be shown: ${e.message}`);
+  }
+}
+
+/** Whether PowerShell is locked down here. A test build can be told to answer that it is, to try the message. */
+function isLockedDown() {
+  if (sea.getAssetKeys().includes('test-build') && process.env.RUMBLE_TEST_LOCKED) return Promise.resolve(true);
+  return lockedDown((args, options) => new Promise((resolve) => {
+    try {
+      execFile(POWERSHELL, args, options, (err, out) => resolve({ err, out }));
+    } catch (err) {
+      resolve({ err });
+    }
+  }));
+}
+
 /** The pop-ups (launcher/popup.cjs), run with PowerShell. */
 const popups = createPopups({
   run: (args, options) => new Promise((resolve) => {
@@ -247,6 +275,7 @@ const popups = createPopups({
   env: () => ({ ...process.env, RT_TITLE: TITLE, RT_EXE: process.execPath, RT_LOOK: lookForScripts(),
     RT_PICKER: pickerForScripts(), RT_OWNER: String(windowProgram.pid() ?? '') }),
   say: (line) => console.log(line),
+  note: openNote,
 });
 
 // One start at a time (launcher/start.cjs): the lock is kept beside the pop-ups' files.
@@ -484,8 +513,21 @@ async function startServer(app) {
 /** The start, in the order launcher/run.cjs keeps (and a port taken at the last moment: portTaken). */
 const startSteps = {
   onWindows: process.platform === 'win32', title: TITLE, ports: PORTS, stop: fatal, say: (line) => console.log(line),
+  lockedDown: isLockedDown,
+  refuseLocked: () => {
+    console.log('Stopped: Windows PowerShell is locked down on this PC');
+    openNote(LOCKED.head, LOCKED.text);
+    process.exit(1);
+  },
   waitForOld: async () => { if (afterUpdate || restartOf) await waitForExit(afterUpdate?.pid || restartOf); },
   findPort, usePort, handOver, waitForEnd,
+  refusal: (port) => start.refusalAt(port, OWN_REPO, me()),
+  // (Start with Windows has no one at the screen to tell: the log has it)
+  refuse: (why) => {
+    if (!NO_WINDOW) return fatal(why);
+    console.log(`Stopped: ${why}`);
+    process.exit(1);
+  },
   takeLock: takeStartLock,
   whileLocked: () => {
     // (nothing is written to the log: the other start may be moving the folder it is in)
@@ -495,7 +537,7 @@ const startSteps = {
   },
   locate,
   holdFolder,
-  answers: async (port) => await start.probeTwice(port, OWN_REPO) === 'tracker',
+  answers: async (port) => await start.probeTwice(port, OWN_REPO, me()) === 'tracker',
   openLog: () => log.open(), // (this start's own log begins: it is the instance that runs)
   unpack: () => {
     const app = unpack();
@@ -564,8 +606,8 @@ function integrate() {
         // it is done again at the next start
       }
     }
-    const problems = String(stderr || '').replace(/^#< CLIXML\s*/, '').trim();
-    if (err || problems) console.log(`Windows integration: ${problems || err.message}`.slice(0, 1000));
+    const problems = errorLine(stderr);
+    if (err || problems) console.log(`Windows integration: ${problems || `exit ${err.code}`}`);
   });
 }
 

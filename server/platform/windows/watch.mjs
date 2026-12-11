@@ -35,7 +35,7 @@ while ($true) {
 /** Starts the watching process, or nothing where there is no Windows to ask. */
 function startWatcher() {
   if (process.platform !== 'win32') return null;
-  const child = spawn(POWERSHELL, powershellArgs(SCRIPT), { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'],
+  const child = spawn(POWERSHELL, powershellArgs(SCRIPT), { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, RT_PARENT: String(process.pid), RT_GAME: GAME, RT_ON: ON, RT_OFF: OFF } });
   child.unref();
   return child;
@@ -73,6 +73,11 @@ export function watchGame(onChange, onFail = () => {}, { start = startWatcher, l
         onChange(running);
       }
     });
+    // what it says when it fails, for the reason (the start of it is enough)
+    let said = '';
+    child.stderr?.setEncoding('utf8').on('data', (d) => {
+      if (said.length < 20000) said += d;
+    });
     let done = false;
     const stopped = (why) => {
       if (done) return; // 'error' and 'exit' can both fire
@@ -82,7 +87,11 @@ export function watchGame(onChange, onFail = () => {}, { start = startWatcher, l
       later(open, RESTART_AFTER);
     };
     child.on('error', (e) => stopped(e.message));
-    child.on('exit', (code) => stopped(`exit ${code}`));
+    // ('close', not 'exit': all it wrote has been read by then)
+    child.on('close', (code) => {
+      const why = talk.errorLine(said);
+      stopped(why ? `exit ${code}: ${why}` : `exit ${code}`);
+    });
   };
   open();
   return { running: () => state };

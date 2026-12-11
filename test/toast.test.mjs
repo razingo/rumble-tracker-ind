@@ -45,3 +45,14 @@ test('control characters are taken out and an emoji is never cut in half', async
   assert.equal(env.RT_BODY.endsWith(emoji), true, 'the whole emoji, or none of it');
   assert.equal(toastText('a\tb', 10), 'a b');
 });
+
+test('why Windows did not take a notification goes to the log as one line', async (t) => {
+  const said = [];
+  t.mock.method(console, 'log', (line) => said.push(line));
+  const failing = (err, stderr) => ({ run: (file, args, options, done) => done(err, '', stderr), system: 'win32' });
+  await showToast('a', 'b', failing(Object.assign(new Error('Command failed: powershell.exe -Command ...'), { code: 1 }),
+    'Exception calling "Show" with "1" argument(s): "No such app."\r\nAt line:9 char:1\r\n'));
+  await showToast('a', 'b', failing(Object.assign(new Error('Command failed: ...'), { code: 5 }), ''));
+  assert.deepEqual(said, ['Notification not shown: Exception calling "Show" with "1" argument(s): "No such app."',
+    'Notification not shown: exit 5']);
+});

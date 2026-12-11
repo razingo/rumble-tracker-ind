@@ -6,7 +6,8 @@
 // For the manual tests of the app update only:  npm run build-release -- --test-build [--version 9.9.9]
 // makes an exe that installs updates as a release would and also reads RUMBLE_TEST_GITHUB and RUMBLE_TEST_KEY (a
 // fake GitHub on this PC and its key, server/update/tracker-update.mjs). --version gives it another version number,
-// to make a "newer release" for it. Never published: a release build ignores those switches.
+// to make a "newer release" for it. In it RUMBLE_TEST_LOCKED=1 makes the launcher take PowerShell for locked down, to
+// see that message. Never published: a release build ignores those switches.
 //
 // Output in dist/release/:
 //   RumbleTracker.exe                     Node.js runtime, launcher and app files
@@ -213,7 +214,9 @@ await writeFile(path.join(BUILD, 'sea-config.json'), JSON.stringify({
   // (the launcher's pop-ups are shown before the app's files are unpacked, so they are in the exe on their own)
   assets: { 'app.bin': 'app.bin', 'popup.ps1': path.join(DESKTOP, 'popup.ps1'),
     'LilitaOne-Regular.ttf': path.join(DESKTOP, 'LilitaOne-Regular.ttf'),
-    'Nunito-SemiBold.ttf': path.join(DESKTOP, 'Nunito-SemiBold.ttf') },
+    'Nunito-SemiBold.ttf': path.join(DESKTOP, 'Nunito-SemiBold.ttf'),
+    // (how the launcher knows a test build before it has unpacked anything: the asset's contents don't matter)
+    ...(testBuild ? { 'test-build': path.join(DESKTOP, 'launcher.cjs') } : {}) },
 }, null, 2));
 execFileSync(process.execPath, ['--build-sea', 'sea-config.json'], { cwd: BUILD, stdio: 'inherit' });
 // The file details Windows shows, which code signing needs too, name the product and its version instead of Node's.

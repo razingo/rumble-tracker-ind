@@ -1,4 +1,4 @@
-# Fetches the three WebView2 libraries the window needs (desktop/window.ps1), with their license, into
+# Fetches the WebView2 libraries the window needs (desktop/window.ps1), with their license, into
 # desktop/webview2/ from Microsoft's NuGet package. The package version and its SHA-256 are pinned, and each library
 # must carry a valid Microsoft signature. Usage: npm run fetch-webview2
 $ErrorActionPreference = 'Stop'
@@ -13,6 +13,8 @@ $files = @{
   'lib/net462/Microsoft.Web.WebView2.Core.dll' = 'Microsoft.Web.WebView2.Core.dll'
   'lib/net462/Microsoft.Web.WebView2.WinForms.dll' = 'Microsoft.Web.WebView2.WinForms.dll'
   'runtimes/win-x64/native/WebView2Loader.dll' = 'WebView2Loader.dll'
+  # (the same loader for a PC with an ARM processor)
+  'runtimes/win-arm64/native/WebView2Loader.dll' = 'arm64\WebView2Loader.dll'
   # the license the libraries ship under (BSD-style), which the release zip carries
   'LICENSE.txt' = 'LICENSE.txt'
   'NOTICE.txt' = 'NOTICE.txt'
@@ -31,7 +33,7 @@ if ((Get-FileHash $package -Algorithm SHA256).Hash -ne $sha256) {
   throw "The downloaded package doesn't match its pinned checksum, so nothing was installed."
 }
 
-New-Item -ItemType Directory -Force $lib | Out-Null
+New-Item -ItemType Directory -Force (Join-Path $lib 'arm64') | Out-Null
 # the marker of a finished fetch goes first and comes back last (tools/pins.mjs, which the build checks)
 $marker = Join-Path $lib 'pins.json'
 Remove-Item -LiteralPath $marker -ErrorAction SilentlyContinue

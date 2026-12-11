@@ -16,7 +16,7 @@ const settle = () => new Promise((done) => { setImmediate(done); });
 function watchers() {
   const started = [], waits = [];
   const start = () => {
-    const child = Object.assign(new EventEmitter(), { stdout: new PassThrough() });
+    const child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough() });
     child.says = async (text) => { child.stdout.write(text); await settle(); };
     started.push(child);
     return child;
@@ -60,7 +60,7 @@ test('a watcher that stops is started again after a wait, and given up after thr
   await w.started[0].says(`${ON}\n`);
   // it stops: whether the game runs is not known any more, and it is started again
   w.started[0].emit('error', new Error('spawn failed'));
-  w.started[0].emit('exit', 1); // (both can come for one stop: it counts once)
+  w.started[0].emit('close', 1); // (both can come for one stop: it counts once)
   assert.equal(game.running(), null);
   assert.deepEqual(w.waits.map((x) => x.ms), [RESTART_AFTER]);
   assert.equal(w.started.length, 1, 'not before the wait is over');
@@ -71,19 +71,21 @@ test('a watcher that stops is started again after a wait, and given up after thr
   assert.deepEqual(told, [true, true]);
   // a report between stops starts the count anew
   for (let i = 0; i < FAILURES - 1; i++) {
-    w.started.at(-1).emit('exit', 0);
+    w.started.at(-1).emit('close', 0);
     w.pass();
   }
   await w.started.at(-1).says(`${OFF}\n`);
   assert.deepEqual(told, [true, true, false]);
   // three stops with no report between them: given up, with the reason, and not started again
   const before = w.started.length;
-  w.started.at(-1).emit('exit', 3);
+  w.started.at(-1).emit('close', 3);
   w.pass();
-  w.started.at(-1).emit('exit', 3);
+  w.started.at(-1).emit('close', 3);
   w.pass();
-  w.started.at(-1).emit('exit', 7);
-  assert.deepEqual(told.at(-1), 'the game watcher stopped (exit 7)');
+  w.started.at(-1).stderr.write('#< CLIXML\r\n<Objs><S S="Error">Access is denied._x000D__x000A_</S></Objs>');
+  await settle();
+  w.started.at(-1).emit('close', 7);
+  assert.deepEqual(told.at(-1), 'the game watcher stopped (exit 7: Access is denied.)', 'with what it said, as one line');
   assert.deepEqual([w.waits.length, w.started.length, game.running()], [0, before + 2, null]);
   assert.equal(FAILURES, 3);
 });
@@ -121,7 +123,7 @@ test('in the exe the tray icon tells, and the tracker\'s own watcher takes over 
   assert.deepEqual([told.length, game.running()], [3, true]);
   // and when that one gives up too, the tracker is told
   for (let i = 0; i < FAILURES; i++) {
-    w.started.at(-1).emit('exit', 1);
+    w.started.at(-1).emit('close', 1);
     if (i < FAILURES - 1) w.pass();
   }
   assert.equal(told.at(-1), 'the game watcher stopped (exit 1)');

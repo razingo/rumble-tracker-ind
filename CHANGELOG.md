@@ -3,6 +3,21 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.7.17
+
+- The window opens on every screen and folder: on a small or scaled screen it is never larger than the screen, and it
+  opens where the mouse is. A tracker folder with brackets in its name no longer stops the window.
+- ARM PCs (Windows 11): the window loads the ARM64 WebView2 loader. Not tried on a real ARM PC. The README now lists
+  the supported systems.
+- A WebView2 older than 111 gets a window saying how to update it, also with the offline installer, and an old
+  browser gets a banner on every tab.
+- Locked-down PCs (PowerShell in Constrained Language mode or not starting) are told so in Notepad instead of nothing
+  happening. A message that Windows can't show also opens in Notepad.
+- Starting while another version, or a copy from another folder, is running says so, and another Windows user's tracker
+  is no longer taken for yours.
+- Notifications that Windows refuses are tried once an hour after three failures. Errors in the window, the game
+  watcher and the Windows integration are logged as one readable line.
+
 ## 0.7.16
 
 - The page recovers: a request the tracker does not answer in time gives up after 15 seconds and says so, and the page

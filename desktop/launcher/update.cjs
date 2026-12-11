@@ -136,9 +136,11 @@ function writeFolder(dir, files, data, strip, mark) {
  * anything in it differs. `slow()` is called first when the Python has to be unpacked, which takes a while. Once
  * anything was unpacked, the folders of other versions, and Pythons no version here uses, are removed.
  */
+/** What the app blob holds, from its head: { version, hash, files }. */
+const indexOf = (blob) => JSON.parse(blob.subarray(4, 4 + blob.readUInt32LE(0)).toString('utf8'));
+
 function unpack(blob, base, { slow = () => {} } = {}) {
-  const indexLen = blob.readUInt32LE(0);
-  const index = JSON.parse(blob.subarray(4, 4 + indexLen).toString('utf8'));
+  const index = indexOf(blob);
   const dir = path.join(base, `${index.version}-${index.hash.slice(0, 12)}`);
   const pyName = pythonFolder(index);
   const python = pyName && path.join(base, pyName);
@@ -317,5 +319,5 @@ function removeLeftovers(target) {
   }
 }
 
-module.exports = { renameWhenFree, unpack, freshFile, hasPrevious, updateTo, restorePrevious, removeLeftovers, sayItRuns,
+module.exports = { renameWhenFree, indexOf, unpack, freshFile, hasPrevious, updateTo, restorePrevious, removeLeftovers, sayItRuns,
   waitForRun };

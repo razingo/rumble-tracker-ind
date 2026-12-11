@@ -4,6 +4,7 @@
 import { execFile } from 'node:child_process';
 import { POWERSHELL, powershellArgs } from './system.mjs';
 import { host } from '../../host.mjs';
+import talk from '../../../desktop/talk.cjs';
 import { APP_NAME, SECOND } from '../../../web/scripts/lib/constants.js';
 
 // Toasts need a registered app identity; PowerShell's is there on Windows 10 and 11 when the tracker's isn't.
@@ -39,6 +40,9 @@ export function showToast(title, body, { run = execFile, system = process.platfo
       timeout: 15 * SECOND,
       env: { ...process.env, RT_TITLE: toastText(title, 120), RT_BODY: toastText(body, 400),
         RT_ATTR: APP_NAME, RT_APP: id.appId || POWERSHELL_APP_ID, RT_LAUNCH: id.launch || '' },
-    }, (err) => resolve(!err));
+    }, (err, out, stderr) => {
+      if (err) console.log(`Notification not shown: ${talk.errorLine(stderr) || `exit ${err.code}`}`);
+      resolve(!err);
+    });
   });
 }
