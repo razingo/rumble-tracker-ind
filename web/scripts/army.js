@@ -311,7 +311,7 @@ async function saveArmy(asNew, typed, { over = false } = {}) {
   let kept;
   try {
     kept = await persistArmy({ id, name, leader: d.leader, minis: d.minis, talents: d.talents, description: d.description || '',
-      tags }, replace && !over ? d.rev : undefined);
+      tags }, replace && !over ? d.rev || 1 : undefined); // (an army with no revision kept yet counts as 1)
   } catch (err) {
     if (err.code !== 'changed') throw err;
     const choice = await showDialog({ title: 'Changed in another window',

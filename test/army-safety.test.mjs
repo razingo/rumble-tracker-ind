@@ -31,9 +31,9 @@ const unit = (id, slug) => ({ id, slug, rarity: 1, level: 5, xpLevel: 2, xp: 0, 
 const raid = { id: 'a1', name: 'Raid', leader: 'thrall', minis: ['grunt', null, null, null, null, null], talents: {}, tags: [],
   description: '', rev: 3 };
 /** The page's state, with the saved army `raid` and the draft `draft`. */
-const reset = (draft = raid) => {
+const reset = (draft = raid, savedArmy = raid) => {
   setState({ account: 'acc', rev: 1, units: [unit('u1', 'thrall'), unit('u2', 'grunt'), unit('u3', 'ogre')], currencies: [],
-    savedArmies: [structuredClone(raid)], draft: structuredClone(draft), armyTags: [] });
+    savedArmies: [structuredClone(savedArmy)], draft: structuredClone(draft), armyTags: [] });
   armyDraft.forget();
   tracker.posts.length = 0;
   tracker.answer = () => ({ ok: true });
@@ -168,4 +168,14 @@ test('a draft that can\'t be saved says so on the Army tab, and stops with a Try
   tracker.answer = () => ({ ok: true, draftRev: 1 });
   click(action('retry'));
   await until(() => !/not saved/.test(doc.querySelector('#tab-army').textContent));
+});
+
+test('an army saved before revisions were kept counts as revision 1, so another window\'s change is still asked about', async () => {
+  const old = { ...raid };
+  delete old.rev;
+  reset(old, old);
+  renderArmy();
+  click(action('save'));
+  await until(() => saves().length === 1);
+  assert.equal(saves()[0][1].base, 1);
 });
