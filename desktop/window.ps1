@@ -417,16 +417,21 @@ function Close-TrackerWindow {
 # The window's first size and place in `$area`, a screen's working area: 1440 x 900 in its middle where that fits,
 # else as large as the area. The smallest size leaves room for the page's minimum width (1280 px, style.css) and its
 # scrollbar inside the window's edges, as far as the screen is that wide: where it isn't, the page scrolls sideways.
-function Set-FirstBounds($f, $area) {
-  $f.ClientSize = New-Object System.Drawing.Size(1440, 900)
+function Get-FirstBounds($area) {
   $scrollbar = [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth
-  $f.MinimumSize = New-Object System.Drawing.Size(([Math]::Min(1280 + $scrollbar + 2 * $EDGE, $area.Width)),
-    ([Math]::Min(600, $area.Height)))
   $width = [Math]::Min(1440, $area.Width)
   $height = [Math]::Min(900, $area.Height)
+  [pscustomobject]@{
+    Bounds = New-Object System.Drawing.Rectangle(($area.X + [int](($area.Width - $width) / 2)),
+      ($area.Y + [int](($area.Height - $height) / 2)), $width, $height)
+    Minimum = New-Object System.Drawing.Size(([Math]::Min(1280 + $scrollbar + 2 * $EDGE, $area.Width)), ([Math]::Min(600, $area.Height)))
+  }
+}
+function Set-FirstBounds($f, $area) {
+  $first = Get-FirstBounds $area
+  $f.MinimumSize = $first.Minimum
   $f.StartPosition = 'Manual'
-  $f.Bounds = New-Object System.Drawing.Rectangle(($area.X + [int](($area.Width - $width) / 2)),
-    ($area.Y + [int](($area.Height - $height) / 2)), $width, $height)
+  $f.Bounds = $first.Bounds
 }
 
 function New-TrackerWindow {
@@ -704,10 +709,9 @@ if ($env:RT_CHECK) {
   # (with RT_AREA, "x,y,width,height" of a screen's working area: where the window would open on it)
   if ($env:RT_AREA) {
     $a = [int[]]($env:RT_AREA -split ',')
-    $f = New-Frame 'bounds'
-    Set-FirstBounds $f (New-Object System.Drawing.Rectangle($a[0], $a[1], $a[2], $a[3]))
-    "bounds $($f.Left) $($f.Top) $($f.Width) $($f.Height) min $($f.MinimumSize.Width) $($f.MinimumSize.Height)"
-    $f.Dispose()
+    $first = Get-FirstBounds (New-Object System.Drawing.Rectangle($a[0], $a[1], $a[2], $a[3]))
+    $r = $first.Bounds; $m = $first.Minimum
+    "bounds $($r.X) $($r.Y) $($r.Width) $($r.Height) min $($m.Width) $($m.Height)"
   }
   # (with RT_THROW, "|" between them: an event throws each, to try what is told of it)
   if ($env:RT_THROW) {
