@@ -14,7 +14,9 @@ export const FOLDER_NAME_MAX = picker.NAME_MAX;
 
 /**
  * What the picker shows for `dir`: { path, parent, folders: [{ name, path }], places: [{ name, path }] }, the folders
- * by name. An empty `dir` gives the disks, with an empty path and no parent; a disk's parent is that list (''). The
+ * by name, and what the tracker's own folder would meet in it: `notes` has a sentence each for OneDrive and for a path
+ * too deep for the tracker's files, or null (`system.env` is where OneDrive is told, the environment unless a test
+ * gives one). An empty `dir` gives the disks, with an empty path and no parent; a disk's parent is that list (''). The
  * places are the user's own folders to go to from anywhere (Desktop, Documents, Downloads, ...). `system` is the
  * platform, for its roots() and places(). Throws with a sentence for the user when the folder can't be listed.
  */
@@ -22,7 +24,8 @@ export async function listFolders(dir, system) {
   const given = String(dir || '').trim();
   const places = await system.places();
   if (!given) {
-    return { path: '', parent: null, folders: (await system.roots()).map((root) => ({ name: root, path: root })), places };
+    return { path: '', parent: null, folders: (await system.roots()).map((root) => ({ name: root, path: root })), places,
+      notes: { cloud: null, tooLong: null } };
   }
   const why = picker.wholeProblem(given);
   if (why) throw new Error(why);
@@ -37,7 +40,8 @@ export async function listFolders(dir, system) {
   // (a link to a folder is left out: Windows keeps some at the top of a disk that lead nowhere a user may go)
   const names = entries.filter((e) => e.isDirectory() && !NOT_SHOWN.test(e.name)).map((e) => e.name).sort(byName.compare);
   const up = path.dirname(at);
-  return { path: at, parent: up === at ? '' : up, folders: names.map((name) => ({ name, path: path.join(at, name) })), places };
+  const notes = { cloud: picker.cloudNote(at, system.env || process.env), tooLong: picker.lengthProblem(at) };
+  return { path: at, parent: up === at ? '' : up, folders: names.map((name) => ({ name, path: path.join(at, name) })), places, notes };
 }
 
 /** Makes a folder named `name` in `dir` and returns its path. Throws with a sentence for the user when it can't. */

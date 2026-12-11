@@ -140,8 +140,13 @@ test("the tracker's folder: a move from Settings is noted, then the tracker rest
     // a folder that is gone is said, not handed to Explorer (which would open another folder in its place)
     host.attach({ options: { storage: { ...storage, folder: path.join(dir, 'gone') } } });
     const gone = await api('POST', '/api/open-folder', { which: 'storage' });
-    assert.deepEqual([gone.status, gone.body.error], [404, `The tracker's data folder is not there any more: ${path.join(dir, 'gone')}`]);
+    assert.deepEqual([gone.status, gone.body.error], [404, `That folder is gone: ${path.join(dir, 'gone')}`]);
+    // and the game's folder the same, as the page's button for it would otherwise open Explorer at another folder
+    calls.gameFolder = path.join(dir, 'game gone');
+    const noGame = await api('POST', '/api/open-folder', { which: 'game' });
+    assert.deepEqual([noGame.status, noGame.body.error], [404, `That folder is gone: ${path.join(dir, 'game gone')}`]);
   } finally {
+    calls.gameFolder = '';
     ctx.gameData = reading;
     host.attach({ options: {} });
     scratch.cleanup();

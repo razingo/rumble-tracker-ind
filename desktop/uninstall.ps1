@@ -8,19 +8,42 @@
 # the note in %APPDATA%) and RT_LOCAL (the usual place of the tracker's folder, in %LOCALAPPDATA%), which go whether
 # the tracker's folder is there or elsewhere, as an earlier version may have left files in them, RT_TITLE (the
 # shortcut's name), RT_FILES_ONLY (leave the shortcut, link, Start with Windows and notification settings, for the
-# tests).
+# tests), RT_TRIES (how many seconds a file in use is tried for, 30 unless a test says less) and RT_MESSAGE_FILE (the
+# last message is written to this file and not shown, for the tests).
+# It always ends with a message: that everything is removed, or what is left and where the details are, as the tracker's
+# own window is gone by then.
 $ErrorActionPreference = 'SilentlyContinue'
 $ProgressPreference = 'SilentlyContinue'
 
 try { [void](Get-Process -Id ([int]$env:RT_PARENT)).WaitForExit(30000) } catch {}
 
+# What could not be removed, by what it is, as { what: why }, for the message at the end.
+$failed = [ordered]@{}
 if (-not $env:RT_FILES_ONLY) {
-  Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('Programs')) "$($env:RT_TITLE).lnk") -Force
-  Remove-Item -LiteralPath 'HKCU:\Software\Classes\rumble-tracker' -Recurse -Force
-  Remove-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'RumbleCollectionTracker' -Force
-  # under the tracker's app ID (AUMID in desktop/launcher.cjs)
-  Remove-Item -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\razingo.RumbleCollectionTracker' `
-    -Recurse -Force
+  # each is removed, then looked for: an error here is not shown by Windows, so it is found out this way
+  $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) "$($env:RT_TITLE).lnk"
+  $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+  $toastKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\razingo.RumbleCollectionTracker'
+  $hooks = @(
+    @{ what = $shortcut
+       remove = { Remove-Item -LiteralPath $shortcut -Force -ErrorAction Stop }
+       there = { Test-Path -LiteralPath $shortcut } },
+    @{ what = 'the rumble-tracker: link in the registry'
+       remove = { Remove-Item -LiteralPath 'HKCU:\Software\Classes\rumble-tracker' -Recurse -Force -ErrorAction Stop }
+       there = { Test-Path -LiteralPath 'HKCU:\Software\Classes\rumble-tracker' } },
+    @{ what = 'Start with Windows (the Run key)'
+       remove = { Remove-ItemProperty -LiteralPath $runKey -Name 'RumbleCollectionTracker' -Force -ErrorAction Stop }
+       there = { $null -ne (Get-ItemProperty -LiteralPath $runKey -Name 'RumbleCollectionTracker' -ErrorAction SilentlyContinue) } },
+    # under the tracker's app ID (AUMID in desktop/launcher.cjs)
+    @{ what = 'the notification settings Windows kept for the tracker'
+       remove = { Remove-Item -LiteralPath $toastKey -Recurse -Force -ErrorAction Stop }
+       there = { Test-Path -LiteralPath $toastKey } }
+  )
+  foreach ($hook in $hooks) {
+    $why = ''
+    try { if (& $hook.there) { & $hook.remove } } catch { $why = $_.Exception.Message }
+    if (& $hook.there) { $failed[$hook.what] = if ($why) { $why } else { 'it is still there' } }
+  }
 }
 
 $exe = $env:RT_EXE
@@ -75,10 +98,9 @@ function Remove-Links($path) {
     try { [IO.Directory]::Delete($link) } catch { try { [IO.File]::Delete($link) } catch {} }
   }
 }
-# What could not be removed is written to a file in the temporary folder, and said in a message box at the end.
-$failed = @{}
 # The window's WebView2 processes can take a moment to let go of their files, so locked ones are tried again.
-for ($i = 0; $i -lt 30; $i++) {
+$tries = if ($env:RT_TRIES -match '^\d+$') { [int]$env:RT_TRIES } else { 30 }
+for ($i = 0; $i -lt $tries; $i++) {
   foreach ($t in $targets) {
     if (-not (Test-Path -LiteralPath $t)) { continue }
     try {
@@ -90,19 +112,12 @@ for ($i = 0; $i -lt 30; $i++) {
   if (-not ($targets | Where-Object { Test-Path -LiteralPath $_ })) { break }
   Start-Sleep -Seconds 1
 }
+# What is left and why is written to a file in the temporary folder, and the message at the end says where.
+$log = Join-Path $env:TEMP 'RumbleTracker-uninstall.log'
 if ($failed.Count) {
-  $log = Join-Path $env:TEMP 'RumbleTracker-uninstall.log'
   try { $failed.GetEnumerator() | ForEach-Object { "$($_.Key): $($_.Value)" } | Set-Content -Encoding UTF8 -LiteralPath $log } catch {}
-  if (-not $env:RT_FILES_ONLY) {
-    $list = @($failed.Keys | Sort-Object | Select-Object -First 10) -join "`n"
-    $more = if ($failed.Count -gt 10) { "`n(and $($failed.Count - 10) more)" } else { '' }
-    try {
-      Add-Type -AssemblyName System.Windows.Forms
-      [void][System.Windows.Forms.MessageBox]::Show(('The tracker was removed, but these could not be, as another program ' +
-        "had them open. You can delete them yourself:`n`n$list$more`n`nThe details are in $log"), $env:RT_TITLE, 'OK', 'Warning')
-    } catch {}
-  }
 }
+
 # (the folders that list's files were in: the old data folder and the old RumbleTracker folder, once empty)
 $shells = foreach ($t in $left) {
   $d = Split-Path -Parent $t
@@ -112,4 +127,25 @@ $shells = foreach ($t in $left) {
 $shells = @($shells | Where-Object { $_ -and (Split-Path -Leaf $_) -in 'data', 'RumbleTracker' } | Sort-Object Length -Descending)
 foreach ($dir in $shells + @($notices, $folder)) {
   if ((Test-Path -LiteralPath $dir) -and -not (Get-ChildItem -LiteralPath $dir -Force)) { Remove-Item -LiteralPath $dir -Force }
+}
+
+# The last message: the tracker's own window is gone by now, so this says how it went. (the folders removed above come
+# first: one that is left empty is not left)
+if ($failed.Count) {
+  $list = @($failed.Keys | Sort-Object | Select-Object -First 10) -join "`n"
+  $more = if ($failed.Count -gt 10) { "`n(and $($failed.Count - 10) more)" } else { '' }
+  $final = "The tracker was removed, except for these, which another program had open. " +
+    "You can delete them yourself:`n`n$list$more`n`nThe details are in $log."
+  $icon = 'Warning'
+} else {
+  $final = 'The tracker was removed from this PC.'
+  $icon = 'Information'
+}
+if ($env:RT_MESSAGE_FILE) {
+  try { Set-Content -Encoding UTF8 -LiteralPath $env:RT_MESSAGE_FILE -Value $final } catch {}
+} elseif (-not $env:RT_FILES_ONLY) {
+  try {
+    Add-Type -AssemblyName System.Windows.Forms
+    [void][System.Windows.Forms.MessageBox]::Show($final, $env:RT_TITLE, 'OK', $icon)
+  } catch {}
 }

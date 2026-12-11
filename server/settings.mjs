@@ -7,14 +7,17 @@ import { checkGameFolder, keepGameFolder, givenGameFolder } from './game/folder.
 import { isCloseChoice } from './userdata.mjs';
 
 /**
- * deps: { autostart: { get(), set(on) } | null (in the exe only), gameData: { check(), gameFolder() } | null }.
- * Returns { get(), change(patch) }.
+ * deps: { autostart: { get(), set(on), disabledInWindows(), refusal() } | null (in the exe only),
+ * gameData: { check(), gameFolder() } | null }.
+ * gameFolder() } | null }. Returns { get(), change(patch) }.
  */
 export function createSettings(ctx, { autostart = null, gameData = null } = {}) {
   /** What Settings shows; null where a setting doesn't apply (running from source). */
   async function get() {
     return {
       startWithWindows: autostart ? await autostart.get() : null,
+      // true when the entry is there but Windows' own Startup settings have it turned off (it starts nothing then)
+      startWithWindowsOffInWindows: autostart ? await autostart.disabledInWindows?.() ?? false : null,
       closeWindow: ctx.standalone ? ctx.user.appSettings.closeWindow : null,
       checkUpdates: ctx.user.appSettings.checkUpdates,
       // when a newer version was last looked for, and why that failed if it did
@@ -42,6 +45,8 @@ export function createSettings(ctx, { autostart = null, gameData = null } = {}) 
       return { status: 400, error: 'That is not a folder.' };
     }
     if (on('startWithWindows') && !autostart) return { status: 400, error: 'Only the RumbleTracker.exe version can start with Windows.' };
+    // (refusal(): a sentence for why it can't be turned on here, as from a folder Windows clears)
+    if (p.startWithWindows === true && autostart?.refusal?.()) return { status: 400, error: autostart.refusal() };
     if (p.closeWindow !== undefined) {
       if (!ctx.standalone) return { status: 400, error: 'Closing the window only matters in the RumbleTracker.exe version.' };
       if (!isCloseChoice(p.closeWindow)) return { status: 400, error: 'That is not a choice for closing the window.' };

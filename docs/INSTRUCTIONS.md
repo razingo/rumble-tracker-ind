@@ -205,7 +205,9 @@ and the average leave them out, since what came in is spread over several days.
 Click **⚙ Settings**.
 
 **Start with Windows** starts the tracker in the tray when you sign in to Windows, without opening a window, so
-notifications arrive without starting it yourself.
+notifications arrive without starting it yourself. Windows has its own switch for this in *Settings → Apps → Startup*.
+When it is off there, the box here is unticked and says so, with a button that opens Windows' page; ticking the box
+turns it on again. It needs `RumbleTracker.exe` in a folder of your own, not a temporary folder.
 
 **When I close the window** decides what the window's close button does: *Keep running in the tray*, *Quit the
 tracker*, or *Ask me*. With *Ask me*, the first close asks (*Cancel* keeps the window open), and your answer becomes
@@ -216,20 +218,25 @@ view, and once a day. The line under it says when it last looked, or why the las
 connection, GitHub busy, or a network sign-in page in the way).
 
 **Warcraft Rumble's folder** shows where the tracker reads its game data from. Leave it empty unless that is wrong,
-for example after moving the game by hand: then give the folder that holds `WarcraftRumble.exe`. The tracker uses
-it right away.
+for example after moving the game by hand: then give the folder that holds `WarcraftRumble.exe` and the `Data` folder.
+Typing a folder does nothing yet: press **Enter** or **Use**, which shows beside the field once the text differs from
+what is saved. Closing Settings drops what was typed. The tracker uses the folder right away.
 
 **The tracker's folder** shows where the tracker keeps everything: your data, what it reads from the game and its
 own program files. The first start asks where to put it. To move it, pick another folder with **Browse…** or type
-one, such as `D:\Games`: the tracker makes a folder named `RumbleTracker` in it, closes, moves its files there and
-starts again. The folder must be on this PC, not a network folder, and a `RumbleTracker` folder already in it must be
-empty. If the move can't be done, the files stay where they were and the tracker says why. It is only in
-`RumbleTracker.exe`.
+one, such as `D:\Games`, and press **Enter** or **Move** (typing alone moves nothing): the tracker asks once, makes a
+folder named `RumbleTracker` in it, closes, moves its files there and starts again. The folder must be on this PC, not
+a network folder, a `RumbleTracker` folder already in it must be empty, and its path can be 129 characters long at most,
+as the tracker's files need room below it (Windows stops at 260). A folder in OneDrive works, but the picker says it is
+better outside it. While it moves, the window waits: if the tracker has not restarted after 30 seconds, or has not come
+back after 10 minutes, the window says so and where your files are. If the move can't be done, the files stay where they
+were and the tracker says why. It is only in `RumbleTracker.exe`.
 
 **Browse…** beside each of the two folders lists the folders of your PC to click through: a click opens a folder,
 *↑ Up* goes back, Desktop, Documents, Downloads and your other own folders are one click away, and *New folder*
-makes one in the folder that is open. *Use this folder* puts the open one in the field, as if you had typed it. The
-folder button beside each of the two folders opens it in Explorer.
+makes one in the folder that is open. *Use this folder* applies the open one at once, as if you had typed it and pressed
+Enter (typed text in the field is not used). The folder button beside each of the two folders opens it in Explorer, or
+says that the folder is gone.
 
 **Accounts no longer in the game** shows only when the tracker keeps names, armies, goals or history for an
 account the game on this PC no longer has. *Remove saved data for this account…* removes all of it, after writing a
@@ -237,7 +244,8 @@ backup first, so *Backup → Restore an automatic backup* can bring it back.
 
 **Uninstall the tracker…**, at the bottom, removes the tracker from this PC: it stops, then deletes
 `RumbleTracker.exe`, its data and backups, the game data it read, the Start menu shortcut and Start with Windows.
-It asks first: **Uninstall, keep a backup** saves your names, talents, army slots, armies, goals, history and settings to a file where you
+It ends with a message that says everything was removed, or lists what is left (a file another program had open) and
+where the details are. It asks first: **Uninstall, keep a backup** saves your names, talents, army slots, armies, goals, history and settings to a file where you
 choose (*Backup → Import backup* in a new tracker brings them back), and **Uninstall everything** keeps nothing.
 
 ### Notifications
@@ -319,4 +327,10 @@ data you have now: green arrows turning forward for a restore, amber arrows turn
 | *This browser is too old for the tracker* (banner) | Update Microsoft Edge WebView2, or the browser you opened the page in, to version 111 or newer. |
 | *Rumble Collection Tracker can't run on this PC* (in Notepad) | Windows PowerShell is locked down (Constrained Language mode, AppLocker or a code integrity policy) or can't start, usually on work or school PCs. Ask the PC's administrator, or use another PC. |
 | *Rumble Collection Tracker could not show its question* (in Notepad) | Windows did not show the question of where to keep the files. Restart the PC and start `RumbleTracker.exe` again; if it keeps happening, report it on GitHub. |
+| *Keep RumbleTracker.exe in a folder you will not clean up* | The exe runs from a temporary folder or from inside a zip, so Start with Windows, the Start menu shortcut and notification clicks are not set up. Copy `RumbleTracker.exe` to a folder such as `D:\Games\RumbleTracker` and start it from there. |
+| `RumbleTracker.exe` is missing, and `RumbleTracker.exe.old` is next to it | An update was cut off between its two steps. Rename `RumbleTracker.exe.old` to `RumbleTracker.exe` and start it; the update is offered again. |
+| *Turned off in Windows' Startup settings* (in Settings) | Windows' own switch for the tracker, in *Settings → Apps → Startup*, is off. Tick *Start with Windows* to turn it on again, or use *Open Startup settings*. |
+| *That folder's path is … characters long, and 129 is the most* | The tracker's files need room below its folder, and Windows stops at 260 characters. Pick a shorter place, such as `D:\Games`. |
+| *This folder is in OneDrive* | OneDrive syncs every change, which can slow the tracker down and make a save fail while OneDrive has the file. A folder outside OneDrive, such as `D:\Games`, works better. |
+| *… is not the game's folder* | The folder must hold `WarcraftRumble.exe` and the `Data` folder, as the game's own folder does. |
 | *… is already running. Quit it from the tray first* | Another version, or a copy in another folder, is running. Right-click its tray icon, *Quit the tracker*, then start the one you want. A version before 0.7.17 may belong to another Windows user of this PC: if you don't see its icon, that user has to quit it. |

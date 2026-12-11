@@ -28,9 +28,12 @@ const launcherPicker = (folder, check, more = {}) => new Promise((resolve, rejec
 const scratch = () => scratchDir('rt-pickers-');
 
 test('the rules are plain values a script can be handed, and their words are filled in the same everywhere', () => {
-  const given = JSON.parse(picker.pickerForScripts());
+  const given = JSON.parse(picker.pickerForScripts({}));
   assert.deepEqual(given, { notShown: picker.NOT_SHOWN, badName: picker.BAD_NAME, nameMax: picker.NAME_MAX,
-    places: picker.PLACES, words: picker.WORDS });
+    homeMax: picker.HOME_MAX, cloudRoots: [], places: picker.PLACES, words: picker.WORDS });
+  const oneDrives = { OneDrive: 'C:\\Users\\Jo\\OneDrive', OneDriveConsumer: 'C:\\Users\\Jo\\OneDrive' };
+  assert.deepEqual(JSON.parse(picker.pickerForScripts(oneDrives)).cloudRoots,
+    ['C:\\Users\\Jo\\OneDrive', 'C:\\Users\\Jo\\OneDrive'], 'where Windows keeps OneDrive');
   assert.ok(picker.pickerForScripts().length < 4000, 'short enough for the environment of a program');
   // (what a value is put into: the words themselves may change)
   assert.equal(picker.say(picker.WORDS.exists, { name: 'Games' }), picker.WORDS.exists.replace('{name}', 'Games'));
@@ -78,6 +81,31 @@ test('the launcher\'s picker and the page\'s say the same to a new folder\'s nam
     assert.deepEqual([said, at], ['', s.at('Rumble 2')]);
     assert.equal(await makeFolder(s.dir, '  Rumble 3  '), s.at('Rumble 3'));
     assert.deepEqual(fs.readdirSync(s.dir).sort(), ['Games', 'Rumble 2', 'Rumble 3']);
+  } finally {
+    s.cleanup();
+  }
+});
+
+test('the launcher\'s picker says at once that a folder is too deep for the tracker\'s files, ' +
+  'or in OneDrive, like the page does', onWindows(90), async () => {
+  const s = scratch();
+  try {
+    const deep = s.at('d'.repeat(picker.HOME_MAX - s.dir.length - 1));
+    fs.mkdirSync(deep);
+    const tooLong = (dir) => picker.lengthProblem(dir);
+    // (a folder one character longer than the most a folder can be)
+    const over = path.join(deep, 'x');
+    fs.mkdirSync(over);
+    assert.equal(tooLong(deep), null);
+    const note = async (dir, env = {}) => (await launcherPicker(dir, 'note', { RT_PICKER: picker.pickerForScripts(env) }))[1];
+    assert.equal(await note(s.dir), '', 'a folder with room, and not in OneDrive: nothing is said');
+    assert.equal(await note(deep), '');
+    assert.equal(await note(over), tooLong(over), 'the page\'s words, with the length filled in');
+    assert.match(await note(over), /That folder's path is \d+ characters long, and 129 is the most/);
+    assert.equal(await note(s.dir, { OneDrive: s.dir }), picker.WORDS.cloud, 'in OneDrive');
+    assert.equal(await note(s.dir, { OneDriveCommercial: path.dirname(s.dir) }), picker.WORDS.cloud, 'below its folder');
+    assert.equal(await note(s.dir, { OneDrive: `${s.dir}x` }), '', 'a folder that only starts like it is not in it');
+    assert.equal(await note(over, { OneDrive: s.dir }), tooLong(over), 'the one that refuses comes first');
   } finally {
     s.cleanup();
   }

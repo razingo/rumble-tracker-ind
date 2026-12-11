@@ -129,3 +129,14 @@ test('in the exe the tray icon tells, and the tracker\'s own watcher takes over 
   assert.equal(told.at(-1), 'the game watcher stopped (exit 1)');
   assert.equal(game.running(), null);
 });
+
+test('tasklist\'s lines name the Windows session of each process, and a game in another session is not counted', async () => {
+  const { sessionsIn, gameRunningOnce } = await import('../server/platform/windows/watch.mjs');
+  const csv = '"WarcraftRumble.exe","4120","Console","1","1,204,112 K"\r\n"WarcraftRumble.exe","9908","RDP-Tcp#3","3","900 K"\r\n';
+  assert.deepEqual(sessionsIn(csv), ['1', '3']);
+  assert.deepEqual(sessionsIn('INFO: No tasks are running which match the specified criteria.\r\n'), []);
+  assert.deepEqual(sessionsIn(''), []);
+  // this PC's own: the tracker's session has no WarcraftRumble.exe in it, so the answer is false whatever runs
+  // elsewhere
+  assert.equal(typeof await gameRunningOnce(), 'boolean');
+});

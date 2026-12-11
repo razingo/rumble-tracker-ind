@@ -8,6 +8,7 @@ const SYSTEM32 = path.join(WINDOWS, 'System32');
 
 export const POWERSHELL = path.join(SYSTEM32, 'WindowsPowerShell', 'v1.0', 'powershell.exe');
 export const REG = path.join(SYSTEM32, 'reg.exe');
+export const CMD = path.join(SYSTEM32, 'cmd.exe');
 export const TASKLIST = path.join(SYSTEM32, 'tasklist.exe');
 export const EXPLORER = path.join(WINDOWS, 'explorer.exe');
 export const TAR = path.join(SYSTEM32, 'tar.exe'); // (the tools unpack what they fetch with it)
@@ -38,3 +39,5 @@ export function pythonPrograms(env = process.env) {
     env.LOCALAPPDATA ? path.join(env.LOCALAPPDATA, 'Programs', 'Python', 'Launcher', 'py.exe') : null];
   return { py: launchers.find((f) => f && existsSync(f)) ?? onPath('py.exe', env), python: onPath('python.exe', env) };
 }
+
+export const DRIVE_WAIT_MS = 2000; // a drive that has not answered by then is left out of the list of disks

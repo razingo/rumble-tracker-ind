@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createContext } from './context.mjs';
 import { createLifecycle, loadTables, BACKUP_CHECK_MS } from './lifecycle.mjs';
 import { host } from './host.mjs';
+import throwaway from '../desktop/launcher/throwaway.cjs';
 import { createTables } from './tables.mjs';
 import { loadUserData } from './userdata.mjs';
 import { readJson, flushWrites } from './store.mjs';
@@ -117,13 +118,20 @@ const checkForUpdate = () => ctx.appUpdate.check();
 cleanUpdates(ctx.paths.UPDATE); // a download the launcher already copied into place
 
 // Start with Windows, in the exe only. The Run key always names the exe that is running, and never Node.js itself (the
-// tests start the server attached as the exe does: test/fake-launcher.mjs).
+// tests start the server attached as the exe does: test/fake-launcher.mjs). From a place Windows clears (the temporary
+// folder, a zip) it is not written, and not turned on from Settings.
 const IN_EXE = STANDALONE && !/^node(\.exe)?$/i.test(path.basename(process.execPath));
+const CLEARED = IN_EXE && throwaway.isThrowAway(process.execPath);
 const autostart = IN_EXE && platform.autostart ? {
-  get: async () => (await platform.autostart.read()) === platform.autostart.command(process.execPath),
+  // (on in the tracker's sense: the entry is there and Windows' own Startup settings have not turned it off)
+  get: async () => (await platform.autostart.read()) === platform.autostart.command(process.execPath)
+    && !(await platform.autostart.disabledInWindows()),
+  disabledInWindows: async () => (await platform.autostart.read()) === platform.autostart.command(process.execPath)
+    && platform.autostart.disabledInWindows(),
   set: (on) => platform.autostart.set(on, process.execPath),
+  refusal: () => (CLEARED ? throwaway.SWITCH_REFUSED : null),
 } : null;
-if (autostart) {
+if (autostart && !CLEARED) {
   platform.autostart.refresh(process.execPath).catch((e) => {
     console.log(`Start with Windows: ${e.message}`);
     ctx.errorLog.add('start with Windows', e.message);

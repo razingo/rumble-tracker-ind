@@ -11,8 +11,10 @@ const FOLDER_ICON = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5.5
   7.5v8A1.5 1.5 0 0 1 16.5 17h-13A1.5 1.5 0 0 1 2 15.5Z"/></svg>`;
 
 /** What the pop-up holds for one folder (`at`, from /api/folders): where it is, its folders, and a new one's name. */
-function pickerHtml({ title, note }, at) {
+function pickerHtml({ title, note, above }, at) {
   const say = at.words;
+  // (what the tracker's own folder would meet here: only where the folder picked is to hold it)
+  const cloud = above && at.notes?.cloud, tooLong = above && at.notes?.tooLong;
   const list = at.folders.length
     ? `<ul class="picker-list">${at.folders.map((f) => `<li><button type="button" class="picker-folder"
         data-picker-open="${esc(f.path)}">${FOLDER_ICON}<span>${esc(f.name)}</span></button></li>`).join('')}</ul>`
@@ -33,8 +35,10 @@ function pickerHtml({ title, note }, at) {
       <span class="dialog-message small" data-picker-message role="status"></span>
     </div>
     ${note ? `<p class="muted small picker-note">${esc(note)}</p>` : ''}
+    ${cloud ? `<p class="small picker-note">${esc(cloud)}</p>` : ''}
+    ${tooLong ? `<p class="small text-warn picker-note">${esc(tooLong)}</p>` : ''}
     <div class="message-actions"><button class="chip" value="cancel">${esc(say.cancel)}</button>
-      <button class="button" value="use" ${at.path ? '' : 'disabled'}>${esc(say.use)}</button></div>
+      <button class="button" value="use" ${at.path && !tooLong ? '' : 'disabled'}>${esc(say.use)}</button></div>
   </form>`;
 }
 
@@ -74,7 +78,7 @@ function pickOne({ title = 'Pick a folder', start = '', above = false, note = ''
     }
     if (mine !== asked) return false;
     at = next;
-    redraw(dlg, () => { dlg.innerHTML = pickerHtml({ title, note }, at); }, { name: at.path });
+    redraw(dlg, () => { dlg.innerHTML = pickerHtml({ title, note, above }, at); }, { name: at.path });
     (dlg.querySelector('.picker-folder') || dlg.querySelector('[data-picker-open]:not(:disabled)')
       || dlg.querySelector('.button'))?.focus();
     return true;
@@ -106,7 +110,7 @@ function pickOne({ title = 'Pick a folder', start = '', above = false, note = ''
       dlg.removeEventListener('click', onClick);
       dlg.removeEventListener('keydown', onKey);
       dlg.removeEventListener('close', closed);
-      resolve(dlg.returnValue === 'use' && at?.path ? at.path : null);
+      resolve(dlg.returnValue === 'use' && at?.path && !(above && at.notes?.tooLong) ? at.path : null);
     };
     dlg.addEventListener('click', onClick);
     dlg.addEventListener('keydown', onKey);

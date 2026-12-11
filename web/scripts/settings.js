@@ -54,22 +54,26 @@ const dialogHead = `${ENTER_STAYS}<div class="dialog-head"><h2>Settings</h2><but
   aria-label="Close">✕</button></div>`;
 
 /**
- * A folder field with two buttons beside it: one to pick the folder from a list (the page's own folder picker), one
- * that opens the folder in Explorer (`which`: game or storage).
+ * A folder field with buttons beside it: one to pick the folder from a list (the page's own folder picker), one that
+ * opens the folder in Explorer (`which`: game or storage), and one that applies what was typed (`apply`: Move or Use),
+ * which shows once the text differs from what is saved. Typing and leaving the field do nothing: Enter or that button,
+ * or a pick with Browse…, is what acts.
  */
-const folderField = (id, label, input, which, there) => `<label class="folder-label" for="${id}">${label}</label>
+const folderField = (id, label, input, which, there, apply) => `<label class="folder-label" for="${id}">${label}</label>
     <div class="folder-row"><input type="text" id="${id}" spellcheck="false" ${input}>
+      <button type="button" class="chip" data-commit-folder="${which}" hidden>${apply}</button>
       <button type="button" class="chip" data-browse-folder="${which}" title="Pick the folder from a list">Browse…</button>
       <button type="button" class="chip folder-open" data-open-folder="${which}" title="Open this folder"
         aria-label="Open this folder" ${there ? '' : 'disabled'}><svg viewBox="0 0 20 20" aria-hidden="true"><path
         d="M2 5.5A1.5 1.5 0 0 1 3.5 4h4l2 2h7A1.5 1.5 0 0 1 18 7.5V8H5.2a2 2 0 0 0-1.9 1.4L2 13.6Zm3.2 4h13.3a1 1 0 0 1 1 1.3l-1.3
-        4.2a1.5 1.5 0 0 1-1.4 1H3.1a1 1 0 0 1-1-1.3l1.7-4.5a1.5 1.5 0 0 1 1.4-.7Z"/></svg></button></div>`;
+        4.2a1.5 1.5 0 0 1-1.4 1H3.1a1 1 0 0 1-1-1.3l1.7-4.5a1.5 1.5 0 0 1 1.4-.7Z"/></svg></button></div>
+    <p class="muted small folder-pending" data-pending-folder="${which}" hidden>Not applied yet. Press Enter or click ${apply}.</p>`;
 
 /** The game's folder, where the tracker reads its game data from the game: the one found, or one given by hand. */
 function gameFolderSection() {
   if (!general) return '';
   return `${folderField('gameFolder', 'Warcraft Rumble\'s folder', `data-setting="gameFolder" value="${esc(general.gameFolder)}"
-      placeholder="${esc(general.gameFolderUsed || 'D:\\Games\\Warcraft Rumble')}"`, 'game', general.gameFolderUsed)}
+      placeholder="${esc(general.gameFolderUsed || 'D:\\Games\\Warcraft Rumble')}"`, 'game', general.gameFolderUsed, 'Use')}
     <p class="muted small">${general.gameFolderUsed ? `The game data is read from ${esc(general.gameFolderUsed)}.`
       : 'The game was not found on this PC.'} Fill this in only if that is wrong: the folder that holds
       WarcraftRumble.exe. Leave it empty to have the tracker look for the game.</p>`;
@@ -78,29 +82,77 @@ function gameFolderSection() {
 /** The folder the tracker keeps its files in (only the exe has a choice), and moving it. */
 function storageSection() {
   if (!general?.storageFolder) return '';
-  return `${folderField('storageFolder', 'The tracker\'s folder', `data-storage value="${esc(general.storageFolder)}"`, 'storage', true)}
+  const field = folderField('storageFolder', 'The tracker\'s folder', `data-storage value="${esc(general.storageFolder)}"`,
+    'storage', true, 'Move');
+  return `${field}
     <p class="muted small">Everything the tracker keeps is here: your data, what it reads from the game and its own
       program files. To move it, pick or type another folder, such as D:\\Games. The tracker makes a folder of its own named
       RumbleTracker in it, moves its files there and restarts.</p>`;
 }
 
-/** Moves the tracker's files to the folder typed, once confirmed; the tracker restarts for it. */
-async function moveStorage(dlg, el) {
-  const folder = el.value.trim();
+/** How the page waits for the tracker to start again after a Move (ms; the tests make them short). */
+export const MOVE_TIMING = { every: 2000, stay: 30000, silent: 10 * 60000 };
+
+const MOVE_STAYED = 'The tracker did not restart. Your files are still where they were. You can try Move again from Settings.';
+const MOVE_SILENT = (from, to) => `The tracker has not come back. The move may have failed. Your files are in ${from} or in ${to}. `
+  + 'Start RumbleTracker.exe again; it tells you where it found them.';
+
+/**
+ * The page after Move: it asks the tracker every MOVE_TIMING.every ms. One that still answers after MOVE_TIMING.stay
+ * did not begin to restart, and one that stopped answering and has not come back after MOVE_TIMING.silent may have
+ * failed: either is said, with a Close button. One that comes back after being gone is shown the page again.
+ */
+function waitForMove(from, to) {
+  const page = (head, text, close) => {
+    const closeButton = close ? '<p><button type="button" class="chip">Close</button></p>' : '';
+    document.body.innerHTML = `<main class="quit-page"><h1></h1><p></p>${closeButton}</main>`;
+    document.body.querySelector('h1').textContent = head;
+    document.body.querySelector('p').textContent = text;
+    document.body.querySelector('button')?.addEventListener('click', () => window.close());
+  };
+  page('The tracker\'s files are being moved', 'This window closes in a moment, and the tracker starts again once they are moved.');
+  const began = Date.now();
+  let downSince = null, wasDown = false, said = '';
+  const look = async () => {
+    const answers = await fetch('/api/settings', { cache: 'no-store' }).then((r) => r.ok, () => false);
+    const now = Date.now();
+    if (answers) {
+      if (wasDown) return window.location.reload(); // (the tracker is back: this window shows it)
+      downSince = null;
+      if (now - began >= MOVE_TIMING.stay && said !== 'stay') { said = 'stay'; page('The tracker did not restart', MOVE_STAYED, true); }
+    } else {
+      wasDown = true;
+      downSince ??= now;
+      if (now - downSince >= MOVE_TIMING.silent && said !== 'silent') {
+        said = 'silent';
+        page('The tracker has not come back', MOVE_SILENT(from, to), true);
+      }
+    }
+    setTimeout(look, MOVE_TIMING.every).unref?.(); // (the page is what keeps it going; a test's program is not held by it)
+  };
+  setTimeout(look, MOVE_TIMING.every).unref?.();
+}
+
+/**
+ * Moves the tracker's files to `folder` (a typed folder or a picked one), once confirmed; the tracker restarts for
+ * it.
+ */
+async function moveStorage(dlg, el, folder) {
   const back = () => { el.value = general.storageFolder; };
   if (!folder || folder === general.storageFolder) return back();
   if (!(await confirmDialog(`The tracker makes a folder of its own named RumbleTracker in ${folder} and moves all its `
     + 'files there. It closes, moves them, and starts again; that can take a few minutes.',
   { title: 'Move the tracker\'s files?', ok: 'Move' }))) return back();
+  let moved;
   try {
-    await post('/api/storage', { folder }, { limit: 0 });
+    moved = await post('/api/storage', { folder }, { limit: 0 });
   } catch (err) {
     back();
     return alertDialog(err.message, { title: 'Not moved' });
   }
+  const from = general.storageFolder;
   dlg.close();
-  document.body.innerHTML = '<main class="quit-page"><h1>The tracker\'s files are being moved</h1>'
-    + '<p>This window closes in a moment, and the tracker starts again once they are moved.</p></main>';
+  waitForMove(from, moved?.folder || folder);
 }
 
 /** When a newer version was last looked for, or why that did not work. */
@@ -117,7 +169,10 @@ function generalSection() {
     : `<label class="dialog-toggle"><input type="checkbox" data-setting="startWithWindows"
       ${general.startWithWindows ? 'checked' : ''}> Start with Windows</label>
       <p class="muted small">Starts in the tray when you sign in to Windows (no window), so notifications arrive
-        without opening the tracker.</p>`;
+        without opening the tracker.</p>${general.startWithWindowsOffInWindows ? `
+      <p class="small text-warn" data-startup-off>Turned off in Windows' Startup settings, so the tracker does not start with
+        Windows. Tick the box to turn it on again, or open Windows' settings.</p>
+      <div class="dialog-actions"><button type="button" class="chip" data-open-startup>Open Startup settings</button></div>` : ''}`;
   const close = general?.closeWindow == null ? '' : `<label class="close-window">When I close the window
       <select data-setting="closeWindow">${Object.entries(CLOSE_CHOICES).map(([value, label]) =>
         `<option value="${value}" ${general.closeWindow === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
@@ -235,7 +290,7 @@ async function uninstall(dlg) {
   }
   dlg.close();
   document.body.innerHTML = '<main class="quit-page"><h1>The tracker is being removed</h1>'
-    + '<p>This window closes in a moment.</p></main>';
+    + '<p>This window closes in a moment. A message then tells you when everything is removed, or what is left.</p></main>';
 }
 
 function renderSettings() {
@@ -268,27 +323,60 @@ async function openSettings(dlg) {
 }
 
 /**
- * Asks for a folder with the page's folder picker and puts it in the field, as if it had been typed there: the
- * game's folder is checked and saved, and a move of the tracker's folder is asked about first.
+ * What a folder field is doing: a question to answer or a pick under way. Only one at a time, so a pick that comes
+ * while a question is open (or the other way round) is left out and cannot race it.
  */
-async function browse(dlg, which) {
-  const picked = await pickFolder(which === 'storage'
-    ? { title: 'Where should the tracker keep its files?', start: general.storageFolder, above: true,
-      note: 'The tracker makes a folder of its own named RumbleTracker in the folder you pick.' }
-    : { title: 'Where is Warcraft Rumble?', start: general.gameFolder || general.gameFolderUsed,
-      note: 'Pick the folder that holds WarcraftRumble.exe.' });
-  // (Settings may have been drawn again meanwhile, so the field is looked up now)
-  const field = dlg.querySelector(which === 'storage' ? '#storageFolder' : '#gameFolder');
-  if (picked === null || !field) return;
-  field.value = picked;
-  field.dispatchEvent(new Event('change', { bubbles: true }));
+let busy = false;
+const alone = async (fn) => {
+  if (busy) return;
+  busy = true;
+  try {
+    await fn();
+  } finally {
+    busy = false;
+  }
+};
+
+/**
+ * Applies what a folder field holds: the game's folder is checked and saved, and a move of the tracker's folder is
+ * asked about first.
+ */
+const commitFolder = (dlg, which, value) => (which === 'storage' ? moveStorage(dlg, dlg.querySelector('#storageFolder'), value.trim())
+  : saveGeneral(dlg, dlg.querySelector('#gameFolder'), value));
+
+/**
+ * Asks for a folder with the page's folder picker and applies it, as a typed one is by Enter: what was typed in the
+ * field is not used.
+ */
+function browse(dlg, which) {
+  return alone(async () => {
+    const picked = await pickFolder(which === 'storage'
+      ? { title: 'Where should the tracker keep its files?', start: general.storageFolder, above: true,
+        note: 'The tracker makes a folder of its own named RumbleTracker in the folder you pick.' }
+      : { title: 'Where is Warcraft Rumble?', start: general.gameFolder || general.gameFolderUsed,
+        note: 'Pick the folder that holds WarcraftRumble.exe.' });
+    // (Settings may have been drawn again meanwhile, so the field is looked up now)
+    const field = dlg.querySelector(which === 'storage' ? '#storageFolder' : '#gameFolder');
+    if (picked === null || !field) return;
+    field.value = picked;
+    await commitFolder(dlg, which, picked);
+  });
+}
+
+/** Shows the button that applies a folder field, and its hint, while the text differs from what is saved. */
+function showPending(dlg, field) {
+  const which = field.id === 'storageFolder' ? 'storage' : 'game';
+  const saved = which === 'storage' ? general.storageFolder : general.gameFolder;
+  const differs = field.value.trim() !== (saved || '');
+  dlg.querySelector(`[data-commit-folder="${which}"]`).hidden = !differs;
+  dlg.querySelector(`[data-pending-folder="${which}"]`).hidden = !differs;
 }
 
 /** Saves one of the general settings or the game's folder; on failure the field goes back to what is saved. */
-async function saveGeneral(dlg, el) {
+async function saveGeneral(dlg, el, value = el.value) {
   const msg = dlg.querySelector('[data-setting-message]');
   try {
-    general = await post('/api/settings', { [el.dataset.setting]: el.type === 'checkbox' ? el.checked : el.value });
+    general = await post('/api/settings', { [el.dataset.setting]: el.type === 'checkbox' ? el.checked : value });
     // (what closing the window does is answered from the page's state, web/scripts/closing.js: it holds at once)
     if (state && general.closeWindow != null) state.closeWindow = general.closeWindow;
     // redraw first, so the lines under the fields say what holds now (the folder in use, the last check)
@@ -339,10 +427,20 @@ async function sendTest(dlg) {
 export function bindSettings() {
   const dlg = $('#settingsDialog');
   $('#settingsButton').addEventListener('click', () => openSettings(dlg));
+  // A folder field acts only on Enter, its own button or a pick (not on the change event, which Esc, a click on the
+  // backdrop and a click elsewhere also send): leaving it with text in it applies nothing.
+  const isFolderField = (el) => 'storage' in el.dataset || el.dataset.setting === 'gameFolder';
   dlg.addEventListener('change', (e) => {
+    if (isFolderField(e.target)) return;
     if (e.target.dataset.setting) saveGeneral(dlg, e.target);
-    else if ('storage' in e.target.dataset) moveStorage(dlg, e.target);
     else if (e.target.dataset.notifyField && notify) changeNotification(dlg, e.target);
+  });
+  dlg.addEventListener('input', (e) => { if (isFolderField(e.target)) showPending(dlg, e.target); });
+  dlg.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || !isFolderField(e.target)) return;
+    e.preventDefault();
+    const which = e.target.id === 'storageFolder' ? 'storage' : 'game';
+    alone(() => commitFolder(dlg, which, e.target.value));
   });
   dlg.addEventListener('click', (e) => {
     // a click on the backdrop closes the dialog
@@ -350,7 +448,13 @@ export function bindSettings() {
     else if (e.target.closest('[data-notify-test]')) sendTest(dlg);
     else if (e.target.closest('[data-uninstall]')) uninstall(dlg);
     else if (e.target.closest('[data-remove-account]')) removeAccount(dlg, e.target.closest('[data-remove-account]').dataset.removeAccount);
-    else if (e.target.closest('[data-browse-folder]')) browse(dlg, e.target.closest('[data-browse-folder]').dataset.browseFolder);
+    else if (e.target.closest('[data-commit-folder]')) {
+      const which = e.target.closest('[data-commit-folder]').dataset.commitFolder;
+      alone(() => commitFolder(dlg, which, dlg.querySelector(which === 'storage' ? '#storageFolder' : '#gameFolder').value));
+    } else if (e.target.closest('[data-open-startup]')) {
+      post('/api/open-startup-settings', {})
+        .catch((err) => showMessage(dlg.querySelector('[data-setting-message]'), err.message, 'warn'));
+    } else if (e.target.closest('[data-browse-folder]')) browse(dlg, e.target.closest('[data-browse-folder]').dataset.browseFolder);
     else if (e.target.closest('[data-open-folder]')) {
       // (a folder that is gone is said where the settings say what happened)
       post('/api/open-folder', { which: e.target.closest('[data-open-folder]').dataset.openFolder })

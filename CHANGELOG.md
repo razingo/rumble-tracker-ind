@@ -3,6 +3,22 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.7.18
+
+- Folders: typing a folder in Settings does nothing until you press Enter or *Move* / *Use*, so leaving the field never
+  moves your files by accident. A folder that is too deep for the tracker's files (129 characters at most) or in OneDrive
+  is said so at once, in the page's picker and the first-start picker. The game's folder must hold `WarcraftRumble.exe`
+  and `Data`. After a move, the window says if the tracker did not restart or did not come back.
+- Names with accents or other alphabets in the Windows folders list are read correctly.
+- Start with Windows that Windows' own Startup settings turned off shows as off, with a button to its page.
+- An exe run from a temporary folder or from inside a zip says so, and does not set up the shortcut, the link or Start
+  with Windows, which would break when the folder is cleaned.
+- Updates and uninstalls act on the exe that is running now, also after it was moved. A cut-off update leaves no stale
+  `.new` file, and a new exe that is not whole is put back. Uninstall ends with a message of what was removed or what is
+  left. A running game of another Windows user no longer counts.
+- Sign-out gives the tracker 15 seconds to save, with a reason Windows shows. Windows 10 before 2004 gets the dark title bar.
+- An exe that cannot keep its compiled helpers says so, and the window opens a little slower.
+
 ## 0.7.17
 
 - The window opens on every screen and folder: on a small or scaled screen it is never larger than the screen, and it

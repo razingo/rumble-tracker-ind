@@ -52,3 +52,34 @@ test('two folders opened quickly show the second, though the first one\'s answer
   dlg.close('use');
   assert.equal(await picked, 'C:/B');
 });
+
+test('where the tracker\'s own folder goes, the picker says so for OneDrive and refuses a folder that is too deep', async (t) => {
+  const window = await fakePage('<!doctype html><body><dialog id="folderDialog"></dialog><div id="messageDialog"></div></body>');
+  const listing = (p) => ({ path: p, parent: '', folders: [], places: [], words: { use: 'Use this folder', cancel: 'Cancel' },
+    notes: {
+      cloud: p.includes('OneDrive') ? 'This folder is in OneDrive.' : null,
+      tooLong: p.includes('deep') ? 'That folder\'s path is too long.' : null,
+    } });
+  mockFetch(async (url) => listing(new URL(url, 'http://x').searchParams.get('dir')), t);
+  const { pickFolder } = await import('../web/scripts/folder-picker.js?notes');
+  const dlg = window.document.querySelector('#folderDialog');
+  const look = async (dir, options) => {
+    const picked = pickFolder({ start: dir, ...options });
+    await until(() => dlg.open);
+    const seen = { text: dlg.textContent, useOff: dlg.querySelector('.button').disabled };
+    dlg.close('cancel');
+    await picked;
+    return seen;
+  };
+  const plain = await look('D:\\Games', { above: true });
+  assert.doesNotMatch(plain.text, /OneDrive|too long/);
+  assert.equal(plain.useOff, false);
+  const cloud = await look('C:\\OneDrive\\Games', { above: true });
+  assert.match(cloud.text, /This folder is in OneDrive\./);
+  assert.equal(cloud.useOff, false, 'a note, not a stop');
+  const deep = await look('D:\\deep', { above: true });
+  assert.match(deep.text, /That folder's path is too long\./);
+  assert.equal(deep.useOff, true);
+  // the game's folder is not made into one of the tracker's: its picker has neither
+  assert.doesNotMatch((await look('C:\\OneDrive\\deep', {})).text, /OneDrive\.|too long/);
+});

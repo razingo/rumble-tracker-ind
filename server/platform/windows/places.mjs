@@ -2,10 +2,8 @@
 // is (a user can move them, and OneDrive does), so they are read from there, not guessed from the user's folder.
 import path from 'node:path';
 import os from 'node:os';
-import { execFile } from 'node:child_process';
 import { stat } from 'node:fs/promises';
-import { REG } from './system.mjs';
-import { SECOND } from '../../../web/scripts/lib/constants.js';
+import { regQuery } from './registry.mjs';
 // Which they are, and in what order (the pickers' rules)
 import picker from '../../../desktop/picker.cjs';
 
@@ -30,13 +28,19 @@ export function parsePlaces(output, env, home) {
   });
 }
 
+/**
+ * The places that are there or not, as [{ name, path }], read from the registry key `key` (the tests give one of
+ * their own).
+ */
+export async function readPlaces(key = KEY, env = process.env, home = os.homedir()) {
+  const r = await regQuery([key]);
+  return parsePlaces(r.ok ? r.out : '', env, home);
+}
+
 let found = null; // asked of Windows once: the places don't move while the tracker runs
 /** The places that are there, as [{ name, path }]. */
 export function places() {
-  found ||= new Promise((resolve) => {
-    execFile(REG, ['query', KEY], { windowsHide: true, timeout: 10 * SECOND }, (err, out) => resolve(err ? '' : out));
-  }).then(async (out) => {
-    const all = parsePlaces(out, process.env, os.homedir());
+  found ||= readPlaces().then(async (all) => {
     const there = await Promise.all(all.map((p) => stat(p.path).then((s) => s.isDirectory(), () => false)));
     return all.filter((_, i) => there[i]);
   });

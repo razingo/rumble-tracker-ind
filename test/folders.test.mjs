@@ -32,7 +32,7 @@ test('a folder is listed with its folders by name, without its files and Windows
 
 test('without a folder the disks are listed, and a disk leads back to them', async () => {
   assert.deepEqual(await listFolders('', roots), { path: '', parent: null,
-    folders: [{ name: 'C:\\', path: 'C:\\' }, { name: 'D:\\', path: 'D:\\' }], places: PLACES });
+    folders: [{ name: 'C:\\', path: 'C:\\' }, { name: 'D:\\', path: 'D:\\' }], places: PLACES, notes: { cloud: null, tooLong: null } });
   assert.deepEqual(await listFolders(null, roots), await listFolders('  ', roots));
   const top = path.parse(os.tmpdir()).root;
   assert.equal((await listFolders(top, roots)).parent, '');
@@ -67,6 +67,24 @@ test('a new folder is made in the one that is open, under a name Windows takes',
     }
     await assert.rejects(makeFolder(s.at('nothing', 'deeper'), 'x'), /could not be made/);
     assert.deepEqual(fs.readdirSync(s.dir), ['Rumble']);
+  } finally {
+    s.cleanup();
+  }
+});
+
+test('a folder is listed with what the tracker\'s own folder would meet there: OneDrive, and a path too deep', async () => {
+  const s = scratch();
+  try {
+    const here = s.at('Games');
+    fs.mkdirSync(here);
+    const plain = await listFolders(here, roots);
+    assert.deepEqual(plain.notes, { cloud: null, tooLong: null });
+    const inCloud = await listFolders(here, { ...roots, env: { OneDrive: s.dir } });
+    assert.match(inCloud.notes.cloud, /^This folder is in OneDrive/);
+    const deep = s.at('x'.repeat(200));
+    fs.mkdirSync(deep);
+    assert.match((await listFolders(deep, roots)).notes.tooLong, /characters long/);
+    assert.deepEqual((await listFolders('', roots)).notes, { cloud: null, tooLong: null }, 'the disks have none');
   } finally {
     s.cleanup();
   }

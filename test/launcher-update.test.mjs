@@ -241,6 +241,51 @@ test('an update puts the new exe in the old one\'s place, keeps the old one besi
   }
 });
 
+test('an update whose first rename is refused leaves no 100 MB copy beside the exe, and one from before is removed first', async () => {
+  const s = scratch();
+  try {
+    const target = s.file('RumbleTracker.exe', 'version 1');
+    const exe = s.file('download/RumbleTracker.exe', 'version 2');
+    s.file('RumbleTracker.exe.new', 'half of an update that was cut off');
+    // (the exe can't be renamed: a virus scanner or a program has it open in a way Windows does not allow it)
+    const refusing = { ...fs, renameSync: (from, to) => {
+      if (from === target) throw Object.assign(new Error('EPERM: operation not permitted, rename'), { code: 'EPERM' });
+      return fs.renameSync(from, to);
+    } };
+    const none = starter();
+    await assert.rejects(update.updateTo({ target, exe, version: '2.0.0', sha256: sum('version 2'), args: [], start: none.start,
+      say: quiet, files: refusing }), /could not be replaced/);
+    assert.equal(s.read('RumbleTracker.exe'), 'version 1');
+    assert.equal(s.has('RumbleTracker.exe.new'), false, 'the copy that was written is not left');
+    assert.equal(s.has('RumbleTracker.exe.old'), false);
+    assert.equal(none.started.length, 0);
+  } finally {
+    s.cleanup();
+  }
+});
+
+test('a new exe that is not whole in its place after the update is taken for a failed one, and the old one is put back', async () => {
+  const s = scratch();
+  try {
+    const target = s.file('RumbleTracker.exe', 'version 1');
+    const exe = s.file('download/RumbleTracker.exe', 'version 2');
+    // (a scanner quarantines or cuts the new file the moment it takes its name)
+    const cutting = { ...fs, renameSync: (from, to) => {
+      fs.renameSync(from, to);
+      if (to === target && from.endsWith('.new')) fs.truncateSync(target, 3);
+    } };
+    const said = [];
+    const none = starter();
+    await assert.rejects(update.updateTo({ target, exe, version: '2.0.0', sha256: sum('version 2'), args: [], start: none.start,
+      say: (line) => said.push(line), files: cutting }), /could not be replaced/);
+    assert.equal(s.read('RumbleTracker.exe'), 'version 1', 'the old one is back');
+    assert.equal(none.started.length, 0, 'nothing broken is started');
+    assert.ok(said.some((line) => /not whole/.test(line)), said.join('|'));
+  } finally {
+    s.cleanup();
+  }
+});
+
 test('a download that is not the file that was checked is not installed', async () => {
   const s = scratch();
   try {

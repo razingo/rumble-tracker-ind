@@ -362,6 +362,8 @@ test('a folder the tracker can\'t use is refused by Settings, and a noted move t
   tried.undo();
   assert.deepEqual(fs.readdirSync(s.at('made')), ['mine.txt']);
   await assert.rejects(noteMove(storage, 'Games'), /whole path/);
+  // a folder so deep that the tracker's own files would not fit below it (Windows stops at 260 characters)
+  await assert.rejects(noteMove(storage, `${s.at('now')}\\${'d'.repeat(200)}`), /characters long, and \d+ is the most/);
   await assert.rejects(noteMove(storage, s.at('now')), /already there/);
   await assert.rejects(noteMove(storage, s.at('now', 'RumbleTracker', 'data')), /outside the one/);
   await assert.rejects(noteMove(storage, s.at('roaming')), /uses that folder itself/);
