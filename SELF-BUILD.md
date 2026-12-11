@@ -21,7 +21,7 @@ pins.
 
 | Command | What it gets | Where |
 |---|---|---|
-| `fetch-webview2` | The window's WebView2 libraries, from Microsoft's NuGet package | `desktop\webview2` |
+| `fetch-webview2` | The window's WebView2 libraries (the loader for x64 and ARM64), from Microsoft's NuGet package | `desktop\webview2` |
 | `fetch-python` | The private Python the exe carries: Python's embeddable package from python.org and the image packages from PyPI (about 28 MB) | `tools\gamedata\python` |
 
 `build-release` then writes `RumbleTracker.exe` (about 124 MB), its zip and `SHA256SUMS.txt` to `dist\release`. It

@@ -5,7 +5,7 @@
 // The program writes one line for each thing it reports, and is told on its input to open the window or bring it to
 // the front. The words of both are in desktop/talk.cjs (WINDOW), which the program is handed too.
 'use strict';
-const { WINDOW, eachLine } = require('../talk.cjs');
+const { WINDOW, eachLine, errorLine } = require('../talk.cjs');
 
 // A program that stops more than this often within RESTART_SPAN is not started again: it can't run. Stops further
 // apart, as weeks apart in a tracker that sits in the tray, are each one-off, and it is started again every time.
@@ -39,7 +39,9 @@ function keepWindow({ start, on, quitting, say = console.log, now = Date.now }) 
       else if (line === WINDOW.gameOn || line === WINDOW.gameOff) on.game(line === WINDOW.gameOn);
       // Without WebView2 the window program shows how to install it, and closing that stops the tracker.
       else if (line === WINDOW.noWebviewClosed) on.quit('Closed the pop-up about installing WebView2');
-      else if (line.startsWith(WINDOW.noWebview)) say(`Window: WebView2 can't run (${line.slice(WINDOW.noWebview.length).trim()})`);
+      else if (line.startsWith(`${WINDOW.problem} `)) {
+        say(`Window: error in the window program: ${line.slice(WINDOW.problem.length).trim()}`);
+      } else if (line.startsWith(WINDOW.noWebview)) say(`Window: WebView2 can't run (${line.slice(WINDOW.noWebview.length).trim()})`);
     });
     child.stdin.on('error', () => {}); // the window program has ended
     child.stderr.setEncoding('utf8');
@@ -58,9 +60,8 @@ function keepWindow({ start, on, quitting, say = console.log, now = Date.now }) 
     child.on('close', (code) => {
       program = null;
       ending = false;
-      // PowerShell starts redirected error output with an empty "#< CLIXML" header
-      const msg = err.replace(/^#< CLIXML\s*/, '').trim();
-      if (code || msg) say(`The window and tray icon stopped (${code}): ${msg.slice(0, 1000)}`);
+      const msg = errorLine(err);
+      if (code || msg) say(`The window and tray icon stopped (${code}): ${msg}`);
       if (quitting()) return;
       // started again, so the tracker isn't left running without its tray icon: without opening the window, unless
       // that was asked for meanwhile

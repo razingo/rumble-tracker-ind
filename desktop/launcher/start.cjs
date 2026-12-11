@@ -15,10 +15,10 @@ const PROBE_MS = 3000;
 const SLOW_PROBE_MS = 10000;
 
 /**
- * What is at a port: 'tracker' (a tracker of the repository `repo` answers there), 'free', 'other', or 'silent' (it
- * took the connection but said nothing within `wait` ms).
+ * What a port answers to GET /api/report: { report } (what it said, when that is JSON), or { state }: 'free', 'other',
+ * or 'silent' (it took the connection but said nothing within `wait` ms).
  */
-function probe(port, repo, wait = PROBE_MS) {
+function ask(port, wait) {
   return new Promise((resolve) => {
     const req = http.get({ host: '127.0.0.1', port, path: '/api/report', headers: { host: `localhost:${port}` }, timeout: wait }, (res) => {
       let body = '';
@@ -26,9 +26,9 @@ function probe(port, repo, wait = PROBE_MS) {
       res.on('data', (c) => { if (body.length < 65536) body += c; });
       res.on('end', () => {
         try {
-          resolve(JSON.parse(body).repo === repo ? 'tracker' : 'other');
+          resolve({ report: JSON.parse(body) });
         } catch {
-          resolve('other');
+          resolve({ state: 'other' });
         }
       });
     });
@@ -37,15 +37,42 @@ function probe(port, repo, wait = PROBE_MS) {
       silent = true;
       req.destroy(new Error('timeout'));
     });
-    req.on('error', (e) => resolve(silent ? 'silent' : e.code === 'ECONNREFUSED' ? 'free' : 'other'));
+    req.on('error', (e) => resolve({ state: silent ? 'silent' : e.code === 'ECONNREFUSED' ? 'free' : 'other' }));
   });
 }
 
+/**
+ * What is at a port: 'tracker' (a tracker of the repository `repo` answers there), 'free', 'other' or 'silent'. With
+ * `me` (this start's { version, user, exe }), another Windows user's tracker is 'other'. One that doesn't say whose it
+ * is (an earlier version) is a tracker.
+ */
+async function probe(port, repo, wait = PROBE_MS, me = null) {
+  const { report, state } = await ask(port, wait);
+  if (state) return state;
+  if (report?.repo !== repo) return 'other';
+  return me && report.owner && report.owner.user !== me.user ? 'other' : 'tracker';
+}
+
+/**
+ * Why this start can't hand over to the tracker at `port`, in words for the player, or null when it can: it is of this
+ * version and from this exe (or it no longer answers).
+ */
+async function refusalAt(port, repo, me) {
+  const { report } = await ask(port, PROBE_MS);
+  if (report?.repo !== repo) return null;
+  const { appVersion, owner } = report;
+  if (owner && appVersion === me.version && owner.exe === me.exe) return null;
+  const running = `Rumble Collection Tracker${appVersion ? ` ${appVersion}` : ''} is already running`;
+  const elsewhere = owner && appVersion === me.version ? ' from another folder' : '';
+  const unseen = owner ? '' : ' If you don\'t see it in your tray, another user of this PC is running it.';
+  return `${running}${elsewhere}. Quit it from the tray first, then start this one.${unseen}`;
+}
+
 /** probe, with a port that is silent asked once more for longer: then it is 'tracker', 'free' or 'other'. */
-async function probeTwice(port, repo) {
-  const first = await probe(port, repo);
+async function probeTwice(port, repo, me = null) {
+  const first = await probe(port, repo, PROBE_MS, me);
   if (first !== 'silent') return first;
-  const again = await probe(port, repo, SLOW_PROBE_MS);
+  const again = await probe(port, repo, SLOW_PROBE_MS, me);
   return again === 'silent' ? 'other' : again;
 }
 
@@ -58,11 +85,17 @@ function canListen(port) {
   });
 }
 
-/** A running tracker's port among `ports`, else the first usable one: { running, port } (port null when none is). */
-async function findPort(ports, repo) {
-  const states = await Promise.all(ports.map((p) => probeTwice(p, repo)));
-  const running = ports.find((p, i) => states[i] === 'tracker');
-  if (running) return { running: true, port: running };
+/**
+ * A running tracker's port among `ports`, else the first usable one: { running, port } (port null when none is). With
+ * more than one running, one that can be handed over to (see refusalAt) is taken first.
+ */
+async function findPort(ports, repo, me = null) {
+  const states = await Promise.all(ports.map((p) => probeTwice(p, repo, me)));
+  const running = ports.filter((p, i) => states[i] === 'tracker');
+  if (me && running.length > 1) {
+    for (const port of running) if (!await refusalAt(port, repo, me)) return { running: true, port };
+  }
+  if (running.length) return { running: true, port: running[0] };
   for (const [i, p] of ports.entries()) if (states[i] === 'free' && await canListen(p)) return { running: false, port: p };
   return { running: false, port: null };
 }
@@ -240,5 +273,5 @@ function trackerLock({ dir, pid = process.pid, port, isTracker }) {
 const NOT_ANSWERING = 'Another RumbleTracker is already using this folder but is not answering. Quit it from the tray, '
   + 'or end RumbleTracker.exe in Task Manager, then start again.';
 
-module.exports = { probe, probeTwice, canListen, findPort, askRunningToShow, trackerRuns, startLock, trackerLock,
+module.exports = { probe, refusalAt, probeTwice, canListen, findPort, askRunningToShow, trackerRuns, startLock, trackerLock,
   NOT_ANSWERING, SLOW_PROBE_MS };

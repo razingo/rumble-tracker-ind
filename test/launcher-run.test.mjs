@@ -15,9 +15,13 @@ function starting(change = {}) {
   };
   const steps = {
     onWindows: true, title: 'Rumble Collection Tracker', ports: [8765, 8766],
+    lockedDown: async () => false,
+    refuseLocked: note('say locked down'),
     waitForOld: note('wait for old'),
     findPort: async () => { did.push('find port'); return { running: false, port: 8766 }; },
     usePort: note('use port'),
+    refusal: async () => null,
+    refuse: note('refuse'),
     handOver: async () => { did.push('hand over'); },
     takeLock: note('take lock', true),
     whileLocked: note('while locked'),
@@ -198,4 +202,17 @@ test('a port taken at the last moment, and no port free now: the pop-up says so'
   const s = starting({ findPort: async () => ({ running: false, port: null }) });
   assert.equal(await portTaken(s.steps, 8765), null);
   assert.match(s.did.at(-1), /^stop: Other programs are using every port/);
+});
+
+test('with PowerShell locked down, the tracker says so and stops before it asks or opens anything', async () => {
+  const s = starting({ lockedDown: async () => true });
+  assert.equal(await s.go(), 'locked down');
+  assert.deepEqual(s.did, ['wait for old', 'find port', 'use port 8766', 'take lock', 'say locked down']);
+});
+
+test('a running tracker that is another version or from another folder is not handed over to: it is said, and nothing else', async () => {
+  const s = starting({ findPort: async () => { s.did.push('find port'); return { running: true, port: 8767 }; },
+    refusal: async (port) => (port === 8767 ? 'Another one runs.' : null) });
+  assert.equal(await s.go(), 'other tracker');
+  assert.deepEqual(s.did, ['wait for old', 'find port', 'use port 8767', 'refuse "Another one runs."']);
 });

@@ -18,11 +18,12 @@ are added to the history. Nothing is sent anywhere.
 
 ## The window
 
-The window shows the tracker's page with Microsoft Edge WebView2, which comes with Windows 10 and 11. It shows only
-the tracker's own page; links to other sites open in your default browser. If WebView2 isn't installed or can't run,
-a small window explains how to install it from Microsoft. The tracker doesn't install it, open the page in your
-browser or stay in the tray: closing that window stops it, and once WebView2 is installed you start it again. The
-window's own WebView2 data (cache, zoom) is kept apart from your browser's, in `webview2` in the tracker's folder.
+The window shows the tracker's page with Microsoft Edge WebView2, version 111 or newer. It comes with Windows 11 and is
+on most Windows 10 PCs. It shows only the tracker's own page; links to other sites open in your default browser. If
+WebView2 isn't installed, is too old or can't run, a small window explains how to get it from Microsoft. The tracker
+doesn't install it, open the page in your browser or stay in the tray: closing that window stops it, and once WebView2
+is installed you start it again. The exe carries the WebView2 loader for x64 and for ARM64 processors. The window opens
+at 1440 x 900, or as large as the screen's working area where that is smaller. The window's own WebView2 data (cache, zoom) is kept apart from your browser's, in `webview2` in the tracker's folder.
 As the window only ever shows the tracker, the browser's own tools are off in it: no developer tools (F12), no saved
 form entries or passwords, no browser keys, and right-click shows a menu only in text fields, for copy and paste. F5
 still reloads the page.
@@ -31,6 +32,10 @@ The window opens the page at `http://127.0.0.1:<port>/` with a key made at each 
 it into a cookie and the page's requests carry it; the API, every write (the buttons of the first-start page too) and the
 folder browser answer nothing without it, so another program on the PC can't use the tracker as if it were the page. This also means the page in an ordinary browser tab, opened by hand while the exe
 runs, shows but gets no data. (From source, with `npm start`, there is no key and a browser tab works.)
+
+A second start asks without the key whether a tracker answers: it is told the repository, the version and two short
+hashes, of the Windows user's profile folder and of the exe's path (never a name or a path). It hands over only to a
+tracker of the same user, version and exe; another user's tracker is passed by, and the next free port is used.
 
 Every address is checked before anything else reads it. One that isn't a valid address gets a 400, so a website
 can't fill *Report a problem* with text of its own. A file name Windows would read as another file (with `::$DATA`,

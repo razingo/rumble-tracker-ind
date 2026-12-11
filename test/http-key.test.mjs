@@ -37,7 +37,7 @@ test('the API answers only a request with the key, apart from the launcher\'s ow
   assert.equal((await ask('/')).status, 200);
   // the launcher's look at a port, and a second start asking for the window, come without it
   const probe = await ask('/api/report');
-  assert.deepEqual(Object.keys(await probe.json()).sort(), ['appVersion', 'repo'], 'and is told no more than who it is');
+  assert.deepEqual(Object.keys(await probe.json()).sort(), ['appVersion', 'owner', 'repo'], 'told only who it is, and whose (as hashes)');
   assert.equal((await ask('/api/report', { cookie: `${cookie()}=${KEY}` })).status, 200);
   assert.equal((await ask('/api/show-window', { 'content-type': 'application/json' }, 'POST')).status, 200);
 });

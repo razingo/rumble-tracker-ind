@@ -5,7 +5,7 @@ import { writeDailyBackup, buildBackup, listDailyBackups, loadDailyBackup, backu
   from '../backup.mjs';
 import { NOTIFY_TYPES } from '../notifications/notify.mjs';
 import { awayAccount } from '../notifications/runner.mjs';
-import { ISSUES_REPO, diagnostics } from '../report.mjs';
+import { ISSUES_REPO, diagnostics, identity } from '../report.mjs';
 import { buildState, liveState, resolveAccount, dataStale } from '../state.mjs';
 import { createHandlers } from './handlers.mjs';
 import { armoryFile } from './armory.mjs';
@@ -193,8 +193,8 @@ export function createRoutes(ctx, deps) {
     },
     // Diagnostics shown before opening an issue (already cleaned).
     'GET /api/report': async (req, url) => {
-      // (the launcher asks this with no key, to see whether a tracker is there: it is told no more than that)
-      if (!req.keyed) return [200, { repo: ISSUES_REPO, appVersion: ctx.appVersion }];
+      // (the launcher asks this with no key, to see whether a tracker is there and whose: it is told no more than that)
+      if (!req.keyed) return [200, identity(ctx.appVersion)];
       const t = ctx.tables;
       const details = diagnostics({
         appVersion: ctx.appVersion, gameBuild: ctx.scan.gameBuild, accounts: ctx.accounts.size, errors: ctx.errorLog.list(),

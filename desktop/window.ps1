@@ -13,14 +13,17 @@
 # (icon), RT_PARENT (tracker process id), RT_GAME (the game's process name), RT_LIB (folder with the WebView2
 # libraries), RT_PROFILE (WebView2's data folder), RT_CACHE (the folder to keep the compiled helpers below in) and
 # RT_HELPERS (desktop/helpers.ps1, which compiles them), RT_SHOW ("1": open the window right away), RT_CHECK (build
-# everything without showing it, for the tests; RT_SHOT with it is a file to save a picture of the tray icon's menu
-# in), RT_FONT (the title
+# everything without showing it, for the tests; RT_AREA with it is a screen's working area; RT_THROW errors to throw in
+# an event; RT_VERSION a WebView2 version in place of this PC's; RT_SHOT with it is a file to save a picture of the tray
+# icon's menu in), RT_FONT (the title
 # bar's font file; Segoe UI without it), RT_FONT_TEXT (the tray menu's font file, the page's for text), RT_LOOK (the
 # tracker's look, as desktop/look.cjs gives it to a script: the colors by name and the sizes of text in points), RT_TALK
 # (the words named above and how long a page is waited for, as desktop/talk.cjs gives them to a script: this file
 # writes none of them out). RUMBLE_WINDOW_DEBUG=1 turns the browser's own tools back on (devtools, its menu and keys).
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+# What is written to the launcher is UTF-8, which is how it reads it: a folder's name in a reason can have any letters.
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 # The colors here are the tracker's look (desktop/look.cjs), which the launcher hands over: none is written in this
 # file.
@@ -32,6 +35,18 @@ if (-not $env:RT_TALK) { throw 'The words are not given (RT_TALK).' }
 $talk = $env:RT_TALK | ConvertFrom-Json
 $toPage = $talk.page; $toLauncher = $talk.window
 function Say($m) { [Console]::Out.WriteLine($m); [Console]::Out.Flush() }
+# An error inside an event (a click, the 100 ms timer) is told to the launcher and the window goes on, in place of
+# .NET's own pop-up about it. Each different one is told once, and no more than ten, so a timer can't fill the log.
+# (before any control exists, which is when this can still be set)
+$script:told = @{}
+[System.Windows.Forms.Application]::SetUnhandledExceptionMode('CatchException')
+[System.Windows.Forms.Application]::add_ThreadException({
+  param($from, $e)
+  $why = ($e.Exception.GetBaseException().Message -replace '\s+', ' ').Trim()
+  if ($script:told.ContainsKey($why) -or $script:told.Count -ge 10) { return }
+  $script:told[$why] = $true
+  Say "$($toLauncher.problem) $why"
+})
 
 $helpers = @'
 using System; using System.Collections.Concurrent; using System.Diagnostics; using System.Runtime.InteropServices;
@@ -221,21 +236,36 @@ Use-Helpers 'window' $helpers @('System.Windows.Forms', 'System.Drawing')
 $lib = $env:RT_LIB
 $script:webview = $null # why WebView2 can't run, once that's known; $null while it may
 $script:webviewLoaded = $false
+# WebView2Loader.dll is built for one kind of processor: the x64 one is with the other libraries, the ARM64 one in
+# arm64 beside them. Windows' own PowerShell, which runs this, is of the PC's kind, so what it runs as is asked.
+$arch = if ($env:RT_ARCH) { $env:RT_ARCH } else { [string][System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture }
+$loader = if ($arch -eq 'Arm64') { Join-Path $lib 'arm64' } else { $lib }
 try {
-  Add-Type -Path (Join-Path $lib 'Microsoft.Web.WebView2.Core.dll')
-  Add-Type -Path (Join-Path $lib 'Microsoft.Web.WebView2.WinForms.dll')
+  # (by -LiteralPath: -Path would take [ and ] in the folder's name for a pattern)
+  Add-Type -LiteralPath (Join-Path $lib 'Microsoft.Web.WebView2.Core.dll')
+  Add-Type -LiteralPath (Join-Path $lib 'Microsoft.Web.WebView2.WinForms.dll')
   # WebView2Loader.dll is next to them, not next to powershell.exe where Windows would look for it
-  [Microsoft.Web.WebView2.Core.CoreWebView2Environment]::SetLoaderDllFolderPath($lib)
+  [Microsoft.Web.WebView2.Core.CoreWebView2Environment]::SetLoaderDllFolderPath($loader)
   $script:webviewLoaded = $true
 } catch {
   $script:webview = $_.Exception.Message
 }
 
-# Whether WebView2 is installed and can run; checked at start and again each time the window is to open.
+# The oldest WebView2 the tracker's page works in (its styles use color-mix, which Chromium 111 brought).
+$OLDEST_WEBVIEW2 = 111
+# Whether WebView2 is installed, new enough and can run; checked at start and again each time the window is to open.
 function Test-WebView {
   if (-not $script:webviewLoaded) { return $false }
+  $script:oldVersion = $null
   try {
-    [void][Microsoft.Web.WebView2.Core.CoreWebView2Environment]::GetAvailableBrowserVersionString()
+    # ("111.0.1661.41", with " beta" or the like after it for a preview channel)
+    $version = [Microsoft.Web.WebView2.Core.CoreWebView2Environment]::GetAvailableBrowserVersionString()
+    if ($env:RT_VERSION) { $version = $env:RT_VERSION }
+    if ([int]($version -split '\.')[0] -lt $OLDEST_WEBVIEW2) {
+      $script:oldVersion = $version
+      $script:webview = "version $version is older than $OLDEST_WEBVIEW2"
+      return $false
+    }
     $script:webview = $null
     return $true
   } catch {
@@ -384,13 +414,25 @@ function Close-TrackerWindow {
   if ($script:form) { $script:form.Close() }
 }
 
+# The window's first size and place in `$area`, a screen's working area: 1440 x 900 in its middle where that fits,
+# else as large as the area. The smallest size leaves room for the page's minimum width (1280 px, style.css) and its
+# scrollbar inside the window's edges, as far as the screen is that wide: where it isn't, the page scrolls sideways.
+function Set-FirstBounds($f, $area) {
+  $f.ClientSize = New-Object System.Drawing.Size(1440, 900)
+  $scrollbar = [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth
+  $f.MinimumSize = New-Object System.Drawing.Size(([Math]::Min(1280 + $scrollbar + 2 * $EDGE, $area.Width)),
+    ([Math]::Min(600, $area.Height)))
+  $width = [Math]::Min(1440, $area.Width)
+  $height = [Math]::Min(900, $area.Height)
+  $f.StartPosition = 'Manual'
+  $f.Bounds = New-Object System.Drawing.Rectangle(($area.X + [int](($area.Width - $width) / 2)),
+    ($area.Y + [int](($area.Height - $height) / 2)), $width, $height)
+}
+
 function New-TrackerWindow {
   $f = New-Frame $env:RT_TITLE
-  $f.ClientSize = New-Object System.Drawing.Size(1440, 900)
-  # room for the page's minimum width (1280 px, style.css) and its scrollbar inside the window's edges
-  $scrollbar = [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth
-  $f.MinimumSize = New-Object System.Drawing.Size((1280 + $scrollbar + 2 * $EDGE), 600)
-  $f.StartPosition = 'CenterScreen'
+  # (the screen the mouse is on, where the player just clicked)
+  Set-FirstBounds $f ([System.Windows.Forms.Screen]::FromPoint([System.Windows.Forms.Cursor]::Position)).WorkingArea
   $view = New-Object Microsoft.Web.WebView2.WinForms.WebView2
   $view.Dock = 'Fill'
   $view.DefaultBackgroundColor = $background
@@ -519,9 +561,15 @@ function New-WebViewHelp {
     $l.Margin = New-Object System.Windows.Forms.Padding(0, 0, 0, 10)
     $panel.Controls.Add($l)
   }
-  & $text 'The window needs Microsoft Edge WebView2' (Get-Hue 'gold-1') 'Bold' 13
-  & $text ("The tracker shows its window with Microsoft Edge WebView2, which isn't installed on this PC or isn't " +
-    "working, so the tracker can't open. Install WebView2, then start the tracker again.")
+  if ($script:oldVersion) {
+    & $text 'Your Microsoft Edge WebView2 is too old' (Get-Hue 'gold-1') 'Bold' 13
+    & $text ("The tracker needs WebView2 $OLDEST_WEBVIEW2 or newer to show its window, and this PC has $script:oldVersion. " +
+      'Update WebView2, then start the tracker again.')
+  } else {
+    & $text 'The window needs Microsoft Edge WebView2' (Get-Hue 'gold-1') 'Bold' 13
+    & $text ("The tracker shows its window with Microsoft Edge WebView2, which isn't installed on this PC or isn't " +
+      "working, so the tracker can't open. Install WebView2, then start the tracker again.")
+  }
   & $text '1. Open this address in your browser:'
   $row = New-Object System.Windows.Forms.FlowLayoutPanel
   $row.AutoSize = $true
@@ -550,8 +598,10 @@ function New-WebViewHelp {
   $copy.add_Click({ [System.Windows.Forms.Clipboard]::SetText($WEBVIEW2_PAGE); $this.Text = 'Copied' })
   $row.Controls.AddRange(@($link, $copy))
   $panel.Controls.Add($row)
-  & $text '2. Under Evergreen Bootstrapper, click Download, then run the downloaded file.'
+  & $text ('2. Under Evergreen Bootstrapper, click Download, then run the downloaded file. For a PC with no internet, ' +
+    'download the Evergreen Standalone Installer (x64, or ARM64 on an ARM PC) on another PC and run it on this one.')
   & $text '3. Start the tracker again.'
+  & $text "If Windows does not let you install it, ask the PC's administrator."
   $ok = & $button 'OK' 'gold-2' 'on-gold' 'gold-3'
   $ok.add_Click({ $this.FindForm().Close() })
   $panel.Controls.Add($ok)
@@ -644,9 +694,36 @@ if ($env:RT_CHECK) {
   }
   if (-not (Test-WebView)) {
     "webview: $script:webview"
-    (New-WebViewHelp).Dispose()
+    $help = New-WebViewHelp
+    # (with RT_VERSION, a WebView2 version in place of this PC's: what the help window says is written out too)
+    if ($env:RT_VERSION) { foreach ($c in $help.Controls[0].Controls) { if ($c -is [System.Windows.Forms.Label]) { "help: $($c.Text)" } } }
+    $help.Dispose()
     'help built'
   } else { 'built' }
+  if ($env:RT_ARCH) { "loader $loader" }
+  # (with RT_AREA, "x,y,width,height" of a screen's working area: where the window would open on it)
+  if ($env:RT_AREA) {
+    $a = [int[]]($env:RT_AREA -split ',')
+    $f = New-Frame 'bounds'
+    Set-FirstBounds $f (New-Object System.Drawing.Rectangle($a[0], $a[1], $a[2], $a[3]))
+    "bounds $($f.Left) $($f.Top) $($f.Width) $($f.Height) min $($f.MinimumSize.Width) $($f.MinimumSize.Height)"
+    $f.Dispose()
+  }
+  # (with RT_THROW, "|" between them: an event throws each, to try what is told of it)
+  if ($env:RT_THROW) {
+    $script:toThrow = New-Object System.Collections.Queue
+    foreach ($why in $env:RT_THROW.Split('|')) { $script:toThrow.Enqueue($why) }
+    $thrower = New-Object System.Windows.Forms.Timer
+    $thrower.Interval = 1
+    $thrower.add_Tick({
+      if ($script:toThrow.Count) { throw $script:toThrow.Dequeue() }
+    })
+    $thrower.Start()
+    $until = [DateTime]::UtcNow.AddSeconds(10)
+    while ($script:toThrow.Count -and [DateTime]::UtcNow -lt $until) { [System.Windows.Forms.Application]::DoEvents() }
+    $thrower.Dispose()
+    'went on'
+  }
   $tray.Dispose()
   exit 0
 }

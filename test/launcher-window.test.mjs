@@ -177,3 +177,20 @@ test('a request to show the window while the program restarts is kept, and the w
   started[1].child.ends(1);
   assert.equal(started[2].show, false);
 });
+
+test('why the window program stopped goes to the log as its first error, not as the XML it wrote', () => {
+  const { window, started, said } = kept({ quitting: () => true });
+  window.open(false);
+  started[0].child.complains('#< CLIXML\r\n<Objs><S S="Error">Add-Type : Cannot add type._x000D__x000A_</S>'
+    + '<S S="Error">At line:1 char:1_x000D__x000A_</S></Objs>');
+  started[0].child.ends(1);
+  assert.deepEqual(said, ['The window and tray icon stopped (1): Cannot add type.']);
+});
+
+test('an error inside the window\'s events goes to the log', () => {
+  const { window, started, said, heard } = kept();
+  window.open(false);
+  started[0].child.says('problem You cannot call a method on a null-valued expression.\n');
+  assert.deepEqual(said, ['Window: error in the window program: You cannot call a method on a null-valued expression.']);
+  assert.deepEqual(heard, []);
+});

@@ -8,6 +8,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import start from '../desktop/launcher/start.cjs';
+import talk from '../desktop/talk.cjs';
 import { TASKLIST } from '../server/platform/windows/system.mjs';
 import { scratchDir, freePort } from './helpers.mjs';
 
@@ -187,5 +188,65 @@ test('one tracker per data folder: a second is told who holds it, and a lock lef
     assert.equal(lock(333, 1).take(), null);
   } finally {
     s.cleanup();
+  }
+});
+
+// what a tracker answers without the key: whose it is is two short hashes
+const ME = { version: '0.7.17', user: 'aaaa', exe: 'eeee' };
+const answering = (appVersion, owner) => serve((req, res) => {
+  res.writeHead(200, { 'content-type': 'application/json' });
+  res.end(JSON.stringify({ repo: REPO, appVersion, ...(owner ? { owner } : {}) }));
+});
+const QUIT = 'Quit it from the tray first, then start this one.';
+
+test('a tracker is handed over to only when it is this user\'s, of this version and from this exe', async () => {
+  const same = await answering('0.7.17', { user: 'aaaa', exe: 'eeee' });
+  const other = await answering('0.7.12', { user: 'aaaa', exe: 'eeee' });
+  const copy = await answering('0.7.17', { user: 'aaaa', exe: 'ffff' });
+  const before = await answering('0.7.16');
+  try {
+    assert.equal(await start.refusalAt(same.port, REPO, ME), null);
+    assert.equal(await start.refusalAt(other.port, REPO, ME), `Rumble Collection Tracker 0.7.12 is already running. ${QUIT}`);
+    assert.equal(await start.refusalAt(copy.port, REPO, ME),
+      `Rumble Collection Tracker 0.7.17 is already running from another folder. ${QUIT}`);
+    assert.equal(await start.refusalAt(before.port, REPO, ME),
+      `Rumble Collection Tracker 0.7.16 is already running. ${QUIT} If you don't see it in your tray, another user of this PC `
+      + 'is running it.');
+    // of two that run, the one to hand over to is taken
+    assert.deepEqual(await start.findPort([other.port, same.port], REPO, ME), { running: true, port: same.port });
+    assert.deepEqual(await start.findPort([copy.port, other.port], REPO, ME), { running: true, port: copy.port });
+  } finally {
+    await Promise.all([same.close(), other.close(), copy.close(), before.close()]);
+  }
+});
+
+test('another Windows user\'s tracker is passed by, as any other program is', async () => {
+  const theirs = await answering('0.7.17', { user: 'bbbb', exe: 'eeee' });
+  const free = await freePort();
+  try {
+    assert.equal(await start.probe(theirs.port, REPO, undefined, ME), 'other');
+    assert.deepEqual(await start.findPort([theirs.port, free], REPO, ME), { running: false, port: free });
+  } finally {
+    await theirs.close();
+  }
+});
+
+test('the tracker says whose it is without the key, as hashes and never as names or paths', async () => {
+  const { startTracker } = await import('./tracker-server.mjs');
+  const tracker = await startTracker({ key: 'k'.repeat(32) });
+  try {
+    const answer = await fetch(`${tracker.base}/api/report`).then((r) => r.text());
+    const { owner } = JSON.parse(answer);
+    assert.match(owner.user, /^[0-9a-f]{16}$/);
+    assert.match(owner.exe, /^[0-9a-f]{16}$/);
+    assert.notEqual(owner.user, owner.exe);
+    for (const part of [os.homedir(), process.execPath, path.basename(os.homedir())]) {
+      assert.ok(!answer.toLowerCase().includes(part.toLowerCase()), 'no path or name');
+    }
+    // the launcher works out the same two for itself
+    const mine = talk.ownerOf(os.homedir(), process.execPath);
+    assert.deepEqual(owner, mine);
+  } finally {
+    await tracker.stop();
   }
 });

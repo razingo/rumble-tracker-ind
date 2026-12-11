@@ -4,7 +4,7 @@
 // its hash.
 import http from 'node:http';
 import { createHash } from 'node:crypto';
-import { ISSUES_REPO } from './report.mjs';
+import { identity } from './report.mjs';
 import { requestPath } from './guard.mjs';
 import { createBasics, SECURITY_HEADERS, withTimeLimits } from './http/basics.mjs';
 import { listFolders } from './folders.mjs';
@@ -176,7 +176,7 @@ ${page.folderError ? `<p style="color:var(--warn)">${esc(page.folderError)}</p>`
       }
       if (p === '/api/report') { // answers the launcher's "is it running" check
         res.writeHead(200, JSON_HEAD);
-        res.end(JSON.stringify({ repo: ISSUES_REPO, starting: true }));
+        res.end(JSON.stringify({ ...identity(ctx.appVersion), starting: true }));
         return;
       }
       res.writeHead(p === '/' ? 200 : 503, PAGE);

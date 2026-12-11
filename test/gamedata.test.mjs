@@ -1,5 +1,7 @@
 // Reading the game data from the game install: the game's folder given by hand, the first start's loading page, and
 // the read in the background after a game patch or a tracker update.
+import os from 'node:os';
+import talk from '../desktop/talk.cjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -186,8 +188,8 @@ test('the first start shows a loading page, which asks for the game folder when 
     assert.deepEqual([(await show(json)).status, shown], [200, 1]);
     assert.deepEqual([(await show({ ...json, origin: 'http://evil.example' })).status, shown], [403, 1], 'not for another site');
     assert.deepEqual([(await show({ 'content-type': 'text/plain' })).status, shown], [403, 1], 'nor for a form');
-    assert.deepEqual(await (await fetch(`${base}/api/report`)).json(), { repo: 'razingo/rumble-tracker-ind', starting: true },
-      'a second start is told a tracker runs here');
+    assert.deepEqual(await (await fetch(`${base}/api/report`)).json(), { repo: 'razingo/rumble-tracker-ind', appVersion: ctx.appVersion,
+      owner: talk.ownerOf(os.homedir(), process.execPath), starting: true }, 'a second start is told a tracker runs here, and whose');
     assert.equal((await fetch(`${base}/fonts/no-such-font.woff2`)).status, 404);
     // another site's form is not taken
     const game = await fakeGame(dir);

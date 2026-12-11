@@ -7,7 +7,7 @@ import popup from '../desktop/launcher/popup.cjs';
 const FILES = { script: 'T:\\popup.ps1', font: 'T:\\title.ttf', textFont: 'T:\\text.ttf' };
 /** The pop-ups, with PowerShell writing `outputs` in turn. Returns them with what was run and started. */
 function popups(outputs = []) {
-  const [ran, started, said] = [[], [], []];
+  const [ran, started, said, noted] = [[], [], [], []];
   const made = popup.createPopups({
     run: async (args, options) => {
       ran.push({ args, options });
@@ -21,8 +21,9 @@ function popups(outputs = []) {
     files: () => FILES,
     env: () => ({ PATH: 'p', RT_TITLE: 'The title', RT_EXE: 'T:\\RumbleTracker.exe' }),
     say: (line) => said.push(line),
+    note: (head, text) => noted.push([head, text]),
   });
-  return { ...made, ran, started, said };
+  return { ...made, ran, started, said, noted };
 }
 /** The script PowerShell was given in its arguments. */
 const scriptOf = (args) => Buffer.from(args[args.indexOf('-EncodedCommand') + 1], 'base64').toString('utf16le');
@@ -56,10 +57,32 @@ test('anything else means the tracker\'s own pop-up was not shown: Windows\' own
     assert.deepEqual(p.ran[1].options, p.ran[0].options, 'it is told the same');
     assert.deepEqual(p.said, ['The tracker\'s own pop-up could not be shown; Windows\' own is']);
   }
-  // Windows' own is not tried twice: what it says is the answer, whatever it is
+});
+
+test('when neither pop-up can be shown, its words are noted for Notepad, and it counts as closed', async () => {
   const p = popups(['', '']);
-  assert.equal(await p.show('message', 'Head', 'Text'), '');
-  assert.equal(p.ran.length, 2);
+  assert.equal(await p.show('message', 'The tracker stopped', 'Why.', { RT_BUTTONS: 'A|B' }), 'cancel');
+  assert.equal(p.ran.length, 2, 'Windows\' own is not tried twice');
+  assert.deepEqual(p.noted, [['The tracker stopped', 'Why.']]);
+  // the question of the folder can't be answered from a note, so it says what happened instead
+  const asked = popups(['', undefined]);
+  assert.equal(await asked.show('ask', 'Where?', 'Somewhere.'), 'cancel');
+  assert.deepEqual(asked.noted, [['Rumble Collection Tracker could not show its question', 'The tracker needs to ask where to '
+    + 'keep its files, but Windows did not show the question, so it has stopped. Restart the PC and start RumbleTracker.exe '
+    + 'again. If it keeps happening, report it on the tracker\'s GitHub page.']]);
+});
+
+test('PowerShell is locked when its language mode is not the full one, or it will not start', async () => {
+  const locked = async (err, out) => popup.lockedDown(async (args) => {
+    assert.equal(scriptOf(args), '$ExecutionContext.SessionState.LanguageMode');
+    return { err, out };
+  });
+  assert.equal(await locked(null, 'FullLanguage\r\n'), false);
+  for (const mode of ['ConstrainedLanguage', 'RestrictedLanguage', 'NoLanguage']) assert.equal(await locked(null, mode), true, mode);
+  assert.equal(await locked(Object.assign(new Error('blocked by group policy'), { code: 1 }), ''), true);
+  assert.equal(await locked(Object.assign(new Error('spawn EACCES'), { code: 'EACCES' }), undefined), true);
+  // one that is only slow (a busy PC, antivirus) is not taken for locked
+  assert.equal(await locked(Object.assign(new Error('timed out'), { killed: true }), ''), false);
 });
 
 test('the pop-up that asks to wait stays until it is closed', () => {

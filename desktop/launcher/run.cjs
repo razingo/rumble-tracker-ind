@@ -63,13 +63,18 @@ const unpackWords = (e) => {
 
 /**
  * Starts the tracker, a step at a time. Resolves to how the start ended: 'running', or why it ended early ('not on
- * Windows', 'handed over', 'no port', 'another start', 'no folder', 'folder in use', 'unpack failed', 'server failed').
+ * Windows', 'locked down', 'handed over', 'no port', 'another start', 'no folder', 'folder in use', 'unpack failed',
+ * 'server failed', 'other tracker').
  * Handed in:
  *   onWindows          whether this is Windows, where the tracker runs
  *   title, ports       the tracker's name, and the ports it may use
+ *   lockedDown()       whether PowerShell is locked down on this PC (asked while the start goes on)
+ *   refuseLocked()     says so without PowerShell, and ends this process
  *   waitForOld()       waits for the instance this one takes over from (after an update or a restart), if any
  *   findPort()         { running, port }: a tracker's port when one runs already, else the first free one (or none)
  *   usePort(port)      this start uses that port
+ *   refusal(port)      why the tracker at that port can't be handed over to (another version, another exe), or null
+ *   refuse(why)        says so and ends this start
  *   handOver()         asks the tracker that runs to show its window, and ends this process; resolves (and this
  *                      process goes on) only to 'stopping', when that tracker is closing
  *   waitForEnd(port)   waits up to 30 s for the tracker at that port to end: whether it did
@@ -92,6 +97,7 @@ async function runStart(s) {
     s.stop(`${s.title} runs on Windows only.`);
     return 'not on Windows';
   }
+  const locked = s.lockedDown();
   await s.waitForOld();
   for (let looked = 1; ; looked++) {
     const found = await s.findPort();
@@ -110,6 +116,11 @@ async function runStart(s) {
   if (!s.takeLock()) {
     s.whileLocked();
     return 'another start';
+  }
+  // (before the first pop-up or the window, which both need PowerShell)
+  if (await locked) {
+    s.refuseLocked();
+    return 'locked down';
   }
   if (!await s.locate()) return 'no folder';
   // another tracker runs on this folder (on another port): it shows its window, or, when it says nothing, the player
@@ -152,6 +163,11 @@ const CLOSING_WAITS = 2;
  */
 async function handOverTo(s, port, looked) {
   s.usePort(port);
+  const why = await s.refusal(port);
+  if (why) {
+    s.refuse(why);
+    return 'other tracker';
+  }
   if (await s.handOver() !== 'stopping') return 'handed over';
   s.say(`The tracker at port ${port} is closing, so this start waits for it to end`);
   if (looked <= CLOSING_WAITS && await s.waitForEnd(port)) return null;

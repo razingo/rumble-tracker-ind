@@ -5,9 +5,16 @@ import os from 'node:os';
 import { host } from './host.mjs';
 import { REPO } from '../web/scripts/lib/constants.js';
 import launcherLog from '../desktop/launcher/log.cjs';
+import talk from '../desktop/talk.cjs';
 
 // Repository where issues are filed. RUMBLE_ISSUES_REPO points tests of the report flow at another repository.
 export const ISSUES_REPO = process.env.RUMBLE_ISSUES_REPO || REPO;
+
+/**
+ * What this tracker says of itself to a request without the key, which is the launcher looking whether a tracker is
+ * there and whose: the repository, the version and two hashes (desktop/talk.cjs).
+ */
+export const identity = (appVersion) => ({ repo: ISSUES_REPO, appVersion, owner: talk.ownerOf(os.homedir(), process.execPath) });
 
 const MAX_ERRORS = 30;
 const MAX_PER_SOURCE = 10; // (a page that fails in a loop does not push out the server's own errors)
