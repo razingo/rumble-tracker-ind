@@ -93,7 +93,7 @@ async function moveStorage(dlg, el) {
     + 'files there. It closes, moves them, and starts again; that can take a few minutes.',
   { title: 'Move the tracker\'s files?', ok: 'Move' }))) return back();
   try {
-    await post('/api/storage', { folder });
+    await post('/api/storage', { folder }, { limit: 0 });
   } catch (err) {
     back();
     return alertDialog(err.message, { title: 'Not moved' });
@@ -229,7 +229,7 @@ async function uninstall(dlg) {
     { label: 'Uninstall, keep a backup', value: 'keep', primary: true }] });
   if (!choice || (choice === 'keep' && !(await saveBackupAs()))) return;
   try {
-    await post('/api/uninstall', {});
+    await post('/api/uninstall', {}, { limit: 0 });
   } catch (err) {
     return alertDialog(err.message, { title: 'Not uninstalled' });
   }

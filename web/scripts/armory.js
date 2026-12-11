@@ -1,7 +1,7 @@
 // Armory tab: the saved armies as cards, with their name, description and tags editable in place, and the whole
 // Armory exported to a file or imported from one.
 import { encodeArmyCode } from './army-code.js';
-import { nameField, descriptionField, tagEditor, armyStats, persistArmy, editArmy, deleteSavedArmy,
+import { nameField, descriptionField, tagEditor, armyStats, changeArmy, editArmy, deleteSavedArmy,
   unknownNote } from './army-parts.js';
 import { armyDraft } from './army-draft.js';
 import { toggleIn } from './page-parts.js';
@@ -101,9 +101,11 @@ export function renderArmory() {
 async function updateSavedArmy(id, change, card) {
   const army = (state.savedArmies || []).find((a) => a.id === id);
   const msg = card?.querySelector('.armory-message');
+  if (!army) return; // (deleted meanwhile: nothing to change)
   try {
-    if (army) await persistArmy({ ...army, ...change });
-    armyDraft.follow(id, change); // (the builder's copy follows)
+    // (only what changed is sent: what another window changed of the army stays)
+    const kept = await changeArmy(id, change);
+    armyDraft.follow(id, { ...change, ...(kept?.rev ? { rev: kept.rev } : {}) }); // (the builder's copy follows)
     // Redraw at once; the focus is restored.
     renderArmory();
     const m2 = $(`#tab-armory [data-armory-id="${CSS.escape(id)}"] .armory-message`);
@@ -221,8 +223,7 @@ async function cardClick(e) {
   const { card, army } = armyOfCard(act);
   if (!army) return;
   if (act.dataset.armoryAction === 'edit') {
-    editArmy(army);
-    openTab('army');
+    if (await editArmy(army)) openTab('army');
   } else if (act.dataset.armoryAction === 'copy') await copyCode(army, card.querySelector('.armory-message'));
   else if (act.dataset.armoryAction === 'delete') {
     try {

@@ -50,9 +50,8 @@ test('a leader can be dropped on the leader slot only, a unit on a slot of the b
   assert.deepEqual(okSlots(), ['1', '3'], 'not the leader slot');
   fire(doc.querySelector('#s3'), 'drop');
   assert.deepEqual(moves.splice(0), [{ place: 'footman', slot: 3 }]);
-  assert.equal(page.classList.contains('dragging'), true, 'a drop alone does not end it: the browser says dragend');
+  assert.equal(page.classList.contains('dragging'), false, 'a drop ends it, before the dragend that follows');
   end();
-  assert.equal(page.classList.contains('dragging'), false);
   assert.deepEqual(okSlots(), []);
 });
 
@@ -88,4 +87,35 @@ test('the page scrolls near the window\'s edge while dragging, and stops once th
   end();
   fire(doc, 'dragover', { clientY: 0 });
   assert.equal(scrolled.length, 1, 'no more steps');
+});
+
+test('a redraw asked for while dragging waits until the drag ends, and comes once then', async () => {
+  const { bindRedraws, requestRedraw } = await import('../web/scripts/redraw.js');
+  let drawn = 0;
+  bindRedraws(() => { drawn++; });
+  fire(doc.querySelector('[data-pool-slug="footman"]'), 'dragstart');
+  requestRedraw(); // (a game read came in)
+  requestRedraw();
+  assert.equal(drawn, 0, 'the card stays under the pointer');
+  end();
+  assert.equal(drawn, 1);
+  requestRedraw();
+  assert.equal(drawn, 2, 'no drag: drawn at once');
+});
+
+test('a drag whose card was drawn away ends: no marks are left and the edge scrolling stops', async () => {
+  const card = doc.createElement('div');
+  Object.assign(card.dataset, { poolSlug: 'jaina', poolKind: 'leaders' });
+  page.append(card);
+  const handle = bindDragAndDrop(page, { board: () => board, move: () => {}, removeSlot: () => {} });
+  scrolled.length = 0;
+  fire(card, 'dragstart');
+  card.remove(); // (the tab was drawn anew under the drag: no dragend will come)
+  handle.tidy();
+  assert.equal(doc.querySelectorAll('.drop-ok').length, 0);
+  assert.equal(page.classList.contains('dragging'), false);
+  fire(doc, 'dragover', { clientY: 0 });
+  // (the first binding of the page, above, still scrolls for its own drags: only this one's is checked)
+  assert.ok(scrolled.length <= 1);
+  end();
 });

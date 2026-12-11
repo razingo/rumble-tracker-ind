@@ -6,6 +6,7 @@ import path from 'node:path';
 import { requestPath } from '../guard.mjs';
 import { createBasics, send, serveFile, withTimeLimits } from './basics.mjs';
 import { createRoutes } from './routes.mjs';
+import { TABLE_FILES } from '../tables.mjs';
 
 // What the page is told when something went wrong in the tracker
 export const FAILED = 'The tracker couldn\'t do that. Try again; if it keeps happening, Report a problem has the details.';
@@ -38,8 +39,13 @@ export function createHttpServer(ctx, deps) {
       if (p.startsWith('/api/')) return send(res, 404, { error: 'The tracker has no such address.' });
       if (req.method !== 'GET') return send(res, 405, { error: 'The tracker doesn\'t accept this kind of request here.' });
       if (p.startsWith('/static/')) {
-        // What the tracker read from the game comes first, then what npm run build-gamedata left in gamedata/.
+        // What the tracker read from the game comes first, then what npm run build-gamedata left in gamedata/. A table
+        // comes from the folder the tracker's own tables come from (server/tables.mjs), a picture from either.
         const rel = p.slice('/static'.length);
+        if (TABLE_FILES.has(rel.slice(1))) {
+          const file = await ctx.tables.tablePath(rel.slice(1));
+          return serveFile(req, res, path.dirname(file), `/${path.basename(file)}`);
+        }
         const read = path.resolve(GAMEDATA, `.${rel}`);
         if (read.startsWith(GAMEDATA + path.sep)) {
           try {

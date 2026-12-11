@@ -27,7 +27,11 @@ test('the key in the window\'s address becomes a cookie, and the address is clea
 
 test('the API answers only a request with the key, apart from the launcher\'s own two', async () => {
   assert.equal((await ask('/api/state')).status, 403, 'another program on this PC has no key');
-  assert.equal((await ask('/api/state', { cookie: `${cookie()}=${'x'.repeat(32)}` })).status, 403);
+  const stale = await ask('/api/state', { cookie: `${cookie()}=${'x'.repeat(32)}` });
+  assert.equal(stale.status, 403);
+  // (a window of a tracker that started again with another key: the page tells this refusal apart, and says the window
+  // lost its tracker)
+  assert.deepEqual(await stale.json(), { error: 'The tracker only answers its own window.', code: 'not_this_window' });
   assert.equal((await ask('/api/state', { cookie: `other=1; ${cookie()}=${KEY}` })).status, 200);
   // the page itself is not secret, only what it asks for
   assert.equal((await ask('/')).status, 200);

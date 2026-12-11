@@ -1,20 +1,21 @@
 // Army tab: the army builder, a leader and six minis, with the level each mini plays at in its slot. The army being
 // edited and how it gets to the tracker is army-draft.js; where a mini goes and an army's totals are lib/army.js.
 import { encodeArmyCode, decodeArmyCode } from './army-code.js';
-import { armyDraft, builder, emptyDraft, draftLeader, saveAsPageCloses } from './army-draft.js';
-import { nameField, descriptionField, tagEditor, armyStats, unknownNote, persistArmy, deleteSavedArmy } from './army-parts.js';
+import { armyDraft, builder, emptyDraft, draftLeader, saveAsPageCloses, onDraftStatus } from './army-draft.js';
+import { nameField, descriptionField, tagEditor, armyStats, unknownNote, persistArmy, deleteSavedArmy,
+  mayReplaceDraft } from './army-parts.js';
 import { bindDragAndDrop } from './army-drop.js';
 import { pools, savePools, matchingSlots, renderPool, renderPoolGrid, updatePool, poolClick, poolFiltered } from './army-pools.js';
 import { toggleIn, iconImage } from './page-parts.js';
-import { $, copyText, RULES, BY_SLUG, TAG_ICONS, FAMILY_PAIRS, state } from './core.js';
-import { save } from './data.js';
-import { alertDialog } from './dialogs.js';
+import { $, copyText, RULES, BY_SLUG, TAG_ICONS, FAMILY_PAIRS, state, ui } from './core.js';
+import { onState } from './data.js';
+import { alertDialog, showDialog } from './dialogs.js';
 import { openDrawer } from './drawer.js';
 import { nameToSave, moveRefused, boardAfter } from './lib/army.js';
 import { esc, plural, NOT_IN_DATA } from './lib/format.js';
 import { newId } from './lib/ids.js';
 import { withTag, tagKey } from './lib/limits.js';
-import { redraw } from './redraw.js';
+import { redraw, requestRedraw } from './redraw.js';
 import { bindTraitPicker } from './trait-picker.js';
 import { rarityColor, ownedUnit, miniOf, effectivePicks, armyOf, talentIndex } from './units.js';
 import { factionsOf } from './lib/mini-filter.js';
@@ -79,7 +80,18 @@ function armyToolbar(d) {
     </span>
     ${builder.codeMsg ? `<span class="small ${builder.codeMsg.ok ? 'text-good' : 'text-warn'}" role="status">${
       esc(builder.codeMsg.text)}</span>` : ''}
+    ${draftStatus()}
   </div>`;
+}
+
+/** What the toolbar says of a draft that is not saved (army-draft.js status), with Try again once it stopped trying. */
+function draftStatus() {
+  const s = armyDraft.status();
+  if (!s) return '';
+  const text = s.kind === 'retrying' ? `Not saved yet: ${s.reason} Trying again...`
+    : s.kind === 'failed' ? `This army is not saved: ${s.reason}` : s.reason;
+  return `<span class="small text-warn" role="status">${esc(text)}</span>${s.kind === 'failed'
+    ? '<button class="chip" data-army-action="retry" title="Try to save this army again">Try again</button>' : ''}`;
 }
 
 /** One board slot, with its type and tier from the leader's army board and the mini in it. */
@@ -187,6 +199,7 @@ export function renderArmy() {
       </div>`;
     POOLS.forEach((kind) => renderPool(kind));
   });
+  drag?.tidy(); // (a drag whose card was drawn away is over)
 }
 
 const POOLS = ['leaders', 'units'];
@@ -244,16 +257,22 @@ function clearBoard() {
 async function importCode() {
   const text = ($('#armyCode')?.value || '').trim();
   builder.codeText = text;
+  let decoded;
   try {
-    const { army, note } = await decodeArmyCode(text);
-    builder.codeMsg = { ok: true, text: `Army imported.${note ? ` ${note}` : ''}` };
-    // (the box empties once the army is in; a failed import keeps the text, set above, for correction)
-    builder.codeText = '';
-    setDraft({ ...emptyDraft(), name: 'Imported army', ...army });
+    decoded = await decodeArmyCode(text);
   } catch (err) {
     builder.codeMsg = { ok: false, text: err.message || 'Could not read that code.' };
     renderArmy();
+    return;
   }
+  // (a code that can be read replaces the army on the board: asked first when that has unsaved changes)
+  if (!(await mayReplaceDraft())) return;
+  const { army, note } = decoded;
+  builder.codeMsg = { ok: true, text: `Army imported.${note ? ` ${note}` : ''}` };
+  // (the box empties once the army is in; a failed import keeps the text, set above, for correction)
+  builder.codeText = '';
+  armyDraft.replace({ ...emptyDraft(), name: 'Imported army', ...army });
+  renderArmy();
 }
 
 async function exportCode() {
@@ -274,9 +293,11 @@ async function deleteSaved() {
 
 /**
  * Saves the draft as a saved army: over the one it edits, or (`asNew`) as another. `typed`: the name and tag in the
- * fields.
+ * fields. Over a saved army, it sends the revision the army was opened at: when it was changed in another window
+ * since, the player is asked first (`over`: saved over it whatever it is now). The answer is put on the draft as it is
+ * when it comes, so what was placed meanwhile stays; another army taken up meanwhile is left as it is.
  */
-async function saveArmy(asNew, typed) {
+async function saveArmy(asNew, typed, { over = false } = {}) {
   const d = builder.draft;
   const list = [...(state.savedArmies || [])];
   const replace = !asNew && d.id;
@@ -286,10 +307,27 @@ async function saveArmy(asNew, typed) {
     leaderName: d.leader ? BY_SLUG.get(d.leader)?.name : null, saved: list.length });
   // a tag typed but not confirmed with Enter is kept too
   const tags = withTag(d.tags || [], typed.tag || '', tagsInUse()) || d.tags || [];
-  await persistArmy({ id, name, leader: d.leader, minis: d.minis, talents: d.talents, description: d.description || '', tags });
+  const taken = armyDraft.taken;
+  let kept;
+  try {
+    kept = await persistArmy({ id, name, leader: d.leader, minis: d.minis, talents: d.talents, description: d.description || '',
+      tags }, replace && !over ? d.rev || 1 : undefined); // (an army with no revision kept yet counts as 1)
+  } catch (err) {
+    if (err.code !== 'changed') throw err;
+    const choice = await showDialog({ title: 'Changed in another window',
+      message: `"${d.name}" was changed in another window since you opened it.`,
+      buttons: [{ label: 'Cancel', value: null }, { label: 'Save as a copy', value: 'copy' },
+        { label: 'Save over it', value: 'over', primary: true }] });
+    if (choice === 'copy') return saveArmy(true, typed);
+    if (choice === 'over') return saveArmy(false, typed, { over: true });
+    return undefined;
+  }
   builder.nameText = '';
   builder.codeMsg = { ok: true, text: `Saved "${name}".` };
-  setDraft({ ...d, id, name, tags });
+  if (armyDraft.taken === taken && builder.draft) {
+    setDraft({ ...builder.draft, id, name, tags, ...(kept?.rev ? { rev: kept.rev } : {}) });
+  } else renderArmy();
+  return undefined;
 }
 
 async function runArmyAction(name) {
@@ -305,10 +343,13 @@ const typedInFields = () => ({ name: $('#armyName')?.value, tag: $('#armyTagInpu
 
 // what the toolbar's buttons do (data-army-action)
 const ARMY_ACTIONS = {
-  new: () => {
+  new: async () => {
+    if (!(await mayReplaceDraft())) return;
     builder.nameText = '';
-    setDraft(emptyDraft());
+    armyDraft.replace(emptyDraft());
+    renderArmy();
   },
+  retry: () => armyDraft.retry(),
   clear: clearBoard,
   import: importCode,
   export: exportCode,
@@ -316,6 +357,19 @@ const ARMY_ACTIONS = {
   save: () => saveArmy(false, typedInFields()),
   saveas: () => saveArmy(true, typedInFields()),
 };
+
+/** A pick in the Saved armies list: that army is opened (asked first when the board has unsaved changes). */
+async function pickSaved(list) {
+  const saved = (state.savedArmies || []).find((x) => x.id === list.value);
+  if (saved && !(await mayReplaceDraft())) {
+    list.value = builder.draft?.id || ''; // (the list shows the army on the board again)
+    return;
+  }
+  if (saved) armyDraft.open(state.account, saved);
+  else armyDraft.set({ ...builder.draft, id: null });
+  builder.nameText = '';
+  renderArmy();
+}
 
 function closePopups() {
   if (builder.talentPop == null) return;
@@ -382,11 +436,20 @@ const CLICKABLE = [
   'data-pool-clear', 'data-army-tag-remove',
 ].map((a) => `[${a}]`).join(',');
 
+// The drag under way on the tab (army-drop.js)
+let drag = null;
+
 export function bindArmy() {
   const page = $('#tab-army');
   saveAsPageCloses();
   bindTyping(page);
-  bindDragAndDrop(page, { board, move, removeSlot });
+  drag = bindDragAndDrop(page, { board, move, removeSlot });
+  // The draft's save says how it goes; and at each refresh another window's newer draft, or a restore, is taken up.
+  onDraftStatus(() => { if (state && ui.tab === 'army') renderArmy(); });
+  onState((what) => {
+    if ((what !== 'new' && what !== 'live') || !state) return;
+    if (armyDraft.adopt(state.account, state.draft, state.restores) && ui.tab === 'army') requestRedraw();
+  });
   for (const kind of ['leaders', 'units']) {
     // Opening one pool's picker closes the other's.
     const show = (open) => {
@@ -427,11 +490,7 @@ export function bindArmy() {
       savePools();
       renderPoolGrid(d.poolSort);
     } else if (e.target.id === 'armySaved') {
-      const saved = (state.savedArmies || []).find((x) => x.id === e.target.value);
-      if (saved) armyDraft.open(state.account, saved);
-      else armyDraft.set({ ...builder.draft, id: null });
-      builder.nameText = '';
-      renderArmy();
+      pickSaved(e.target);
     } else if (e.target.id === 'armyName') {
       builder.nameText = e.target.value; // cleared on save
     }

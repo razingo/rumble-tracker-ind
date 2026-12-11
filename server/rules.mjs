@@ -52,8 +52,14 @@ export function cleanArmy(a, { keepEmptyId = false } = {}) {
       .filter(([k, v]) => seen.has(k) && isTalent(v))),
     description: tidyText(a?.description, LIMITS.description),
     tags: cleanTags(a?.tags),
+    // (the saved army's revision, which each change moves: a save made on an older one is refused. One kept before
+    // revisions has none, and counts as 1: revOf)
+    ...(Number.isInteger(a?.rev) && a.rev > 0 ? { rev: a.rev } : {}),
   };
 }
+
+/** A saved army's revision: 1 for one kept before saved armies had revisions. */
+export const revOf = (a) => (Number.isInteger(a?.rev) && a.rev > 0 ? a.rev : 1);
 
 /**
  * How many of the minis an army names (its leader and its six) cleanArmy leaves out, as their names are no mini's
@@ -66,8 +72,13 @@ export function minisLeftOut(a) {
 
 /** The army being edited: a saved army that may have no ID yet, and when it was last changed. */
 export function cleanDraft(d) {
-  return { ...cleanArmy(d, { keepEmptyId: true }), ...(typeof d?.updated === 'string' ? { updated: d.updated } : {}) };
+  return { ...cleanArmy(d, { keepEmptyId: true }), ...(typeof d?.updated === 'string' ? { updated: d.updated } : {}),
+    // (the draft's own revision, which each save of it moves: draftRevOf)
+    ...(Number.isInteger(d?.draftRev) && d.draftRev > 0 ? { draftRev: d.draftRev } : {}) };
 }
+
+/** A draft's revision: 0 for none, or one kept before drafts had revisions. */
+export const draftRevOf = (d) => (Number.isInteger(d?.draftRev) && d.draftRev > 0 ? d.draftRev : 0);
 
 /** The talents picked for a unit: each once, in order. */
 export const cleanPicks = (picks) => [...new Set((Array.isArray(picks) ? picks : []).filter(isTalent))].sort();

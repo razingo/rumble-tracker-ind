@@ -18,8 +18,42 @@ let chosenMods = store.get('pvpMods', []);
 // The row of the match that was just marked, as { selector } for its first button, until the tab is drawn again.
 let marked = null;
 
-// The past season opened under Past seasons: { account, season, log }, or null.
+// The past season opened under Past seasons: { account, season, log, rev (the state's revision its log is of) }, or
+// null. Only the newest request for one is taken (`pastAsked`): a quick second click, or one that closes it, wins.
 let past = null;
+let pastAsked = 0;
+
+/** Opens a past season (or closes it, for none), once its matches came, if nothing was asked for since. */
+async function openPast(season) {
+  const mine = ++pastAsked;
+  if (!season) {
+    past = null;
+    return renderPvp();
+  }
+  let log;
+  try {
+    log = await loadSeason(season);
+  } catch (err) {
+    if (mine === pastAsked) alertDialog(err.message, { title: 'Not loaded' });
+    return undefined;
+  }
+  if (mine !== pastAsked) return undefined;
+  // (the same season again keeps the modifiers picked in it)
+  const same = past?.season === season && past.account === state.account;
+  past = { ...(same ? past : {}), account: state.account, season, log, rev: state.rev };
+  return renderPvp();
+}
+
+/** The open past season's matches, asked for again: the state changed (a restore, a mark set in another window). */
+function reloadPast() {
+  const mine = ++pastAsked, was = past;
+  was.rev = state.rev;
+  loadSeason(was.season).then((log) => {
+    if (mine !== pastAsked || past !== was) return;
+    past = { ...was, log };
+    renderPvp();
+  }, () => {}); // (it keeps what it showed)
+}
 
 let PVP = null;
 const loadPvp = cachedTable('/static/pvp.json', 'the PvP data', { keep: (t) => { PVP = t; } });
@@ -320,6 +354,7 @@ function roadPanel({ season, mine, stale }) {
 
 export async function renderPvp() {
   const page = $('#tab-pvp');
+  if (past && past.account === state?.account && past.rev !== state.rev) reloadPast();
   try {
     await loadPvp();
   } catch (err) {
@@ -386,14 +421,7 @@ export function bindPvp() {
     // a past season opened, or closed again
     const pick = e.target.closest('[data-pvp-past]');
     if (pick && state?.account) {
-      const season = pick.dataset.pvpPast;
-      try {
-        past = season ? { account: state.account, season, log: await loadSeason(season) } : null;
-      } catch (err) {
-        alertDialog(err.message, { title: 'Not loaded' });
-        return;
-      }
-      renderPvp();
+      await openPast(pick.dataset.pvpPast);
       return;
     }
     const b = e.target.closest('[data-pvp-result]');
@@ -404,10 +432,7 @@ export function bindPvp() {
     try {
       await save('/api/pvp/result', { account: state.account, id: b.dataset.entry, result: b.dataset.pvpResult || null });
       // (a match of a past season: its readings are asked for again, as the state holds only the save's season)
-      if (past?.log.some((x) => x.id === b.dataset.entry)) {
-        past = { ...past, log: await loadSeason(past.season) };
-        renderPvp();
-      }
+      if (past?.log.some((x) => x.id === b.dataset.entry)) await openPast(past.season);
     } catch (err) {
       b.disabled = false; // (nothing changed, so nothing is drawn anew: it can be tried again)
       alertDialog(err.message, { title: 'Not saved' });

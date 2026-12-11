@@ -36,34 +36,75 @@ export const store = {
 export const imageUrl = (folder, name) => `/static/${folder}/${encodeURIComponent(name)}.webp`;
 
 const NOT_RESPONDING = 'The tracker isn\'t responding. Is it still running?';
+// (a request given up on: what it asked for, or what it would have changed)
+export const NOT_IN_TIME = 'The tracker did not answer in time. Try again in a moment.';
+export const NOT_SAVED_IN_TIME = 'The tracker did not answer in time, so this may not be saved. Try again in a moment.';
+
+// How long the page waits, in ms (the tests make them short): a request gives up after `request` (a busy tracker, or a
+// connection left half open after the PC slept, would otherwise keep it waiting for ever); `startRetry` is the wait
+// between tries of the game tables at start; `poll` stands in for the usual pace of the refresh when it is set; after
+// `lost` with no answer the window says it lost its tracker, and then asks every `lostPoll` (data.js).
+export const WAIT = { request: 15 * 1000, startRetry: 2 * 1000, poll: 0, lost: 60 * 1000, lostPoll: 60 * 1000 };
 
 /**
  * Sends a request and returns its JSON answer. Errors are sentences the page can show as they are: one with no answer
- * at all (the connection was lost) has `lost`, one the tracker answered has its `status`.
+ * at all (the connection was lost) has `lost`, one not answered in time has `timeout`, one the tracker answered has
+ * its `status` and `code`, and `answer`, what it said. `limit` is how long to wait (0: as long as it takes, for what
+ * takes long on purpose); `late` is the sentence for one given up on.
  */
-async function request(url, options, what) {
-  let r;
+async function request(url, options, what, { limit = WAIT.request, late = NOT_IN_TIME } = {}) {
+  const stop = new AbortController();
+  let timer = null;
+  const timedOut = new Promise((_, reject) => {
+    if (limit) timer = setTimeout(() => reject(Object.assign(new Error(late), { timeout: true })), limit);
+  });
+  timedOut.catch(() => {}); // (one not waited for is no unhandled rejection)
   try {
-    r = await fetch(url, options);
-  } catch {
-    throw Object.assign(new Error(NOT_RESPONDING), { lost: true });
+    const work = (async () => {
+      let r;
+      try {
+        r = await fetch(url, { ...options, signal: stop.signal });
+      } catch {
+        throw Object.assign(new Error(NOT_RESPONDING), { lost: true });
+      }
+      return [r, await r.json().catch(() => null)];
+    })();
+    work.catch(() => {});
+    const [r, data] = await Promise.race([work, timedOut]);
+    if (!r.ok) {
+      const message = data?.error || `Could not ${what}. Please try again; if it keeps happening, Report a problem has the details.`;
+      throw Object.assign(new Error(message), { status: r.status, code: data?.code, answer: data });
+    }
+    if (data === null) throw new Error(`Could not ${what}: the tracker's answer was damaged. Please try again.`);
+    return data;
+  } catch (e) {
+    if (e.timeout) stop.abort(); // (the connection is let go of)
+    throw e;
+  } finally {
+    clearTimeout(timer);
   }
-  const data = await r.json().catch(() => null);
-  if (!r.ok) {
-    const message = data?.error || `Could not ${what}. Please try again; if it keeps happening, Report a problem has the details.`;
-    throw Object.assign(new Error(message), { status: r.status });
-  }
-  if (data === null) throw new Error(`Could not ${what}: the tracker's answer was damaged. Please try again.`);
-  return data;
 }
 
-/** Loads JSON. `what` names it for error messages, as in "the event schedule". */
-export const getJson = (url, what) => request(url, undefined, `load ${what}`);
+/**
+ * Loads JSON. `what` names it for error messages, as in "the event schedule". `limit`: how long to wait, in ms (0: as
+ * long as it takes).
+ */
+export const getJson = (url, what, { limit } = {}) => request(url, undefined, `load ${what}`, { limit });
 
-/** Sends JSON. */
-export const post = (url, body) => request(url, {
+/**
+ * Sends JSON. `limit` as getJson: 0 for what takes long on purpose (a restore, moving the data folder, uninstall,
+ * quit), which giving up on would not stop in the tracker.
+ */
+export const post = (url, body, { limit } = {}) => request(url, {
   method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
-}, 'do that');
+}, 'do that', { limit, late: NOT_SAVED_IN_TIME });
+
+/** Tells the problem list of an error that was caught, as an uncaught one is told (report.js listens for them). */
+export function reportError(e) {
+  const w = globalThis.window;
+  if (!w?.ErrorEvent) return;
+  w.dispatchEvent(new w.ErrorEvent('error', { message: e?.message || String(e), error: e }));
+}
 
 /**
  * Shows a short status message in `el`. `kind` is 'good', 'warn', 'code' (shown as code, for copying by hand) or

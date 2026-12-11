@@ -119,7 +119,14 @@ export function redraw(root, draw, { loose, within, name } = {}) {
 // keyboard. Nor for the fields of the side panel.)
 const LIVE_LISTS = ['account', 'show', 'sort'];
 let drawPage = null;
-let waiting = false; // a redraw waits until the user leaves a field
+let waiting = false; // a redraw waits until the user leaves a field, or a drag ends
+let held = false; // a drag is under way: a redraw would take the card from under the pointer
+
+/** Holds redraws of the page while a drag goes on (`on`), and draws one that waited once it ends. */
+export function holdRedraws(on) {
+  held = on;
+  if (!on && waiting) requestRedraw();
+}
 
 /**
  * Draws the page, or leaves that for when the user leaves the field they are in. Any list or slider other than the
@@ -127,6 +134,10 @@ let waiting = false; // a redraw waits until the user leaves a field
  * touched again.
  */
 export function requestRedraw() {
+  if (held) {
+    waiting = true;
+    return;
+  }
   const a = document.activeElement;
   if (a && a.matches('input, select, textarea') && !a.closest('.drawer-body') && !LIVE_LISTS.includes(a.id) && a !== picked) {
     waiting = true;

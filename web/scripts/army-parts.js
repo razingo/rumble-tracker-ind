@@ -64,16 +64,53 @@ export function armyStats(army) {
 export const unknownNote = (count) => `${count === 1 ? 'One mini of this army isn\'t' : `${count} minis of this army aren't`} in the `
   + `tracker's game data yet (likely from a game patch it hasn't read). ${count === 1 ? 'It stays' : 'They stay'} in the army.`;
 
-/** Saves one army: a new one, or over the saved army with its ID. */
-export async function persistArmy(army) {
-  await save('/api/armies/save', { account: state.account, army });
+/**
+ * Saves one army: a new one, or over the saved army with its ID; resolves to the army as the tracker keeps it. `base`
+ * is the revision the army was opened at: when it was changed since (another window), this rejects with `code`
+ * 'changed' and `answer.army`, the copy that is kept. Without it, it is saved over whatever is kept.
+ */
+export async function persistArmy(army, base) {
+  const answer = await save('/api/armies/save', { account: state.account, army, ...(Number.isInteger(base) ? { base } : {}) });
+  return answer.army;
 }
 
-/** Opens a saved army in the builder (the Armory's Edit). */
-export function editArmy(saved) {
+/**
+ * Changes the name, description or tags of a saved army (an Armory card): only those fields are sent, and the tracker
+ * puts them in the copy it keeps, so that what another window changed stays. Resolves to the army as it is kept.
+ */
+export async function changeArmy(id, change) {
+  return (await save('/api/armies/change', { account: state.account, id, change })).army;
+}
+
+// What a draft holds that makes it worth keeping, with what each is when it holds nothing.
+const BOARD = { leader: null, minis: [], talents: {}, description: '', tags: [] };
+const part = (army, k) => JSON.stringify(k === 'minis' ? (army?.minis || []).map((m) => m || null).filter(Boolean)
+  : army?.[k] ?? BOARD[k]);
+/**
+ * Whether the army on the board has changes that are not saved in the Armory: a new army with a leader, a mini, a
+ * description or a tag on it, or a saved army whose board, talents, description or tags differ from its saved copy.
+ */
+export function unsavedChanges(d = armyDraft.draft ?? state?.draft) {
+  if (!d) return false;
+  const saved = d.id ? (state?.savedArmies || []).find((a) => a.id === d.id) : null;
+  if (!saved) return !!(d.leader || (d.minis || []).some(Boolean) || d.description || d.tags?.length);
+  return Object.keys(BOARD).some((k) => part(d, k) !== part(saved, k));
+}
+
+/** Whether the army on the board may be replaced: at once without unsaved changes, else when the player says so. */
+export async function mayReplaceDraft() {
+  if (!unsavedChanges()) return true;
+  return confirmDialog('The army on the board has changes that are not saved in the Armory. They are lost if you go on.',
+    { title: 'Replace the army on the board?', ok: 'Replace', cancel: 'Keep editing' });
+}
+
+/** Opens a saved army in the builder (the Armory's Edit), once the player agrees to replace what is there. */
+export async function editArmy(saved) {
+  if (!(await mayReplaceDraft())) return false;
   armyDraft.open(state.account, saved);
   builder.nameText = '';
   builder.codeMsg = { ok: true, text: `Editing "${saved.name}". Save it to update the Armory.` };
+  return true;
 }
 
 /** Asks, then deletes a saved army; a draft editing it becomes a new army. Returns whether it was deleted. */

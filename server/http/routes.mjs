@@ -18,6 +18,7 @@ import { accountLabel } from '../userdata.mjs';
 import { rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { isRecord } from '../store.mjs';
+import { draftRevOf } from '../rules.mjs';
 import { platform } from '../platform/index.mjs';
 import { MINUTE, MB } from '../../web/scripts/lib/constants.js';
 import { localDay } from '../../web/scripts/lib/format.js';
@@ -82,7 +83,10 @@ export function createRoutes(ctx, deps) {
     // The page sends the revision it has. If nothing changed, only the values that change on their own are sent.
     'GET /api/state': async (req, url) => {
       const account = resolveAccount(ctx, url.searchParams.get('account'));
-      if (url.searchParams.get('rev') === String(ctx.rev) && url.searchParams.get('for') === String(account)) {
+      // (and the draft revision it has, when it says it: another window may have saved a newer draft)
+      const draft = url.searchParams.get('draft');
+      if (url.searchParams.get('rev') === String(ctx.rev) && url.searchParams.get('for') === String(account)
+        && (draft === null || draft === String(draftRevOf(account && ctx.user.drafts[account])))) {
         return [200, { unchanged: true, rev: ctx.rev, ...liveState(ctx) }];
       }
       return [200, buildState(ctx, account)];
@@ -97,6 +101,7 @@ export function createRoutes(ctx, deps) {
     'POST /api/armies': json(h.armies),
     'POST /api/armies/save': json(h.saveArmy),
     'POST /api/armies/delete': json(h.deleteArmy),
+    'POST /api/armies/change': json(h.changeArmy),
     'POST /api/pvp/result': json(h.pvpResult),
     'POST /api/restore': json(h.restore, 20 * MB),
     // One account's saved armies as a file, and adding the armies of such a file.

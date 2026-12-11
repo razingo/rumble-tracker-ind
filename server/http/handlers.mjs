@@ -26,6 +26,16 @@ export function createHandlers(ctx) {
     return [200, body];
   };
 
+  /** The answer of a change, or a 409 with the kept copy when it was made on an older one (changedMeanwhile). */
+  const changes = async (fn) => {
+    try {
+      return [200, await fn()];
+    } catch (e) {
+      if (e.code !== 'changed') throw e;
+      return [409, { error: e.message, code: e.code, ...(e.army ? { army: e.army } : {}), ...('draft' in e ? { draft: e.draft } : {}) }];
+    }
+  };
+
   const api = {
     /** Names an account or assigns a mini to a unit ID: { kind: 'account'|'unit', id, value }. */
     async name({ kind, id, value }) {
@@ -86,10 +96,15 @@ export function createHandlers(ctx) {
       return ok(u().setPlan(account, eventId, clean));
     },
 
-    /** The army being edited: { account, draft }. (It moves no revision: the sending page already shows it.) */
-    async draft({ account, draft }) {
+    /**
+     * The army being edited: { account, draft, base }, `base` being the draft revision the page made it on. Answers the
+     * new revision, or a 409 with the draft kept when another window saved one since. (It moves no revision of the
+     * state: the sending page already shows it, and other windows ask for it by its own revision.)
+     */
+    async draft({ account, draft, base }) {
       if (!known(account) || !draft || typeof draft !== 'object') return STALE;
-      return ok(u().setDraft(account, { ...draft, updated: new Date().toISOString() }));
+      return changes(async () => ({ ok: true,
+        draftRev: await u().setDraft(account, { ...draft, updated: new Date().toISOString() }, base) }));
     },
 
     /** All saved armies of an account: { account, armies }. The page saves and deletes them one by one instead. */
@@ -100,11 +115,19 @@ export function createHandlers(ctx) {
       return [200, { ok: true, armies: kept }];
     },
 
-    /** Adds a saved army, or replaces the one with its ID: { account, army }. */
-    async saveArmy({ account, army }) {
+    /**
+     * Adds a saved army, or replaces the one with its ID: { account, army, base }. With `base`, the revision the page
+     * opened it at, a saved army changed since is not saved over: a 409 answers the copy that is kept.
+     */
+    async saveArmy({ account, army, base }) {
       if (!known(account) || !army || typeof army !== 'object' || Array.isArray(army)) return STALE;
-      const kept = await u().saveArmy(account, army);
-      return [200, { ok: true, army: kept }];
+      return changes(async () => ({ ok: true, army: await u().saveArmy(account, army, base) }));
+    },
+
+    /** Changes the name, description or tags of a saved army, as an Armory card does: { account, id, change }. */
+    async changeArmy({ account, id, change }) {
+      if (!known(account) || typeof id !== 'string' || !id || !change || typeof change !== 'object') return STALE;
+      return [200, { ok: true, army: await u().changeArmy(account, id, change) }];
     },
 
     /** Deletes a saved army: { account, id }. One that is not there any more is no error. */
@@ -179,6 +202,7 @@ export function createHandlers(ctx) {
         // (settings that changed set off what a change in Settings does: a check that also forgets a version found)
         if (r.restored.includes('settings')) ctx.appUpdate.check();
         ctx.dataDamaged = false; // (what was damaged is replaced: automatic backups go on, lifecycle.mjs)
+        ctx.restores = (ctx.restores || 0) + 1; // (every window drops its draft: web/scripts/army-draft.js adopt)
         // (what each part is called, for the page to say what was restored)
         return [200, { ok: true, ...r, labels: BACKUP_LABELS, created: backup.created }];
       } finally {

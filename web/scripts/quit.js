@@ -8,7 +8,7 @@ export async function quitTracker() {
   if (!(await confirmDialog('The tracker stops reading your game and sending notifications until you start '
     + 'RumbleTracker.exe again.', { title: 'Quit the tracker?', ok: 'Quit', danger: true }))) return;
   try {
-    await post('/api/quit', {});
+    await post('/api/quit', {}, { limit: 0 });
   } catch (e) {
     if (!e.lost) {
       await alertDialog(`${e.message} Use Quit the tracker in the tray menu instead.`, { title: 'The tracker did not stop' });

@@ -308,6 +308,8 @@ data you have now: green arrows turning forward for a restore, amber arrows turn
 | *The tracker can't find Warcraft Rumble* (banner) | The game's folder the tracker uses holds no game, often after moving the game. Give the folder that holds `WarcraftRumble.exe` in **⚙ Settings** under *Warcraft Rumble's folder*. |
 | The first start stopped trying | Reading the game data failed three times in a row. Close the game or finish its update, then click *Try again*, or *Quit* to try later. |
 | *The tracker isn't responding* | The tracker was stopped. Start `RumbleTracker.exe` again. |
+| *This window lost the tracker* (banner) | The tracker this window belonged to was stopped or replaced. Close the window, then open the tracker again from its tray icon or the Start menu. |
+| *The game data has no version* (banner) | The tracker's game data doesn't say which game version it was read from, so it reads it again from your game install; the banner goes when that is done. |
 | A damaged data file, under *Report a problem* | The tracker moved it aside (`<name>.corrupt-<date>` in the data folder) and started without it. Restore the last good backup from **Backup → Restore an automatic backup**. |
 | *No Rumble data found on this PC* | Start Warcraft Rumble on this PC at least once and log in. The tracker reads what the game saved here. |
 | The status says the save couldn't be read | The game was usually saving at that moment, and it clears within a few seconds. If it stays, please [report it](#report-a-problem). |

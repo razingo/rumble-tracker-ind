@@ -57,16 +57,22 @@ export function pickFolder(options = {}) {
 function pickOne({ title = 'Pick a folder', start = '', above = false, note = '' } = {}) {
   const dlg = $('#folderDialog');
   let at = null;
+  let asked = 0; // folders asked for: only the newest one's answer is shown
   const message = (text, kind) => showMessage(dlg.querySelector('[data-picker-message]'), text, kind);
-  /** Opens a folder: its list is drawn, from the top; one that can't be listed leaves the open one as it is. */
+  /**
+   * Opens a folder: its list is drawn, from the top; one that can't be listed leaves the open one as it is. An answer
+   * that comes after another folder was asked for is left out (two clicks in a row: the second is the one opened).
+   */
   async function open(dir) {
+    const mine = ++asked;
     let next;
     try {
       next = await getJson(`/api/folders?dir=${encodeURIComponent(dir)}`, 'the folders');
     } catch (err) {
-      if (at) message(err.message, 'warn');
+      if (at && mine === asked) message(err.message, 'warn');
       return false;
     }
+    if (mine !== asked) return false;
     at = next;
     redraw(dlg, () => { dlg.innerHTML = pickerHtml({ title, note }, at); }, { name: at.path });
     (dlg.querySelector('.picker-folder') || dlg.querySelector('[data-picker-open]:not(:disabled)')

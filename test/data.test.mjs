@@ -4,7 +4,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { state, setState, ui, onTablesReload, MINIS } from '../web/scripts/core.js';
-import { refresh, save, loadTables, onState, nextRefreshMs } from '../web/scripts/data.js';
+import { refresh, save, loadTables, onState, nextRefreshMs, TABLES_FAILED } from '../web/scripts/data.js';
 import { SECOND, MINUTE, SCAN_MS } from '../web/scripts/lib/constants.js';
 import { mockFetch, ACC } from './helpers.mjs';
 
@@ -13,6 +13,7 @@ const tracker = {
   state: null, // what /api/state answers: a state, or a function of the question's query
   minis: [],
   refuse: null, // a sentence: the next POST is refused with it
+  tablesFail: 0, // how many more times the tables can't be loaded
 };
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 mockFetch(async (url, options = {}) => {
@@ -20,7 +21,9 @@ mockFetch(async (url, options = {}) => {
   tracker.asked.push(`${method} ${url}`);
   const [path, query] = String(url).split('?');
   if (path === '/static/rules.json') return json(200, { maxXpLevel: 20 });
-  if (path === '/static/minis.json') return json(200, { minis: tracker.minis });
+  if (path === '/static/minis.json') {
+    return tracker.tablesFail-- > 0 ? json(500, { error: 'not now' }) : json(200, { minis: tracker.minis });
+  }
   if (path === '/api/state') {
     const answer = typeof tracker.state === 'function' ? await tracker.state(new URLSearchParams(query)) : tracker.state;
     return answer ? json(200, answer) : json(500, { error: 'The tracker is not ready.' });
@@ -32,7 +35,7 @@ mockFetch(async (url, options = {}) => {
   return json(404, { error: 'no such thing' });
 });
 const aState = (more = {}) => ({ rev: 1, account: ACC, accounts: [], units: [{ id: 'u1', slug: 'footmen' }], appVersion: '1.0.0',
-  dataStatus: { dataVersion: 'd1' }, lastScan: null, lastError: null, problems: 0, gameRunning: false, update: {}, ...more });
+  dataStatus: { tablesId: 'd1' }, lastScan: null, lastError: null, problems: 0, gameRunning: false, update: {}, ...more });
 const stateAsks = () => tracker.asked.filter((a) => a.startsWith('GET /api/state'));
 
 const heard = [];
@@ -41,7 +44,7 @@ let tablesReloaded = 0;
 onTablesReload(() => { tablesReloaded++; });
 
 beforeEach(async () => {
-  Object.assign(tracker, { asked: [], state: aState(), minis: [{ slug: 'footmen', name: 'Footmen' }], refuse: null });
+  Object.assign(tracker, { asked: [], state: aState(), minis: [{ slug: 'footmen', name: 'Footmen' }], refuse: null, tablesFail: 0 });
   setState(null);
   ui.account = null;
   await loadTables();
@@ -105,7 +108,7 @@ test('a change is sent, and the page is then brought up to date once', async () 
   tracker.state = aState({ rev: 2 });
   const answer = await save('/api/talents', { account: ACC, unitId: 'u1', picks: [0] });
   assert.deepEqual(answer.echo, { account: ACC, unitId: 'u1', picks: [0] });
-  assert.deepEqual(tracker.asked, ['POST /api/talents', `GET /api/state?account=${ACC}&rev=1&for=${ACC}`]);
+  assert.deepEqual(tracker.asked, ['POST /api/talents', `GET /api/state?account=${ACC}&rev=1&for=${ACC}&draft=0`]);
   assert.equal(state.rev, 2);
 });
 
@@ -140,7 +143,7 @@ test('game data that was read again has the tables loaded again before the state
   await refresh();
   tracker.asked.length = 0;
   tracker.minis = [{ slug: 'footmen', name: 'Footmen' }, { slug: 'harpies', name: 'Harpies' }];
-  tracker.state = aState({ rev: 2, dataStatus: { dataVersion: 'd2' } });
+  tracker.state = aState({ rev: 2, dataStatus: { tablesId: 'd2' } });
   await refresh();
   assert.deepEqual(tracker.asked.slice(1).sort(), ['GET /static/minis.json', 'GET /static/rules.json']);
   assert.equal(MINIS.length, 2);
@@ -168,4 +171,22 @@ test('the state is asked for at the pace the page needs', async () => {
   assert.equal(nextRefreshMs(now, false), 5 * SECOND, 'the reads have stopped');
   state.update = { state: 'downloading' };
   assert.equal(nextRefreshMs(now, true), SECOND, 'the progress bar of an update moves');
+});
+
+test('tables that could not be loaded again are tried at each refresh, and after three failures the page says so', async () => {
+  await refresh();
+  tracker.minis = [{ slug: 'footmen', name: 'Footmen' }, { slug: 'harpies', name: 'Harpies' }];
+  tracker.tablesFail = 3;
+  for (let i = 0; i < 3; i++) {
+    tracker.state = aState({ rev: 2, dataStatus: { tablesId: 'd9' } });
+    await refresh();
+  }
+  assert.equal(MINIS.length, 1, 'the page keeps the tables it has');
+  assert.equal(state.tablesError, TABLES_FAILED);
+  // the next refresh, even with nothing new, tries them again, and they come
+  tracker.state = (q) => (q.get('rev') === '2' ? { ...aState({ rev: 2 }), unchanged: true }
+    : aState({ rev: 2, dataStatus: { tablesId: 'd9' } }));
+  await refresh();
+  assert.equal(MINIS.length, 2);
+  assert.equal(state.tablesError, null);
 });

@@ -3,6 +3,26 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.7.16
+
+- The page recovers: a request the tracker does not answer in time gives up after 15 seconds and says so, and the page
+  keeps asking. The game data is tried three times at start. A part of a tab that can't be drawn says so, and is tried
+  again at the next refresh.
+- When the window loses its tracker (it was stopped, or another tracker took its place), a banner says so and how to
+  get it back, and the page stops asking a tracker that refuses it.
+- The Army tab never loses work: an army that can't be saved says so, tries again, and offers *Try again*; one not
+  saved when the window closed is offered back at the next start. Save keeps the minis placed while it was on its way,
+  and a drag is no longer cut short by a game read.
+- Two windows share one Army: saving over an army changed in another window asks first (*Save over it*, *Save as a
+  copy* or *Cancel*), a card in the Armory changes only the field you edited, and a restore drops the army being
+  edited in every window. *New*, *Edit*, a pick in *Saved armies* and *Import code* ask before they replace an army
+  with unsaved changes.
+- The folder picker and a past PvP season show the answer to the last click, and an open past season follows a
+  restore.
+- Game data: the page loads the new tables whenever the tracker does, and after three failures says to press F5. The
+  tables all come from one game version. Game data with no version is read again, and a failed read is said even when
+  the data is not old.
+
 ## 0.7.15
 
 - Starting: when the tracker's port is taken in the moment it starts (by another program, or a second start at the same

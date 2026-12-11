@@ -10,7 +10,7 @@ import { esc, dateTime, shortDay, localDay, timeOnly } from './lib/format.js';
  * Puts back what the player had before the last restore, without asking: they just pressed Undo restore (or Redo
  * restore after an undo, which puts back what the undo replaced). `again` is how many undos came before this one.
  */
-const undoRestore = (again) => restoreBackup(null, () => post('/api/backups/restore', { before: true }), again + 1);
+const undoRestore = (again) => restoreBackup(null, () => post('/api/backups/restore', { before: true }, { limit: 0 }), again + 1);
 
 /**
  * Asks first, then restores a backup by calling restore(). `what` names it, as in "the backup from …"; with none it
@@ -112,14 +112,14 @@ export function bindBackupMenu() {
     if (e.target.closest('[data-backup-undo]')) {
       setMenu(false);
       await restoreBackup('what you had before the last restore',
-        () => post('/api/backups/restore', { before: true }), 1);
+        () => post('/api/backups/restore', { before: true }, { limit: 0 }), 1);
       return;
     }
     const b = e.target.closest('[data-backup-day]');
     if (!b) return;
     setMenu(false);
     await restoreBackup(`the automatic backup from ${b.dataset.backupLabel}`,
-      () => post('/api/backups/restore', { day: b.dataset.backupDay }));
+      () => post('/api/backups/restore', { day: b.dataset.backupDay }, { limit: 0 }));
   });
   $('#backupFile').addEventListener('change', async (e) => {
     const file = e.target.files[0];
@@ -136,6 +136,6 @@ export function bindBackupMenu() {
     }
     // (a file that holds no backup, `null` included, is refused by the server like any other)
     await restoreBackup(`the backup from ${backup?.created ? dateTime(backup.created) : 'an unknown date'}`,
-      () => post('/api/restore', { backup }));
+      () => post('/api/restore', { backup }, { limit: 0 }));
   });
 }
