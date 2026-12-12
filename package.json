@@ -1,6 +1,6 @@
 {
   "name": "rumble-tracker-ind",
-  "version": "0.7.18",
+  "version": "0.8.0",
   "private": true,
   "description": "Unofficial Warcraft Rumble collection, army and event tracker in a window of its own (not affiliated with Blizzard Entertainment).",
   "license": "MIT",
@@ -9,6 +9,7 @@
     "start": "node server/main.mjs",
     "test": "node --test \"test/*.test.mjs\"",
     "check-style": "node tools/check-style.mjs",
+    "check": "npm test && npm run check-style",
     "build-gamedata": "node tools/gamedata/build.mjs",
     "check-gamedata": "node tools/check-gamedata.mjs",
     "check-pins": "node tools/check-pins.mjs",

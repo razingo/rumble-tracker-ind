@@ -57,7 +57,7 @@ export async function setGameFolder(ctx, given) {
     await keepGameFolder(ctx, dir);
   } catch (e) {
     console.log(`The game's folder could not be kept: ${e.message}`);
-    throw new Error('The tracker could not keep that folder. Check that its own data folder can be written to.');
+    throw new Error('The tracker could not keep that folder. Check that the tracker\'s folder can be written to.');
   }
   return dir;
 }

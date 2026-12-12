@@ -100,3 +100,46 @@ test('version 2: PvP readings and G.R.I.D.s without an ID get one, and those wit
   const before = await json(ctx.paths.BACKUPS, 'rumble-tracker-backup-before-data-v2.json');
   assert.deepEqual(before.data.pvp_history[ACC][0], { t: '1', season: 's' });
 });
+
+// ---- backups of older versions, through the real steps (no made-up ones) ----
+const reading = { t: '2026-01-01T00:00:00.000Z', season: 's', honor: 5, vp: 50 };
+const grid = { seen: '2026-01-01T00:00:00.000Z', refresh: '2026-01-02T00:00:00.000Z', items: [] };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const oldBackup = (schema) => {
+  const b = buildBackup({ pvp_history: { [ACC]: [{ ...reading }, { ...reading, id: 'kept', t: '2026-01-02T00:00:00.000Z' }] },
+    grid_history: { [ACC]: [{ ...grid }] } }, new Date(), 1);
+  if (schema === undefined) delete b.schema;
+  else b.schema = schema; // (set after the build: the build turns what it is given into a whole number)
+  return JSON.parse(JSON.stringify(b));
+};
+
+for (const [name, schema] of [['version 1', 1], ['version 0', 0], ['no version at all', undefined], ['a version written as text', '1'],
+  ['a version that is null', null], ['a version that is no whole number', 1.5]]) {
+  test(`a backup of ${name} is brought to the current version by the real steps when it is restored`, async (t) => {
+    const { ctx, cleanup } = await testContext();
+    t.after(cleanup);
+    assert.equal(SCHEMA, 2, 'this test names the steps up to version 2: add the later ones here');
+    const result = await ctx.user.restore(oldBackup(schema));
+    assert.deepEqual([...result.restored].sort(), ['grid_history', 'pvp_history']);
+    const [first, second] = ctx.user.pvpHistory[ACC];
+    assert.match(first.id, UUID, 'a reading without an ID gets one');
+    assert.equal(second.id, 'kept', 'one with an ID keeps it');
+    assert.match(ctx.user.gridHistory[ACC][0].id, UUID);
+    await flushWrites();
+    assert.match((await json(ctx.paths.DATA, 'pvp_history.json'))[ACC][0].id, UUID, 'and the file has it');
+  });
+}
+
+test('a backup of the current version is restored with no step run: what it holds without an ID stays without one', async (t) => {
+  const { ctx, cleanup } = await testContext();
+  t.after(cleanup);
+  await ctx.user.restore(oldBackup(SCHEMA));
+  assert.equal(ctx.user.pvpHistory[ACC][0].id, undefined);
+});
+
+test('a backup of a newer version is refused, and nothing is restored', async (t) => {
+  const { ctx, cleanup } = await testContext();
+  t.after(cleanup);
+  await assert.rejects(ctx.user.restore(oldBackup(SCHEMA + 1)), /newer/i);
+  assert.deepEqual(ctx.user.pvpHistory, {});
+});

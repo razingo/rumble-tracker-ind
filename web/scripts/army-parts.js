@@ -6,7 +6,7 @@ import { BY_SLUG, state } from './core.js';
 import { save } from './data.js';
 import { confirmDialog } from './dialogs.js';
 import { armyTotals } from './lib/army.js';
-import { esc } from './lib/format.js';
+import { esc, NOT_IN_DATA, ARENT_IN_DATA } from './lib/format.js';
 import { LIMITS } from './lib/limits.js';
 import { ownedUnit, levelInSlot, talentIndex } from './units.js';
 
@@ -32,7 +32,7 @@ export const descriptionField = (attrs, description,
 export function tagEditor(tags, { attrs, removeAttr, listId, suggestions, cls = '',
   placeholder = 'Tags (optional). Press Enter after each.' }) {
   const chips = tags.map((t) => `<span class="tag-chip">${esc(t)}<button ${removeAttr}="${esc(t)}"
-    aria-label="Remove tag ${esc(t)}">×</button></span>`).join('');
+    aria-label="Remove tag ${esc(t)}" title="Remove tag ${esc(t)}">✕</button></span>`).join('');
   const list = suggestions
     ? `<datalist id="${listId}">${suggestions.filter((t) => !tags.some((x) =>
       x.toLowerCase() === t.toLowerCase())).map((t) => `<option value="${esc(t)}">`).join('')}</datalist>`
@@ -61,8 +61,9 @@ export function armyStats(army) {
 }
 
 /** What is said of an army's minis that the game data doesn't list yet. */
-export const unknownNote = (count) => `${count === 1 ? 'One mini of this army isn\'t' : `${count} minis of this army aren't`} in the `
-  + `tracker's game data yet (likely from a game patch it hasn't read). ${count === 1 ? 'It stays' : 'They stay'} in the army.`;
+export const unknownNote = (count) => `${count === 1 ? `One mini of this army ${NOT_IN_DATA}`
+  : `${count} minis of this army ${ARENT_IN_DATA}`} `
+  + `(likely from a game patch it hasn't read). ${count === 1 ? 'It stays' : 'They stay'} in the army.`;
 
 /**
  * Saves one army: a new one, or over the saved army with its ID; resolves to the army as the tracker keeps it. `base`

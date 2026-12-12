@@ -2,13 +2,15 @@
 import path from 'node:path';
 import { createErrorLog } from './report.mjs';
 import { readJson, isRecord } from './store.mjs';
+import { host as appHost } from './host.mjs';
 import { DEFAULT_PORT } from '../web/scripts/lib/constants.js';
 
 /**
  * `root` is the app folder (server/, web/, gamedata/) and `data` the user's data folder. Returns the context, to which
- * main.mjs sets `tables` and `user` once they are loaded.
+ * main.mjs (and the tests' testContext) sets `tables` and `user` once they are loaded.
  */
-export function createContext({ root, data, port = DEFAULT_PORT, standalone = false, appVersion = null, key = null }) {
+export function createContext({ root, data, port = DEFAULT_PORT, standalone = false, appVersion = null, key = null,
+  host = appHost }) {
   const errorLog = createErrorLog();
   const ctx = {
     paths: {
@@ -22,6 +24,7 @@ export function createContext({ root, data, port = DEFAULT_PORT, standalone = fa
       BACKUPS: path.join(data, 'backups'),     // automatic backups
     },
     port, standalone, appVersion,
+    host, // what only the launcher can do (host.mjs); a test gives a host of its own
     key, // the exe's window key: the API answers only requests that carry it (guard.mjs); null from source
     // Recent errors for Report a problem, without personal details and kept in memory only.
     errorLog,
@@ -54,7 +57,8 @@ export function createContext({ root, data, port = DEFAULT_PORT, standalone = fa
       shape,
       onCorrupt: (file, moved) => {
         const msg = `${path.basename(file)} was damaged and could not be read. It was moved to ${path.basename(moved)} `
-          + 'and the tracker started without it. Restore a backup to get the data back.';
+          + 'in the tracker\'s folder. The tracker started without it. To get your data back, open Backup, then Restore an '
+          + 'automatic backup.';
         console.log(msg);
         errorLog.add('data file', msg);
         if (!scanFile) ctx.dataDamaged = true;

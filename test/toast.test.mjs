@@ -56,3 +56,44 @@ test('why Windows did not take a notification goes to the log as one line', asyn
   assert.deepEqual(said, ['Notification not shown: Exception calling "Show" with "1" argument(s): "No such app."',
     'Notification not shown: exit 5']);
 });
+
+test('a toast is given its tag and the time it expires, and the script sets both on the toast', async () => {
+  const { seen, run } = runner();
+  const expires = Date.UTC(2026, 4, 7, 1);
+  await showToast('a', 'b', { run, system: 'win32', tag: 'evEnd:ev:1', expires });
+  const { env } = seen[0].options;
+  assert.equal(env.RT_TAG, 'evEnd:ev:1');
+  assert.equal(env.RT_EXPIRES, '2026-05-07T01:00:00.000Z');
+  assert.match(SCRIPT, /\$toast\.Tag = /);
+  assert.match(SCRIPT, /\$toast\.ExpirationTime = /);
+  await showToast('a', 'b', { run, system: 'win32', tag: `freeGift:${'a'.repeat(32)}:2026-05-07T01:00:00.000Z` });
+  assert.match(seen[1].options.env.RT_TAG, /^[0-9a-f]{40}$/, 'a key too long for Windows becomes a short one');
+  await showToast('a', 'b', { run, system: 'win32' });
+  assert.equal(seen[2].options.env.RT_TAG, '', 'a toast with none has none');
+  assert.equal(seen[2].options.env.RT_EXPIRES, '');
+});
+
+test('a toast opens the tab it is about, and any other tab name opens the last one used', async () => {
+  const { host } = await import('../server/host.mjs');
+  host.setNotificationIdentity({ launch: 'rumble-tracker:open' });
+  try {
+    const { seen, run } = runner();
+    await showToast('a', 'b', { run, system: 'win32', tab: 'calendar' });
+    await showToast('a', 'b', { run, system: 'win32', tab: 'calendar&x=1' });
+    await showToast('a', 'b', { run, system: 'win32', tab: '../x' });
+    await showToast('a', 'b', { run, system: 'win32' });
+    assert.deepEqual(seen.map((s) => s.options.env.RT_LAUNCH), ['rumble-tracker:open?tab=calendar',
+      'rumble-tracker:open', 'rumble-tracker:open', 'rumble-tracker:open']);
+  } finally {
+    host.setNotificationIdentity({ launch: null });
+  }
+});
+
+test('lone surrogates and the two non-characters are taken out of the text, so the toast XML is never refused', async () => {
+  const { seen, run } = runner();
+  await showToast(`a\uD800b\uDC00c\uFFFEd\uFFFF`, `ok \u{1F600} \uDBFF`, { run, system: 'win32' });
+  const { env } = seen[0].options;
+  assert.equal(env.RT_TITLE, 'a b c d ');
+  assert.equal(env.RT_BODY, 'ok \u{1F600}  ', 'the pair stays, the lone half goes');
+  assert.equal(toastText('x\uFDD0y', 5), 'x\uFDD0y'.replace('\uFDD0', ' '), 'the other non-characters too');
+});

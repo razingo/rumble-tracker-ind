@@ -102,9 +102,10 @@ async function findPort(ports, repo, me = null) {
 
 /**
  * Asks the tracker at `port` to show its window (POST /api/show-window). Resolves to 'shown', 'stopping' (it is
- * closing: server/http/basics.mjs) or 'no answer'; `say` gets a line when it didn't show it.
+ * closing: server/http/basics.mjs) or 'no answer'; `say` gets a line when it didn't show it. A `tab` (a notification's
+ * link names one) is the tab the page is to open.
  */
-function askRunningToShow(port, say = console.log) {
+function askRunningToShow(port, say = console.log, tab = '') {
   return new Promise((resolve) => {
     const req = http.request({ host: '127.0.0.1', port, path: '/api/show-window', method: 'POST', timeout: 5000,
       headers: { host: `localhost:${port}`, 'content-type': 'application/json' } }, (res) => {
@@ -130,7 +131,7 @@ function askRunningToShow(port, say = console.log) {
       say(`The running tracker didn't answer: ${e.message}`);
       resolve('no answer');
     });
-    req.end('{}');
+    req.end(JSON.stringify(tab ? { tab } : {}));
   });
 }
 

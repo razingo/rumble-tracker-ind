@@ -14,9 +14,12 @@
   --danger-text: #ffb38a; /* the word on a button that deletes or quits */
   --page-width: 1280px; /* the page's column; the top bar, banner and foot line up with it */
   --stone-line: #4a4266; /* the border of the pills, bars and tiles */
-  --layer-panel: 20; /* the layers, lowest first: a slot's pop-up, the mini panel, a menu, a picker */
+  --layer-panel: 20; /* the layers, lowest first: a slot's pop-up, a menu, a picker, the top bar, the side panel */
   --layer-menu: 30;
   --layer-picker: 40;
+  --layer-bar: 50;
+  --layer-drawer: 60;
+  --boost: #3fd0c0; /* the Boost teal: its marks, rings and glow */
   --rarity-0: #9aa0a6;
   --rarity-1: #43a95a;
   --rarity-2: #3b7fd9;
@@ -68,7 +71,7 @@ button { cursor: pointer; }
 .topbar {
   position: sticky;
   top: 0;
-  z-index: 5;
+  z-index: var(--layer-bar);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -278,8 +281,9 @@ button { cursor: pointer; }
   background: linear-gradient(180deg, #3b6fd1, #24489a);
   color: #eef5ff;
 }
-.tag-chip button { border: 0; background: transparent; color: inherit; padding: 0 4px; font-size: 14px; line-height: 1; opacity: .7; }
-.tag-chip button:hover { opacity: 1; }
+.tag-chip button { border: 0; background: transparent; color: inherit; min-width: 28px; min-height: 28px;
+  margin: -6px -6px -6px 0; padding: 0 4px; border-radius: 50%; font-size: 12px; line-height: 1; opacity: .7; cursor: pointer; }
+.tag-chip button:hover { opacity: 1; background: var(--hover-tint); }
 .code-box { display: inline-flex; gap: 6px; align-items: center; }
 .code-box input { width: 260px; }
 .army-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-bottom: 12px; }
@@ -297,8 +301,8 @@ button { cursor: pointer; }
   border: 2px solid var(--stone-line);
   box-shadow: inset 0 2px 4px rgb(0 0 0 / 45%);
 }
-.army-stat .hex { color: #9a5bd6; font-size: 22px; }
-.army-stat .gold { color: #e2a531; font-size: 18px; }
+.army-stat .hex { color: var(--rarity-3); font-size: 22px; }
+.army-stat .gold { color: var(--rarity-4); font-size: 18px; }
 /* The board, with its notes and help in a column beside it, so the board and the lists fit on one screen more */
 .army-body { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 14px; align-items: start; }
 .army-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
@@ -337,7 +341,7 @@ button { cursor: pointer; }
   gap: 2px;
 }
 .army-slot-head .icon { width: 26px; height: 26px; }
-.boost-mark { color: #3fd0c0; }
+.boost-mark { color: var(--boost); }
 /* inner card, colored by rarity */
 .army-slot-body {
   position: relative;
@@ -431,7 +435,7 @@ button { cursor: pointer; }
   text-shadow: 0 2px 0 #2a1150;
   padding: 0;
 }
-.army-slot-foot .max.boost { color: #3fd0c0; }
+.army-slot-foot .max.boost { color: var(--boost); }
 .army-talent { border: 0; background: transparent; padding: 0; }
 .army-talent .talent-icon { width: 28px; height: 28px; border-radius: 6px; padding: 0; background: none; border: 2px solid #1d1036; }
 /* only a hint, as matching a slot is optional */
@@ -483,7 +487,7 @@ button { cursor: pointer; }
 .pool-head h2 { margin: 0; }
 .pool-head-tools { flex: 1; display: flex; gap: 6px; justify-content: flex-end; min-width: 0; }
 .pool-search { flex: 1; min-width: 0; max-width: 240px; }
-.pool-filters, .pool-filters { margin-bottom: 10px; }
+.pool-filters { margin-bottom: 10px; }
 .pool-filters-rows { flex-direction: column; align-items: stretch; gap: 6px; }
 /* A filter choice with nothing behind it (pressed, it stays clear to see, so it can be turned off) */
 .chip.empty:not([aria-pressed="true"]) { opacity: .45; }
@@ -642,7 +646,7 @@ button { cursor: pointer; }
 .tree-goal-line { margin: 0 0 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .cal-badges { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
 .cal-badge { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; color: var(--good);
-  background: rgb(111 220 140 / 14%); border: 1px solid rgb(111 220 140 / 35%); }
+  background: color-mix(in srgb, var(--good) 14%, transparent); border: 1px solid color-mix(in srgb, var(--good) 35%, transparent); }
 .cal-badge.tickets { color: var(--gold-1); background: rgb(242 179 61 / 12%); border-color: rgb(242 179 61 / 35%); }
 
 .cal-grid { display: grid; grid-template-columns: 200px 1fr; gap: 6px 10px; align-items: center; }
@@ -655,7 +659,7 @@ button { cursor: pointer; }
 .cal-months { display: grid; grid-template-columns: repeat(var(--days), 1fr); margin-bottom: -4px; font-size: 12px;
   font-weight: 800; color: var(--gold-1); }
 .cal-months span { padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cal-months .month-start, .cal-days .month-start { box-shadow: inset 1px 0 0 rgb(255 214 150 / 35%); }
+.month-start { box-shadow: inset 1px 0 0 rgb(255 214 150 / 35%); }
 .cal-days .month-start { border-radius: 0 6px 6px 0; }
 /* the slider lines up with the tracks (the columns of .cal-grid) */
 .cal-slide-row { display: grid; grid-template-columns: 200px 1fr; gap: 10px; align-items: center; margin: 0 0 6px; }
@@ -691,13 +695,14 @@ button { cursor: pointer; }
 .cal-row-label img { width: 26px; height: 26px; object-fit: contain; flex: none; }
 .cal-row-label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cal-track {
-  position: relative; height: 30px; border-radius: 10px;
+  position: relative; height: calc(30px * var(--lanes, 1)); border-radius: 10px;
   background: linear-gradient(90deg, rgb(255 255 255 / 7%) 1px, transparent 1px) 0 0 / calc(100% / var(--days)) 100%, rgb(0 0 0 / 22%);
 }
+.shop-card .currency-icon { width: 16px; height: 16px; margin: 0 3px 0 4px; vertical-align: middle; }
 .cal-bar.past { opacity: .4; }
 .cal-bar.cut-l { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 0; }
 .cal-bar.cut-r { border-top-right-radius: 0; border-bottom-right-radius: 0; border-right: 0; }
-.cal-bar.live { box-shadow: 0 0 0 2px var(--good), 0 0 10px rgb(111 220 140 / 45%); }
+.cal-bar.live { box-shadow: 0 0 0 2px var(--good), 0 0 10px color-mix(in srgb, var(--good) 45%, transparent); }
 .cal-now { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--accent);
   box-shadow: 0 0 6px var(--accent); pointer-events: none; }
 
@@ -843,8 +848,8 @@ button { cursor: pointer; }
 .progress-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }
 .chart { width: 100%; height: auto; }
 .chart .axis { stroke: rgb(255 255 255 / 18%); stroke-width: 1; }
-.chart .tick { fill: var(--muted); font-size: 10px; }
-.progress-charts .chart .tick { font-size: 15px; } /* (a chart 560 wide drawn about 380) */
+.chart .tick { fill: var(--muted); font-size: 13px; } /* (a chart 1100 wide, drawn as wide: never under 12) */
+.progress-charts .chart .tick { font-size: 18px; } /* (a chart 560 wide drawn about 380 to 600) */
 .progress-bar:hover rect:first-child { filter: brightness(1.25); }
 /* days the tracker did not run on: no bar, a faint band with what came in over them */
 .progress-gap { fill: var(--ink); opacity: .07; }
@@ -918,7 +923,7 @@ p.picker-list { padding: 12px; }
 .dialog-card h3 { margin: 0; padding-bottom: 7px; font-size: 18px; color: var(--accent);
   border-bottom: 1px solid rgb(242 179 61 / 35%); }
 .dialog-card.danger { border-color: var(--warn); }
-.dialog-card.danger h3 { color: var(--warn); border-bottom-color: rgb(255 154 98 / 35%); }
+.dialog-card.danger h3 { color: var(--warn); border-bottom-color: color-mix(in srgb, var(--warn) 35%, transparent); }
 /* (as long as it is: the dialog scrolls, and the list holds the last 20) */
 .notify-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 /* the time in a column of its own, so a long line wraps under its own text */
@@ -933,8 +938,10 @@ img.art-missing { opacity: .7; }
 /* (as wide as the panels under it: the page's column less its padding) */
 .data-banner { width: calc(100% - 40px); max-width: calc(var(--page-width) - 40px); margin: 14px auto 0; padding: 10px 16px;
   border-radius: 12px;
-  background: linear-gradient(180deg, rgb(255 154 98 / 16%), rgb(255 154 98 / 8%)), var(--panel);
-  border: 1px solid rgb(255 154 98 / 45%); border-top: 3px solid rgb(255 154 98 / 70%); color: var(--ink); font-size: 14px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--warn) 16%, transparent),
+    color-mix(in srgb, var(--warn) 8%, transparent)), var(--panel);
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  border-top: 3px solid color-mix(in srgb, var(--warn) 70%, transparent); color: var(--ink); font-size: 14px;
   box-shadow: 0 3px 0 rgb(0 0 0 / 35%); }
 
 /* Shop offers, on the Calendar tab */
@@ -982,7 +989,7 @@ img.art-missing { opacity: .7; }
   color: #1b1206; font-size: 11px; }
 .cooldown-chip.small { font-size: 12px; padding-right: 8px; }
 .cooldown-chip.small img { width: 20px; height: 20px; }
-.cooldown-chip.not-owned { border-color: rgb(255 154 98 / 45%); }
+.cooldown-chip.not-owned { border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
 .cooldown-eligible { margin-top: 12px; }
 .cooldown-eligible summary { cursor: pointer; font-weight: 800; margin-bottom: 8px; }
 /* Grids seen, in two columns; every offer on the same dark round, ringed in the rarity it was offered at */
@@ -1003,7 +1010,7 @@ img.art-missing { opacity: .7; }
 .army-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
 .army-cell { height: 8px; border-radius: 6px; background: var(--type-color); }
 .army-cell.wild { outline: 2px solid #8f7cf0; outline-offset: 1px; }
-.army-cell.boost { box-shadow: 0 0 0 2px #3fd0c0; }
+.army-cell.boost { box-shadow: 0 0 0 2px var(--boost); }
 .flag.boost {
   position: relative;
   overflow: hidden;
@@ -1011,13 +1018,13 @@ img.art-missing { opacity: .7; }
   align-items: center;
   background: linear-gradient(180deg, #7ff5e6 0%, #2fc4b4 45%, #138a80 100%);
   border: 1px solid #0b5c55;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 60%), 0 0 10px rgb(63 208 192 / 55%), 0 2px 0 rgb(0 0 0 / 40%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 60%), 0 0 10px color-mix(in srgb, var(--boost) 55%, transparent), 0 2px 0 rgb(0 0 0 / 40%);
 }
 .boost-button { flex: none; width: 24px; height: 24px; padding: 0; border: 1px dashed var(--line); background: transparent;
   border-radius: 999px; font-size: 12px; filter: grayscale(1); opacity: .7; }
-.boost-button[aria-pressed="true"] { border: 1px solid #3fd0c0; background: color-mix(in srgb, #3fd0c0 20%, transparent);
+.boost-button[aria-pressed="true"] { border: 1px solid var(--boost); background: color-mix(in srgb, var(--boost) 20%, transparent);
   filter: none; opacity: 1; }
-.slot.boosted { box-shadow: inset 0 0 0 2px #3fd0c0; }
+.slot.boosted { box-shadow: inset 0 0 0 2px var(--boost); }
 /* The leader's slot on its own row, then the top and bottom rows of three */
 .army-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
 .slot { border: 2px solid var(--type-color); border-radius: 10px; padding: 8px;
@@ -1069,6 +1076,7 @@ img.art-missing { opacity: .7; }
 .filters { position: relative; z-index: 1; } /* (its pickers open over the cards under it) */
 .filter-row { display: flex; gap: 10px; align-items: center; padding: 4px 0; }
 .filter-label { width: 64px; flex: none; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+.filter-row .name-search { width: 260px; max-width: 100%; }
 .segmented { display: inline-flex; gap: 2px; }
 .trait-option { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 10px; cursor: pointer; }
 .trait-option:hover { background: var(--chip); }
@@ -1081,6 +1089,9 @@ img.art-missing { opacity: .7; }
   text-align: left;
   gap: 6px;
 }
+/* A card off the screen is not painted; 230 px is about what one is high. Paint containment would cut the frame and the
+   fill, which reach 26 px beyond the card's box, so the clip is as wide. */
+.grid > .card { content-visibility: auto; contain-intrinsic-size: auto 176px auto 230px; overflow-clip-margin: 30px; }
 /* (a card is a button, which holds text and not boxes: its lines are spans that fill their row) */
 :where(.card) > span { display: block; } /* (any class of a line, such as the army strip, may say otherwise) */
 .card .art {
@@ -1121,7 +1132,7 @@ img.art-missing { opacity: .7; }
 .events li:first-child { border-top: 0; }
 .events time { flex: none; width: 150px; color: var(--muted); font-size: 12px; }
 
-.drawer { position: fixed; inset: 0; z-index: var(--layer-panel); }
+.drawer { position: fixed; inset: 0; z-index: var(--layer-drawer); }
 .drawer-backdrop { position: absolute; inset: 0; background: rgb(0 0 0 / 35%); }
 .drawer-body {
   position: absolute;
@@ -1141,7 +1152,9 @@ img.art-missing { opacity: .7; }
 .drawer-head { display: flex; gap: 14px; align-items: center; }
 .drawer-head > img { width: 88px; height: 88px; border-radius: 50%; border: 3px solid var(--rarity-color, var(--line)); }
 .drawer-head h2 { margin: 0; }
-.close { position: absolute; right: 14px; top: 12px; border: 0; background: transparent; font-size: 24px; color: var(--muted); }
+.close { position: absolute; right: 10px; top: 8px; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent;
+  font-size: 18px; line-height: 1; color: var(--muted); cursor: pointer; }
+.close:hover { color: var(--ink); background: var(--hover-tint); }
 .key-values { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; }
 .key-values dt { color: var(--muted); }
 .key-values dd { margin: 0; font-variant-numeric: tabular-nums; }
@@ -1212,7 +1225,7 @@ img.art-missing { opacity: .7; }
 .pvp-next-row > .small { min-width: 52px; }
 .pvp-chart .floor { stroke: rgb(255 220 160 / 14%); stroke-dasharray: 3 4; }
 .pvp-chart circle.win { fill: var(--good); }
-.pvp-chart circle.loss { fill: var(--warn); }
+.pvp-chart rect.loss { fill: var(--warn); }
 .pvp-chart circle.mixed { fill: var(--muted); }
 /* the match list shows its header and 8 rows, and the rest scrolls */
 .pvp-matches { margin-top: 10px; max-height: calc(28px + 8 * 33px); overflow-y: auto; }
@@ -1385,8 +1398,54 @@ select:focus, input:focus, textarea:focus { outline: var(--focus-ring); outline-
 .chip:hover:not(:disabled), .tier-button:hover:not(:disabled), .pvp-stat:hover, .plan-row:hover { border-color: var(--trim); }
 .pvp-stat:hover, .plan-row:hover { background-color: var(--hover-tint); }
 
+/* A tip the keyboard can reach: shown under the thing while it has the focus (the flags on a card, the Running badge,
+   the bars of the timeline; the mouse has them in title). A bar and the Boost flag clip their contents, so they stop
+   doing that while they have the focus. */
+.flag[data-tip], .cal-badge[data-tip] { position: relative; }
+[data-tip]:focus-visible::before {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 3;
+  width: max-content;
+  max-width: 240px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: var(--pop-shadow);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 500;
+  text-shadow: none;
+  white-space: normal;
+  pointer-events: none;
+}
+[data-tip]:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.cal-bar:focus-visible, .flag.boost:focus-visible { overflow: visible; }
+.flag.boost:focus-visible::after { display: none; }
+.cal-bar:focus-visible { z-index: 3; }
+
 /* Text only a screen reader reads (a label an icon says, a flag's word on a card, a slot's name beside its icon) */
 .sr-only, .topbar .account label, .card .flag-word, .army-slot-head.has-icon .army-slot-label {
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Windows' own settings. Reduced motion: a button pressed does not move (a card's lift is in art.css). */
+@media (prefers-reduced-motion: reduce) {
+  .button:active, .coffee-button:active { transform: none; }
+}
+/* High contrast: bars drawn as backgrounds would be left empty, so they get a border and the system's own fill. */
+@media (forced-colors: active) {
+  .bar, .cal-bar { border: 1px solid CanvasText; }
+  .bar span { forced-color-adjust: none; background: Highlight; }
+}
+/* Printing: black on white, without the bar of tabs and what opens over the page. */
+@media print {
+  .topbar, .drawer, .data-banner, .site-foot, body::before { display: none; }
+  html, body { background: #fff !important; }
+  :root * { background: transparent !important; color: #000 !important; box-shadow: none !important;
+    text-shadow: none !important; }
 }

@@ -9,6 +9,15 @@
   <link rel="stylesheet" href="/styles/style.css">
   <link rel="stylesheet" href="/fonts/fonts.css">
   <link rel="stylesheet" href="/styles/art.css">
+  <!-- what a Collection card is drawn with, so the frames do not pop in -->
+  <link rel="preload" as="image" href="/static/ui/frame-alliance.webp">
+  <link rel="preload" as="image" href="/static/ui/frame-horde.webp">
+  <link rel="preload" as="image" href="/static/ui/frame-undead.webp">
+  <link rel="preload" as="image" href="/static/ui/frame-beast.webp">
+  <link rel="preload" as="image" href="/static/ui/frame-blackrock.webp">
+  <link rel="preload" as="image" href="/static/ui/frame-cenarion.webp">
+  <link rel="preload" as="image" href="/static/ui/frame-neutral.webp">
+  <link rel="preload" as="image" href="/static/ui/fill-mask.png">
 </head>
 <body>
   <header class="topbar">
@@ -77,7 +86,7 @@
     <div id="currencies" class="currencies"></div>
     <div id="summary" class="summary"></div>
     <section id="needs" class="panel needs"></section>
-    <section id="filters" class="panel filters" aria-label="Collection filters"></section>
+    <section id="filters" class="panel filters" aria-label="Collection filters" tabindex="-1"></section>
     <section id="planner" class="panel planner"></section>
     <div class="toolbar">
       <div id="gridCount" class="muted"></div>
@@ -88,6 +97,7 @@
             <option value="all">Owned + not owned</option>
           </select>
         </label>
+        <span id="showNote" class="muted small" hidden></span>
         <label>Sort
           <select id="sort" title="The order of the cards">
             <option value="level">Level</option>

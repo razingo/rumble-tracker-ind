@@ -89,14 +89,15 @@ export function renderUpdate() {
     }
     else if (u.state === 'failed' && u.auto) {
       // (a failed download or install: it can be tried again, or the new version had from GitHub)
-      body = `<p class="text-warn">The update didn't work: ${esc(u.error || 'unknown error')}</p>
+      body = `<p class="text-warn">The update didn't work: ${esc(u.error || 'no reason was given.')}</p>
+        <p>Your data is untouched. Try again, or download the new version from GitHub Releases and replace RumbleTracker.exe with it.</p>
         <div class="dialog-actions dialog-foot">${later}<button class="chip" data-update-releases>Open GitHub Releases</button>
         <button class="button" data-update-now>Try again</button></div>`;
     } else {
       const why = u.manual ? `<p>${esc(u.manual)}</p>` : '';
       body = `${why}
         <p>${u.auto ? 'The tracker can download and install it now, then restart. Your data is kept.'
-        : 'Download it from GitHub Releases, or build it; your data is kept.'}</p>
+        : 'Download it from GitHub Releases and replace RumbleTracker.exe with it; your data is kept.'}</p>
         <div class="dialog-actions dialog-foot">${later}<button class="button" ${u.auto ? 'data-update-now' : 'data-update-releases'}>${
   u.auto ? 'Download now' : 'Open GitHub Releases'}</button></div>`;
     }

@@ -22,7 +22,7 @@ test('state, and "unchanged" for a revision the page already has', async () => {
   const u = (await api('GET', `/api/state?rev=${s.rev}&for=${ACC}`)).body;
   assert.equal(u.unchanged, true);
   assert.deepEqual(Object.keys(u).sort(), ['closeWindow', 'gameRunning', 'lastError', 'lastScan', 'launcherAsking', 'problems',
-    'restores', 'rev', 'unchanged', 'update']);
+    'restores', 'rev', 'showTab', 'unchanged', 'update']);
   // what closing the exe's window does comes with every answer, so the page can tell the window at once
   assert.equal(u.closeWindow, ctx.user.appSettings.closeWindow);
   assert.equal(s.closeWindow, ctx.user.appSettings.closeWindow);
@@ -77,12 +77,28 @@ test('saves account names and unit assignments', async () => {
   assert.equal((await api('POST', '/api/name', { kind: 'account', id: ACC, value: ' Main ' })).status, 200);
   assert.equal(ctx.user.names.accounts[ACC], 'Main');
   assert.ok(ctx.rev > rev);
-  assert.equal((await api('POST', '/api/name', { kind: 'unit', id: OTHER, value: 'kobold-miner' })).status, 409); // taken by UNIT
+  // taken by UNIT
+  assert.equal((await api('POST', '/api/name', { kind: 'unit', id: OTHER, value: 'kobold-miner' })).status, 409);
   assert.equal((await api('POST', '/api/name', { kind: 'unit', id: OTHER, value: 'nope' })).status, 400);
   assert.equal((await api('POST', '/api/name', { kind: 'unit', id: OTHER, value: 'footmen' })).status, 200);
   assert.equal((await api('POST', '/api/name', { kind: 'x', id: ACC, value: 'a' })).status, 400);
   await flushWrites();
   assert.equal(JSON.parse(await readFile(path.join(ctx.paths.DATA, 'names.json'), 'utf8')).units[OTHER], 'footmen');
+});
+
+test('an account name another account already has is refused, whatever its case', async () => {
+  ctx.accounts.set(OTHER, { snapshot: null, events: [] });
+  try {
+    assert.equal((await api('POST', '/api/name', { kind: 'account', id: OTHER, value: 'Alt' })).status, 200);
+    const r = await api('POST', '/api/name', { kind: 'account', id: ACC, value: ' alt ' });
+    assert.deepEqual([r.status, r.body.error], [409, 'That name is used by another account.']);
+    assert.notEqual(ctx.user.names.accounts[ACC], 'alt');
+    // its own name again is no clash
+    assert.equal((await api('POST', '/api/name', { kind: 'account', id: OTHER, value: 'ALT' })).status, 200);
+  } finally {
+    delete ctx.user.names.accounts[OTHER];
+    ctx.accounts.delete(OTHER);
+  }
 });
 
 test('talents, army slots, plans, drafts and saved armies are cleaned', async () => {

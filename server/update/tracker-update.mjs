@@ -6,12 +6,11 @@
 // install it, and stops once the new version runs. A download can be cancelled; one that failed can be tried again.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { latestRelease, downloadUpdate, MANUAL, GITHUB } from './appupdate.mjs';
+import { latestRelease, downloadUpdate, installNotices, MANUAL, GITHUB } from './appupdate.mjs';
 import { RELEASE_KEY } from './signature.mjs';
 import { useProxy } from './proxy.mjs';
 import { compareVersions } from '../game/model.mjs';
-import { host } from '../host.mjs';
-import { readJson, writeJson, isRecord } from '../store.mjs';
+import { readJson, writeJson, isRecord, sleep } from '../store.mjs';
 import { MINUTE, DAY } from '../../web/scripts/lib/constants.js';
 
 export const CHECK_AGAIN_MS = 5 * MINUTE; // a check asked for by the page (checkIfDue), at the soonest
@@ -42,7 +41,8 @@ export function updateSources(ctx, env = process.env) {
  * `proxy()` that sets none.
  */
 export function createTrackerUpdate(ctx, { onNews = () => {}, shutdown = () => {}, latest = latestRelease,
-  download = downloadUpdate, applyDelay = 1500, now = Date.now, proxy = useProxy, sources = null } = {}) {
+  download = downloadUpdate, applyDelay = 1500, now = Date.now, proxy = useProxy, sources = null,
+  exeDir = path.dirname(process.execPath) } = {}) {
   const where = sources || updateSources(ctx);
   // what was found (newVersion, latestApp: the checksums for downloading it, manual: why it can only be had from
   // GitHub Releases), when it was last looked for, why that failed and when the next check may be, and a download:
@@ -161,15 +161,18 @@ export function createTrackerUpdate(ctx, { onNews = () => {}, shutdown = () => {
         try {
           console.log(`App update: downloading ${app.version}`);
           const exe = await download(app, ctx.paths.UPDATE, { sources: where.sources, signal: stop.signal,
-            spaceIn: [ctx.paths.UPDATE, ...(ctx.standalone ? [path.dirname(process.execPath)] : [])],
+            spaceIn: [ctx.paths.UPDATE, ...(ctx.standalone ? [exeDir] : [])],
             onProgress: (done, total) => Object.assign(u, { done, total }) });
           cancel = null;
           u.state = 'restarting';
           ctx.bump();
           // A moment for the page to show it, then the launcher swaps the exe and starts it, and this instance stops
           // cleanly once the new one says it runs (the launcher puts this one back when it doesn't).
-          await new Promise((r) => setTimeout(r, applyDelay));
-          await host.applyUpdate({ exe, version: app.version, sha256: app.exeSha256 });
+          await sleep(applyDelay);
+          // (the new version's licence texts next to the exe; the exe has its own copy, so a failure is only noted)
+          await installNotices(path.join(ctx.paths.UPDATE, 'notices'), exeDir)
+            .catch((e) => console.log(`App update: the notices could not be written next to the exe: ${e.message}`));
+          await ctx.host.applyUpdate({ exe, version: app.version, sha256: app.exeSha256 });
           shutdown(`App update: restarting as ${app.version}`);
         } catch (e) {
           cancel = null;

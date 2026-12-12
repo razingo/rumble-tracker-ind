@@ -71,3 +71,15 @@ test('an overlay that never takes the focus: the dialog comes back after a few s
   await until(() => dlg.open, { tries: 100, every: 50 });
   assert.equal(dlg.querySelector('.dialog-message').textContent, SNIPPED);
 });
+
+test('the dialog has an Open the log folder button that says why to attach tracker.log', async () => {
+  dlg.close();
+  click(window.document.querySelector('#reportButton'));
+  await until(() => dlg.querySelector('[data-report-open-log]'));
+  assert.match(dlg.textContent, /attach tracker\.log/);
+  const before = asked.filter((r) => r.url === '/api/open-folder').length;
+  click(dlg.querySelector('[data-report-open-log]'));
+  await until(() => asked.filter((r) => r.url === '/api/open-folder').length > before);
+  const call = asked.filter((r) => r.url === '/api/open-folder').at(-1);
+  assert.deepEqual(JSON.parse(call.options.body), { which: 'storage' });
+});

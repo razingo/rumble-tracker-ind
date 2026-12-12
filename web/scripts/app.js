@@ -13,15 +13,16 @@ import { $, store, post, state, ui } from './core.js';
 import { refresh, save, keepRefreshing, loadTablesAtStart, onState, noAnswer, lostTracker } from './data.js';
 import { alertDialog } from './dialogs.js';
 import { panel, renderDrawer, bindDrawer } from './drawer.js';
-import { renderGridTab, bindGridTab } from './grid.js';
+import { renderGridTab } from './grid.js';
 import { SECOND } from './lib/constants.js';
 import { esc, ago, plural } from './lib/format.js';
-import { LIMITS } from './lib/limits.js';
+import { LIMITS, tidyText } from './lib/limits.js';
 import { renderProgress } from './progress.js';
 import { quitTracker } from './quit.js';
 import { renderPvp, bindPvp } from './pvp.js';
 import { bindRedraws, requestRedraw } from './redraw.js';
 import { renderReportBadge, bindReport } from './report.js';
+import { tickPage } from './tick.js';
 import { bindSettings } from './settings.js';
 import { renderDataBanner, renderUpdate, bindUpdate } from './update.js';
 
@@ -41,7 +42,6 @@ export async function boot() {
   bindArmy();
   bindArmory();
   bindCalendar();
-  bindGridTab();
   bindPvp();
   bindSettings();
   bindReport();
@@ -76,15 +76,47 @@ export async function boot() {
   // Back in view, so refresh at once instead of waiting for the slow pace.
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
+    tick(); // (times written a while ago are written again at once)
     refresh();
     keepRefreshing();
     lookForUpdate();
   });
   setInterval(renderStatus, SECOND);
+  setInterval(tick, TICK);
 }
+
+const TICK = 30 * SECOND;
+// The tabs that show times and drawn again on a tick. The Calendar and the G.R.I.D. write theirs in place (tick.js).
+const TIMED_TABS = ['collection', 'pvp', 'progress'];
+
+/**
+ * The half-minute tick, also made when the window is shown again: the countdowns of the open tab are written in place,
+ * the tabs that show "5 minutes ago" are drawn again (keeping the player's place: redraw.js), and a tab whose
+ * countdown has run out is drawn once to move what ended. A hidden window is left alone.
+ */
+export function tick() {
+  if (document.hidden || !state) return;
+  const ended = tickPage(document.querySelector(`#tab-${ui.tab}`) || document, Date.now());
+  if (ended || TIMED_TABS.includes(ui.tab)) requestRedraw();
+}
+
+/**
+ * A click on a notification names the tab it is about: this window opens it, once. A click made before this window
+ * opened (a minute or more) is not followed, nor is one already followed (the number is kept across a reload).
+ */
+function followClick() {
+  const ask = state?.showTab;
+  if (!ask?.n || ask.n === store.get('showTabN', 0)) return;
+  store.set('showTabN', ask.n);
+  if (Date.now() - ask.at < CLICK_FRESH && ask.tab !== ui.tab && document.querySelector(`[data-tab="${CSS.escape(ask.tab)}"]`)) {
+    setTab(ask.tab);
+  }
+}
+const CLICK_FRESH = 60 * SECOND;
 
 /** What a refresh of the state brought (data.js): the parts of the page that show it are drawn again. */
 function shown(what, { changed } = {}) {
+  followClick();
   // After an update the tracker is a new version, so load its page.
   if (what === 'version') return location.reload();
   if (what === 'new') {
@@ -134,7 +166,11 @@ function renderCollectionTab() {
 const TAB_PAGES = { collection: renderCollectionTab, army: renderArmy, armory: renderArmory, calendar: renderCalendar,
   pvp: renderPvp, grid: renderGridTab, progress: renderProgress };
 
+// How far each tab was scrolled when the player left it
+const scrolls = {};
+
 function setTab(tab) {
+  if (tab !== ui.tab) scrolls[ui.tab] = window.scrollY;
   ui.tab = tab;
   store.set('tab', tab);
   if (location.hash.slice(1) !== tab) history.replaceState(null, '', `#${tab}`);
@@ -144,6 +180,10 @@ function setTab(tab) {
   }
   for (const page of document.querySelectorAll('main[id^="tab-"]')) page.hidden = page.id !== `tab-${tab}`;
   TAB_PAGES[tab]?.();
+  // (a tab not seen before opens at its top; a tab drawn after its tables load is put back once it has its height)
+  const back = scrolls[tab] || 0;
+  window.scrollTo(0, back);
+  if (back && window.scrollY !== back) requestAnimationFrame(() => window.scrollTo(0, back));
 }
 
 function render() {
@@ -160,7 +200,8 @@ function renderStatus() {
   const err = state ? state.connError || state.drawError || state.tablesError || state.lastError : noAnswer();
   if (!state && !err) return;
   const live = state ? `${state.gameRunning === false ? 'Game closed' : 'Live'} · last read ${ago(state.lastScan)}` : '';
-  const html = `<span class="dot"></span><span class="status-text">${err ? esc(err) : live}</span>`;
+  // (the whole text is the tooltip: the line cuts a long one short)
+  const html = `<span class="dot"></span><span class="status-text" title="${esc(err || live)}">${err ? esc(err) : live}</span>`;
   const cls = `status${err ? ' error' : state?.gameRunning === false ? ' idle' : ''}`;
   // (written only when it changed: writing it each second cancels a text selected in it)
   if (html + cls !== statusShown) {
@@ -184,7 +225,13 @@ function renderAccounts() {
   const current = state.accounts.find((a) => a.id === state.account);
   const input = $('#accountLabel');
   if (document.activeElement !== input) input.value = current?.name || '';
+  // (a name typed with no account to keep it for would be dropped at the next redraw)
+  input.disabled = !current;
+  input.title = current ? NAME_TITLE : 'There is no account to name yet';
 }
+
+const NAME_TITLE = 'A name for this account, kept on this PC';
+export const NAME_USED = 'That name is used by another account.';
 
 function bindHeader() {
   $('#account').addEventListener('change', (e) => {
@@ -194,13 +241,16 @@ function bindHeader() {
   });
   $('#accountLabel').addEventListener('change', async (e) => {
     if (!state?.account) return;
+    const typed = tidyText(e.target.value).toLowerCase();
+    const used = typed && state.accounts.some((a) => a.id !== state.account && (a.name || '').toLowerCase() === typed);
     try {
+      if (used) throw new Error(NAME_USED);
       await save('/api/name', { kind: 'account', id: state.account, value: e.target.value });
     } catch (err) {
-      await alertDialog(err.message, { title: 'Not saved' });
-      // (the field goes back to the name that is kept, and keeps the focus with its text picked, to be typed over)
+      // (the field goes back to the name that is kept at once, then keeps the focus with its text picked)
       const input = $('#accountLabel');
       input.value = state?.accounts.find((a) => a.id === state.account)?.name || '';
+      await alertDialog(err.message, { title: 'Not saved' });
       input.focus();
       input.select();
     }

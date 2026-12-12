@@ -8,7 +8,8 @@ import { legendaryProjection } from './lib/planning.js';
 import { levelParts } from './lib/mini-panel.js';
 
 export const rarityName = (r) => RULES.rarities[r]?.name ?? `Rarity ${r}`;
-export const rarityColor = (r) => `var(--rarity-${r})`;
+// (a rarity added by the game after the styles were made is drawn in the highest colour there is)
+export const rarityColor = (r) => `var(--rarity-${r}, var(--rarity-4))`;
 /**
  * The account's unit of a mini, or null. Minis every player owns have no levels in the save; they count only with
  * `alwaysOwned`.

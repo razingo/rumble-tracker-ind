@@ -322,7 +322,8 @@ $titleBrush = New-Object System.Drawing.SolidBrush $titleColor
 $titlePen = New-Object System.Drawing.Pen $titleLine
 $titleFormat = New-Object System.Drawing.StringFormat
 $titleFormat.LineAlignment = 'Center'; $titleFormat.Trimming = 'EllipsisCharacter'; $titleFormat.FormatFlags = 'NoWrap'
-$captionFont = New-Object System.Drawing.Font('Segoe MDL2 Assets', 7.5) # (Windows' own signs for the title bar's buttons)
+# (Windows' own signs for the title bar's buttons)
+$captionFont = New-Object System.Drawing.Font('Segoe MDL2 Assets', 7.5)
 $EDGE = 5 # px of the window's own edge at the sides and the bottom
 
 function New-Frame($title) {
@@ -584,6 +585,8 @@ function New-WebViewHelp {
     & $text ("The tracker shows its window with Microsoft Edge WebView2, which isn't installed on this PC or isn't " +
       "working, so the tracker can't open. Install WebView2, then start the tracker again.")
   }
+  & $text ('WebView2 is the free Microsoft part of Windows that shows a web page inside a program window. ' +
+    'Closing this window stops the tracker.')
   & $text '1. Open this address in your browser:'
   $row = New-Object System.Windows.Forms.FlowLayoutPanel
   $row.AutoSize = $true
@@ -616,7 +619,7 @@ function New-WebViewHelp {
     'download the Evergreen Standalone Installer (x64, or ARM64 on an ARM PC) on another PC and run it on this one.')
   & $text '3. Start the tracker again.'
   & $text "If Windows does not let you install it, ask the PC's administrator."
-  $ok = & $button 'OK' 'gold-2' 'on-gold' 'gold-3'
+  $ok = & $button 'Close the tracker' 'gold-2' 'on-gold' 'gold-3'
   $ok.add_Click({ $this.FindForm().Close() })
   $panel.Controls.Add($ok)
   $f.AcceptButton = $ok
@@ -670,7 +673,7 @@ try {
 }
 $open = $menu.Items.Add('Open tracker')
 $open.Font = New-Object System.Drawing.Font($menu.Font, [System.Drawing.FontStyle]::Bold)
-$folder = $menu.Items.Add('Open data folder')
+$folder = $menu.Items.Add("Open the tracker's folder")
 [void]$menu.Items.Add('-')
 $quit = $menu.Items.Add('Quit the tracker')
 foreach ($item in @($open, $folder, $quit)) {
@@ -685,7 +688,7 @@ $folder.add_Click({
   if (Test-Path -LiteralPath $env:RT_DATA -PathType Container) {
     Start-Process (Join-Path $env:SystemRoot 'explorer.exe') -ArgumentList ('"' + $env:RT_DATA + '"')
   } else {
-    $tray.ShowBalloonTip(8000, $env:RT_TITLE, "The tracker's data folder is not there any more: $env:RT_DATA", 'Warning')
+    $tray.ShowBalloonTip(8000, $env:RT_TITLE, "The tracker's folder is not there any more: $env:RT_DATA", 'Warning')
   }
 })
 $quit.add_Click({ $tray.Visible = $false; Say $toLauncher.quit; [System.Windows.Forms.Application]::Exit() })

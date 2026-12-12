@@ -76,7 +76,8 @@ test('settings a restored backup left broken are made whole again', async () => 
   const { ctx, cleanup } = await testContext();
   try {
     const u = ctx.user;
-    for (const k of Object.keys(u.notifySettings)) delete u.notifySettings[k]; // a hand-edited backup's "notifications": {}
+    // a hand-edited backup's "notifications": {}
+    for (const k of Object.keys(u.notifySettings)) delete u.notifySettings[k];
     u.appSettings.closeWindow = 'nonsense';
     u.repair();
     assert.equal(u.notifySettings.enabled, true);

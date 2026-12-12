@@ -2,7 +2,7 @@
 // messages are shown to the player as they are. What an entry may hold is in rules.mjs, which a restore and a load
 // are held to as well. A mini the game data on this PC doesn't know yet stays in an army, whichever way it comes.
 import { cleanPlan, isId, isEventId } from '../rules.mjs';
-import { addArmory } from './armory.mjs';
+import { addArmory, armoryTooNew } from './armory.mjs';
 import { unitSlug, BACKUP_LABELS, NEWER_BACKUP, restorable } from '../userdata.mjs';
 import { isBackup, writeBeforeRestore, readBeforeRestore } from '../backup.mjs';
 import { SCHEMA } from '../migrations.mjs';
@@ -10,6 +10,7 @@ import playerFiles from '../../desktop/launcher/player-files.cjs';
 import { tidySlots } from '../../web/scripts/lib/army-slots.js';
 import { LIMITS, tidyText, charsOf } from '../../web/scripts/lib/limits.js';
 import { APP_NAME } from '../../web/scripts/lib/constants.js';
+import { NOT_IN_DATA } from '../../web/scripts/lib/format.js';
 
 // The page only sends these for accounts and units it shows, so they mean the page is out of date.
 const STALE = [400, { error: 'The tracker could not save this. Close and open its window again, then try again.', code: 'stale' }];
@@ -43,7 +44,7 @@ export function createHandlers(ctx) {
       const names = u().names;
       if (!isId(id) || (kind !== 'unit' && kind !== 'account') || (kind === 'account' && !known(id))) return STALE;
       if (kind === 'unit') {
-        if (v && !ctx.tables.slugs.has(v)) return [400, { error: 'That mini isn\'t in the tracker\'s game data yet.' }];
+        if (v && !ctx.tables.slugs.has(v)) return [400, { error: `That mini ${NOT_IN_DATA}.` }];
         const ids = new Set([...Object.keys(ctx.tables.builtinUnits), ...Object.keys(names.units)]);
         const takenBy = [...ids].find((other) => other !== id && unitSlug(ctx, other) === v);
         if (v && takenBy) return [409, { error: 'Another mini in your collection already has that name.', takenBy }];
@@ -53,6 +54,10 @@ export function createHandlers(ctx) {
       if (!name && typeof value === 'string' && value.length) return [400, { error: 'An account name needs more than spaces.' }];
       if (charsOf(name).length > LIMITS.accountName) {
         return [400, { error: `An account name can be at most ${LIMITS.accountName} characters long.` }];
+      }
+      const mine = name.toLowerCase();
+      if (mine && Object.entries(names.accounts).some(([other, n]) => other !== id && n.toLowerCase() === mine)) {
+        return [409, { error: 'That name is used by another account.' }];
       }
       return ok(u().setAccountName(id, name));
     },
@@ -139,9 +144,11 @@ export function createHandlers(ctx) {
     /** Adds the armies of an exported armory to an account's saved armies: { account, file }. */
     async importArmory({ account, file }) {
       if (!known(account)) return STALE;
+      if (armoryTooNew(file)) return [400, { error: 'This file is from a newer tracker. Update the tracker and try again.' }];
       const r = addArmory(u().armies[account] || [], file);
       if (!r) return [400, { error: 'This file is not an Armory exported from the tracker.' }];
-      const told = { ok: true, added: r.added, duplicates: r.duplicates, full: r.full, leftOut: r.leftOut };
+      const told = { ok: true, added: r.added, duplicates: r.duplicates, full: r.full, noLeader: r.noLeader,
+        leftOut: r.leftOut };
       // (nothing added, as when the saved armies are full: nothing is written, and the page says how many did not fit)
       if (!r.added) return [200, told];
       return ok(u().setArmies(account, r.armies), told);

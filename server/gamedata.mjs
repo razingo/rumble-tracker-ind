@@ -29,7 +29,8 @@ const AFTER_FAILURE_MS = HOUR; // a background read that failed is not tried aga
 // game's files may be in a form this version of the tracker does not know yet. What went wrong is in the log: Report a
 // problem can't be reached from the first start's page, so it says where. (The banner has its own words.)
 const UNREAD = 'The game data could not be read. If this started with a game patch, a newer version of the tracker '
-  + 'may be able to read it. The details are in tracker.log in the tracker\'s data folder.';
+  + 'may be able to read it. The details are in tracker.log, in the tracker\'s folder. Open it from the tray icon: right-click '
+  + 'it, then Open the tracker\'s folder.';
 
 /**
  * The game data's part of the tracker: firstRead() before the tables are loaded, check() whenever a newer game may be

@@ -7,12 +7,12 @@ import { nameField, descriptionField, tagEditor, armyStats, unknownNote, persist
 import { bindDragAndDrop } from './army-drop.js';
 import { pools, savePools, matchingSlots, renderPool, renderPoolGrid, updatePool, poolClick, poolFiltered } from './army-pools.js';
 import { toggleIn, iconImage } from './page-parts.js';
-import { $, copyText, RULES, BY_SLUG, TAG_ICONS, FAMILY_PAIRS, state, ui } from './core.js';
+import { $, copyText, RULES, BY_SLUG, TAG_ICONS, FAMILY_PAIRS, state, ui, LAZY } from './core.js';
 import { onState } from './data.js';
 import { alertDialog, showDialog } from './dialogs.js';
 import { openDrawer } from './drawer.js';
 import { nameToSave, moveRefused, boardAfter } from './lib/army.js';
-import { esc, plural, NOT_IN_DATA } from './lib/format.js';
+import { esc, plural, NOT_IN_DATA, NOT_IN_DATA_LABEL } from './lib/format.js';
 import { newId } from './lib/ids.js';
 import { withTag, tagKey } from './lib/limits.js';
 import { redraw, requestRedraw } from './redraw.js';
@@ -29,7 +29,7 @@ function familyFlag(m) {
   }
   // (a pair with a combined icon, in static/icons/fam)
   const combo = FAMILY_PAIRS.find((c) => c === fams[0] + fams[1] || c === fams[1] + fams[0]);
-  const icon = combo ? `<img class="icon" src="/static/icons/fam/${combo}.png" alt="">` : iconImage(TAG_ICONS[fams[0]], fams[0]);
+  const icon = combo ? `<img ${LAZY} class="icon" src="/static/icons/fam/${combo}.png" alt="">` : iconImage(TAG_ICONS[fams[0]], fams[0]);
   return `<span class="family-flag family-split"
     style="--family-a:var(--family-${fams[0].toLowerCase()});--family-b:var(--family-${fams[1].toLowerCase()})"
     title="${esc(fams.join(' + '))}">${icon}</span>`;
@@ -111,6 +111,13 @@ function armySlot(i, s, leader) {
   const empty = unknown ? `A mini that ${NOT_IN_DATA}` : i === 0 ? 'Drop or pick a leader'
     : leader ? 'Drop or pick a mini'
     : '';
+  // (what a screen reader and voice control have of the slot: where it is, its type and tier, then what it does)
+  const place = i === 0 ? 'Leader' : `Slot ${i + 1}`;
+  const typeWord = typeLabel === 'Type not set' ? 'type not set' : typeLabel;
+  const where = [place, ...(i > 0 && typeLabel ? [typeWord] : []),
+    ...(slot.tier > 0 ? [`tier ${slot.tier}`] : [])].join(', ');
+  const emptyTip = !leader && i > 0 ? `${place}: pick a leader first`
+    : `${place}${i > 0 && typeLabel ? ` (${typeWord})` : ''}: drop ${i === 0 ? 'a leader' : 'a mini'} here, or pick one from the list`;
   const level = u && lv.level != null
     ? `<b>${lv.level}</b>${lv.xpMax ? '<span class="max" title="At the top XP level">MAX</span>' : ''}${lv.boosted
       ? `<span class="max boost" title="Boost slot: plays at XP level ${RULES.maxXpLevel}">BOOST</span>` : ''}`
@@ -128,12 +135,11 @@ function armySlot(i, s, leader) {
         class="army-slot-label">${esc(typeLabel)}</span>${slot.boost ? '<span class="boost-mark">⚡</span>' : ''}
     </div>
     <button class="army-slot-body" data-army-slot="${i}" ${m && i > 0 ? 'draggable="true"' : ''}
-      aria-label="${m ? `Remove ${esc(m.name)}` : unknown ? `Remove the mini that ${NOT_IN_DATA}`
-        : 'Empty slot'}"
+      aria-label="${esc(where)}${m ? `: Remove ${m.name}` : unknown ? `: Remove the mini that ${NOT_IN_DATA}` : ', empty'}"
       title="${m ? `Click to remove it${u ? ', right-click (or Shift+F10) for details' : ''}` : unknown
-      ? 'Isn\'t in the tracker\'s game data yet · stays in the army; click to remove it' : ''}">
+      ? `${NOT_IN_DATA_LABEL} · stays in the army; click to remove it` : esc(emptyTip)}">
       ${m ? familyFlag(m) : ''}
-      ${m ? `<img class="portrait" src="/static/${m.art}" alt="" draggable="false">` : `<span class="add">${unknown ? '?' : '+'}</span>`}
+      ${m ? `<img ${LAZY} class="portrait" src="/static/${m.art}" alt="">` : `<span class="add">${unknown ? '?' : '+'}</span>`}
       ${m ? `<span class="cost" title="Gold cost">${m.cost}</span>` : ''}
       ${lv.match && lv.bonus ? `<span class="slot-bonus" title="Slot bonus +${lv.bonus}">▲${lv.bonus}</span>` : ''}
       ${m ? `<span class="army-slot-name">${esc(m.name)}</span>` : `<span class="army-slot-name muted">${empty}</span>`}
@@ -234,7 +240,7 @@ function talentPopup(i, u) {
     <div class="talent-popup-title">${esc(m.name)}: talent</div>
     ${m.talents.map((t, k) => `<button class="talent-option${k === current ? ' on' : ''}${owned.has(k) ? '' : ' locked'}"
       data-army-talent-pick="${k}">
-      <img src="/static/${t.icon}" alt="">
+      <img ${LAZY} src="/static/${t.icon}" alt="">
       <span><b>${esc(t.name)}</b>${owned.has(k) ? '' : ' <small class="muted">(not ticked as owned)</small>'}<span
         class="small description">${esc(t.description)}</span></span>
     </button>`).join('')}
@@ -426,7 +432,10 @@ function bindTyping(page) {
     // Only the tiles are redrawn while typing, so Clear filters is updated here.
     renderPoolGrid(kind);
     const clear = $(`#pool-${kind} [data-pool-clear]`);
-    if (clear) clear.disabled = !poolFiltered(kind);
+    if (clear) {
+      clear.disabled = !poolFiltered(kind);
+      clear.title = clear.disabled ? 'No filters are on' : 'Show every card again';
+    }
   });
 }
 

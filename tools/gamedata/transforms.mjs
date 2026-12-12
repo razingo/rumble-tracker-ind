@@ -14,6 +14,9 @@ export const DAMAGE_TYPES = { Squad: 'Squad', AOE: 'AOE', AoE: 'AOE', OneTarget:
 export const plainText = (s) => (s == null ? null : String(s).replace(/<br\s*\/?>/gi, '\n').replace(/<sprite[^>]*>/gi, '')
   .replace(/<[^>]+>/g, '').replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').trim());
 
+/** The sprite name in a game reference ("<guid>,<sprite>"), or null. */
+export const spriteOf = (ref) => (ref ? String(ref).split(',')[1] || null : null);
+
 /** A name or a line of game text on one line, without its tags; null for none (the events' and PvP tables'). */
 export const oneLine = (s) => s?.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim() || null;
 

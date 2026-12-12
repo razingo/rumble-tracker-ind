@@ -22,6 +22,7 @@ export const APP_FILES = [
   ['desktop/uninstall.ps1', []],
   ['desktop/fresh-exe.ps1', []], // where the running exe is now: asked before an update and an uninstall
   ['desktop/launcher/throwaway.cjs', []], // the launcher's part that the server uses too (server/main.mjs)
+  ['desktop/launcher/ports.cjs', []], // the launcher's part that the server uses too (server/main.mjs): what a port is
   ['desktop/launcher/folder.cjs', []], // the launcher's part that the server uses too (server/storage.mjs)
   ['desktop/launcher/folder-risk.cjs', []], // which folder.cjs uses
   ['desktop/launcher/log.cjs', []], // how a user name is left out of a line, which the problem report does too
@@ -45,31 +46,43 @@ export const builderFiles = (names) => names.filter((name) => name !== 'work' &&
 // Python (tools/gamedata/python) and `package` [a package of it, its license file's name], from the folder pip keeps
 // about the package. Everything under THIRD-PARTY-NOTICES is the license of something the exe carries.
 // Uninstalling removes these files again (desktop/uninstall.ps1 lists them: a test holds the two lists equal).
+export const THIRD_PARTY = [
+  ['Node.js-LICENSE.txt', { root: ['desktop', 'node-LICENSE.txt'] }],
+  ['WebView2-LICENSE.txt', { root: ['desktop', 'webview2', 'LICENSE.txt'] }],
+  ['WebView2-NOTICE.txt', { root: ['desktop', 'webview2', 'NOTICE.txt'] }],
+  ['Font-LilitaOne-OFL.txt', { root: ['web', 'fonts', 'OFL-LilitaOne.txt'] }],
+  ['Font-Nunito-OFL.txt', { root: ['web', 'fonts', 'OFL-Nunito.txt'] }],
+  ['Python-LICENSE.txt', { python: 'LICENSE.txt' }],
+  ['UnityPy-LICENSE.txt', { package: ['unitypy', 'LICENSE'] }],
+  ['Pillow-LICENSE.txt', { package: ['pillow', 'LICENSE'] }],
+  ['lz4-LICENSE.txt', { package: ['lz4', 'LICENSE'] }],
+  ['Brotli-LICENSE.txt', { package: ['brotli', 'LICENSE'] }],
+  ['texture2ddecoder-LICENSE.txt', { package: ['texture2ddecoder', 'LICENSE'] }],
+  ['etcpak-LICENSE.txt', { package: ['etcpak', 'LICENSE'] }],
+  ['astc-encoder-py-LICENSE.txt', { package: ['astc_encoder_py', 'LICENSE'] }],
+  ['archspec-LICENSE-APACHE.txt', { package: ['archspec', 'LICENSE-APACHE'] }],
+  ['archspec-LICENSE-MIT.txt', { package: ['archspec', 'LICENSE-MIT'] }],
+  ['archspec-NOTICE.txt', { package: ['archspec', 'NOTICE'] }],
+  ['fsspec-LICENSE.txt', { package: ['fsspec', 'LICENSE'] }],
+  ['attrs-LICENSE.txt', { package: ['attrs', 'LICENSE'] }],
+  ['tpk_ar-LICENSE.txt', { package: ['tpk_ar', 'LICENSE'] }],
+];
+
 export const ZIP_FILES = [
   [EXE_NAME, { exe: true }],
   ['README.md', { root: ['README.md'] }],
   ['LICENSE.txt', { root: ['LICENSE'] }],
   ['NOTICE.md', { root: ['NOTICE.md'] }],
-  ['THIRD-PARTY-NOTICES/Node.js-LICENSE.txt', { root: ['desktop', 'node-LICENSE.txt'] }],
-  ['THIRD-PARTY-NOTICES/WebView2-LICENSE.txt', { root: ['desktop', 'webview2', 'LICENSE.txt'] }],
-  ['THIRD-PARTY-NOTICES/WebView2-NOTICE.txt', { root: ['desktop', 'webview2', 'NOTICE.txt'] }],
-  ['THIRD-PARTY-NOTICES/Font-LilitaOne-OFL.txt', { root: ['web', 'fonts', 'OFL-LilitaOne.txt'] }],
-  ['THIRD-PARTY-NOTICES/Font-Nunito-OFL.txt', { root: ['web', 'fonts', 'OFL-Nunito.txt'] }],
-  ['THIRD-PARTY-NOTICES/Python-LICENSE.txt', { python: 'LICENSE.txt' }],
-  ['THIRD-PARTY-NOTICES/UnityPy-LICENSE.txt', { package: ['unitypy', 'LICENSE'] }],
-  ['THIRD-PARTY-NOTICES/Pillow-LICENSE.txt', { package: ['pillow', 'LICENSE'] }],
-  ['THIRD-PARTY-NOTICES/lz4-LICENSE.txt', { package: ['lz4', 'LICENSE'] }],
-  ['THIRD-PARTY-NOTICES/Brotli-LICENSE.txt', { package: ['brotli', 'LICENSE'] }],
-  ['THIRD-PARTY-NOTICES/texture2ddecoder-LICENSE.txt', { package: ['texture2ddecoder', 'LICENSE'] }],
-  ['THIRD-PARTY-NOTICES/etcpak-LICENSE.txt', { package: ['etcpak', 'LICENSE'] }],
-  ['THIRD-PARTY-NOTICES/astc-encoder-py-LICENSE.txt', { package: ['astc_encoder_py', 'LICENSE'] }],
-  ['THIRD-PARTY-NOTICES/archspec-LICENSE-APACHE.txt', { package: ['archspec', 'LICENSE-APACHE'] }],
-  ['THIRD-PARTY-NOTICES/archspec-LICENSE-MIT.txt', { package: ['archspec', 'LICENSE-MIT'] }],
-  ['THIRD-PARTY-NOTICES/archspec-NOTICE.txt', { package: ['archspec', 'NOTICE'] }],
-  ['THIRD-PARTY-NOTICES/fsspec-LICENSE.txt', { package: ['fsspec', 'LICENSE'] }],
-  ['THIRD-PARTY-NOTICES/attrs-LICENSE.txt', { package: ['attrs', 'LICENSE'] }],
-  ['THIRD-PARTY-NOTICES/tpk_ar-LICENSE.txt', { package: ['tpk_ar', 'LICENSE'] }],
+  ...THIRD_PARTY.map(([name, from]) => [`THIRD-PARTY-NOTICES/${name}`, from]),
 ];
+
+/**
+ * The licence texts that travel inside the exe as well (the app's files `licences/<name>`, which Settings shows, and
+ * which an update writes next to the exe: server/update/appupdate.mjs): the zip's, except the exe and the README.
+ */
+export const LICENCE_FILES = ZIP_FILES.filter(([name, from]) => !from.exe && name !== 'README.md');
+/** Where the app's files hold the licence called `name` (its name in the zip). */
+export const licencePath = (name) => `licences/${name}`;
 
 /**
  * The exe's version information (Properties > Details), as a VS_VERSIONINFO resource. Each block is

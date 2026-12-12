@@ -3,10 +3,9 @@
 // told as such and drawn again. Into jsdom's page with fetch stood in and the waits made short.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { fakePage, RULES, until, mockFetch, quietTimers } from './helpers.mjs';
+import { realPage, RULES, until, mockFetch, quietTimers } from './helpers.mjs';
 
-const window = await fakePage(readFileSync(new URL('../web/index.html', import.meta.url), 'utf8'), 'http://localhost:8765/#collection');
+const window = await realPage();
 window.HTMLElement.prototype.scrollIntoView = () => {};
 window.CSS.escape ??= (s) => String(s);
 // (the page's own timers are unref'd by quietTimers: this one keeps the tests running while they wait on the page's)
@@ -41,6 +40,7 @@ const asked = mockFetch((url, options) => {
     return baseState();
   }
   if (url === '/api/slow') return hang(options);
+  if (url === '/api/gone') throw new TypeError('fetch failed');
   return tables[url.split('?')[0]] ?? {};
 }, false);
 
@@ -63,6 +63,11 @@ test('a request that never answers gives up after the time limit, with a sentenc
   assert.ok(Date.now() - t0 < 2000, 'gave up at the limit');
   await assert.rejects(post('/api/slow', {}),
     { message: 'The tracker did not answer in time, so this may not be saved. Try again in a moment.' });
+});
+
+test('a tracker that has stopped is said to have stopped, with what to do', async () => {
+  await assert.rejects(getJson('/api/gone', 'something'),
+    { message: 'The tracker has stopped. Start RumbleTracker.exe again.', lost: true });
 });
 
 test('a request left without a limit keeps waiting', async () => {

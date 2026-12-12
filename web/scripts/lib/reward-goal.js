@@ -3,6 +3,7 @@
 // that run ends: events such as the Darkmoon Faire come back under the same name. The Calendar, the notifications and
 // the server, which drops goals that are over, all ask this.
 import { occurrences } from './schedule.js';
+import { rewardKey, rewardPlanner } from './reward-tree.js';
 import { DAY } from './constants.js';
 
 const LOOK_AHEAD = 400 * DAY; // (an event comes back within a year)
@@ -32,6 +33,22 @@ export function goalFor(goal, plan) {
   if (!goal || !plan) return false;
   if (!Array.isArray(goal.picks)) return goal.cost === plan.cost;
   return goal.picks.length === plan.picked.size && goal.picks.every((k) => plan.picked.has(k));
+}
+
+/**
+ * What a goal stands for in the game data now: { gone, cost, changed, free }. A goal keeps the cost of its picks as it
+ * was when it was set, but a game update can change the tree: `cost` is what the picks cost now (the saved cost where
+ * there is no tree to price from, or no picks saved), `changed` that it is not what was saved, `gone` that a pick is no
+ * longer in the tree (or no path leads to it), `free` that nothing is to be paid for.
+ */
+export function goalState(goal, ev) {
+  const saved = { gone: false, cost: goal.cost, changed: false, free: false };
+  if (!Array.isArray(goal.picks) || !ev?.rewards?.length) return saved;
+  const planner = rewardPlanner(ev.rewards);
+  const keys = ev.rewards.map(rewardKey);
+  const best = planner.cheapest(goal.picks.filter((k) => keys.includes(k)));
+  if (goal.picks.some((k) => !keys.includes(k)) || !(best.cost < Infinity)) return { ...saved, gone: true };
+  return { gone: false, cost: best.cost, changed: best.cost !== goal.cost, free: best.cost === 0 };
 }
 
 /**

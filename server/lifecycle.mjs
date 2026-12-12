@@ -26,6 +26,11 @@ export async function loadTables({ tables, gameData, errors, log = console.log }
     await gameData.firstRead();
     await tables.load();
   }
+  // (events this version can't run are left out of the tables; the problem list says which, in one line)
+  if (tables.skipped?.length) {
+    errors.add('game data', `Left out of the game data, as this version of the tracker can't use them: ${
+      tables.skipped.map((s) => `${s.name} (${s.problem})`).join(', ')}`);
+  }
 }
 
 /**

@@ -4,6 +4,9 @@
 import { readFile, open, rename, rm, copyFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
+/** Resolves after `ms` (the one wait the server's modules share). */
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
 const queues = new Map(); // path -> promise of the last queued write
 
 /** The current time for a file name, as in 2026-11-20T01-30-00-000Z. */
@@ -40,7 +43,7 @@ export async function renameRetry(a, b, tries = RENAME_TRIES) {
       return await rename(a, b);
     } catch (e) {
       if (i >= tries || !BUSY.includes(e.code)) throw e;
-      await new Promise((r) => setTimeout(r, RENAME_WAIT_MS));
+      await sleep(RENAME_WAIT_MS);
     }
   }
 }

@@ -2,10 +2,9 @@
 // changes nothing.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { fakePage, RULES, ACC, until, mockFetch, click } from './helpers.mjs';
+import { realPage, RULES, ACC, until, mockFetch, click } from './helpers.mjs';
 
-const window = await fakePage(readFileSync(new URL('../web/index.html', import.meta.url), 'utf8'));
+const window = await realPage('');
 const doc = window.document;
 const state = { rev: 1, account: ACC, accounts: [{ id: ACC, label: 'Main', name: '', units: 1 }], units: [], currencies: [],
   plans: {}, armies: [], armyTags: [], changes: [], activeEvents: [], problems: 0, update: {}, appVersion: '1.0.0', gameRunning: false,

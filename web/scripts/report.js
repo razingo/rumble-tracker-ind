@@ -50,7 +50,7 @@ function renderReportDialog(msg = '') {
   const dlg = $('#reportDialog');
   const d = REPORT.data;
   dlg.innerHTML = `<form method="dialog" class="report-form">${ENTER_STAYS}
-    <div class="dialog-head"><h2>Report a problem</h2><button class="chip" value="close" aria-label="Close">✕</button></div>
+    <div class="dialog-head"><h2>Report a problem</h2><button class="chip" value="close" aria-label="Close" title="Close">✕</button></div>
     <div class="dialog-card">
     <p class="muted small">Opens a GitHub issue (free account needed). Nothing is sent until you press <b>Submit</b> there.</p>
     <label class="report-field">Short title <input data-report-field="title" maxlength="120" value="${esc(REPORT.title)}"
@@ -65,22 +65,26 @@ function renderReportDialog(msg = '') {
     <details class="report-details"${d?.errors ? ' open' : ''}><summary>Details that would be added${d
       ? ` · ${d.errors ? `${plural(d.errors, 'recent error')}` : 'no errors noted'}` : ''}</summary>
       <pre>${d ? esc(detailsText(d.details)) : 'Loading…'}</pre>
-      <p class="muted small">Versions, game-data status and recent errors, with names, account IDs and other personal details
+      <p class="muted small">Versions, game-data status, what this PC is like (the kind of folder the tracker is in, free
+        disk space, locale) and recent errors, with names, account IDs and other personal details
         removed. Your collection is never included.</p>
     </details>
     <p class="small">${state?.standalone
     ? '<button type="button" class="chip" data-report-screenshot>Take a screenshot</button> Select an area; it is copied, so '
       + 'paste it into the issue on GitHub with <b>Ctrl+V</b>.'
     : 'For a screenshot, press <b>Win+Shift+S</b>, select an area, then paste it into the issue on GitHub with <b>Ctrl+V</b>.'}</p>
+    ${state?.standalone ? `<p class="small"><button type="button" class="chip" data-report-open-log>Open the log folder</button>
+      If the problem keeps happening, attach tracker.log from there to the issue (drag it into the issue on GitHub). It
+      has no account names; it shows what the tracker did before the problem.</p>` : ''}
     </div>
     <div class="report-actions">
       <span class="dialog-message small" role="status">${esc(msg)}</span>
       ${d?.errors ? '<button type="button" class="chip" data-report-clear title="Forget the errors noted so '
         + 'far">Clear errors</button>' : ''}
       <button type="button" class="chip" data-report-copy ${d ? '' : 'disabled'}
-        title="Copy the report to send it another way">Copy report</button>
+        title="${d ? 'Copy the report to send it another way' : 'The report is not ready yet'}">Copy report</button>
       <button type="button" class="button" data-report-open ${d ? '' : 'disabled'}
-        title="Open a filled-in issue in your browser">Open on GitHub</button>
+        title="${d ? 'Open a filled-in issue in your browser' : 'The report is not ready yet'}">Open on GitHub</button>
     </div>
   </form>`;
 }
@@ -152,6 +156,12 @@ export function bindReport() {
       };
       window.addEventListener('focus', back);
       wait = setTimeout(() => { if (!left) back(); }, SNIP_WAIT);
+    } else if (e.target.closest('[data-report-open-log]')) {
+      try {
+        await post('/api/open-folder', { which: 'storage' });
+      } catch (err) {
+        msg(err.message, false);
+      }
     } else if (e.target.closest('[data-report-copy]')) {
       const { title, body } = reportText();
       if (await copyText(`${title}\n\n${body}`)) msg('Copied.', true);

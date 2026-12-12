@@ -18,6 +18,11 @@ names with accents or other alphabets come out as they are.
 Each read is compared with the previous one: changes (XP, upgrades, currencies, shop, PvP honor and Victory Points)
 are added to the history. Nothing is sent anywhere.
 
+The page asks for the tracker's state with `lean=1`, which leaves out the season's PvP log (the biggest part of it, so
+the answer is about half the size). The PvP tab gets the log from its own request, `/api/pvp/season`, once for each change of the save. The
+Collection tab writes to the page only the parts that changed. The page's countdowns and "5 minutes ago" texts run on one half-minute tick, which also
+runs when the window is shown again.
+
 ## The window
 
 The window shows the tracker's page with Microsoft Edge WebView2, version 111 or newer. It comes with Windows 11 and is
@@ -49,7 +54,7 @@ headers, and a request that takes too long is ended.
 What closing the window does is your choice in **⚙ Settings**: keep running in the tray, so notifications still
 arrive, or quit. Until you choose, closing the window asks in the window (*Cancel* keeps it open), and your answer is
 saved there. Left-click the icon to bring the window back (an open one comes to the front, as it does when you start
-the exe again); right-click for *Open tracker*, *Open data folder* and *Quit the tracker*. *Quit the tracker*, **⏻ Quit** on the page
+the exe again); right-click for *Open tracker*, *Open the tracker's folder* and *Quit the tracker*. *Quit the tracker*, **⏻ Quit** on the page
 and Windows signing out or shutting down all stop it the same way: it finishes a read in progress, writes the day's
 backup and saves everything first. While it stops, the page saves nothing more and says so, and starting the exe in
 that time waits for it to end, then opens a fresh window.
@@ -96,7 +101,7 @@ is kept beside it too, and *Report a problem* says how many entries were put rig
 the same, and the message after it names the parts that were put right.
 
 When a new version of the tracker changes how it keeps your data, it first writes the data as it was to
-`data\backups\rumble-tracker-backup-before-data-v<number>.json`. That file is not deleted after 7 days; *Import
+`data\backups\rumble-tracker-backup-before-data-v<number>.json`. That file is kept for 90 days and then deleted at a start; *Import
 backup…* reads it like any other backup.
 
 ## Game data updates
@@ -164,7 +169,21 @@ never replaced by a released one.
 
 Notifications are checked every 30 seconds while the tracker runs (in the tray is enough); each is sent once. The
 first time the tracker has read your save, what is already due is only recorded, so you don't get a burst of old
-notifications. Pick them in **⚙ Settings**. Clicking one opens the tracker.
+notifications. Pick them in **⚙ Settings**.
+
+A notification is written down as sent before Windows is asked to show it, so a sign-out in between can't show it
+twice. Each toast carries a tag, its key (or a hash of it when it is longer than the 64 characters Windows takes), so a
+repeat replaces the old toast instead of stacking up, and an expiry: the end of what it tells of, or a day after it was
+sent, after which Windows takes it off the screen. One held back (quiet hours, the game running) that waited past the end
+of what it tells of is not sent, and *Sent notifications* lists it as expired. One Windows refuses three times while it
+shows others is given up and listed as such, with a line in the log.
+
+Clicking a toast starts the exe with a link, `rumble-tracker:open?tab=calendar`, and the tab it names is the one the
+window opens. The link runs `"RumbleTracker.exe" "%1"`. Its text can come from any web page, so when the exe starts with
+a link, the link is the only argument read, and only a tab name from the page's own list is taken from it: no flag can
+be passed in it. The running tracker keeps the tab asked for as `showTab` in its state, with a number, and the window
+opens it once, if the click is less than a minute old and it is not showing that tab already. Toasts wait up to 90
+seconds after a start for the launcher to set up the name and link they are sent with.
 
 ## Windows integration (RumbleTracker.exe)
 
@@ -173,8 +192,12 @@ When the exe is first started, and again after an update or when it is moved, it
 | What | Why |
 |---|---|
 | A Start menu shortcut *Rumble Collection Tracker* | Notifications and the window's taskbar button show the tracker's name and icon, and you can start it from the Start menu |
-| The `rumble-tracker:` link type (`HKEY_CURRENT_USER\Software\Classes\rumble-tracker`) | Clicking a notification starts the exe, which opens the running tracker's window |
+| The `rumble-tracker:` link type (`HKEY_CURRENT_USER\Software\Classes\rumble-tracker`) | Clicking a notification starts the exe, which opens the running tracker's window on the tab the notification is about |
 | *Start with Windows*, only if you tick it in **⚙ Settings** (`…\CurrentVersion\Run`, value `RumbleCollectionTracker`) | Starts the tracker in the tray when you sign in. Windows' own switch for it (`…\Explorer\StartupApproved\Run`) is read too: when it is off there, the tracker counts it as off and clears that mark when you tick the box again |
+
+While the shortcut and the link are as they were left, a start does not run the script again. The link is read from the
+registry at every start, though, since a cleaner, another copy of the tracker or a hand can change it, and the script
+runs again when it is not the command for this exe.
 
 ## Files and folders
 
@@ -229,6 +252,8 @@ What each data file holds is described in [The tracker's data files](DATA-FORMAT
 | `%TEMP%\RumbleTracker-launcher` | The script and the two fonts of the pop-ups the tracker shows before its window can open (the folder question, a message that it can't start), checked against the exe right before each use and written again when they differ. While the tracker starts, also `starting.lock`, so that a second start does not ask or move files too; it brings the first one's question to the front and leaves an empty file, `show`, so the first one opens its window once it runs. After a new version that could not start, `restored.txt` holds the reason until the previous version has shown it. Removed by Uninstall |
 | `%TEMP%\RumbleTracker-helpers` | The small helpers the window and the Windows integration compile, each named by the checksum of its source, with a `.sha256` file beside it: a helper is loaded only when it matches that, and compiled again otherwise. Removed by Uninstall |
 | `app` | The program's files, unpacked from the exe once per version (`app\<version>-<id>`), and the bundled Python, unpacked once and shared by the versions that carry the same one (`app\python-<id>`), removed once no version uses it. At each start every file is checked against its checksum, and a folder with a file gone, changed or added is unpacked again. The scripts the tracker runs (the window, the integration, Uninstall) are checked again right before each run. The first unpack of a new Python takes a while on a slow PC, and then a small pop-up says so. An unpack that fails removes what it wrote, and the pop-up says whether the disk is full or a security program blocked it |
+| `window` | Only in a folder an earlier version used: its window's helpers. This version does not use it, and a move of the tracker's folder removes it |
+| `RumbleTracker.exe.old`, `RumbleTracker.exe.failed` | Next to the exe, after an update. `.old` is the version before, kept until the new one says it runs; `.failed` is a new version that could not start, set aside when the old one was put back. Both are removed at the next start of a version that runs. If the exe itself is missing and `.old` is there, see *Tips* in the [player guide](INSTRUCTIONS.md#tips) |
 | `webview2` | The window's WebView2 data (Microsoft Edge WebView2 shows the page). The files there are WebView2's own (cache, settings); the tracker stores nothing of yours in it, and deleting the folder only resets the window |
 
 ## Uninstalling
@@ -257,3 +282,7 @@ By hand:
    location*) and, if you like, the registry keys `HKEY_CURRENT_USER\Software\Classes\rumble-tracker` and
    `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\razingo.RumbleCollectionTracker`
    (Windows adds that one once the tracker has sent a notification).
+
+## A note for people reading the code
+
+A check for dead code was done for version 0.8.0 and found nothing that is provably unused. The few small copies it did find (the checksum helper in the launcher, the sprite name reader of the game data builders and the short wait the server uses) were merged. The thin wrappers in the page's `units.js` and `grid.js`, and the checksum helpers that exist once as CommonJS and once as a module, are left as they are on purpose, so the next review does not need to repeat the check.

@@ -33,7 +33,7 @@ import { packApp } from './pack-app.mjs';
 import { GIT } from './git.mjs';
 import { PINS_MARKER, pinsOf } from './pins.mjs';
 import { WEBVIEW2_LIBS, APP_FILES, builderFiles, ZIP_FILES, versionInfo, markAsGui, zip, setPeChecksum, peResources,
-  NODE_MANIFEST_SHA256, plainOrder } from './release-parts.mjs';
+  NODE_MANIFEST_SHA256, plainOrder, LICENCE_FILES, licencePath } from './release-parts.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DESKTOP = path.join(ROOT, 'desktop');
@@ -95,6 +95,21 @@ try {
   fail('tools/gamedata/python is missing: run  npm run fetch-python  first.');
 }
 await checkMarker(path.join(ROOT, 'tools', 'gamedata', 'python'), 'tools/fetch-python.mjs', 'npm run fetch-python');
+// The licenses of the software the exe carries, which go with every copy of it.
+const PYTHON = path.join(ROOT, 'tools', 'gamedata', 'python');
+const notice = (file) => readFile(file)
+  .catch(() => fail(`${path.relative(ROOT, file)} is missing: a license that must ship with the exe.`));
+/** A license file of one of Python's packages, from the folder pip keeps about it (<name>-<version>.dist-info). */
+/** What a licence file of the zip holds (not the exe): ZIP_FILES says where it comes from. */
+const noticeOf = (from) => (from.root ? notice(path.join(ROOT, ...from.root))
+  : from.python ? notice(path.join(PYTHON, from.python)) : packageNotice(...from.package));
+async function packageNotice(name, file) {
+  const packages = path.join(PYTHON, 'Lib', 'site-packages');
+  const info = (await readdir(packages)).find((d) => d.startsWith(`${name}-`) && d.endsWith('.dist-info'));
+  if (!info) fail(`Python's package ${name} is missing from tools/gamedata/python.`);
+  const inLicenses = path.join(packages, info, 'licenses', file);
+  return notice(await stat(inLicenses).then(() => inLicenses, () => path.join(packages, info, file)));
+}
 async function walk(rel, exts) {
   const abs = path.join(ROOT, rel);
   if (!(await stat(abs)).isDirectory()) return [rel];
@@ -111,6 +126,8 @@ async function walk(rel, exts) {
 const files = [];
 const toBundle = [...APP_FILES, ...builderFiles(await readdir(path.join(ROOT, 'tools', 'gamedata')))];
 for (const [rel, exts] of toBundle) for (const r of await walk(rel, exts)) files.push([r, await readFile(path.join(ROOT, r))]);
+// The licence texts go into the exe as well (Settings shows them; an update writes them next to the exe)
+for (const [name, from] of LICENCE_FILES) files.push([licencePath(name), await noticeOf(from)]);
 files.sort((a, b) => plainOrder(a[0], b[0]));
 // Minimal package.json (version) and the launcher's import helper.
 // (official: built by this repository's release workflow. Only such an exe replaces itself with a newer release; one
@@ -249,23 +266,10 @@ await writeFile(path.join(WORK, EXE_NAME), exe);
 console.log(`Built ${EXE_NAME} (${megabytes(exe.length)} MB, Node.js ${process.versions.node})`);
 
 // The zip players download
-// The licenses of the software the exe carries, which go with every copy of it.
-const PYTHON = path.join(ROOT, 'tools', 'gamedata', 'python');
-const notice = (file) => readFile(file)
-  .catch(() => fail(`${path.relative(ROOT, file)} is missing: a license that must ship with the exe.`));
-/** A license file of one of Python's packages, from the folder pip keeps about it (<name>-<version>.dist-info). */
-async function packageNotice(name, file) {
-  const packages = path.join(PYTHON, 'Lib', 'site-packages');
-  const info = (await readdir(packages)).find((d) => d.startsWith(`${name}-`) && d.endsWith('.dist-info'));
-  if (!info) fail(`Python's package ${name} is missing from tools/gamedata/python.`);
-  const inLicenses = path.join(packages, info, 'licenses', file);
-  return notice(await stat(inLicenses).then(() => inLicenses, () => path.join(packages, info, file)));
-}
 const folder = `RumbleTracker-${version}-win-x64`;
 const zipName = `${folder}.zip`;
 /** What a file of the zip holds (ZIP_FILES says where each comes from). */
-const contents = (from) => (from.exe ? exe : from.root ? notice(path.join(ROOT, ...from.root))
-  : from.python ? notice(path.join(PYTHON, from.python)) : packageNotice(...from.package));
+const contents = (from) => (from.exe ? exe : noticeOf(from));
 const entries = [];
 for (const [name, from] of ZIP_FILES) entries.push([`${folder}/${name}`, await contents(from)]);
 const zipBuf = zip(entries, commitTime());

@@ -9,9 +9,9 @@ import { cleanArmy, cleanDraft, cleanPicks, cleanSlots, cleanPlan, cleanAccountN
 import { buildBackup } from '../server/backup.mjs';
 import { flushWrites } from '../server/store.mjs';
 import { LIMITS } from '../web/scripts/lib/limits.js';
-import { testContext, hexId } from './helpers.mjs';
+import { testContext, hexId, ACC } from './helpers.mjs';
 
-const ACC = hexId(1, 1), UNIT = hexId(0xa, 0xb);
+const UNIT = hexId(0xa, 0xb);
 const EMPTY = [null, null, null, null, null, null];
 /** A saved army as the tracker keeps one. */
 const army = (more = {}) => ({ id: 'a1', name: 'Rush', leader: 'tirion-fordring', minis: ['footmen', null, null, null, null, null],

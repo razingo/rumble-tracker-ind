@@ -6,6 +6,7 @@
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import { readJson } from './store.mjs';
+import { usableEvents } from '../web/scripts/lib/schedule.js';
 
 // The files that are tables (the rest under /static/ are pictures)
 export const TABLE_FILES = new Set(['rules.json', 'minis.json', 'events.json', 'store.json', 'pvp.json', 'unit_ids.json',
@@ -19,6 +20,7 @@ export function createTables({ GAMEDATA, STATIC }) {
   const t = {
     rules: null, minis: [], slugs: new Set(), builtinUnits: {}, gameData: null, events: null, store: null, pvp: null,
     tablesId: null, // a new one at each load: the page loads its tables again when it changes
+    skipped: [], // what the events table has that this version can't run, left out: [{ name, problem }]
 
     /** The file to use for a table (TABLE_FILES): from one folder, as said at the top. */
     async tablePath(rel) {
@@ -45,8 +47,9 @@ export function createTables({ GAMEDATA, STATIC }) {
     /** (Re)loads every table. Throws on missing or damaged required files. */
     async load() {
       const read = async (rel, fallback) => readJson(await t.tablePath(rel), fallback);
+      const { table: events, skipped } = usableEvents(await read('events.json', null));
       const next = {
-        events: await read('events.json', null),
+        events,
         store: await read('store.json', null),
         pvp: await read('pvp.json', null),
         rules: await read('rules.json'),
@@ -55,7 +58,7 @@ export function createTables({ GAMEDATA, STATIC }) {
         builtinUnits: (await read('unit_ids.json', { units: {} })).units,
         gameData: await read('gamedata.json', null), // game build and data version of the tables
       };
-      Object.assign(t, next, { slugs: new Set(next.minis.map((m) => m.slug)), tablesId: `${Date.now().toString(36)}-${++loads}` });
+      Object.assign(t, next, { skipped, slugs: new Set(next.minis.map((m) => m.slug)), tablesId: `${Date.now().toString(36)}-${++loads}` });
     },
   };
   return t;

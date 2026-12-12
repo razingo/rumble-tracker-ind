@@ -620,7 +620,10 @@ async function locate({ now = () => new Date(), ...given }) {
     const made = [];
     const kept = [];
     const to = await askFolder(the, legacy, made, kept);
-    if (!to) return { folder: null };
+    if (!to) {
+      return { folder: null, stop: 'The tracker did not start, because no folder was picked. Nothing was made or changed. '
+        + 'Start RumbleTracker.exe again to pick one.' };
+    }
     // (`made`: the folders made for the pick, which go again if the move can't be done)
     if (legacy) {
       note = { moving: { legacy: true, from: the.defaultHome, to, ...(made.length && { made }) },

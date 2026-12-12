@@ -51,7 +51,7 @@ async function removeAccount(dlg, id) {
 const section = (title, body, kind = '') => (body ? `<section class="dialog-card ${kind}"><h3>${title}</h3>${body}</section>` : '');
 
 const dialogHead = `${ENTER_STAYS}<div class="dialog-head"><h2>Settings</h2><button class="chip" value="close"
-  aria-label="Close">✕</button></div>`;
+  aria-label="Close" title="Close">✕</button></div>`;
 
 /**
  * A folder field with buttons beside it: one to pick the folder from a list (the page's own folder picker), one that
@@ -75,8 +75,8 @@ function gameFolderSection() {
   return `${folderField('gameFolder', 'Warcraft Rumble\'s folder', `data-setting="gameFolder" value="${esc(general.gameFolder)}"
       placeholder="${esc(general.gameFolderUsed || 'D:\\Games\\Warcraft Rumble')}"`, 'game', general.gameFolderUsed, 'Use')}
     <p class="muted small">${general.gameFolderUsed ? `The game data is read from ${esc(general.gameFolderUsed)}.`
-      : 'The game was not found on this PC.'} Fill this in only if that is wrong: the folder that holds
-      WarcraftRumble.exe. Leave it empty to have the tracker look for the game.</p>`;
+      : 'The game was not found on this PC. Install it and start it once, then the tracker finds it by itself.'} Fill this in
+      only if that is wrong: the folder that holds WarcraftRumble.exe. Leave it empty to have the tracker look for the game.</p>`;
 }
 
 /** The folder the tracker keeps its files in (only the exe has a choice), and moving it. */
@@ -128,9 +128,16 @@ function waitForMove(from, to) {
         page('The tracker has not come back', MOVE_SILENT(from, to), true);
       }
     }
-    setTimeout(look, MOVE_TIMING.every).unref?.(); // (the page is what keeps it going; a test's program is not held by it)
+    // (the page is what keeps it going; a test's program is not held by it)
+    setTimeout(look, MOVE_TIMING.every).unref?.();
   };
   setTimeout(look, MOVE_TIMING.every).unref?.();
+}
+
+/** Whether `typed` is the folder the tracker's files are in, or the one it makes its own folder in. */
+function sameFolder(typed, current) {
+  const plain = (p) => p.trim().replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
+  return plain(typed) === plain(current) || `${plain(typed)}\\rumbletracker` === plain(current);
 }
 
 /**
@@ -139,7 +146,11 @@ function waitForMove(from, to) {
  */
 async function moveStorage(dlg, el, folder) {
   const back = () => { el.value = general.storageFolder; };
-  if (!folder || folder === general.storageFolder) return back();
+  if (!folder) return back();
+  if (sameFolder(folder, general.storageFolder)) {
+    back();
+    return alertDialog('The tracker\'s files are already there.', { title: 'Not moved' });
+  }
   if (!(await confirmDialog(`The tracker makes a folder of its own named RumbleTracker in ${folder} and moves all its `
     + 'files there. It closes, moves them, and starts again; that can take a few minutes.',
   { title: 'Move the tracker\'s files?', ok: 'Move' }))) return back();
@@ -233,12 +244,49 @@ function notificationsSection() {
       class="dialog-message small" role="status"></span></div>`;
 }
 
+/** Why a notification in the list was not shown. */
+const notDelivered = (n) => (n.expired ? '(expired, event ended)' : n.gaveUp ? '(Windows refused it)' : '(not delivered)');
+
 /** The latest notifications sent, and whether Windows took them. */
 function recentSection() {
   const item = (n) => `<li><span class="muted small">${esc(dateTime(n.t))}</span><span><b>${esc(n.title)}</b> <span
-    class="small">${esc(n.body)}</span>${n.delivered ? '' : ' <span class="text-warn small">(not delivered)</span>'}</span></li>`;
+    class="small">${esc(n.body)}</span>${n.delivered ? '' : ` <span class="text-warn small">${notDelivered(n)}</span>`}</span></li>`;
   return `${notify.log.length
-    ? `<ul class="notify-log">${notify.log.map(item).join('')}</ul>` : '<p class="muted small">Nothing sent yet.</p>'}`;
+    ? `<ul class="notify-log">${notify.log.map(item).join('')}</ul>`
+    : '<p class="muted small">No notifications sent yet. Each one is listed here when it is sent.</p>'}`;
+}
+
+/** The licences of the tracker and of what it carries, which the Licences button opens. */
+function aboutSection() {
+  return `<p class="muted small">An unofficial fan tool, not affiliated with Blizzard Entertainment. The tracker is MIT licensed;
+    the licences of what it carries (Node.js, WebView2, the fonts and the game-data reader's Python) are kept with it.</p>
+    <div class="dialog-actions"><button type="button" class="chip" data-open-licences>Licences</button></div>`;
+}
+
+/** Shows the licence texts in a dialog of their own over Settings. */
+async function openLicences() {
+  let box = $('#licencesDialog');
+  if (!box) {
+    box = document.createElement('dialog');
+    box.id = 'licencesDialog';
+    box.className = 'dialog';
+    box.setAttribute('aria-label', 'Licences');
+    box.addEventListener('click', (e) => { if (e.target === box) box.close(); });
+    document.body.append(box);
+  }
+  const head = `${ENTER_STAYS}<div class="dialog-head"><h2>Licences</h2><button class="chip" value="close" aria-label="Close"
+    title="Close">✕</button></div>`;
+  box.innerHTML = `<form method="dialog" class="dialog-form">${head}<p>Loading…</p></form>`;
+  box.showModal();
+  try {
+    const { files } = await getJson('/api/licences', 'the licences');
+    box.innerHTML = `<form method="dialog" class="dialog-form">${head}<div class="dialog-card">${files.map((f, i) => `
+      <details class="report-details"${i === 0 ? ' open' : ''}><summary>${esc(f.name)}</summary><pre>${esc(f.text)}</pre></details>`)
+    .join('')}</div></form>`;
+  } catch (err) {
+    box.innerHTML = `<form method="dialog" class="dialog-form">${head}
+      <p class="dialog-message small text-warn">${esc(err.message)}</p></form>`;
+  }
 }
 
 /** Uninstall, only in the exe. */
@@ -249,9 +297,12 @@ function uninstallSection() {
 }
 
 const UNINSTALL_MESSAGE = 'This removes RumbleTracker.exe and everything the tracker keeps on this PC: your names, '
-  + 'talents, army slots, armies, goals, history and settings, the automatic backups, the game data, the Start menu shortcut and Start '
-  + 'with Windows. It can\'t be undone.\n\nIf you might come back, keep a backup: your names, talents, army slots, armies, '
-  + 'goals, history and settings are saved to a file you pick, and Backup → Import backup in a new tracker brings them back.';
+  + 'talents, army slots, armies, goals, notification history, G.R.I.D. history, other history and settings, the '
+  + 'automatic backups, the game data, the Start menu shortcut and Start with Windows. It can\'t be undone. '
+  + 'Warcraft Rumble itself and your progress in the game are not touched.\n\nIf you '
+  + 'might come back, keep a backup: your names, talents, army slots, armies, goals, notification history, G.R.I.D. '
+  + 'history, other history and settings are saved to a file you pick, and Backup → Import backup in a new tracker '
+  + 'brings them back.';
 
 /**
  * Saves the backup (what Backup → Export backup gives) to a file the user picks. Returns whether it was saved; when
@@ -293,24 +344,48 @@ async function uninstall(dlg) {
     + '<p>This window closes in a moment. A message then tells you when everything is removed, or what is left.</p></main>';
 }
 
-function renderSettings() {
+/** What names a field of the dialog across a redraw: its id, or the notification setting it is. */
+const fieldKey = (el) => el.id || (el.dataset.notifyField ? `${el.dataset.notifyType || ''}/${el.dataset.notifyField}` : '');
+/** Whether a field is one of the two folder fields. */
+const isFolderField = (el) => 'storage' in el.dataset || el.dataset.setting === 'gameFolder';
+const TYPED = 'input[type="text"], input[type="number"], input[type="time"]';
+
+/**
+ * Draws the dialog again. What was typed in the other fields and not saved stays (`saved`, the field that was just
+ * saved, takes what the tracker kept instead).
+ */
+function renderSettings(saved = null) {
   const dlg = $('#settingsDialog');
   if (!notify) {
-    dlg.innerHTML = '<p>Loading…</p>';
+    dlg.innerHTML = `<form method="dialog" class="dialog-form">${dialogHead}<p>Loading…</p></form>`;
     return;
   }
   // (a setting that was changed keeps the focus)
+  const skip = saved ? fieldKey(saved) : '';
+  const typed = [...dlg.querySelectorAll(TYPED)].filter((el) => el.value !== el.defaultValue && fieldKey(el) && fieldKey(el) !== skip)
+    .map((el) => [fieldKey(el), el.value]);
   redraw(dlg, () => {
     dlg.innerHTML = `<form method="dialog" class="dialog-form">${dialogHead}${section('General', generalSection())}
-      ${section('Notifications', notificationsSection())}${section('Recent', recentSection())}
+      ${section('Notifications', notificationsSection())}${section('Sent notifications', recentSection())}
       ${section('Accounts no longer in the game', goneSection())}
+      ${section('About', aboutSection())}
       ${section('Uninstall', uninstallSection(), 'danger')}</form>`;
+    for (const [key, value] of typed) {
+      const field = [...dlg.querySelectorAll(TYPED)].find((el) => fieldKey(el) === key);
+      if (!field) continue;
+      field.value = value;
+      if (isFolderField(field)) showPending(dlg, field);
+    }
   });
 }
 
 const notifyMessage = (dlg) => dlg.querySelector('.dialog-message:not([data-setting-message])');
 
 async function openSettings(dlg) {
+  // (what the last opening read is not shown: the values are read anew, and meanwhile the dialog says it is loading)
+  notify = null;
+  general = null;
+  gone = [];
   dlg.showModal();
   renderSettings();
   try {
@@ -380,7 +455,7 @@ async function saveGeneral(dlg, el, value = el.value) {
     // (what closing the window does is answered from the page's state, web/scripts/closing.js: it holds at once)
     if (state && general.closeWindow != null) state.closeWindow = general.closeWindow;
     // redraw first, so the lines under the fields say what holds now (the folder in use, the last check)
-    renderSettings();
+    renderSettings(el);
     showMessage(dlg.querySelector('[data-setting-message]'), 'Saved.', 'good');
   } catch (err) {
     if (el.type === 'checkbox') el.checked = !el.checked;
@@ -389,11 +464,33 @@ async function saveGeneral(dlg, el, value = el.value) {
   }
 }
 
+/** What is wrong with the value typed in a notification setting (a sentence for the player), or '' when it is fine. */
+function refusal(el, s) {
+  const field = el.dataset.notifyField;
+  if (field === 'hoursBefore') {
+    if (el.value.trim() === '') return 'Type a whole number of hours, 1 to 72. The old one is kept.';
+    return Number.isInteger(Number(el.value)) ? '' : 'Use a whole number of hours, 1 to 72. The old one is kept.';
+  }
+  if (field === 'quiet.from' || field === 'quiet.to') {
+    const other = s.quiet[field === 'quiet.from' ? 'to' : 'from'];
+    return el.value === other ? 'Start and end must be different. Switch quiet hours off to get all notifications.' : '';
+  }
+  return '';
+}
+
 /** Saves a notification setting; on failure the dialog goes back to what is saved. */
 async function changeNotification(dlg, el) {
   const field = el.dataset.notifyField;
   const saved = structuredClone(notify.settings);
   const s = notify.settings;
+  // (a box that holds no whole number, or two quiet times that are one, are not saved: the dialog shows what it had)
+  const refused = refusal(el, s);
+  if (refused) {
+    if (field === 'hoursBefore') el.value = s.types[el.dataset.notifyType].hoursBefore;
+    else el.value = s.quiet[field.slice('quiet.'.length)];
+    showMessage(notifyMessage(dlg), refused, 'warn');
+    return;
+  }
   const value = el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value;
   if (el.dataset.notifyType) s.types[el.dataset.notifyType][field] = value;
   else if (field.startsWith('quiet.')) s.quiet[field.slice('quiet.'.length)] = value;
@@ -407,7 +504,7 @@ async function changeNotification(dlg, el) {
     result = [`Not saved. ${err.message}`, 'warn'];
   }
   // redraw first, so the message isn't replaced
-  renderSettings();
+  renderSettings(el);
   showMessage(notifyMessage(dlg), ...result);
 }
 
@@ -429,7 +526,6 @@ export function bindSettings() {
   $('#settingsButton').addEventListener('click', () => openSettings(dlg));
   // A folder field acts only on Enter, its own button or a pick (not on the change event, which Esc, a click on the
   // backdrop and a click elsewhere also send): leaving it with text in it applies nothing.
-  const isFolderField = (el) => 'storage' in el.dataset || el.dataset.setting === 'gameFolder';
   dlg.addEventListener('change', (e) => {
     if (isFolderField(e.target)) return;
     if (e.target.dataset.setting) saveGeneral(dlg, e.target);
@@ -446,6 +542,7 @@ export function bindSettings() {
     // a click on the backdrop closes the dialog
     if (e.target === dlg) dlg.close();
     else if (e.target.closest('[data-notify-test]')) sendTest(dlg);
+    else if (e.target.closest('[data-open-licences]')) openLicences();
     else if (e.target.closest('[data-uninstall]')) uninstall(dlg);
     else if (e.target.closest('[data-remove-account]')) removeAccount(dlg, e.target.closest('[data-remove-account]').dataset.removeAccount);
     else if (e.target.closest('[data-commit-folder]')) {

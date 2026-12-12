@@ -12,6 +12,10 @@ export const CLOSE_CHOICES = { ask: 'Ask me', tray: 'Keep running in the tray', 
 // PAGE), which the page can't load: a test holds these equal to them.
 export const CLOSE_TALK = { ask: 'close?', close: 'close', asking: 'asking', stay: 'stay' };
 
+// The page's tabs, as named in the address (#calendar) and in a notification's link (rumble-tracker:open?tab=calendar).
+// The launcher keeps the same list (desktop/launcher.cjs); a test holds them equal.
+export const TABS = ['collection', 'army', 'armory', 'grid', 'calendar', 'pvp', 'progress'];
+
 export const SECOND = 1000;
 export const MINUTE = 60 * SECOND;
 export const HOUR = 60 * MINUTE;

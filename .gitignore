@@ -25,3 +25,6 @@ Thumbs.db
 /tools/gamedata/python/
 
 __pycache__/
+
+# Local notes and settings of the tools that work on the project (never part of it)
+.claude

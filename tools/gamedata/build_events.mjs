@@ -11,7 +11,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bundleFiles, saveIdOf } from './unityfs.mjs';
 import { dataObjects, englishStrings, COINS, CURRENCY_NAMES } from './game_objects.mjs';
-import { STAR_POINT_TOME, isStarPointTome, rewardName, rewardKind, oneLine } from './transforms.mjs';
+import { scheduleProblem } from '../../web/scripts/lib/schedule.js';
+import { STAR_POINT_TOME, isStarPointTome, rewardName, rewardKind, oneLine, spriteOf } from './transforms.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.RUMBLE_GAMEDATA || join(HERE, '..', '..', 'gamedata'); // the game data being built
@@ -93,6 +94,9 @@ for (const d of Object.values(objs)) {
   const timing = objs[d.m_scheduleTiming];
   const sc = schedule(timing && objs[timing.m_schedule]);
   if (!sc) { console.warn('no schedule:', d.name); continue; }
+  // (an event that could never run is left out, with one line saying why)
+  const problem = scheduleProblem(sc);
+  if (problem) { console.warn(`${d.name}: left out, ${problem}`); continue; }
   events.push({
     id: d.name.replace(/_?SeasonalEventDefinition_?/, '') || d.name,
     saveId: saveIdOf(d.guid),   // how the registry refers to this event (StoreState active-event list)
@@ -110,7 +114,6 @@ events.sort((a, b) => a.id.localeCompare(b.id));
 // like the in-game prize tree. Cost = SharedInt (event tickets), reward = Reward object. Only for recurring events.
 const sprites = new Set();
 const UNIT_SLUGS = JSON.parse(readFileSync(join(DATA, 'unit_ids.json'), 'utf8')).units || {};
-const spriteOf = (ref) => (ref ? String(ref).split(',')[1] || null : null);
 const tomeOf = (g) => /^EventReward_(Modest|Major|Mega|Mythic)(\w*?)Tome/.exec(g?.name || '');
 function rewardOf(r) {
   const g = objs[r?.m_grantedReward];

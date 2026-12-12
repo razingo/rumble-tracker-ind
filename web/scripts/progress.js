@@ -1,6 +1,6 @@
 // Progress tab: daily income from the lifetime totals, level growth, and when every owned mini could be Legendary.
 // The history comes from the server (progress.json).
-import { chartFrame, yLabel, linePath } from './chart.js';
+import { chartFrame, yLabel, linePath, padFor, barLayout, lineLayout, chartDot } from './chart.js';
 import { $, RULES, state } from './core.js';
 import { DAY } from './lib/constants.js';
 import { esc, fmt, dateTime, dayWithYear } from './lib/format.js';
@@ -48,11 +48,13 @@ function barChart(data, color, unit) {
   if (data.every((d) => !d.value && !d.gap?.value)) {
     return `<p class="muted small chart-empty">No ${esc(unit)} earned in these ${data.length} days.</p>`;
   }
-  const size = { W: 560, H: 160, pad: 50 }; // (room for its labels at the size the tab draws them)
-  const { W, H, pad } = size;
-  const step = (W - pad) / data.length;
-  const bw = Math.max(4, step - 3);
-  const max = Math.max(1, ...data.filter((d) => !d.gap).map((d) => d.value));
+  const FONT = 18; // (the size of the labels at the size the tab draws them)
+  const W = 560, H = 160;
+  const values = data.filter((d) => !d.gap).map((d) => Math.round(d.value));
+  const wide = [Math.max(0, ...values), Math.min(0, ...values)].map(fmt);
+  const size = { W, H, pad: padFor(wide, FONT) };
+  const { pad } = size;
+  const { step, zeroY, bars: shapes, ticks } = barLayout(data, { ...size, gap: FONT + 2 });
   // (days not tracked: no bar, a faint band over the stretch, with what came in over it)
   const bands = [...new Set(data.filter((d) => d.gap).map((d) => d.gap))].map((gap) => {
     const first = data.findIndex((d) => d.gap === gap), last = data.findLastIndex((d) => d.gap === gap);
@@ -60,32 +62,30 @@ function barChart(data, color, unit) {
       rx="3"><title>${esc(gapTitle(gap))}</title></rect>`;
   }).join('');
   const bars = bands + data.map((d, i) => {
-    if (d.gap) return '';
-    const h = Math.max(1, (d.value / max) * (H - 24));
-    const x = pad + i * step;
-    return `<g class="progress-bar"><rect x="${x}" y="${H - h}" width="${bw}" height="${h}" rx="3" fill="${color}"/>
-      <rect x="${x - 1}" y="0" width="${bw + 2}" height="${H}" fill="transparent"><title>${esc(dayWithYear(dayTime(d.day)))}:
-        ${fmt(Math.round(d.value))} ${unit}</title></rect></g>`;
+    const s = shapes[i];
+    if (!s) return '';
+    // (a day of nothing has no bar to draw, only its tip; a loss hangs below the base line)
+    const drawn = Math.round(d.value) ? `<rect x="${s.x}" y="${s.y}" width="${s.w}" height="${Math.max(1, s.h)}" rx="3"
+      fill="${s.loss ? 'var(--warn)' : color}"/>` : '';
+    return `<g class="progress-bar">${drawn}<rect x="${s.x - 1}" y="0" width="${s.w + 2}" height="${H}" fill="transparent"><title>${
+      esc(`${dayWithYear(dayTime(d.day))}: ${fmt(Math.round(d.value))} ${unit}`)}</title></rect></g>`;
   }).join('');
-  return chartFrame(dayFrame(data, size, barSummary(data, unit)),
-    `${yLabel(pad, 12, fmt(Math.round(max)))}${yLabel(pad, H, '0')}${bars}`);
+  return chartFrame({ ...dayFrame(data, size, barSummary(data, unit)), base: zeroY },
+    `${ticks.map((t) => yLabel(pad, t.y, fmt(t.value))).join('')}${bars}`);
 }
 
 function lineChart(data, color, unit) {
   if (data.length < 2) return TOO_SHORT;
   if (data.every((d) => !d.value)) return `<p class="muted small chart-empty">No ${esc(unit)} yet.</p>`;
-  const size = { W: 560, H: 160, pad: 56 };
-  const { W, H, pad } = size;
-  const vals = data.map((d) => d.value);
-  const lo = Math.min(...vals), hi = Math.max(...vals), range = Math.max(1, hi - lo);
-  const x = (i) => pad + (i / (data.length - 1)) * (W - pad - 6);
-  // (a flat line, nothing changed: drawn across the middle, with its one value)
-  const y = (v) => (hi === lo ? H / 2 : 8 + (1 - (v - lo) / range) * (H - 16));
-  const dots = data.map((d, i) => `<circle cx="${x(i)}" cy="${y(d.value)}" r="4" fill="${color}" stroke="var(--panel)"
-    stroke-width="2"><title>${esc(dayWithYear(dayTime(d.day)))}: ${fmt(d.value)} ${unit}</title></circle>`).join('');
-  const labels = hi === lo ? yLabel(pad, H / 2 + 4, fmt(hi)) : `${yLabel(pad, 12, fmt(hi))}${yLabel(pad, H, fmt(lo))}`;
-  return chartFrame(dayFrame(data, size, lineSummary(data, unit)), `${labels}
-    ${linePath(data.map((d, i) => [x(i), y(d.value)]), color)}${dots}`);
+  const FONT = 18;
+  const W = 560, H = 160;
+  const size = { W, H, pad: padFor([fmt(Math.max(...data.map((d) => d.value)))], FONT) };
+  // (the days are spread by their dates: days the tracker did not see stay a gap; a flat line runs across the middle)
+  const { points, ticks } = lineLayout(data.map((d) => ({ ...d, t: dayTime(d.day) })), { ...size, gap: FONT + 2 });
+  const dots = points.map((p) => chartDot({ cx: p.x, cy: p.y, r: 4, fill: color,
+    title: `${dayWithYear(p.t)}: ${fmt(p.value)} ${unit}` })).join('');
+  return chartFrame(dayFrame(data, size, lineSummary(data, unit)), `${ticks.map((t) => yLabel(size.pad, t.y, fmt(t.value))).join('')}
+    ${linePath(points.map((p) => [p.x, p.y]), color)}${dots}`);
 }
 
 /** When every owned mini could be Legendary (lib/planning.js), each row with the name of what it counts. */
@@ -124,7 +124,9 @@ export function renderProgress() {
     <td class="num">${fmt(Math.round(r.left))}</td><td class="num">${r.rate == null ? '-' : perDayText(r.rate)}</td>
     <td>${enough || r.left === 0 ? esc(whenText(r.days)) : '-'}</td></tr>`;
   const earned = (key, color) => barChart(dailyDeltas((p) => lifetimeOf(p, key)), color, currencyName(key));
-  const levels = (state.progress?.days || []).slice(-60).map((d) => ({ day: d.day, value: d.lv }));
+  const allLevels = (state.progress?.days || []).map((d) => ({ day: d.day, value: d.lv }));
+  // (the last 60 days by their dates, not the last 60 entries: a gap in tracking is not counted as days)
+  const levels = allLevels.filter((d) => dayTime(d.day) > dayTime(allLevels.at(-1)?.day) - 60 * DAY);
   page.innerHTML = `
     <section class="panel progress-head">
       <h2>Progress</h2>

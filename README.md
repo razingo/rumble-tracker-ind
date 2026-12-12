@@ -53,14 +53,35 @@ offline Evergreen Standalone Installer from the same Microsoft page, or through 
 The first time you close the window, the tracker asks whether to keep running in the tray or quit, and remembers your
 answer (you can change it in **⚙ Settings**). In the tray it runs as an icon in the taskbar's notification area (click
 **^** if it's hidden), so notifications still arrive. Click the icon to bring the window back, or right-click it for
-*Open tracker*, *Open data folder* and *Quit the tracker*. **⏻ Quit** at the top of the page stops it too, and starting the exe again
+*Open tracker*, *Open the tracker's folder* and *Quit the tracker*. **⏻ Quit** at the top of the page stops it too, and starting the exe again
 while it runs just shows the window. To start it whenever you sign in to Windows, tick *Start with Windows* in
 **⚙ Settings**.
 
-### "Windows protected your PC"
+### Windows blocked it?
 
-The exe isn't code-signed (that costs money every year), so Windows SmartScreen may warn you the first time. Click
-**More info → Run anyway**. You can check that your download is the published one: each release lists the SHA-256
+The exe is not code-signed (that costs money every year), and it unpacks its own files and starts PowerShell for its
+window, which is what some virus scanners are wary of. So Windows may stop it in one of three ways. None of them means
+the file is harmful, and each has a fix.
+
+1. **"Windows protected your PC" (SmartScreen).** Click **More info**, then **Run anyway**.
+2. **The exe does not open, or Windows says it was blocked, after you extracted the zip.** Windows marks a downloaded
+   zip as blocked, and everything extracted from it inherits that. Close the tracker, right-click the **zip**, choose
+   **Properties**, tick **Unblock** at the bottom of the General tab, press **OK**, and extract the zip again. (For an
+   exe you already extracted, do the same on **RumbleTracker.exe**.)
+3. **The exe is gone, or Microsoft Defender says it removed a threat.** Defender sometimes quarantines a program like
+   this one by mistake. Open **Windows Security**, then **Virus & threat protection**, then **Protection history**, pick
+   the entry for RumbleTracker.exe and choose **Actions**, then **Restore**. So it is not removed again, add it to the
+   allow-list: **Virus & threat protection settings**, **Manage settings**, **Exclusions**, **Add or remove
+   exclusions**, **Add an exclusion**, then pick the RumbleTracker.exe file or the folder it is in.
+
+On a PC run by a company or a school, the antivirus is set by the administrator: ask them to allow
+`RumbleTracker.exe` by its SHA-256 (the release lists it) or its folder.
+
+If Defender or another scanner flags a release by mistake, you can tell Microsoft it is a false positive at
+https://www.microsoft.com/en-us/wdsi/filesubmission (choose that the file is safe and was detected incorrectly). That
+helps every other player too, and you are welcome to mention it in an issue.
+
+You can check that your download is the published one: each release lists the SHA-256
 checksums of the zip and the exe. In PowerShell, check the zip before you extract it, then the exe; each line should
 print the same value the release lists:
 
@@ -78,8 +99,8 @@ naming the release's tag:
 | What | Where |
 |---|---|
 | Your own data: names you gave, armies, talents, G.R.I.D. and PvP history, progress, notification settings, and the game data read from your game install | `data` |
-| Automatic backups (one a day, kept for 7 days) | `data\backups` |
-| The tracker's log (`tracker.log`, attach it to a bug report if asked) | `data` |
+| Automatic backups (one a day, for the most recent days: [how many](docs/HOW-IT-WORKS.md#backups)) | `data\backups` |
+| The tracker's log (`tracker.log`; attach it to a bug report: Report a problem has an Open the log folder button) | `data` |
 | The program's files, unpacked from the exe on first start | `app` |
 | The window's WebView2 data | `webview2` |
 
@@ -148,8 +169,8 @@ Start `RumbleTracker.exe` from a Command Prompt or a shortcut to use these:
 - **Port:** the tracker uses port 8765 (its window opens http://127.0.0.1:8765), or the next free port up to 8784 if
   another program has it. To
   use one specific port: `set RUMBLE_PORT=8800` before starting the exe (from source, `PORT` works too).
-- **The game's folder**, if the tracker doesn't find the game: `set RUMBLE_GAME_DIR=D:\Games\Warcraft Rumble` before
-  starting the exe, or the field in **⚙ Settings**.
+- **The game's folder**, if the tracker doesn't find the game: the field in **⚙ Settings**. (The exe does not read
+  `RUMBLE_GAME_DIR`; that is for running from source, see [SELF-BUILD.md](SELF-BUILD.md).)
 
 ## License
 
@@ -171,7 +192,7 @@ npm start
 `build-gamedata` reads the game data and art from your game install into `gamedata/`; they aren't in this repository.
 (Without it, `npm start` reads them itself on its first start, as the exe does.) [SELF-BUILD.md](SELF-BUILD.md)
 describes it, and how the exe is built with the builder and its own Python inside. From source there's no window or
-tray icon: `npm start` runs the server, and you open http://localhost:8765 in your browser. Your data goes to `data/`
+tray icon: `npm start` runs the server, and you open the address it prints in your browser. Your data goes to `data/`
 in the project folder, or to the folder in `RUMBLE_DATA_DIR`.
 
 `npm run fetch-webview2` downloads the window's WebView2 libraries into `desktop/webview2/` (a pinned version, checked
@@ -179,14 +200,14 @@ against its checksum and Microsoft's signature); the window's tests and `npm run
 
 `npm ci` gets the one package the tests use (jsdom, a page to draw into; nothing of it goes into the exe), once.
 `npm test` then runs the tests, which need neither game data nor a save. `npm run check-style` checks the files against
-`.editorconfig` (lines up to 140 characters and comments up to 120, LF, no tabs or trailing spaces); CI runs both.
+`.editorconfig` (lines up to 140 characters and comments up to 120, a comment after code included, LF, no tabs or trailing spaces, and the PowerShell scripts in plain ASCII). `npm run check` runs both, and CI runs that.
 
 Environment variables for development and testing:
 
 | Variable | What it does |
 |---|---|
 | `RUMBLE_DATA_DIR` | The data folder, instead of `data/` (from source only: the exe does not read it) |
-| `RUMBLE_PORT` | One fixed port (the exe does not read `PORT`); `RUMBLE_FIRST_PORT` moves the range of 20 ports the exe tries instead |
+| `RUMBLE_PORT` | One fixed port, a whole number from 1 to 65535 (anything else is ignored, from source too; the exe does not read `PORT`); `RUMBLE_FIRST_PORT` moves the range of 20 ports the exe tries instead |
 | `RUMBLE_GAME_DIR` | The game's folder, when Windows has no install entry for it |
 | `RUMBLE_PYTHON` | The Python the image steps use, instead of the private one or one found on this PC |
 | `RUMBLE_ISSUES_REPO` | The repository *Report a problem* opens issues in, as `owner/name` (from source only) |
@@ -196,7 +217,7 @@ Environment variables for development and testing:
 
 | Folder | What |
 |---|---|
-| `server/` | The local server. `main.mjs` puts the parts together and runs the timers; when the save is read, when a backup is written and how the tracker stops are the rules in `lifecycle.mjs`. `host.mjs` connects it to the exe's launcher when there is one. Also the shared state (`context.mjs`), game tables (`tables.mjs`), the user's files (`userdata.mjs`, `store.mjs`; their version and the steps from older ones in `migrations.mjs`; see [docs/DATA-FORMAT.md](docs/DATA-FORMAT.md)), the page's state (`state.mjs`, with an account as the page and the notifications both show it in `account-view.mjs`), the tracker's own settings and what changing them sets off (`settings.mjs`), backups (`backup.mjs`), request filtering (`guard.mjs`), what the player's entries may hold (`rules.mjs`), the problem report's details (`report.mjs`), moving the tracker's folder (`storage.mjs`, with the rules the launcher has for it), the folders of this PC for the page's folder picker (`folders.mjs`) and downloads with a size limit (`download.mjs`) |
+| `server/` | The local server. `main.mjs` puts the parts together and runs the timers; when the save is read, when a backup is written and how the tracker stops are the rules in `lifecycle.mjs`. `host.mjs` connects it to the exe's launcher when there is one. Also the shared state (`context.mjs`), game tables (`tables.mjs`), the user's files (`userdata.mjs`, `store.mjs`; their version and the steps from older ones in `migrations.mjs`; see [docs/DATA-FORMAT.md](docs/DATA-FORMAT.md)), the page's state (`state.mjs`, with an account as the page and the notifications both show it in `account-view.mjs`), the tracker's own settings and what changing them sets off (`settings.mjs`), backups (`backup.mjs`), request filtering (`guard.mjs`), what the player's entries may hold (`rules.mjs`), the problem report's details (`report.mjs`, with the facts about the PC in `report-facts.mjs`), the licence texts Settings shows (`licences.mjs`), moving the tracker's folder (`storage.mjs`, with the rules the launcher has for it), the folders of this PC for the page's folder picker (`folders.mjs`) and downloads with a size limit (`download.mjs`) |
 | `server/platform/` | What the server asks of the system it runs on, listed in `index.mjs`. `windows/` does it on Windows: reading the save from the registry (`prefs.mjs`), whether the game runs (`watch.mjs`), the notification itself (`toast.mjs`), Start with Windows (`autostart.mjs`), the user's own folders such as Documents and Downloads (`places.mjs`) and the Windows programs it runs (`system.mjs`). `none.mjs` stands in on a system there is no code for yet |
 | `server/scan/` | Reading the save on a timer (`scanner.mjs`: each part of the save read whole, and one that keeps failing reported) and the history kept from it (`history.mjs`) |
 | `server/http/` | The HTTP server and static files (`server.mjs`), the API routes (`routes.mjs`) the handlers that change the user's data (`handlers.mjs`) and the armory file (`armory.mjs`). `basics.mjs` has what the server answers at every stage, also while the game data is first read: only the tracker's own page may ask, the look and the fonts, and "show your window" |
@@ -208,9 +229,9 @@ Environment variables for development and testing:
 | `gamedata/` | Game data and art (© Blizzard, see NOTICE), served as `/static/…`. Not in the repository; read from the game install |
 | `desktop/` | The exe's launcher (`launcher.cjs`, with its parts in `launcher/`, which the build joins into one file), the window and tray icon (`window.ps1`, with the WebView2 libraries in `webview2/`), the pop-ups shown before the window can open (`popup.ps1`, with the page's two fonts as `LilitaOne-Regular.ttf` for titles and `Nunito-SemiBold.ttf` for text), Windows integration (`integration.ps1`), the compiling of the C# helpers these scripts share (`helpers.ps1`), Uninstall in Settings (`uninstall.ps1`) and the script that draws the icon (`make-icon.ps1`, into `web/favicon.ico`). Four files here are the one place for what several parts share: `look.cjs` has the colors, fonts and text sizes of the page, the pop-ups and the window, `picker.cjs` has what a folder picker lists, allows and says, for the page's picker and the launcher's own, `talk.cjs` has the words the window program says to its page about closing and to the launcher, and `launcher/player-files.cjs` has the table of the player's data files and how a backup of them is built, for the launcher and the server. `launcher/folder-risk.cjs` decides when the tracker's folder is one others could change |
 | `tools/gamedata/` | The game-data builder: `build.mjs` describes each step once (`STEPS`: what it waits for, reads, makes and is run by) and runs them, with the table builders (their risky steps, like the talents' order and how a reward is named, in `transforms.mjs`), which leader an army board belongs to (`board-match.mjs`, for `army_boards.mjs`), the image extractors and `seed/`, the tracker's own few tables |
-| `tools/` | What the exe carries (`fetch-python.mjs`, `fetch-webview2.ps1`), building the release (`build-release.mjs`, Node.js 25.5+, with `join-launcher.mjs`, which makes one file of the launcher and its parts, `pack-app.mjs`, which packs the app's files for the exe, and `release-parts.mjs`, with what goes into the exe and the zip, the exe's version details and the zip writer), the release notes from this changelog (`release-notes.mjs`), signing a release (`sign-release.mjs`) and the checks: style (`check-style.mjs`), that two reads of the game data give the same files (`check-gamedata.mjs`) and pinned software with a newer version out (`check-pins.mjs`, which reads the pins with `pins.mjs`). `git.mjs` finds Git for the ones that need it |
-| `test/` | Node's built-in test runner. `helpers.mjs` builds save values and a tracker in a temporary folder, and has `until` (wait for a condition), `freePort`, `fakePage`, `mockFetch`, `testContext` and `scratchDir`; `tracker-server.mjs` starts a tracker's server for the HTTP tests (`http*.test.mjs`, one server per file); the tests of the page's scripts (`redraw.test.mjs` and the tab tests) draw into a jsdom page; the tests of the window, tray and Windows integration (`desktop.test.mjs`) run on Windows only |
-| `.github/workflows/` | `test.yml` runs the tests and the style check on every push, compiles the Python scripts, and builds the exe on pushes to `main`; `pins.yml` runs `check-pins` once a month; `release.yml` builds a release when a `v<version>` tag is pushed, once the tests of that commit passed, attests it in a job of its own that runs nothing from the repository, and checks the Node.js, Python and Python packages it builds with against pinned SHA-256s |
+| `tools/` | What the exe carries (`fetch-python.mjs`, `fetch-webview2.ps1`), building the release (`build-release.mjs`, Node.js 25.5+, with `join-launcher.mjs`, which makes one file of the launcher and its parts, `pack-app.mjs`, which packs the app's files for the exe, and `release-parts.mjs`, with what goes into the exe and the zip, the exe's version details and the zip writer), the release notes from this changelog (`release-notes.mjs`) and the release page's text (`release-page.mjs`), signing a release (`sign-release.mjs`) and the checks: style (`check-style.mjs`), that two reads of the game data give the same files (`check-gamedata.mjs`) and pinned software with a newer version out (`check-pins.mjs`, which reads the pins with `pins.mjs`). `git.mjs` finds Git for the ones that need it |
+| `test/` | Node's built-in test runner. `helpers.mjs` builds save values and a tracker in a temporary folder, and has `until` (wait for a condition), `freePort`, `fakePage`, `mockFetch`, `click`, `quietTimers`, `fakeGame`, `bundle` (a game bundle), `own` (a path in the repository, whatever folder the test runs from), `ACC` (the test account), `testContext` and `scratchDir`; `fake-launcher.mjs` and `fake-reg.mjs` stand in for the exe's launcher and for `reg.exe`; `tracker-server.mjs` starts a tracker's server for the HTTP tests (`http*.test.mjs`, one server per file); the tests of the page's scripts (`redraw.test.mjs` and the tab tests) draw into a jsdom page; the tests of the window, tray and Windows integration (`desktop.test.mjs`) run on Windows only |
+| `.github/workflows/` | `test.yml` runs the tests and the style check (`npm run check`) on pushes to `main` and on pull requests, once per change (a newer push cancels the older run), compiles the Python scripts, and builds the exe on both as a dry run; `pins.yml` runs `check-pins` once a month; `release.yml` builds a release when a `v<version>` tag is pushed, once the tests of that commit passed, attests it in a job of its own that runs nothing from the repository, and checks the Node.js, Python and Python packages it builds with against pinned SHA-256s |
 | `docs/` | The player guide with its screenshots, how the tracker works in the background, and what each data file holds |
 
 **Security.** The server listens on 127.0.0.1 only and answers only the tracker's own page: requests for another host

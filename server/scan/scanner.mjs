@@ -12,7 +12,7 @@ const MAX_EVENTS = 500;
 // Reads can collide with the game saving; only failures that persist are reported.
 export const FAILS_BEFORE_ERROR = 3;
 // What the status bar adds to a failure it reports, whose detail is in Report a problem
-const DETAILS = 'If it keeps happening, use Report a problem: it has the details.';
+const DETAILS = 'This is usually brief and goes away by itself. If it keeps happening, use Report a problem: it has the details.';
 // While the game runs, the history files that change at nearly every read are written at most this often; the
 // rest of the time, and when the tracker stops or writes a backup, at once (flush).
 export const HISTORY_WRITE_MS = MINUTE;
@@ -83,7 +83,7 @@ export function createScanner(ctx, { readPrefs, now: clock = Date.now }) {
       return collection;
     } catch (e) {
       // keep the last snapshot and try again next time
-      noteFailure(id, `Couldn't read ${accountLabel(ctx, id)}'s save. ${DETAILS}`,
+      noteFailure(id, `Couldn't read ${accountLabel(ctx.user.names, id)}'s save. ${DETAILS}`,
         `Could not read an account's save: ${e.message}`);
       return null;
     }
@@ -118,7 +118,7 @@ export function createScanner(ctx, { readPrefs, now: clock = Date.now }) {
     try {
       part = read();
     } catch (e) {
-      noteFailure(`${key} ${id}`, `Couldn't read ${what} of ${accountLabel(ctx, id)}. ${DETAILS}`,
+      noteFailure(`${key} ${id}`, `Couldn't read ${what} of ${accountLabel(ctx.user.names, id)}. ${DETAILS}`,
         `Could not read ${what} of an account: ${e.message}`);
       return false;
     }
@@ -263,7 +263,7 @@ export function createScanner(ctx, { readPrefs, now: clock = Date.now }) {
         } catch (e) {
           // (one account's trouble does not stop the others, nor the tracker's start)
           if (e.changed) changed = true;
-          noteFailure(`update ${id}`, `Couldn't update ${accountLabel(ctx, id)}. ${DETAILS}`,
+          noteFailure(`update ${id}`, `Couldn't update ${accountLabel(ctx.user.names, id)}. ${DETAILS}`,
             `Could not update an account: ${e.message}`);
         }
       }

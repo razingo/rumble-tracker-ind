@@ -4,9 +4,13 @@
 import { MINUTE } from './constants.js';
 import { titleCase } from './format.js';
 import { isFreeGift } from './game-rules.js';
+import { UNKNOWN } from './unknown.js';
 
 /** An offer's name in the game data ('' when the store table doesn't have it). */
 const offerName = (o, store) => store?.offers?.[o.offer]?.name || '';
+
+/** Whether the store table has the offer (one added after this version of the tracker was made is not). */
+export const offerKnown = (o, store) => !!store?.offers?.[o.offer];
 
 /** The tome an offer sells, from the save or from a generic offer's name ("Major Horde Tome"), or null. */
 export function offerTome(o, store) {
@@ -32,7 +36,8 @@ export function offerTitle(o, store, miniName) {
   const info = store?.offers?.[o.offer];
   const minis = (o.slugs || []).map(miniName).filter(Boolean);
   const filled = { '{mini}': minis.join(' + ') || 'Mini', '{tome}': offerTome(o, store) || 'Tome' };
-  return (info?.title || 'Offer').split(/(\{mini\}|\{tome\})/).map((part) => filled[part] ?? titleCase(part)).join('');
+  const title = info ? info.title || 'Offer' : UNKNOWN.offer;
+  return title.split(/(\{mini\}|\{tome\})/).map((part) => filled[part] ?? titleCase(part)).join('');
 }
 
 /**
@@ -57,6 +62,15 @@ export function offerGroups(timed, store) {
     ['Special offers', timed.filter((o) => /^Special_/.test(nameOf(o)))],
     ['Other offers', timed.filter((o) => !/^(FreeGift|Daily|Special)_/.test(nameOf(o)))],
   ].filter(([, list]) => list.length);
+}
+
+/**
+ * The icon (a path under static/) of the currency an offer is paid in, from its name in the store table, using the
+ * game data's currency names (id to name) and icons (id to path). Null for coins and for a currency with no icon.
+ */
+export function priceIcon(cost, names, icons) {
+  const id = Object.keys(names || {}).find((k) => names[k] === cost?.currency);
+  return (!cost?.coins && id && icons?.[id]) || null;
 }
 
 /** What an offer's timer counts down to, by its name in the game data. */

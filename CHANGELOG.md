@@ -3,6 +3,56 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.8.0
+
+- **For players:** Clicking a notification now opens the tab it is about, and a notification that is no longer true goes
+  away by itself. The Calendar counts down on its own, shows the day most events start and end, and says when the game's
+  events were last read. Pages are lighter and faster, errors say what to do next, and the licences, the problem report
+  and the release page are clearer.
+- Notifications: a click opens the tab the notification is about, also when the window was closed or the tracker was not
+  running. A repeat of a notification replaces the old one, and one about an event that ends is taken off the screen at
+  its end. A notification held back past the end of its event is not sent, and *Sent notifications* lists it as
+  expired. One Windows refuses three times is given up and listed so. The hours-before box and the quiet hours say what
+  is wrong with what you typed and keep the old value. Times in notifications and on the page follow your PC's own 12 or 24-hour
+  setting.
+- Calendar and planners: the Calendar counts down every half minute without flicker, and an ended event leaves *Running
+  now* at once. Overlapping events in the timeline get a lane each, a gold column marks Wednesday 18:00 UTC in your own
+  time, *Coming up* says *+N more in the next 60 days*, and a line says when the game's events were last read. A
+  reward goal says how many tickets it needs, says when the price changed or the reward is gone, and a free reward has
+  no goal to set. An event that this version of the tracker can't run is left out, with one line in the problem
+  report, instead of stopping the tab. The G.R.I.D. says how many grids its cooldown list is based on, and says when the
+  game is closed and the grid is the last saved one. The Collection summary says how many ready upgrades you can pay for.
+- Charts and filters: wide totals are no longer cut off, a flat stretch of honor shows one label, a gap in the history
+  looks like a gap, and hovering a dot tells its day and value. The Collection grid has a name search, drops a
+  trait you picked that the game data no longer has, and says what *Owned + not owned* does. A currency, change or rank
+  the tracker does not know yet shows as new instead of breaking the page. The side panel goes back to the right mini
+  on Esc, also after the page refreshed.
+- Settings and Armory: an account name used by another account is refused, Settings opens showing the value that is
+  saved, and a folder typed into a field survives the box being closed and opened. Moving the tracker's files to the
+  folder they are in says so. Armory files get a name with the account and the day, a file from a newer tracker or a
+  file too big for the Armory is refused with a reason, and an import says how many armies had no leader. The army code
+  box says when it is empty, cut off or holds two codes. The Calendar's day, reward picks and account, the Armory's
+  search and tags, and the scroll place of each tab are kept when you come back.
+- Looks and wording: a popup never covers the tabs, text and bars follow high contrast, reduced motion and printing,
+  charts stay readable at about 1100 pixels, and keyboard users get the flags, the Calendar bars and the drawer. Slots,
+  tiles and empty lists say what they are and what to do. The tray item is named *Open the tracker's folder*, the
+  Rewards button says *Hide* while its rewards are open, the update and WebView2 messages say what to do next, and
+  *The tracker isn't responding* became *The tracker has stopped*. A damaged file, a first start that fails and Cancel
+  on the first-run folder question each say what happened and what to do.
+- Speed: the page asks for a state without the PvP log (about half the size), writes the Collection only where
+  something changed, paints the cards with less work, loads pictures only when they come into view, and runs its
+  countdowns on one half-minute tick.
+- Reports and licences: *Report a problem* has a summary line, the kind of folder the exe is in, the WebView2 version,
+  and the errors newest first with whether each is still happening; a report that is too long for the link is
+  shortened and says so. **Open the log folder** opens the folder with `tracker.log`, which now notes the errors and the
+  starts. Settings has an About card with *Licences*, which shows the licences of the tracker and what it carries, kept
+  inside the exe and next to it after an update. The release page lists the steps, what stays when you update and what
+  to do when Windows blocks the exe. The guide has a *Windows blocked it?* section, and the README the same steps.
+- Tests and CI: the checks now run once for a pull request, an exe build is tried on every pull request and on main,
+  the release waits for the tests of the exact commit, the style check also covers modules and long trailing comments,
+  and a flaky launcher test is fixed. `npm run check` runs the tests and the style check together. Fixtures and test
+  helpers are shared, and the code has a few duplicate helpers less.
+
 ## 0.7.18
 
 - Folders: typing a folder in Settings does nothing until you press Enter or *Move* / *Use*, so leaving the field never
@@ -210,8 +260,8 @@ GitHub release notes.
 - Keyboard and screen readers: the Backup menu is a plain list of buttons that opens and closes, not a menu that
   promises arrow keys. A past PvP season opens with a real button, a focused card gets the gold ring, a reward in the
   tree is named, and the messages under the buttons are announced. A talent that is not ticked as owned says so in its
-  tip, the Rewards button says Hide while its tree is open, the army search says it searches by name, and the account
-  list says "1 mini".
+  tip, the Rewards button's tip says Hide while its rewards are open (its name stays Rewards), the army search says it
+  searches by name, and the account list says "1 mini".
 - Looks: one rule gives every tab the same column, one class hides text for screen readers, the six rules that forced
   the talent icon with `!important` are gone, disabled fields look disabled, the pickers in the filter bar open over
   the cards under them, and the three near-identical border colours are one.

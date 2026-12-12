@@ -44,13 +44,13 @@ test('exports the Armory and imports it, skipping armies already there', async (
     { id: 'x1', name: 'Rush', leader: 'kobold-miner', minis: ['footmen'], talents: { footmen: 1 }, description: 'Fast', tags: ['pvp'] },
   ] });
   const r = await fetch(`${base}/api/armory?account=${ACC}`);
-  assert.match(r.headers.get('content-disposition'), /attachment; filename="rumble-armory-\d{4}-\d{2}-\d{2}\.json"/);
+  assert.match(r.headers.get('content-disposition'), /attachment; filename="rumble-armory-Account-[0-9a-f]+-\d{4}-\d{2}-\d{2}\.json"/);
   const file = await r.json();
   assert.equal(file.format, 'rumble-tracker-armory');
   assert.deepEqual(file.armies, [{ name: 'Rush', leader: 'kobold-miner', minis: ['footmen', null, null, null, null, null],
     talents: { footmen: 1 }, description: 'Fast', tags: ['pvp'] }]);
   let res = await api('POST', '/api/armory/import', { account: ACC, file });
-  assert.deepEqual(res.body, { ok: true, added: 0, duplicates: 1, full: 0, leftOut: 0 });
+  assert.deepEqual(res.body, { ok: true, added: 0, duplicates: 1, full: 0, noLeader: 0, leftOut: 0 });
   file.armies.push({ ...file.armies[0], name: 'Rush 2' });
   res = await api('POST', '/api/armory/import', { account: ACC, file });
   assert.deepEqual([res.body.added, res.body.duplicates], [1, 1]);
@@ -73,10 +73,10 @@ test('an imported Armory is cleaned and stops at the limit, and says what it lef
   assert.deepEqual([newer.armies[0].leader, newer.armies[0].minis.slice(0, 2), newer.armies[0].talents, newer.leftOut],
     ['a-leader-from-a-later-patch', ['a', 'a-mini-from-a-later-patch'], { 'a-mini-from-a-later-patch': 2 }, 0]);
   // what is no mini's key at all (a file changed by hand) is left out, and counted
-  const edited = armoryFile([{ id: 'e', name: 'Edited', leader: 'Not A Key', minis: ['a', 'Also Bad', 7, '', null], talents: {},
+  const edited = armoryFile([{ id: 'e', name: 'Edited', leader: 'tirion', minis: ['a', 'Also Bad', 7, '', null], talents: {},
     description: '', tags: [] }]);
   const cut = addArmory([], edited);
-  assert.deepEqual([cut.armies[0].leader, cut.armies[0].minis.slice(0, 3), cut.leftOut], [null, ['a', null, null], 3]);
+  assert.deepEqual([cut.armies[0].leader, cut.armies[0].minis.slice(0, 3), cut.leftOut], ['tirion', ['a', null, null], 2]);
   // an army not added (already there, or past the limit) has nothing left out to tell of
   assert.equal(addArmory(cut.armies, edited).leftOut, 0);
   const full = addArmory([], file).armies;
@@ -128,7 +128,7 @@ test('an import into full saved armies adds nothing and says so; an account over
   ctx.accounts.set(account, { snapshot: null, events: [] });
   try {
     // more than the limit, as a restored backup can leave
-    ctx.user.armies[account] = Array.from({ length: 55 }, (_, i) => cleanArmy({ id: `o${i}`, name: `Old ${i}` }));
+    ctx.user.armies[account] = Array.from({ length: 55 }, (_, i) => cleanArmy({ id: `o${i}`, name: `Old ${i}`, leader: 'footmen' }));
     const res = await api('POST', '/api/armory/import', { account,
       file: armoryFile([{ name: 'New', leader: 'footmen', minis: [] }]) });
     assert.equal(res.status, 200);
@@ -138,9 +138,72 @@ test('an import into full saved armies adds nothing and says so; an account over
     assert.equal((await api('POST', '/api/armies', { account, armies: ctx.user.armies[account] })).status, 200);
     assert.equal(ctx.user.armies[account].length, 55);
     // an army that differs only in its talents is the one already saved
-    const one = armoryFile([{ name: 'Old 0', leader: null, minis: [], talents: { a: 1 } }]);
+    const one = armoryFile([{ name: 'Old 0', leader: 'footmen', minis: [], talents: { a: 1 } }]);
     assert.equal(addArmory(ctx.user.armies[account], one).duplicates, 1);
   } finally {
     ctx.accounts.delete(account);
   }
+});
+
+// The Armory file: what it refuses, skips and counts
+const NEWER = 'This file is from a newer tracker. Update the tracker and try again.';
+const soldier = (i, extra = {}) => ({ name: `Army ${i}`, leader: 'footmen', minis: ['a'], talents: {}, description: '', tags: [],
+  ...extra });
+
+test('a file from a newer tracker is refused, and nothing is added', async () => {
+  const file = { format: 'rumble-tracker-armory', version: 2, armies: [soldier(1)] };
+  const before = (ctx.user.armies[ACC] || []).length;
+  const res = await api('POST', '/api/armory/import', { account: ACC, file });
+  assert.deepEqual([res.status, res.body.error], [400, NEWER]);
+  assert.equal((ctx.user.armies[ACC] || []).length, before);
+  // a file without a version is the first one
+  const plain = await api('POST', '/api/armory/import', { account: ACC, file: { ...file, version: undefined, armies: [] } });
+  assert.equal(plain.status, 200);
+});
+
+test('armies with no leader are skipped and counted, not added as blank armies', async () => {
+  const file = { format: 'rumble-tracker-armory', version: 1, armies: [1, 'abc', null, {}, { name: 'Renamed fields', chief: 'footmen' }] };
+  const res = await api('POST', '/api/armory/import', { account: ACC, file });
+  assert.deepEqual([res.status, res.body.added, res.body.noLeader], [200, 0, 5]);
+  assert.ok(!ctx.user.armies[ACC].some((a) => a.name === 'Army' || a.name === 'Renamed fields'));
+});
+
+test('an army that differs only in its description or tags is not the one already there', () => {
+  const have = addArmory([], armoryFile([soldier(1, { description: 'Old', tags: ['pvp'] })])).armies;
+  const same = addArmory(have, armoryFile([soldier(1, { description: 'Old', tags: ['pvp'] })]));
+  assert.deepEqual([same.added, same.duplicates], [0, 1]);
+  const edited = addArmory(have, armoryFile([soldier(1, { description: 'New words', tags: ['pvp'] })]));
+  assert.deepEqual([edited.added, edited.duplicates], [1, 0]);
+  const tagged = addArmory(have, armoryFile([soldier(1, { description: 'Old', tags: ['pvp', 'fast'] })]));
+  assert.deepEqual([tagged.added, tagged.duplicates], [1, 0]);
+});
+
+test('the summary counts every army in the file, not the first 500', () => {
+  const file = armoryFile(Array.from({ length: 600 }, (_, i) => soldier(i)));
+  const r = addArmory([], file);
+  assert.deepEqual([r.added, r.full], [50, 550]);
+});
+
+test('a file over the size limit is called a file that is too big', async () => {
+  const file = { format: 'rumble-tracker-armory', version: 1, armies: [], pad: 'x'.repeat(1.1 * 1024 * 1024) };
+  const body = JSON.stringify({ account: ACC, file });
+  const r = await fetch(`${base}/api/armory/import`, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+  assert.equal(r.status, 413);
+  assert.equal((await r.json()).error, 'The file is too big for the Armory. Armies are small: pick a file saved with Export armory.');
+});
+
+test('the exported file is named after the account and the day, so two accounts do not share a name', async () => {
+  const name = async (label) => {
+    ctx.user.names.accounts[ACC] = label;
+    const r = await fetch(`${base}/api/armory?account=${ACC}`);
+    return r.headers.get('content-disposition');
+  };
+  try {
+    assert.match(await name('Main account'), /filename="rumble-armory-Main-account-\d{4}-\d{2}-\d{2}\.json"/);
+    assert.match(await name('Zoë "alt"/2'), /filename="rumble-armory-Zo-alt-2-\d{4}-\d{2}-\d{2}\.json"/);
+  } finally {
+    delete ctx.user.names.accounts[ACC];
+  }
+  assert.match(await (await fetch(`${base}/api/armory?account=${ACC}`)).headers.get('content-disposition'),
+    /filename="rumble-armory-Account-[0-9a-f]+-\d{4}-\d{2}-\d{2}\.json"/);
 });

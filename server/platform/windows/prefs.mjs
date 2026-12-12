@@ -4,6 +4,7 @@ import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import net from 'node:net';
 import { REG } from './system.mjs';
+import { sleep } from '../../store.mjs';
 import { SECOND } from '../../../web/scripts/lib/constants.js';
 
 const KEY = 'HKCU\\Software\\Blizzard Entertainment, Inc.\\Warcraft Rumble';
@@ -26,19 +27,19 @@ const DENIED = /denied/i; // (reg.exe's "Access is denied"; another language's w
  */
 export const keyMissing = (err, stderr, connections) => err.code === 1 && !connections && !DENIED.test(String(stderr));
 
-const sleep =(ms) => new Promise((r) => setTimeout(r, ms));
-
 /**
- * Reads the key, retrying: reg.exe fails transiently when the game rewrites its save during the read.
+ * Reads the key, retrying: reg.exe fails transiently when the game rewrites its save during the read. The tests give
+ * another program in `reg` (with the arguments it takes before `export` in `regArgs`), a shorter `timeout` for a
+ * read and a shorter wait between tries; the tracker uses the defaults.
  * @returns {Promise<Record<string, Record<string, Buffer>>>} per account prefix, the entries named in WANTED
  */
-export async function readRumblePrefs(attempts = 4) {
+export async function readRumblePrefs(attempts = 4, { reg = REG, regArgs = [], timeout = 30 * SECOND, retryMs = 150 } = {}) {
   for (let i = 1; ; i++) {
     try {
-      return await queryOnce();
+      return await queryOnce({ reg, regArgs, timeout });
     } catch (e) {
       if (i >= attempts) throw e;
-      await sleep(150 * i);
+      await sleep(retryMs * i);
     }
   }
 }
@@ -47,7 +48,7 @@ export async function readRumblePrefs(attempts = 4) {
  * One read via `reg export` into a named pipe. `reg query` takes ~6 s on this key (large CommerceState values);
  * export takes ~0.1 s. The pipe keeps the export, which includes login tokens, off the disk.
  */
-function queryOnce() {
+function queryOnce({ reg, regArgs, timeout }) {
   return new Promise((resolve, reject) => {
     const pipe = `\\\\.\\pipe\\rumble-tracker-${process.pid}-${randomUUID()}`;
     // reg.exe opens the pipe twice (a check, then the export); the export is the connection with data
@@ -92,9 +93,11 @@ function queryOnce() {
       socket.on('error', () => {});
     });
     server.on('error', (e) => finish(reject, new Error(`Could not read the game's saved data (${e.message}).`)));
-    const timer = setTimeout(() => finish(reject, new Error("Could not read the game's saved data (timed out).")), 30 * SECOND);
+    const timer = setTimeout(() => finish(reject, new Error("Could not read the game's saved data (timed out).")), timeout);
     server.listen(pipe, () => {
-      execFile(REG, ['export', KEY, pipe, '/y'], { windowsHide: true, timeout: 25 * SECOND }, (err, stdout, stderr) => {
+      // (reg.exe is stopped a little before the read as a whole is given up)
+      const options = { windowsHide: true, timeout: Math.round(timeout * 5 / 6) };
+      execFile(reg, [...regArgs, 'export', KEY, pipe, '/y'], options, (err, stdout, stderr) => {
         exited = { err, stderr };
         done();
       });

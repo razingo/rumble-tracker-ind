@@ -118,7 +118,8 @@ test('a WebView2 older than 111 gets the help window with its own words, and 111
   assert.deepEqual(old.slice(1, 3), ['help: Your Microsoft Edge WebView2 is too old',
     'help: The tracker needs WebView2 111 or newer to show its window, and this PC has 109.0.1518.78. Update WebView2, then '
     + 'start the tracker again.']);
-  assert.deepEqual(old.slice(3), ['help: 1. Open this address in your browser:',
+  assert.deepEqual(old.slice(3), ['help: WebView2 is the free Microsoft part of Windows that shows a web page inside a program window. '
+    + 'Closing this window stops the tracker.', 'help: 1. Open this address in your browser:',
     'help: 2. Under Evergreen Bootstrapper, click Download, then run the downloaded file. For a PC with no internet, download '
     + 'the Evergreen Standalone Installer (x64, or ARM64 on an ARM PC) on another PC and run it on this one.',
     'help: 3. Start the tracker again.', "help: If Windows does not let you install it, ask the PC's administrator.",

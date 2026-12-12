@@ -51,3 +51,30 @@ test('nothing needs naming: the list is hidden, and the currencies the other tab
   assert.equal(doc.querySelectorAll('#currencies .currency').length, 1);
   assert.match(doc.querySelector('#currencies .currency').title, /Arc Energy · earned all time: 9/);
 });
+
+test('Upgrades ready now says how many the account can pay for together', () => {
+  // three minis at the second rarity with the stars, 400 Arc Energy and one core: each is ready alone, one is payable
+  const R = RULES.currencyIds;
+  const ready = [1, 2, 3].map((i) => unit(`r${i}`, 'grunt', { rarity: 1, stars: 10 }));
+  setState({ account: 'acc', events: [], units: ready,
+    currencies: [{ id: R.arcEnergy, name: 'Arc Energy', balance: 400 }, { id: R.epicCore, name: 'Epic Core', balance: 1 }] });
+  renderSummary();
+  const card = [...doc.querySelectorAll('#summary .stat-card')].find((c) => /Upgrades ready now/.test(c.textContent));
+  assert.equal(card.querySelector('.stat-value').textContent, '3');
+  assert.match(card.textContent, /you can pay for 1 of them/);
+  setState({ account: 'acc', events: [], units: ready,
+    currencies: [{ id: R.arcEnergy, name: 'Arc Energy', balance: 900 }, { id: R.epicCore, name: 'Epic Core', balance: 3 }] });
+  renderSummary();
+  assert.match([...doc.querySelectorAll('#summary .stat-card')].find((c) => /Upgrades ready now/.test(c.textContent)).textContent,
+    /you can pay for all of them/);
+});
+
+test('a currency the game data has no name for is shown as a new currency, with what is in it', () => {
+  setState({ account: 'acc', events: [], units: [], currencies: [{ id: 'ffff0000aaaa1111', name: null, balance: 500, lifetime: 900 },
+    { id: 'ffff0000aaaa2222', name: null, balance: 0, lifetime: 0 }] });
+  renderCurrencies();
+  const chips = [...doc.querySelectorAll('#currencies .currency')];
+  assert.equal(chips.length, 1, 'an empty one is not worth a chip');
+  assert.equal(chips[0].querySelector('span').textContent, 'New currency');
+  assert.equal(chips[0].querySelector('b').textContent, '500');
+});

@@ -1,7 +1,7 @@
 // The Army tab's two pools, Leaders and Units & Spells: their filters, sorting and cards.
 import { builder, draftLeader } from './army-draft.js';
 import { allTraits, toggleIn, iconImage, filterChip } from './page-parts.js';
-import { $, store, TAG_ICONS, FAMILIES, state } from './core.js';
+import { $, store, TAG_ICONS, FAMILIES, state, LAZY } from './core.js';
 import { esc } from './lib/format.js';
 import { passesFilter, shownChoices } from './lib/mini-filter.js';
 import { redraw } from './redraw.js';
@@ -22,6 +22,7 @@ export function pools() {
   return builder.pools;
 }
 
+const clearTitle = (active) => (active ? 'Show every card again' : 'No filters are on');
 export const savePools = () => store.set('armyPools', builder.pools);
 
 /** The current leader's slots (1-6) this mini matches, Wildcard slots only when asked for. */
@@ -68,8 +69,9 @@ function poolCard(x, kind) {
   const tip = kind === 'units' && L ? (x.slots.length ? `Matches slot ${x.slots.join(', ')}` : 'No matching slot') : '';
   return `<button class="pool-card${x.used ? ' used' : ''}${x.slots.length ? ' fits' : ''}" draggable="true"
     data-pool-slug="${u.slug}" data-pool-kind="${kind}" style="--rarity-color:${rarityColor(u.rarity)}"
+    aria-label="${esc(m.name)}, cost ${m.cost}, level ${x.level}"
     title="${esc(m.name)} · level ${x.level} · costs ${m.cost} gold${tip ? ` · ${tip}` : ''}${x.used ? ' · in this army' : ''}">
-    <img src="/static/${m.art}" alt="" draggable="false">
+    <img ${LAZY} src="/static/${m.art}" alt="">
     <span class="pool-cost">${m.cost}</span>
     <span class="pool-name">${esc(m.name)}</span>
     <span class="pool-level">${x.level}</span>
@@ -115,7 +117,7 @@ export function renderPool(kind) {
       ${(() => {
         const active = poolFiltered(kind);
         const clearBtn = `<button class="chip small-chip clear-filters" data-pool-clear="${kind}"
-          ${active ? '' : 'disabled'} title="Show every card again"><span aria-hidden="true">✕</span> Clear filters</button>`;
+          ${active ? '' : 'disabled'} title="${clearTitle(active)}"><span aria-hidden="true">✕</span> Clear filters</button>`;
         if (kind !== 'leaders') return `<div class="pool-filters">${typeChips}${famChips.join('')}${picker}${clearBtn}</div>`;
         // The Leaders pool is narrow: its factions on one row, the traits and Clear filters on the next.
         return `<div class="pool-filters pool-filters-rows">
@@ -133,7 +135,8 @@ export function renderPoolGrid(kind) {
   const grid = $(`#pool-grid-${kind}`);
   if (!grid) return;
   const items = poolItems(kind);
-  grid.innerHTML = items.map((x) => poolCard(x, kind)).join('') || '<p class="muted small">Nothing matches.</p>';
+  grid.innerHTML = items.map((x) => poolCard(x, kind)).join('')
+    || '<p class="muted small">No minis match. Clear the filters to see them all.</p>';
   if (!grid.dataset.fadeBound) {
     grid.dataset.fadeBound = '1';
     grid.addEventListener('scroll', () => poolFade(grid), { passive: true });

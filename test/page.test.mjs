@@ -113,7 +113,7 @@ test('formats numbers, dates, durations and day keys in en-US', () => {
   assert.equal(esc(`<a href="x">'&'</a>`), '&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;');
   assert.equal(span(2 * DAY + 3 * HOUR), '2d 3h');
   assert.equal(span(4 * HOUR + 12 * MINUTE), '4h 12m');
-  assert.equal(span(-5), '0m');
+  assert.equal(span(-5), 'under 1 min');
   assert.equal(spanWords(3 * DAY), '3 days');
   assert.equal(spanWords(5 * HOUR), '5 hours');
   assert.equal(spanWords(HOUR), '1 hour');
@@ -182,7 +182,7 @@ test('requests turn failures into messages the page can show', async (t) => {
   answer(200, 'not json');
   await assert.rejects(getJson('/x', 'the thing'), /the tracker's answer was damaged/);
   reply = () => { throw new TypeError('Failed to fetch'); };
-  await assert.rejects(post('/x', {}), /The tracker isn't responding/);
+  await assert.rejects(post('/x', {}), /The tracker has stopped\. Start RumbleTracker\.exe again\./);
 });
 
 test('an army code reads back as the army it was made from', async (t) => {

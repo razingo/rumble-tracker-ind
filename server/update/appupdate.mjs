@@ -3,7 +3,7 @@
 // now, the zip is downloaded from that release, both checksums are checked, and the exe is written to <data>/update/
 // for the launcher to swap in. A release whose checksums are missing or not signed with the release key is offered
 // as a new version all the same, to get from GitHub Releases, but never installed from here.
-import { mkdir, writeFile, readdir, rm, rename, statfs } from 'node:fs/promises';
+import { mkdir, writeFile, readdir, rm, rename, statfs, cp, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
@@ -189,6 +189,34 @@ function readEntry(zip, name) {
   throw new Error(DAMAGED);
 }
 
+/** The names of a zip's entries (its central directory); [] for what is not a zip. */
+export function zipNames(zip) {
+  try {
+    let end = -1;
+    for (let i = zip.length - 22; i >= Math.max(0, zip.length - 22 - 65535); i--) if (zip.readUInt32LE(i) === 0x06054b50) {
+      end = i;
+      break;
+    }
+    if (end < 0) return [];
+    const names = [];
+    let p = zip.readUInt32LE(end + 16);
+    for (let k = 0; k < zip.readUInt16LE(end + 10) && zip.readUInt32LE(p) === 0x02014b50; k++) {
+      const nameLen = zip.readUInt16LE(p + 28);
+      names.push(zip.subarray(p + 46, p + 46 + nameLen).toString('utf8'));
+      p += 46 + nameLen + zip.readUInt16LE(p + 30) + zip.readUInt16LE(p + 32);
+    }
+    return names;
+  } catch {
+    return [];
+  }
+}
+
+// The notices of a release's zip that go next to the exe, by their path in the zip's folder
+const NOTICE_NAMES = new Set(['README.md', 'LICENSE.txt', 'NOTICE.md']);
+const NOTICES_DIR = 'THIRD-PARTY-NOTICES';
+const isNotice = (rel) => NOTICE_NAMES.has(rel)
+  || (rel.startsWith(`${NOTICES_DIR}/`) && /^[\w.() -]+$/.test(rel.slice(NOTICES_DIR.length + 1)));
+
 /** The free bytes of the disk `dir` is on (or of the nearest folder above it that is there), or null if unknown. */
 async function freeBytes(dir) {
   for (let d = path.resolve(dir); ; d = path.dirname(d)) {
@@ -279,10 +307,48 @@ export async function downloadUpdate(app, dir, { fetchImpl = fetch, sources = GI
       if (name !== path.basename(fresh)) await rm(path.join(dir, name), { recursive: true, force: true });
     }
     await rename(fresh, file);
+    await keepNotices(zip, app, dir);
   } catch (e) {
     throw plain(`The new version couldn't be saved on this PC (is the disk full?). ${GET_IT}`, e);
   }
   return file;
+}
+
+/**
+ * Writes the zip's notices (README, licence, NOTICE.md and the licences of what the exe carries) to `dir`/notices, for
+ * installNotices. A zip that has none, or notices that can't be kept, do not stop the update: the exe has its own copy.
+ */
+async function keepNotices(zip, app, dir) {
+  const folder = `${app.zip.replace(/\.zip$/, '')}/`;
+  try {
+    const out = path.join(dir, 'notices');
+    await rm(out, { recursive: true, force: true });
+    for (const name of zipNames(zip)) {
+      const rel = name.startsWith(folder) ? name.slice(folder.length) : '';
+      if (!rel || !isNotice(rel)) continue;
+      await mkdir(path.dirname(path.join(out, rel)), { recursive: true });
+      await writeFile(path.join(out, rel), zipEntry(zip, name));
+    }
+  } catch {
+    // (the notices are not kept: the new exe carries them, and shows them in Settings)
+  }
+}
+
+/**
+ * Puts the notices kept by an update (`from`) next to the exe, in `to`: the licence texts of what the exe carries are
+ * replaced as a whole (one that is no longer carried goes), and the README only where there is one. Nothing happens
+ * when `from` holds nothing.
+ */
+export async function installNotices(from, to) {
+  if (!(await stat(from).catch(() => null))?.isDirectory()) return;
+  const have = new Set(await readdir(from));
+  if (!have.size) return;
+  await mkdir(to, { recursive: true });
+  if (have.has(NOTICES_DIR)) await rm(path.join(to, NOTICES_DIR), { recursive: true, force: true });
+  for (const name of have) {
+    if (name === 'README.md' && !(await stat(path.join(to, name)).catch(() => null))) continue;
+    await cp(path.join(from, name), path.join(to, name), { recursive: true, force: true });
+  }
 }
 
 /** Removes downloaded updates (after they were applied). */

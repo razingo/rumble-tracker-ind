@@ -20,7 +20,7 @@ function pickerHtml({ title, note, above }, at) {
         data-picker-open="${esc(f.path)}">${FOLDER_ICON}<span>${esc(f.name)}</span></button></li>`).join('')}</ul>`
     : `<p class="picker-list muted">${esc(say.empty)}</p>`;
   return `<form method="dialog" class="dialog-form">${ENTER_STAYS}
-    <div class="dialog-head"><h2>${esc(title)}</h2><button class="chip" value="cancel" aria-label="Close">✕</button></div>
+    <div class="dialog-head"><h2>${esc(title)}</h2><button class="chip" value="cancel" aria-label="Close" title="Close">✕</button></div>
     <div class="dialog-card">
       <div class="picker-at"><button type="button" class="chip" data-picker-open="${esc(at.parent ?? '')}"
         title="Up one folder" ${at.parent === null ? 'disabled' : ''}>↑ ${esc(say.up)}</button>

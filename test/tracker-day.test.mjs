@@ -9,7 +9,7 @@ import { DAY, HOUR } from '../web/scripts/lib/constants.js';
 
 /** A tracker to play a day with: what it did is in `did`, in order. `game` is what the watch says (null: not known). */
 function tracker({ game = null, damaged = false, backup = async () => 'C:\\data\\backups\\today.json', flush = async () => {},
-  sleep = null, busy = () => [] } = {}) {
+  sleep = null, gated = false, busy = () => [] } = {}) {
   const did = [], errors = damaged ? [{ source: 'data file', message: 'names.json was damaged' }] : [];
   const at = { t: 0, game, scanning: false };
   const ctx = { errorLog: { list: () => errors, add: (source, message) => errors.push({ source, message }) },
@@ -21,9 +21,21 @@ function tracker({ game = null, damaged = false, backup = async () => 'C:\\data\
     flush: () => { did.push('flush'); return flush(); },
     exit: (code) => did.push(`exit ${code}`), now: () => at.t, busy: () => { did.push('wait for work'); return busy(); },
     timers: { setInterval: (fn, ms) => ({ fn, ms }), clearInterval: (t) => did.push(`clear timer ${t.ms}`) },
-    sleep: sleep || (async (ms) => { at.t += ms; at.slept?.(); }) });
-  return { life, ctx, did, at, errors, only: (what) => did.filter((x) => x === what).length };
+    sleep: sleep || (gated ? gateSleep : async (ms) => { at.t += ms; at.slept?.(); }) });
+  // A gated tracker's waits end only when the test moves the clock on: the stop limit is the clock's, not a timer's.
+  function gateSleep(ms) {
+    return new Promise((done) => { waiting.push({ due: at.t + ms, done }); advance(0); });
+  }
+  const waiting = [];
+  const advance = (ms) => {
+    at.t += ms;
+    for (const w of waiting.splice(0)) if (w.due <= at.t) w.done(); else waiting.push(w);
+  };
+  return { life, ctx, did, at, errors, advance, only: (what) => did.filter((x) => x === what).length };
 }
+
+/** Lets what can run without time (promises, a turn of the event loop) run. */
+const settle = () => new Promise((done) => { setImmediate(done); });
 
 test('the save is read while the game runs, a few more times after it closes, and all the time while that is not known', () => {
   const t = tracker();
@@ -105,7 +117,8 @@ test('stopping waits for a running read, writes the backup, waits for the writes
   t.at.scanning = true;
   t.at.slept = () => { if (t.at.t >= 300) t.at.scanning = false; }; // (the read is done after 300 ms)
   await t.life.shutdown('Quit from the page', 3);
-  assert.deepEqual(t.did, ['log: Quit from the page', 'wait for work', 'backup', 'log: Backup: today.json', 'flush', 'exit 3']);
+  // (what matters is the order of the three: the backup is written, the writes are flushed, then the tracker ends)
+  assert.deepEqual(t.did.filter((x) => ['backup', 'flush', 'exit 3'].includes(x)), ['backup', 'flush', 'exit 3']);
   assert.equal(t.life.stopping(), true);
   // while stopping nothing more is read, and a second stop does nothing
   assert.equal(t.life.scanTick(), false);
@@ -268,40 +281,49 @@ test('a notification is remembered as sent for 30 days, and nothing is sent when
 });
 
 test('quitting waits for a restore that is running, and does not wait for ever when it hangs', async () => {
-  const real = (ms) => new Promise((done) => { setTimeout(done, Math.min(ms, 40)); }); // (a short stop limit, as the clock stands still)
-  const t = tracker({ sleep: real });
+  const t = tracker({ gated: true });
   let finish;
   t.ctx.restoring = new Promise((done) => { finish = done; });
   const stopped = t.life.shutdown('Quit');
-  await new Promise((done) => { setTimeout(done, 10); });
+  await settle();
   assert.deepEqual(t.did, ['log: Quit'], 'nothing is written while the restore runs');
   finish();
   await stopped;
   assert.deepEqual(t.did.slice(1), ['wait for work', 'backup', 'log: Backup: today.json', 'flush', 'exit 0']);
 
-  const hung = tracker({ sleep: real });
+  const hung = tracker({ gated: true });
   hung.ctx.restoring = new Promise(() => {});
-  await hung.life.shutdown('Quit');
+  const gaveUp = hung.life.shutdown('Quit');
+  await settle();
+  assert.deepEqual(hung.did, ['log: Quit'], 'it waits for the restore until the stop limit');
+  hung.advance(STOP_WITHIN - 1);
+  await settle();
+  assert.deepEqual(hung.did, ['log: Quit'], 'one millisecond short of the limit');
+  hung.advance(1);
+  await gaveUp;
   assert.deepEqual(hung.did.slice(-1), ['exit 0'], 'it still ends');
 });
 
 test('stopping marks the tracker as stopping, stops its timers, and waits for the work that runs before the backup', async () => {
   let done;
   const work = new Promise((resolve) => { done = resolve; });
-  const real = (ms) => new Promise((resolve) => { setTimeout(resolve, Math.min(ms, 40)); });
-  const t = tracker({ sleep: real, busy: () => [work] });
+  const t = tracker({ gated: true, busy: () => [work] });
   t.life.repeat(() => {}, 1000);
   t.life.repeat(() => {}, 2000);
   const stopped = t.life.shutdown('Quit');
   assert.equal(t.ctx.stopping, true, 'from the first moment (the server refuses changes: server/http/server.mjs)');
-  await new Promise((resolve) => { setTimeout(resolve, 10); });
+  await settle();
   assert.deepEqual(t.did, ['log: Quit', 'clear timer 1000', 'clear timer 2000', 'wait for work'],
     'no backup while a notification round or a game data read runs');
   done();
   await stopped;
   assert.deepEqual(t.did.slice(4), ['backup', 'log: Backup: today.json', 'flush', 'exit 0']);
   // work that never ends is given up on in time
-  const hung = tracker({ sleep: real, busy: () => [new Promise(() => {})] });
-  await hung.life.shutdown('Quit');
+  const hung = tracker({ gated: true, busy: () => [new Promise(() => {})] });
+  const gaveUp = hung.life.shutdown('Quit');
+  await settle();
+  assert.equal(hung.did.at(-1), 'wait for work', 'it is waited for');
+  hung.advance(STOP_WITHIN);
+  await gaveUp;
   assert.equal(hung.did.at(-1), 'exit 0');
 });

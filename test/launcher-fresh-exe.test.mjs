@@ -36,12 +36,26 @@ test('a running program that was moved is found where it is now', { skip: !windo
   try {
     const started = s.file('before/n.exe', '');
     fs.copyFileSync(process.execPath, started);
-    child = spawn(started, ['-e', 'setTimeout(() => {}, 30000)'], { stdio: 'ignore', windowsHide: true });
-    await until(() => child.pid && fs.existsSync(started));
-    await new Promise((r) => { setTimeout(r, 500); }); // (it has started to run)
+    // (it says when it runs, so the test moves it only then, however busy the PC is)
+    child = spawn(started, ['-e', "console.log('running'); setTimeout(() => {}, 30000)"], { stdio: ['ignore', 'pipe', 'ignore'],
+      windowsHide: true });
+    await new Promise((resolve, reject) => {
+      child.stdout.once('data', resolve);
+      child.once('error', reject);
+      child.once('exit', () => reject(new Error('the program ended before it ran')));
+    });
     fs.mkdirSync(s.at('after'));
     const moved = s.at('after', 'moved.exe');
-    fs.renameSync(started, moved);
+    // (a virus scanner can still hold a file that was just made: the move is tried until it is let go)
+    await until(() => {
+      try {
+        fs.renameSync(started, moved);
+        return true;
+      } catch (e) {
+        if (e.code === 'EBUSY' || e.code === 'EPERM') return false;
+        throw e;
+      }
+    }, { tries: 200, every: 50 });
     const found = await freshExe.freshExePath({ pid: child.pid, started, script: path.join(DESKTOP, 'fresh-exe.ps1'),
       run: (args, options) => runPowerShell(args, options) });
     assert.equal(found.toLowerCase(), moved.toLowerCase());

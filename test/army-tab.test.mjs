@@ -81,3 +81,34 @@ test('a save the tracker refuses says so, and why', async () => {
   assert.match(dialog.textContent, /Not saved[\s\S]*The Armory is full\./);
   refuse = false;
 });
+
+test('a slot says its position, type and tier, and what pressing it does; an empty one says where it is', () => {
+  renderArmy();
+  const slot = (i) => doc.querySelector(`[data-army-slot="${i}"]`);
+  // (this leader has no slot types yet: its slots say so)
+  assert.equal(slot(0).getAttribute('aria-label'), 'Leader: Remove thrall');
+  assert.equal(slot(1).getAttribute('aria-label'), 'Slot 2, type not set: Remove grunt');
+  assert.equal(slot(2).getAttribute('aria-label'), 'Slot 3, type not set, empty');
+  assert.equal(slot(6).getAttribute('aria-label'), 'Slot 7, type not set, empty');
+  assert.equal(slot(2).title, 'Slot 3 (type not set): drop a mini here, or pick one from the list');
+});
+
+test('with a type and a tier set, a slot names them by the words the page says', () => {
+  const leader = { ...unit('u1', 'thrall'), army: Array.from({ length: 7 }, (_, i) => (i === 2 ? { type: 'Swarm', tier: 3, boost: false }
+    : { type: i === 0 ? 'Leader' : 'Unit', tier: 0, boost: false })) };
+  // (another account, so that the board is drawn from the draft it is given)
+  setState({ account: 'acc3', rev: 1, units: [leader, unit('u2', 'grunt'), unit('u3', 'ogre')], currencies: [], savedArmies: [],
+    draft: { ...army, id: null, minis: ['grunt', 'ogre', null, null, null, null] }, armyTags: [] });
+  renderArmy();
+  const label = (i) => doc.querySelector(`[data-army-slot="${i}"]`).getAttribute('aria-label');
+  assert.equal(label(2), 'Slot 3, Swarm, tier 3: Remove ogre');
+  assert.equal(label(3), 'Slot 4, Unit, empty');
+  assert.equal(doc.querySelector('[data-army-slot="3"]').title, 'Slot 4 (Unit): drop a mini here, or pick one from the list');
+});
+
+test('a tile of the pool says its cost and level, as well as its name', () => {
+  setState({ account: 'acc4', rev: 1, units: [unit('u1', 'thrall'), unit('u2', 'grunt')], currencies: [], savedArmies: [], draft: army,
+    armyTags: [] });
+  renderArmy();
+  assert.equal(doc.querySelector('.pool-card[data-pool-slug="grunt"]').getAttribute('aria-label'), 'grunt, cost 3, level 5');
+});

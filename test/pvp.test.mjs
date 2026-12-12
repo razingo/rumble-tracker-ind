@@ -24,7 +24,8 @@ test('Victory Points per match from the rules', () => {
 test('one match between scans', () => {
   assert.deepEqual(match(at(5000, 0), at(5090, 160)), { wins: 1, losses: 0, estimated: false, honorOnly: false });
   assert.deepEqual(match(at(5000, 0), at(4940, 80)), { wins: 0, losses: 1, estimated: false, honorOnly: false });
-  assert.deepEqual(match(at(5000, 0), at(5100, 200)), { wins: 1, losses: 0, estimated: false, honorOnly: false }); // streak win
+  // streak win
+  assert.deepEqual(match(at(5000, 0), at(5100, 200)), { wins: 1, losses: 0, estimated: false, honorOnly: false });
 });
 
 test('a loss at a rank floor (no honor change) is still a loss', () => {

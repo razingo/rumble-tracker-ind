@@ -145,3 +145,36 @@ test('a mini the game data doesn\'t have yet is named as the page names it, neve
   assert.match(body(unit({ slug: 'a-later-mini', name: null })), /^New mini abcdef01 can be upgraded/);
   assert.match(body(unit({ slug: 'footmen', name: 'Footmen' })), /^Footmen can be upgraded/);
 });
+
+test('with a warning as long as the event itself, only "has started" comes, not an "ends in" warning in the same breath', () => {
+  const at = Date.UTC(2026, 4, 6, 12);
+  const events = { events: [{ id: 'e', name: 'Three Days', schedule: { kind: 'once', start: new Date(at - 3600000).toISOString(),
+    end: new Date(at - 3600000 + 72 * 3600000).toISOString() } }] };
+  const s = defaultSettings();
+  s.types.eventEnding.hoursBefore = 72;
+  assert.deepEqual(dueNotifications(ctx({ events, settings: s })).map((n) => n.type), ['eventStart']);
+  s.types.eventEnding.hoursBefore = 24;
+  assert.deepEqual(dueNotifications(ctx({ events, settings: s })).map((n) => n.type), ['eventStart'], 'not yet within 24 hours');
+  const later = dueNotifications(ctx({ events, settings: s, now: at + 60 * 3600000 })).map((n) => n.type);
+  assert.deepEqual(later, ['eventEnding'], 'the warning still comes, when it is time');
+});
+
+test('a reward goal says "1 ticket", never "1 tickets"', () => {
+  const at = Date.UTC(2026, 4, 6, 12);
+  const events = { currencies: { tix: 'tixId' }, events: [{ id: 'e', name: 'Gold Rush', currency: 'tix', schedule: { kind: 'once',
+    start: new Date(at - 86400000).toISOString(), end: new Date(at + 5 * 86400000).toISOString() } }] };
+  const body = (have) => {
+    const accounts = [{ id: 'a', label: 'Main', currencies: [{ id: 'tixId', balance: have }] }];
+    return dueNotifications(ctx({ events, accounts, plans: { a: { e: { cost: 1, label: 'Prize' } } } }))
+      .find((n) => n.type === 'planAffordable')?.body;
+  };
+  assert.match(body(1) ?? '', /You have 1 ticket, enough for Prize/);
+  assert.match(body(5) ?? '', /You have 5 tickets, enough/);
+});
+
+test('a warning time that is blank or null in the settings file is the default, not 1 hour', () => {
+  for (const blank of ['', null, 'x']) {
+    assert.equal(cleanSettings({ types: { eventEnding: { hoursBefore: blank } } }).types.eventEnding.hoursBefore, 3);
+  }
+  assert.equal(cleanSettings({ types: { eventEnding: { hoursBefore: 5 } } }).types.eventEnding.hoursBefore, 5);
+});

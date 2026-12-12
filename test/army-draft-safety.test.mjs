@@ -42,11 +42,13 @@ const edit = (draft, name) => {
 };
 
 test('a save that keeps failing says so while it is tried again, and stops after a few tries', async () => {
-  const { draft, at, pass } = draftWith(() => { throw failure('The tracker isn\'t responding. Is it still running?', { lost: true }); });
+  const { draft, at, pass } = draftWith(() => {
+    throw failure('The tracker has stopped. Start RumbleTracker.exe again.', { lost: true });
+  });
   draft.use(A, null);
   edit(draft, 'Mine');
   await pass(SAVE_AFTER);
-  assert.deepEqual(draft.status(), { kind: 'retrying', reason: 'The tracker isn\'t responding. Is it still running?' });
+  assert.deepEqual(draft.status(), { kind: 'retrying', reason: 'The tracker has stopped. Start RumbleTracker.exe again.' });
   for (let i = 0; i < RETRIES + 3; i++) await pass(RETRY_AFTER);
   assert.equal(RETRIES, 5);
   assert.equal(at.sent.length, 1 + RETRIES, 'the first try and five more');

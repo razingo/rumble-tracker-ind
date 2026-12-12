@@ -1,6 +1,7 @@
 # Windows integration of RumbleTracker.exe, run by desktop/launcher.cjs at the first start of an exe or version:
 # - a Start menu shortcut with the tracker's app ID, so its notifications show under its own name and icon;
-# - the rumble-tracker: link type, which starts the exe: clicking a notification opens the tracker;
+# - the rumble-tracker: link type, which starts the exe and hands it the link (which may name a tab): clicking a
+#   notification opens the tracker on the tab it is about;
 # - after an update (RT_REFRESH=1), asks Explorer to redraw the exe's icon (it caches icons by path).
 # Writes "shortcut" (and "shortcut-at" and the shortcut's path), "protocol" and "icon" lines for what succeeded;
 # errors go to standard error.
@@ -73,7 +74,8 @@ public static class RtIntegration {
   static extern void SHChangeNotify(int eventId, uint flags, IntPtr item1, IntPtr item2);
   public static void RefreshIcon(string path) {
     var p = Marshal.StringToHGlobalUni(path);
-    try { SHChangeNotify(0x00002000, 0x0005, p, IntPtr.Zero); } finally { Marshal.FreeHGlobal(p); } // SHCNE_UPDATEITEM, SHCNF_PATHW
+    // SHCNE_UPDATEITEM, SHCNF_PATHW
+    try { SHChangeNotify(0x00002000, 0x0005, p, IntPtr.Zero); } finally { Marshal.FreeHGlobal(p); }
     SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero); // SHCNE_ASSOCCHANGED
   }
 }
@@ -95,7 +97,7 @@ try {
   New-Item -Path "$key\shell\open\command" -Force | Out-Null
   Set-Item -Path $key -Value 'URL:Rumble Collection Tracker'
   New-ItemProperty -Path $key -Name 'URL Protocol' -Value '' -Force | Out-Null
-  Set-Item -Path "$key\shell\open\command" -Value ('"' + $exe + '"')
+  Set-Item -Path "$key\shell\open\command" -Value ('"' + $exe + '" "%1"')
   'protocol'
 } catch { [Console]::Error.WriteLine("protocol: $_") }
 if ($env:RT_REFRESH -eq '1') {

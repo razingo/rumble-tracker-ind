@@ -4,23 +4,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import start from '../desktop/launcher/start.cjs';
 import talk from '../desktop/talk.cjs';
 import { TASKLIST } from '../server/platform/windows/system.mjs';
-import { scratchDir, freePort } from './helpers.mjs';
+import { scratchDir, freePort, serve } from './helpers.mjs';
 
 const REPO = 'someone/a-tracker';
-/** A server on a port of its own that answers every request with `answer(req, res)`. Resolves to { port, close }. */
-function serve(answer) {
-  return new Promise((resolve) => {
-    const server = http.createServer(answer);
-    server.listen(0, '127.0.0.1', () => resolve({ port: server.address().port,
-      close: () => new Promise((done) => { server.close(done); server.closeAllConnections(); }) }));
-  });
-}
 const tracker = (repo = REPO, seen = []) => serve((req, res) => {
   seen.push(`${req.method} ${req.url} ${req.headers['content-type'] || ''}`.trim());
   res.writeHead(200, { 'content-type': 'application/json' });
@@ -248,5 +239,25 @@ test('the tracker says whose it is without the key, as hashes and never as names
     assert.deepEqual(owner, mine);
   } finally {
     await tracker.stop();
+  }
+});
+
+test('a running tracker is told which tab to show when a notification was clicked', async () => {
+  const bodies = [];
+  const mine = await serve((req, res) => {
+    let body = '';
+    req.on('data', (d) => { body += d; });
+    req.on('end', () => {
+      bodies.push(body);
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end('{}');
+    });
+  });
+  try {
+    await start.askRunningToShow(mine.port, () => {}, 'calendar');
+    await start.askRunningToShow(mine.port, () => {});
+    assert.deepEqual(bodies.map((b) => JSON.parse(b)), [{ tab: 'calendar' }, {}]);
+  } finally {
+    await mine.close();
   }
 });

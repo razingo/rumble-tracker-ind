@@ -6,12 +6,14 @@ import { writeDailyBackup, buildBackup, listDailyBackups, loadDailyBackup, backu
 import { NOTIFY_TYPES } from '../notifications/notify.mjs';
 import { awayAccount } from '../notifications/runner.mjs';
 import { ISSUES_REPO, diagnostics, identity } from '../report.mjs';
+import { readLicences } from '../licences.mjs';
+import { pcFacts } from '../report-facts.mjs';
+import { givenGameFolder } from '../game/folder.mjs';
 import { buildState, liveState, resolveAccount, dataStale } from '../state.mjs';
 import { createHandlers } from './handlers.mjs';
 import { armoryFile } from './armory.mjs';
 import { listFolders, makeFolder } from '../folders.mjs';
 import picker from '../../desktop/picker.cjs';
-import { host } from '../host.mjs';
 import { createSettings } from '../settings.mjs';
 import { noteMove } from '../storage.mjs';
 import { accountLabel } from '../userdata.mjs';
@@ -24,12 +26,15 @@ import { MINUTE, MB } from '../../web/scripts/lib/constants.js';
 import { localDay } from '../../web/scripts/lib/format.js';
 
 
-async function readBody(req, limit = 64 * 1024) {
+/** A name as part of a file name: plain letters and digits, the rest as single dashes. */
+const fileSafe = (name) => name.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'account';
+
+async function readBody(req, limit = 64 * 1024, tooLarge = 'The request is too large for the tracker to accept.') {
   let size = 0;
   const chunks = [];
   for await (const c of req) {
     size += c.length;
-    if (size > limit) throw Object.assign(new Error('The request is too large for the tracker to accept.'), { status: 413 });
+    if (size > limit) throw Object.assign(new Error(tooLarge), { status: 413 });
     chunks.push(c);
   }
   const invalid = () => Object.assign(new Error('The request is not valid JSON.'), { status: 400 });
@@ -72,10 +77,10 @@ export function createRoutes(ctx, deps) {
   const h = createHandlers(ctx);
   /** The accounts something is kept for that the save no longer lists: [{ id, label }]. */
   const goneAccounts = () => ctx.user.accountsKept().filter((id) => !ctx.accounts.has(id))
-    .map((id) => ({ id, label: accountLabel(ctx, id) }));
+    .map((id) => ({ id, label: accountLabel(ctx.user.names, id) }));
   // at most 20 page error reports a minute
   const clientErrors = rateLimit(20, MINUTE);
-  const json = (handler, limit) => async (req) => handler(await readBody(req, limit));
+  const json = (handler, limit, tooLarge) => async (req) => handler(await readBody(req, limit, tooLarge));
   const appSettings = createSettings(ctx, deps);
 
   // "METHOD /path" to a handler(req, url) that returns [status, body]
@@ -89,7 +94,7 @@ export function createRoutes(ctx, deps) {
         && (draft === null || draft === String(draftRevOf(account && ctx.user.drafts[account])))) {
         return [200, { unchanged: true, rev: ctx.rev, ...liveState(ctx) }];
       }
-      return [200, buildState(ctx, account)];
+      return [200, buildState(ctx, account, { lean: url.searchParams.get('lean') === '1' })];
     },
     'GET /api/backup': async () => [200, JSON.stringify(buildBackup(ctx.user.backupFiles()), null, 2),
       { 'content-disposition': `attachment; filename="${backupFileName(localDay())}"` }],
@@ -111,10 +116,12 @@ export function createRoutes(ctx, deps) {
       if (!ctx.accounts.has(account)) {
         return [400, { error: 'That account is not in the game\'s save on this PC.', code: 'stale' }];
       }
+      const label = accountLabel(ctx.user.names, account);
       return [200, JSON.stringify(armoryFile(ctx.user.armies[account] || []), null, 2),
-        { 'content-disposition': `attachment; filename="rumble-armory-${localDay()}.json"` }];
+        { 'content-disposition': `attachment; filename="rumble-armory-${fileSafe(label)}-${localDay()}.json"` }];
     },
-    'POST /api/armory/import': json(h.importArmory, MB),
+    'POST /api/armory/import': json(h.importArmory, MB,
+      'The file is too big for the Armory. Armies are small: pick a file saved with Export armory.'),
     // One season's PvP readings of an account (season: the save's id of it), for Past seasons on the PvP tab.
     'GET /api/pvp/season': async (req, url) => {
       const account = resolveAccount(ctx, url.searchParams.get('account'));
@@ -160,7 +167,7 @@ export function createRoutes(ctx, deps) {
     // did not start.
     'POST /api/open-folder': async (req) => {
       const { which } = await readBody(req);
-      const folder = which === 'storage' ? host.options.storage?.folder : which === 'game' ? await deps.gameData?.gameFolder() : null;
+      const folder = which === 'storage' ? ctx.host.options.storage?.folder : which === 'game' ? await deps.gameData?.gameFolder() : null;
       if (!folder) return [400, { error: 'There is no such folder to open.' }];
       if (!(await stat(folder).catch(() => null))?.isDirectory()) return [404, { error: `That folder is gone: ${folder}` }];
       try {
@@ -208,8 +215,11 @@ export function createRoutes(ctx, deps) {
       // (the launcher asks this with no key, to see whether a tracker is there and whose: it is told no more than that)
       if (!req.keyed) return [200, identity(ctx.appVersion)];
       const t = ctx.tables;
+      const gameFolder = await deps.gameData?.gameFolder?.() || '';
       const details = diagnostics({
-        appVersion: ctx.appVersion, gameBuild: ctx.scan.gameBuild, accounts: ctx.accounts.size, errors: ctx.errorLog.list(),
+        pc: await pcFacts(ctx, { gameFolder, givenFolder: await givenGameFolder(ctx) }), scan: ctx.scan,
+        appVersion: ctx.appVersion, standalone: ctx.standalone, gameBuild: ctx.scan.gameBuild, accounts: ctx.accounts.size,
+        errors: ctx.errorLog.list(),
         data: {
           dataBuild: t.gameData?.gameBuild, dataVersion: t.gameData?.dataVersion, stale: dataStale(ctx),
           readError: ctx.gameData.error,
@@ -232,6 +242,8 @@ export function createRoutes(ctx, deps) {
       ctx.bump();
       return [200, { ok: true }];
     },
+    // The licences of the tracker and of what the exe carries (Settings, Licences)
+    'GET /api/licences': async () => [200, { files: await readLicences(ctx.paths.ROOT) }],
     'POST /api/report/clear': async () => {
       ctx.errorLog.clear();
       ctx.dataDamaged = false; // (automatic backups go on: lifecycle.mjs)
@@ -253,7 +265,7 @@ export function createRoutes(ctx, deps) {
   if (ctx.standalone) {
     // Take a screenshot in Report a problem opens Windows' snipping overlay, which copies the capture.
     routes.set('POST /api/screenshot', async () => {
-      host.takeScreenshot();
+      ctx.host.takeScreenshot();
       return [200, { ok: true }];
     });
     routes.set('POST /api/quit', async () => {
@@ -265,21 +277,21 @@ export function createRoutes(ctx, deps) {
     // The tracker's folder in Settings: the move is noted, then the tracker restarts and moves its files
     routes.set('POST /api/storage', async (req) => {
       const { folder } = await readBody(req);
-      if (!host.options.storage) return [400, { error: 'Only RumbleTracker.exe can move its folder.' }];
+      if (!ctx.host.options.storage) return [400, { error: 'Only RumbleTracker.exe can move its folder.' }];
       if (ctx.gameData.reading) return [400, { error: 'The game data is being read. Move the files once that is done.' }];
       let home;
       try {
-        home = await noteMove(host.options.storage, folder);
+        home = await noteMove(ctx.host.options.storage, folder);
       } catch (e) {
         if (e.cause) console.log(`Noting the move failed: ${e.cause.message}`);
         return [400, { error: e.message }];
       }
-      afterAnswer(() => host.restart());
+      afterAnswer(() => ctx.host.restart());
       return [200, { ok: true, folder: home }];
     });
     // Uninstall in Settings: after the answer reaches the page, the tracker stops and removes itself
     routes.set('POST /api/uninstall', async () => {
-      afterAnswer(() => host.uninstall());
+      afterAnswer(() => ctx.host.uninstall());
       return [200, { ok: true }];
     });
   }

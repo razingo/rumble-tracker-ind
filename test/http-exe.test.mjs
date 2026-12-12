@@ -92,6 +92,15 @@ test('in the exe, Download now needs a version found, Later shows in the state, 
   assert.deepEqual(calls.quit, ['Quit from the page']);
 });
 
+test("Take a screenshot in Report a problem asks the launcher for Windows' snipping overlay, once, and answers at once", async () => {
+  const { host } = await import('../server/host.mjs');
+  let taken = 0;
+  host.attach({ options: {}, takeScreenshot: () => taken++ });
+  const answer = await api('POST', '/api/screenshot', {});
+  assert.deepEqual([answer.status, answer.body], [200, { ok: true }]);
+  assert.equal(taken, 1);
+});
+
 test("the exe's window is shown on request, and the tracker uninstalls", async () => {
   const { host } = await import('../server/host.mjs');
   let shown = 0, uninstalled = 0;
@@ -178,4 +187,19 @@ test('the folders for the page\'s folder picker, and a new one', async () => {
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test('a notification click that names a tab is passed to the page, and any other name is not', async () => {
+  const { host } = await import('../server/host.mjs');
+  host.attach({ options: {}, showWindow: () => {} });
+  const seen = async () => (await api('GET', '/api/state')).body.showTab;
+  const before = await seen();
+  await api('POST', '/api/show-window', { tab: 'nothing' });
+  await api('POST', '/api/show-window', { tab: '../x' });
+  assert.deepEqual(await seen(), before, 'a name the page has no tab for changes nothing');
+  assert.equal((await api('POST', '/api/show-window', { tab: 'calendar' })).status, 200);
+  const first = await seen();
+  assert.equal(first.tab, 'calendar');
+  await api('POST', '/api/show-window', { tab: 'calendar' });
+  assert.equal((await seen()).n, first.n + 1, 'asked again: the page sees a new request');
 });

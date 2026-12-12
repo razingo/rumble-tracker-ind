@@ -16,7 +16,8 @@ const doc = window.document;
 const dlg = doc.querySelector('#settingsDialog');
 const message = doc.querySelector('#messageDialog');
 const picker = doc.querySelector('#folderDialog');
-const kept = [...doc.body.childNodes]; // (a Move replaces the page; these, with their listeners, are put back for the next test)
+// (a Move replaces the page; these, with their listeners, are put back for the next test)
+const kept = [...doc.body.childNodes];
 
 let general; // what the tracker answers for the settings
 let posted; // what the page asked to change: [url, body]
@@ -133,11 +134,13 @@ test('a folder picked with Browse is the one that is asked about, not the one ty
   enter(dlg.querySelector('#storageFolder'));
   picker.returnValue = 'use';
   picker.close('use');
-  const text = await answer('Move');
-  assert.match(text, /named RumbleTracker in C:\\Rumble /, 'the folder the picker was left at (the one above the tracker\'s)');
+  // (the picker was left at the folder above the tracker's, which already holds the files: said at once, no question)
+  const text = await answer('OK');
+  assert.match(text, /The tracker's files are already there\./, 'the folder the picker was left at (the one above the tracker\'s)');
   assert.doesNotMatch(text, /D:\\Typed/, 'not the folder that was typed');
-  await until(() => posted.length);
-  assert.equal(posted.length, 1, 'one move');
+  await settle();
+  assert.equal(message.open, false, 'one message, and no second question');
+  assert.deepEqual(posted, [], 'nothing was moved');
 });
 
 test('Start with Windows that Windows turned off says so, with a button to its settings, and the box is off', async () => {
@@ -180,4 +183,10 @@ test('after Move, a tracker that is gone and does not come back is said, with wh
   assert.match(doc.body.textContent, /Start RumbleTracker\.exe again; it tells you where it found them\./);
   assert.ok(doc.body.querySelector('button'), 'with a Close button');
   down = false;
+});
+
+test('a game that was not found says to install it and start it once', async () => {
+  await open({ gameFolder: '', gameFolderUsed: '' });
+  assert.match(dlg.textContent.replace(/\s+/g, ' '),
+    /The game was not found on this PC\. Install it and start it once, then the tracker finds it by itself\. Fill this in/);
 });

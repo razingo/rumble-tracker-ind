@@ -20,9 +20,10 @@ function dataFolder() {
   return dir;
 }
 
+// RT_NO_SYSTEM turns off what would reach out of the test: the game's registry, GitHub, the check whether the game runs
 function run(port, dir, { exe = false, env = {} } = {}) {
   const child = spawn(process.execPath, [exe ? IN_EXE : MAIN],
-    { env: { ...process.env, RUMBLE_DATA_DIR: dir, RUMBLE_PORT: String(port), ...env } });
+    { env: { ...process.env, RT_NO_SYSTEM: '1', RUMBLE_DATA_DIR: dir, RUMBLE_PORT: String(port), ...env } });
   const run = { child, out: '', exit: new Promise((resolve) => child.once('exit', resolve)) };
   child.stdout.on('data', (d) => { run.out += d; });
   child.stderr.on('data', (d) => { run.out += d; });
@@ -43,6 +44,7 @@ test('the tracker answers once it listens, with the same security headers as eve
     assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
     assert.match(res.headers.get('content-security-policy'), /frame-ancestors 'none'/);
     assert.match(started.out, /running at/);
+    assert.match(started.out, /RT_NO_SYSTEM: the game's registry, GitHub and the game check are off/);
   } finally {
     started.child.kill();
     await started.exit;
@@ -173,6 +175,39 @@ test('in the exe, the server failing while the tracker runs stops it the normal 
     assert.ok(dir.files('backups').length, 'the backup was written');
   } finally {
     started.child.kill();
+    dir.cleanup();
+  }
+});
+
+for (const bad of ['abc', '99999', '0', '8e3']) {
+  test(`from source, a RUMBLE_PORT of "${bad}" is ignored as in the exe: the shell's PORT, then the default, are used`, async () => {
+    const dir = dataFolder();
+    const port = await freePort();
+    const started = run(port, dir.dir, { env: { RUMBLE_PORT: bad, PORT: String(port) } });
+    try {
+      await until(async () => (await fetch(`http://127.0.0.1:${port}/`).catch(() => null))?.ok, { tries: 500, every: 20 });
+      assert.match(started.out, new RegExp(`running at http://localhost:${port}\\b`));
+    } finally {
+      started.child.kill();
+      await started.exit;
+      dir.cleanup();
+    }
+  });
+}
+
+test('in the exe, closing the window keeps the tracker running in the tray unless the setting is to quit', async () => {
+  const dir = dataFolder();
+  dir.file('settings.json', JSON.stringify({ closeWindow: 'tray' }));
+  const started = run(await freePort(), dir.dir, { exe: true, env: { FAKE_CLOSE: '1', RUMBLE_GAME_DIR: dir.at('no-game') } });
+  try {
+    await until(() => /launcher: window closed/.test(started.out), { tries: 500, every: 20 });
+    // (the close is handled in the turn it is told of: what would end the tracker has begun by the time it is seen)
+    const ended = await Promise.race([started.exit, new Promise((resolve) => setTimeout(() => resolve('still running'), 500))]);
+    assert.equal(ended, 'still running', started.out);
+    assert.doesNotMatch(started.out, /Window closed/);
+  } finally {
+    started.child.kill();
+    await started.exit;
     dir.cleanup();
   }
 });

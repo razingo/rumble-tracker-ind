@@ -9,7 +9,8 @@ import { HISTORY_LIMITS } from '../rules.mjs';
 
 const PROGRESS_DAYS = HISTORY_LIMITS.progressDays;
 const GRID_HISTORY_MAX = HISTORY_LIMITS.grids;
-export const MAX_PVP_LOG = HISTORY_LIMITS.pvpPerSeason; // PvP readings per account and season (more than a season of play has)
+// PvP readings per account and season (more than a season of play has)
+export const MAX_PVP_LOG = HISTORY_LIMITS.pvpPerSeason;
 
 /**
  * Progress keeps the first sample and the latest sample of each local day,

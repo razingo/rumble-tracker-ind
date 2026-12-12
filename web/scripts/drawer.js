@@ -1,11 +1,11 @@
 // The side panel for one mini: its stats and talents, which mini a new unit is, and a leader's army slots.
 import { unitNameForm, keepUnitChoices, iconImage } from './page-parts.js';
-import { $, RULES, BY_SLUG, TAG_ICONS, state } from './core.js';
+import { $, RULES, BY_SLUG, TAG_ICONS, state, LAZY } from './core.js';
 import { save } from './data.js';
 import { alertDialog } from './dialogs.js';
-import { esc, fmt, plural } from './lib/format.js';
+import { esc, fmt, plural, NOT_IN_DATA_LABEL } from './lib/format.js';
 import { slotChoices } from './lib/army-slots.js';
-import { talentTickable } from './lib/game-rules.js';
+import { talentTickable, talentSlotsAt } from './lib/game-rules.js';
 import { talentNote } from './lib/mini-panel.js';
 import { redraw } from './redraw.js';
 import { rarityName, rarityColor, miniOf, unitName, balance, currencyName, coreName, nextUpgrade, talentSlots,
@@ -95,11 +95,11 @@ function changeArmy(u, change) {
 }
 
 function drawerHead(u, m) {
-  return `<button class="close" data-close aria-label="Close">×</button>
+  return `<button class="close" data-close aria-label="Close" title="Close">✕</button>
   <div class="drawer-head${u ? '' : ' not-owned'}" style="--rarity-color:${u ? rarityColor(u.rarity) : 'var(--line)'}">
-    ${m ? `<img src="/static/${m.art}" alt="">` : '<div class="art unknown">?</div>'}
+    ${m ? `<img ${LAZY} src="/static/${m.art}" alt="">` : '<div class="art unknown">?</div>'}
     <div><h2 id="drawerTitle">${esc(m ? m.name : unitName(u))}</h2>
-    <div class="muted">${m ? `${m.category} · ${m.cost} gold` : 'Not in the tracker&#39;s game data yet'}</div>
+    <div class="muted">${m ? `${m.category} · ${m.cost} gold` : esc(NOT_IN_DATA_LABEL)}</div>
     ${m ? `<div class="tags">${u ? '' : '<span class="tag-pill not-owned-tag">Not owned</span>'}${
       [...factionsOf(m), ...String(m.role).split(',')].map(tag).join('')}</div>` : ''}
     ${u && !u.synthetic ? `<div class="muted">${rarityName(u.rarity)} · level ${totalLevel(u)}</div>` : ''}</div></div>`;
@@ -127,8 +127,8 @@ function progressSection(u) {
 /** What the next rarity costs and whether the account has it. */
 function upgradeSection(u, up) {
   const have = (ok, text) => `<span class="${ok ? 'text-good' : 'text-warn'}">${text}</span>`;
-  const slotsNow = RULES.talentSlotsByRarity[u.rarity] ?? 0;
-  const slotsNext = RULES.talentSlotsByRarity[up.to] ?? 0;
+  const slotsNow = talentSlotsAt(u.rarity, miniOf(u), RULES);
+  const slotsNext = talentSlotsAt(up.to, miniOf(u), RULES);
   return `<h3>Next upgrade: ${rarityName(up.to)}</h3><div class="note">
     ${have(up.starsOk, `${up.stars} stars (have ${u.stars})`)} ·
     ${have(up.arcOk, `${fmt(up.arcEnergy)} ${currencyName('arcEnergy')} (have ${fmt(balance('arcEnergy'))})`)}
@@ -164,7 +164,7 @@ function talentsSection(u, m) {
       : `<input type="checkbox" data-drawer-talent="${i}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}>`;
     return `<label class="talent ${checked ? 'picked' : ''}${mine ? '' : ' not-owned'}">
       ${box}
-      <img src="/static/${t.icon}" alt="">
+      <img ${LAZY} src="/static/${t.icon}" alt="">
       <div><b>${esc(t.name)}</b><div class="description small">${esc(t.description)}</div></div></label>`;
   }).join('');
 }
@@ -209,7 +209,18 @@ function drawerSections(u, m, level) {
 }
 
 let closings = 0; // how often the panel was closed
+let holding = false; // the level slider is held: a refresh would replace it and drop the drag
+let drawAfter = false;
 export function renderDrawer() {
+  if (holding) {
+    drawAfter = true;
+    return;
+  }
+  // (a mini shown as not owned that the account has now, by unlocking it or by switching account, is shown as owned)
+  if (panel.open?.kind === 'mini') {
+    const owned = state.units.find((x) => x.slug === panel.open.slug && !x.synthetic);
+    if (owned) panel.open = { kind: 'unit', id: owned.id };
+  }
   const drawer = $('#drawer');
   const body = $('.drawer-body', drawer);
   const u = panel.open.kind === 'unit' ? state.units.find((x) => x.id === panel.open.id) : null;
@@ -226,13 +237,14 @@ export function renderDrawer() {
   drawer.hidden = false;
 }
 
-// What had the focus when the panel opened, so that closing it gives the focus back there: the element, and what names
-// it (its data attributes), as the cards are drawn anew when the data changes
+// What the panel was opened from, so that closing it gives the focus back there: the element that was clicked (or had
+// the focus), and, as the cards are drawn anew when the data changes, what names it (its data attributes) and the part
+// of the page it is in, as a planner row and a card of the same mini have the same attributes
 let opener = null;
 const dataOf = (el) => (el?.attributes ? [...el.attributes].filter((a) => a.name.startsWith('data-'))
   .map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('') : '');
-export function openDrawer(open) {
-  if (!panel.open) opener = { el: document.activeElement, selector: dataOf(document.activeElement) };
+export function openDrawer(open, from = document.activeElement) {
+  if (!panel.open) opener = { el: from, selector: dataOf(from), part: from?.closest?.('[id]')?.id || '' };
   panel.open = open;
   panel.previewLevel = null;
   renderDrawer();
@@ -244,7 +256,8 @@ function closeDrawer() {
   panel.open = null;
   closings++;
   $('#drawer').hidden = true;
-  const back = opener?.el?.isConnected ? opener.el : opener?.selector && document.querySelector(opener.selector);
+  const back = opener?.el?.isConnected ? opener.el
+    : opener?.selector && document.querySelector(`${opener.part ? `#${CSS.escape(opener.part)} ` : ''}${opener.selector}`);
   if (back) back.focus();
   opener = null;
 }
@@ -277,14 +290,17 @@ async function saveUnitName(id, select) {
   } catch (e) { alertDialog(e.message, { title: 'Not saved' }); }
 }
 
+// The list in the panel that is open, if the player opened one: Esc is for it
+let openList = null;
+
 export function bindDrawer() {
   const body = $('.drawer-body');
   const unit = () => state.units.find((x) => x.id === panel.open.id);
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[data-unit-open],[data-mini-open],[data-unit-save],[data-close]');
     if (!t) return;
-    if (t.dataset.unitOpen) openDrawer({ kind: 'unit', id: t.dataset.unitOpen });
-    else if (t.dataset.miniOpen) openDrawer({ kind: 'mini', slug: t.dataset.miniOpen });
+    if (t.dataset.unitOpen) openDrawer({ kind: 'unit', id: t.dataset.unitOpen }, t);
+    else if (t.dataset.miniOpen) openDrawer({ kind: 'mini', slug: t.dataset.miniOpen }, t);
     else if (t.dataset.unitSave) saveUnitName(t.dataset.unitSave, $(`[data-unit-name="${t.dataset.unitSave}"]`, t.parentElement));
     else closeDrawer();
   });
@@ -292,17 +308,43 @@ export function bindDrawer() {
   document.addEventListener('change', (e) => {
     const select = e.target.closest?.('[data-unit-name]');
     const save = select && select.parentElement.querySelector(`[data-unit-save="${select.dataset.unitName}"]`);
-    if (save) save.disabled = !select.value;
+    if (save) {
+      save.disabled = !select.value;
+      save.title = select.value ? 'Save which mini this is' : 'Pick which mini this is first';
+    }
   });
   // (on the way down, so the panel takes Esc before anything else that closes with it, whichever was set up first;
   // a window open over the panel closes first)
   document.addEventListener('keydown', keepFocusInside);
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !panel.open || document.querySelector('dialog[open]')) return;
+    // (Esc in an open list closes the list: the panel stays until the next one)
+    if (e.target === openList) {
+      openList = null;
+      return;
+    }
     e.preventDefault();
     closeDrawer();
   }, true);
-  // The level slider previews the stats at another level.
+  // (a list is open from a click on it until a pick, a click elsewhere or Esc; the keys that open it do too)
+  body.addEventListener('mousedown', (e) => { if (e.target.matches('select')) openList = openList === e.target ? null : e.target; });
+  body.addEventListener('keydown', (e) => {
+    if (e.target.matches('select') && (e.key === 'Enter' || e.key === ' ' || e.key === 'F4' || (e.altKey && e.key === 'ArrowDown'))) {
+      openList = e.target;
+    }
+  });
+  body.addEventListener('change', () => { openList = null; });
+  body.addEventListener('focusout', () => { openList = null; });
+  // The level slider previews the stats at another level; while it is held a refresh waits.
+  body.addEventListener('pointerdown', (e) => { if (e.target.matches('[data-preview-level]')) holding = true; });
+  const letGo = () => {
+    if (!holding) return;
+    holding = false;
+    if (drawAfter && panel.open) renderDrawer();
+    drawAfter = false;
+  };
+  document.addEventListener('pointerup', letGo);
+  document.addEventListener('pointercancel', letGo);
   body.addEventListener('input', (e) => {
     if (!e.target.matches('[data-preview-level]')) return;
     panel.previewLevel = Number(e.target.value);
