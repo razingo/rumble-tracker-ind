@@ -59,6 +59,15 @@ export function offerGroups(timed, store) {
   ].filter(([, list]) => list.length);
 }
 
+/**
+ * The icon (a path under static/) of the currency an offer is paid in, from its name in the store table, using the
+ * game data's currency names (id to name) and icons (id to path). Null for coins and for a currency with no icon.
+ */
+export function priceIcon(cost, names, icons) {
+  const id = Object.keys(names || {}).find((k) => names[k] === cost?.currency);
+  return (!cost?.coins && id && icons?.[id]) || null;
+}
+
 /** What an offer's timer counts down to, by its name in the game data. */
 export const offerTimerWords = (name) => (isFreeGift(name) ? 'Next free gift in' : /Siege|Chain/i.test(name || '')
   ? 'Ends in' : 'Resets in');

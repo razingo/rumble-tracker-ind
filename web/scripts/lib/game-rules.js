@@ -71,6 +71,28 @@ export function upgradeStep(u, rules, balance) {
   return { ...step, starsOk, arcOk, coreOk, ready: starsOk && arcOk && coreOk };
 }
 
+/**
+ * How many of the upgrades in `steps` (each { arcEnergy, core }, a core's role or none) the account can pay for
+ * together: each mini is ready alone, but they draw on the same Arc Energy and cores. The cheapest are paid first, so
+ * as many as possible are. `balance(role)` is as for upgradeStep.
+ */
+export function payableUpgrades(steps, balance) {
+  let arc = balance('arcEnergy');
+  const cores = {};
+  let paid = 0;
+  for (const s of [...steps].sort((a, b) => (a.arcEnergy || 0) - (b.arcEnergy || 0))) {
+    if ((s.arcEnergy || 0) > arc) break;
+    if (s.core) {
+      cores[s.core] ??= balance(s.core);
+      if (cores[s.core] < 1) continue;
+      cores[s.core]--;
+    }
+    arc -= s.arcEnergy || 0;
+    paid++;
+  }
+  return paid;
+}
+
 /** `balance(role)` for upgradeStep, from an account's currencies as the save has them. */
 export const balanceByRole = (currencies, rules) => (role) =>
   (currencies || []).find((c) => c.id === rules?.currencyIds?.[role])?.balance ?? 0;
@@ -108,6 +130,14 @@ export const isLeaderMini = (m) => m?.category === 'Leader';
 export const TALENTS_IF_UNKNOWN = 3;
 
 /**
+ * The talent slots a rarity unlocks for a mini: the rarity's, but never more than the talents the mini has. `mini` is
+ * null when the game data doesn't list it (a mini a patch added): it then has as many as most minis.
+ */
+export function talentSlotsAt(rarity, mini, rules) {
+  return Math.min(rules.talentSlotsByRarity?.[rarity] ?? 0, mini ? mini.talents.length : TALENTS_IF_UNKNOWN);
+}
+
+/**
  * A unit's talents: { slots, owned, total, all, picks, toTick }. `slots` is how many its rarity allows, `owned` how
  * many the game says were bought, `total` how many the mini has, `all` whether every one is owned (they then all count
  * as ticked), `picks` the talents that count as ticked (in order), and `toTick` whether the player is to tick some:
@@ -116,7 +146,7 @@ export const TALENTS_IF_UNKNOWN = 3;
  */
 export function talentsOf(u, mini, rules) {
   const total = mini ? mini.talents.length : TALENTS_IF_UNKNOWN;
-  const slots = u.synthetic ? 0 : rules.talentSlotsByRarity?.[u.rarity] ?? 0;
+  const slots = u.synthetic ? 0 : talentSlotsAt(u.rarity, mini, rules);
   const owned = u.talents;
   const all = total > 0 && owned >= total;
   const picks = all ? [...Array(total).keys()] : (u.talentPicks || []);

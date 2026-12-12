@@ -13,7 +13,7 @@ import { $, store, post, state, ui } from './core.js';
 import { refresh, save, keepRefreshing, loadTablesAtStart, onState, noAnswer, lostTracker } from './data.js';
 import { alertDialog } from './dialogs.js';
 import { panel, renderDrawer, bindDrawer } from './drawer.js';
-import { renderGridTab, bindGridTab } from './grid.js';
+import { renderGridTab } from './grid.js';
 import { SECOND } from './lib/constants.js';
 import { esc, ago, plural } from './lib/format.js';
 import { LIMITS } from './lib/limits.js';
@@ -22,6 +22,7 @@ import { quitTracker } from './quit.js';
 import { renderPvp, bindPvp } from './pvp.js';
 import { bindRedraws, requestRedraw } from './redraw.js';
 import { renderReportBadge, bindReport } from './report.js';
+import { tickPage } from './tick.js';
 import { bindSettings } from './settings.js';
 import { renderDataBanner, renderUpdate, bindUpdate } from './update.js';
 
@@ -41,7 +42,6 @@ export async function boot() {
   bindArmy();
   bindArmory();
   bindCalendar();
-  bindGridTab();
   bindPvp();
   bindSettings();
   bindReport();
@@ -76,11 +76,28 @@ export async function boot() {
   // Back in view, so refresh at once instead of waiting for the slow pace.
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
+    tick(); // (times written a while ago are written again at once)
     refresh();
     keepRefreshing();
     lookForUpdate();
   });
   setInterval(renderStatus, SECOND);
+  setInterval(tick, TICK);
+}
+
+const TICK = 30 * SECOND;
+// The tabs that show times and drawn again on a tick. The Calendar and the G.R.I.D. write theirs in place (tick.js).
+const TIMED_TABS = ['collection', 'pvp', 'progress'];
+
+/**
+ * The half-minute tick, also made when the window is shown again: the countdowns of the open tab are written in place,
+ * the tabs that show "5 minutes ago" are drawn again (keeping the player's place: redraw.js), and a tab whose
+ * countdown has run out is drawn once to move what ended. A hidden window is left alone.
+ */
+export function tick() {
+  if (document.hidden || !state) return;
+  const ended = tickPage(document.querySelector(`#tab-${ui.tab}`) || document, Date.now());
+  if (ended || TIMED_TABS.includes(ui.tab)) requestRedraw();
 }
 
 /**

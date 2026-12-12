@@ -4,7 +4,7 @@ import { $, store, RULES, MINIS, TAG_ICONS, FAMILIES, state } from './core.js';
 import { currencyChip, unitNameForm, keepUnitChoices, allTraits, toggleIn, iconImage,
   filterChip } from './page-parts.js';
 import { esc, fmt, ago, plural, NOT_IN_DATA } from './lib/format.js';
-import { isLeaderMini } from './lib/game-rules.js';
+import { isLeaderMini, payableUpgrades } from './lib/game-rules.js';
 import { passesFilter, shownChoices, factionsOf } from './lib/mini-filter.js';
 import { closestToLevel, closestToRarity } from './lib/planning.js';
 import { changeText } from './lib/change-text.js';
@@ -52,7 +52,10 @@ export function renderSummary() {
   // (a unit of a mini the game data doesn't list yet is no mini of its list: "95 / 94" after a patch would read wrong)
   const known = new Set(MINIS.map((m) => m.slug));
   const ownedKnown = units.filter((u) => known.has(u.slug)).length;
-  const ready = units.filter((u) => nextUpgrade(u)?.ready).length;
+  const readySteps = units.map(nextUpgrade).filter((up) => up?.ready);
+  const ready = readySteps.length;
+  // (each is ready alone, but they draw on the same Arc Energy and cores: lib/game-rules.js)
+  const payable = payableUpgrades(readySteps, balance);
   const openSlots = units.reduce((n, u) => n + Math.max(0, talentSlots(u) - u.talents), 0);
   // (too few ticked, or too many: lib/game-rules.js, as the card and the side panel say)
   const picksMissing = units.filter((u) => unitTalents(u).toTick).length;
@@ -64,7 +67,10 @@ export function renderSummary() {
   $('#summary').innerHTML = [
     ['Minis owned', `${ownedKnown} / ${MINIS.length}`, ownedKnown === units.length ? 'all in the tracker\'s game data'
       : `${units.length - ownedKnown} not in the tracker's game data yet`],
-    ['Upgrades ready now', ready, `enough stars, ${currencyName('arcEnergy')} and cores`],
+    ['Upgrades ready now', ready, ready
+      ? `you can pay for ${payable === ready ? 'all of them' : `${payable} of them`} · each has enough stars, ${
+        currencyName('arcEnergy')} and cores`
+      : `enough stars, ${currencyName('arcEnergy')} and cores`],
     ['Open talent slots', openSlots, 'buy in the G.R.I.D.'],
     ['Talents to check', picksMissing, 'minis whose ticked talents don\'t match the game'],
     [`${currencyName('arcEnergy')} to all Legendary`, fmt(arcLeft), `after what you have · upgrade cores: ${coresText}`],

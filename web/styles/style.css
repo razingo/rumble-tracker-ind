@@ -691,9 +691,10 @@ button { cursor: pointer; }
 .cal-row-label img { width: 26px; height: 26px; object-fit: contain; flex: none; }
 .cal-row-label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cal-track {
-  position: relative; height: 30px; border-radius: 10px;
+  position: relative; height: calc(30px * var(--lanes, 1)); border-radius: 10px;
   background: linear-gradient(90deg, rgb(255 255 255 / 7%) 1px, transparent 1px) 0 0 / calc(100% / var(--days)) 100%, rgb(0 0 0 / 22%);
 }
+.shop-card .currency-icon { width: 16px; height: 16px; margin: 0 3px 0 4px; vertical-align: middle; }
 .cal-bar.past { opacity: .4; }
 .cal-bar.cut-l { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 0; }
 .cal-bar.cut-r { border-top-right-radius: 0; border-bottom-right-radius: 0; border-right: 0; }

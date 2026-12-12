@@ -5,7 +5,7 @@
 import { isId } from '../rules.mjs';
 import { isRecord } from '../store.mjs';
 import { occurrences, rotationAt, rotationName } from '../../web/scripts/lib/schedule.js';
-import { goalOver } from '../../web/scripts/lib/reward-goal.js';
+import { goalOver, goalState } from '../../web/scripts/lib/reward-goal.js';
 import { APP_NAME, DAY, HOUR } from '../../web/scripts/lib/constants.js';
 import { ticketsFor, upgradeStep, balanceByRole, newMiniName, isFreeGift,
   lastDailyReset } from '../../web/scripts/lib/game-rules.js';
@@ -217,9 +217,12 @@ function planAffordable(c, add) {
     for (const [evId, plan] of Object.entries(c.plans?.[a.id] || {})) {
       const ev = (c.events?.events || []).find((e) => e.id === evId);
       if (!ev?.currency || !plan.cost || !occurrences(ev, c.now, c.now + 1).length || goalOver(plan, ev, c.now)) continue;
+      // (at the price the game data gives now, not the one saved; a reward the game no longer has: nothing to wait for)
+      const { gone, cost } = goalState(plan, ev);
+      if (gone || !cost) continue;
       const have = tickets(c, a, ev);
-      if (have >= plan.cost) add('planAffordable', `plan:${a.id}:${evId}:${plan.cost}`, `Enough tickets${c.who(a)}`,
-        `You have ${plural(have, 'ticket')}, enough for ${plan.label} in ${ev.name || evId} (costs ${fmt(plan.cost)}).`,
+      if (have >= cost) add('planAffordable', `plan:${a.id}:${evId}:${cost}`, `Enough tickets${c.who(a)}`,
+        `You have ${plural(have, 'ticket')}, enough for ${plan.label} in ${ev.name || evId} (costs ${fmt(cost)}).`,
         `${plan.label}${c.who(a)}`, { until: occurrences(ev, c.now, c.now + 1)[0].end });
     }
   }

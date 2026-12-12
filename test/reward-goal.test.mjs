@@ -2,7 +2,7 @@
 // picked now.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { goalRun, goalOver, goalFor, liveGoals, openingPicks } from '../web/scripts/lib/reward-goal.js';
+import { goalRun, goalOver, goalFor, liveGoals, openingPicks, goalState } from '../web/scripts/lib/reward-goal.js';
 import { cleanPlan } from '../server/rules.mjs';
 import { dueNotifications, defaultSettings } from '../server/notifications/notify.mjs';
 import { testContext, iso } from './helpers.mjs';
@@ -74,4 +74,33 @@ test('a reward tree opens on its goal\'s rewards, so the goal is seen and can be
   assert.deepEqual(openingPicks({ cost: 30, picks: ['1-2', '9-9'] }, keys), ['1-2'], 'a reward the tree no longer has: left out');
   assert.deepEqual(openingPicks({ cost: 30 }, keys), [], 'an older goal without its picks');
   assert.deepEqual(openingPicks(undefined, keys), [], 'no goal');
+});
+
+// a tree: a reward worth 10, a second that needs it (20 more), and a free one
+const tree = [{ row: 0, col: 0, cost: 10, label: 'Coins' }, { row: 0, col: 1, cost: 20, label: 'Gems', requires: ['0-0'] },
+  { row: 1, col: 0, cost: 0, label: 'Hat' }];
+
+test('a goal is priced from the game data now: a price that changed, a pick that is gone, and rewards that are free', () => {
+  const ev = { id: 'Fair', rewards: tree };
+  assert.deepEqual(goalState({ cost: 30, picks: ['0-1'] }, ev), { gone: false, cost: 30, changed: false, free: false });
+  assert.deepEqual(goalState({ cost: 25, picks: ['0-1'] }, ev), { gone: false, cost: 30, changed: true, free: false },
+    'the game changed what the path costs: the goal is priced again');
+  assert.equal(goalState({ cost: 30, picks: ['0-1', '5-5'] }, ev).gone, true, 'a reward the tree no longer has');
+  assert.deepEqual(goalState({ cost: 30 }, ev), { gone: false, cost: 30, changed: false, free: false }, 'an older goal: as saved');
+  assert.deepEqual(goalState({ cost: 30, picks: ['0-1'] }, { id: 'Fair' }), { gone: false, cost: 30, changed: false, free: false },
+    'no tree to price from');
+  assert.equal(goalState({ cost: 5, picks: ['1-0'] }, ev).free, true, 'nothing to save up for');
+});
+
+test('"Enough tickets" counts the goal at today\'s price, and says nothing for a goal whose reward is gone', () => {
+  const settings = defaultSettings();
+  for (const id of Object.keys(settings.types)) settings.types[id].on = id === 'planAffordable';
+  const events = { events: [{ ...fair, rewards: tree }], currencies: { ticket: 'tix' } };
+  const due = (balance, goal) => dueNotifications({ now: at(11, 4), accounts: [{ id: 'acc', label: 'Main',
+    currencies: [{ id: 'tix', balance }], units: [], activeEvents: [] }], events, rules: {}, plans: { acc: { Fair: goal } }, settings,
+  multi: false }).map((n) => n.body);
+  const goal = { cost: 25, label: 'Gems', picks: ['0-1'], set: iso(at(11, 2)) }; // (the game now says 30)
+  assert.deepEqual(due(26, goal), [], '26 is enough for the old price, not for today\'s');
+  assert.match(due(30, goal)[0], /costs 30/);
+  assert.deepEqual(due(99, { ...goal, picks: ['5-5'] }), [], 'the reward is gone from the game');
 });

@@ -5,7 +5,7 @@ import { save } from './data.js';
 import { alertDialog } from './dialogs.js';
 import { esc, fmt, plural } from './lib/format.js';
 import { slotChoices } from './lib/army-slots.js';
-import { talentTickable } from './lib/game-rules.js';
+import { talentTickable, talentSlotsAt } from './lib/game-rules.js';
 import { talentNote } from './lib/mini-panel.js';
 import { redraw } from './redraw.js';
 import { rarityName, rarityColor, miniOf, unitName, balance, currencyName, coreName, nextUpgrade, talentSlots,
@@ -127,8 +127,8 @@ function progressSection(u) {
 /** What the next rarity costs and whether the account has it. */
 function upgradeSection(u, up) {
   const have = (ok, text) => `<span class="${ok ? 'text-good' : 'text-warn'}">${text}</span>`;
-  const slotsNow = RULES.talentSlotsByRarity[u.rarity] ?? 0;
-  const slotsNext = RULES.talentSlotsByRarity[up.to] ?? 0;
+  const slotsNow = talentSlotsAt(u.rarity, miniOf(u), RULES);
+  const slotsNext = talentSlotsAt(up.to, miniOf(u), RULES);
   return `<h3>Next upgrade: ${rarityName(up.to)}</h3><div class="note">
     ${have(up.starsOk, `${up.stars} stars (have ${u.stars})`)} ·
     ${have(up.arcOk, `${fmt(up.arcEnergy)} ${currencyName('arcEnergy')} (have ${fmt(balance('arcEnergy'))})`)}

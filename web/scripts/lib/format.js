@@ -45,9 +45,10 @@ export function localDay(t = Date.now()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** A countdown in short form: "2d 3h", "4h 12m", "35m". */
+/** A countdown in short form: "2d 3h", "4h 12m", "35m". Rounded up; under a minute is "under 1 min", never "0m". */
 export function span(ms) {
-  const m = Math.max(0, Math.round(ms / MINUTE));
+  if (ms < MINUTE) return 'under 1 min';
+  const m = Math.ceil(ms / MINUTE);
   const perDay = DAY / MINUTE, perHour = HOUR / MINUTE;
   const d = Math.floor(m / perDay), h = Math.floor((m % perDay) / perHour), min = m % perHour;
   if (d) return `${d}d ${h}h`;
@@ -62,14 +63,19 @@ export function spanWords(ms) {
   return plural(Math.max(1, Math.round(ms / MINUTE)), 'minute');
 }
 
-/** How long ago a time was, at `now`: "12 seconds ago", "5 minutes ago", "3 hours ago", then the date. */
+/**
+ * How long ago a time was, at `now`: "12 seconds ago", "5 minutes ago", "3 hours ago", "1 day ago", then the date. The
+ * amount is rounded first and the unit chosen after, so 59.6 seconds is "1 minute ago", not "60 seconds ago".
+ */
 export function ago(t, now = Date.now()) {
   if (!t) return 'never';
   const ms = Math.max(0, now - new Date(t));
   if (ms < SECOND / 2) return 'just now';
-  if (ms < MINUTE) return `${plural(Math.round(ms / SECOND), 'second')} ago`;
-  if (ms < HOUR) return `${plural(Math.round(ms / MINUTE), 'minute')} ago`;
-  if (ms < DAY) return `${plural(Math.round(ms / HOUR), 'hour')} ago`;
+  const seconds = Math.round(ms / SECOND), minutes = Math.round(ms / MINUTE), hours = Math.round(ms / HOUR);
+  if (seconds < 60) return `${plural(seconds, 'second')} ago`;
+  if (minutes < 60) return `${plural(minutes, 'minute')} ago`;
+  if (hours < 24) return `${plural(hours, 'hour')} ago`;
+  if (hours === 24) return '1 day ago';
   return dateTime(t);
 }
 

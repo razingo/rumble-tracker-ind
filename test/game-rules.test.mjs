@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { slotEvent, ticketsFor, currencyInfo, upgradeStep, balanceByRole, newMiniName, isFreeGift, lastDailyReset,
   DAILY_RESET_HOUR, xpBefore, xpToMax, starsBefore, rarityNumbers,
-  remainingToTop, resetToday } from '../web/scripts/lib/game-rules.js';
+  remainingToTop, resetToday, payableUpgrades, talentsOf, talentSlotsAt } from '../web/scripts/lib/game-rules.js';
 import { DAY, HOUR } from '../web/scripts/lib/constants.js';
 import { dueNotifications, defaultSettings } from '../server/notifications/notify.mjs';
 import { setTables, setState } from '../web/scripts/core.js';
@@ -212,4 +212,49 @@ test('the daily reset: the last one before now, and today\'s, written in the pla
   const local = (t) => new Date(t).toLocaleTimeString('en-US', { timeZone: 'Europe/London', hour: 'numeric' });
   assert.deepEqual([local(resetToday(Date.UTC(2026, 6, 1))), local(resetToday(Date.UTC(2026, 0, 15)))], ['7 PM', '6 PM'],
     'in the UK the reset is 7 PM in summer and 6 PM in winter');
+});
+
+test('how many of the minis ready to upgrade the account can pay for together, not each alone', () => {
+  // 400 Arc Energy and one core: three minis each need 300 Arc Energy and a core; each is ready, one is payable
+  const steps = [{ arcEnergy: 300, core: 'rareCore' }, { arcEnergy: 300, core: 'rareCore' }, { arcEnergy: 300, core: 'rareCore' }];
+  const have = (arc, cores) => balanceByRole([{ id: ARC, balance: arc }, { id: CORE, balance: cores }], rules);
+  assert.equal(payableUpgrades(steps, have(400, 1)), 1);
+  assert.equal(payableUpgrades(steps, have(400, 3)), 1, 'the cores are enough, the Arc Energy is not');
+  assert.equal(payableUpgrades(steps, have(900, 2)), 2, 'the cores are short');
+  assert.equal(payableUpgrades(steps, have(900, 3)), 3);
+  // the cheaper ones first, so as many as possible are paid for
+  assert.equal(payableUpgrades([{ arcEnergy: 500 }, { arcEnergy: 100 }, { arcEnergy: 100 }], have(250, 0)), 2);
+  assert.equal(payableUpgrades([], have(250, 0)), 0);
+});
+
+test('a mini\'s talent slots are the rarity\'s, but never more than the talents the mini has', () => {
+  const r = { talentSlotsByRarity: [0, 1, 2, 3] };
+  const unit = { rarity: 3, talents: 0 };
+  assert.equal(talentsOf(unit, { talents: [1, 2, 3] }, r).slots, 3);
+  assert.equal(talentsOf(unit, { talents: [1, 2] }, r).slots, 2, 'a mini with two talents has two slots to fill');
+  assert.equal(talentsOf(unit, { talents: [] }, r).slots, 0);
+  assert.equal(talentsOf(unit, null, r).slots, 3, 'a mini the game data lacks: as most minis have');
+});
+
+test('the slots a rarity unlocks are counted for the mini\'s own talents, also for the rarity it upgrades to', () => {
+  const r = { talentSlotsByRarity: [0, 1, 2, 3] };
+  assert.equal(talentSlotsAt(3, { talents: [1, 2] }, r), 2);
+  assert.equal(talentSlotsAt(3, { talents: [1, 2, 3] }, r), 3);
+  assert.equal(talentSlotsAt(9, { talents: [1, 2, 3] }, r), 0, 'a rarity the rules do not know');
+  assert.equal(talentSlotsAt(2, null, r), 2);
+});
+
+test('the upgrade and talent rules in the real game data agree with each other and with the minis', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = (name) => JSON.parse(readFileSync(new URL(`../gamedata/${name}`, import.meta.url), 'utf8'));
+  const real = read('rules.json'), { minis } = read('minis.json');
+  // each rarity step names a core the rules have a currency for, and the steps lead from one rarity to the next
+  real.rarityUpgrade.forEach((step, i) => {
+    assert.equal(step.to, i + 1);
+    if (step.core) assert.ok(real.currencyIds[step.core], `${step.core} is a currency`);
+  });
+  assert.equal(real.talentSlotsByRarity.length, real.rarities.length, 'a slot count for every rarity');
+  // no rarity unlocks more slots than the most talents a mini has, so the mini's own count only ever lowers it
+  assert.ok(Math.max(...real.talentSlotsByRarity) <= Math.max(...minis.map((m) => m.talents.length)));
+  assert.ok(real.armySlots.diamondValorCost > 0);
 });

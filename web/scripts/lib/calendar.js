@@ -4,7 +4,7 @@
 // tests hand it a save and a date (the tab, web/scripts/calendar.js, draws what these give).
 import { DAY } from './constants.js';
 import { fmt } from './format.js';
-import { eventName, resetToday } from './game-rules.js';
+import { eventName, resetToday, DAILY_RESET_HOUR } from './game-rules.js';
 import { rewardKey } from './reward-tree.js';
 import { occurrences } from './schedule.js';
 import { LIMITS } from './limits.js';
@@ -23,7 +23,8 @@ export const runsBetween = (events, from, to) =>
 /**
  * The events to show: { running, upcoming }. Running are the runs that hold `now`, the one that ends first leading,
  * and after them the events the game runs now though their schedule has no run now (`activeEvents`, the save's list;
- * each as { ev, start: now, end: now, unknown: true }). Upcoming are the next runs to start, soonest first.
+ * each as { ev, start: now, end: now, unknown: true }). Upcoming are the next runs to start, soonest first, up to
+ * `upcoming` of them; `moreUpcoming` is how many more there are in the days looked at.
  */
 export function eventsNow(events, activeEvents, now, { days = 60, upcoming = 8 } = {}) {
   const soon = runsBetween(events, now - days * DAY, now + days * DAY);
@@ -33,20 +34,26 @@ export function eventsNow(events, activeEvents, now, { days = 60, upcoming = 8 }
     const ev = events?.events?.find((e) => e.saveId === id);
     if (ev) running.push({ ev, start: now, end: now, unknown: true });
   }
-  return { running, upcoming: soon.filter((r) => r.start > now).sort((a, b) => a.start - b.start).slice(0, upcoming) };
+  const next = soon.filter((r) => r.start > now).sort((a, b) => a.start - b.start);
+  return { running, upcoming: next.slice(0, upcoming), moreUpcoming: Math.max(0, next.length - upcoming) };
 }
 
 /**
  * How a card shows run `r` (one of eventsNow's, or an upcoming one): { running, live, status, dates }. A run the
  * game runs outside its dates (`unknown`) is running, its end not known. `live`: the save lists the event as running
- * (it lists only current ones). `span(ms)` and `when(t)` put a time span and a time into words.
+ * (it lists only current ones). `lead` and `until` are the words before the countdown and the time it counts to (null
+ * for a run with no end known), so the page can keep the countdown true; `status` is both in one text. `span(ms)` and
+ * `when(t)` put a time span and a time into words.
  */
 export function runView(r, now, activeEvents, { span, when }) {
   const running = !!r.unknown || (r.start <= now && now < r.end);
+  const lead = r.unknown ? null : running ? 'Ends in' : 'Starts in';
   return {
     running,
+    lead,
+    until: r.unknown ? null : running ? r.end : r.start,
     live: running && (activeEvents || []).includes(r.ev.saveId),
-    status: r.unknown ? 'Running now' : running ? `Ends in ${span(r.end - now)}` : `Starts in ${span(r.start - now)}`,
+    status: r.unknown ? 'Running now' : `${lead} ${span((running ? r.end : r.start) - now)}`,
     dates: r.unknown ? 'Outside its usual dates' : `${when(r.start)} to ${when(r.end)}`,
   };
 }
@@ -62,9 +69,10 @@ export function ticketSlots(events, currencies, now, { days = 60 } = {}) {
   return Object.entries(events?.currencies || {}).map(([slot, id]) => {
     const c = (currencies || []).find((x) => x.id === id);
     const runs = soon.filter((r) => r.ev.currency === slot && r.end > now);
-    const users = [...new Set(runs.map((r) => eventName(r.ev)))].slice(0, 3);
+    // (the running event is left out before the list is cut to three, so three are still named)
+    const users = [...new Set(runs.map((r) => eventName(r.ev)))].filter((u) => u !== c?.event).slice(0, 3);
     return { slot, id, name: c?.name || 'Event tickets', idle: !c?.event, balance: c?.balance ?? 0,
-      next: users.filter((u) => u !== c?.event), lead: runs[0] || null };
+      next: users, lead: runs[0] || null };
   });
 }
 
@@ -162,15 +170,44 @@ export function timelineWindow(now, offset = 0, days = 35) {
   return { n, today, dates, from, to, pct };
 }
 
-/** One row per event name, in alphabetical order so rows keep their place while the timeline moves. */
+/**
+ * Whether a local day (a Date at its midnight) holds the time events switch on a Wednesday (18:00 UTC), so the
+ * timeline's gold column is where the bars start and end, in any time zone.
+ */
+export function holdsSwitch(day) {
+  const from = day.getTime(), to = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime();
+  const [y, m, d] = [day.getFullYear(), day.getMonth(), day.getDate()];
+  return [-1, 0, 1].some((k) => {
+    const t = Date.UTC(y, m, d + k, DAILY_RESET_HOUR);
+    return new Date(t).getUTCDay() === 3 && t >= from && t < to;
+  });
+}
+
+/**
+ * One row per event, in alphabetical order so rows keep their place while the timeline moves. Definitions with the
+ * same name and family are one event (the game has one per month, or one per season, under one name); another family
+ * with the same name is another event and keeps its own row, icon and colour. Runs that overlap are put in lanes, so
+ * none hides another: each run has its `lane` (from 0) and the row says how many `lanes` it needs.
+ */
 export function eventRows(runs) {
-  const byName = new Map();
+  const byEvent = new Map();
   for (const r of [...runs].sort((x, y) => x.start - y.start)) {
-    const key = eventName(r.ev);
-    if (!byName.has(key)) byName.set(key, { ev: r.ev, runs: [] });
-    byName.get(key).runs.push(r);
+    const key = `${eventName(r.ev)}\u0000${r.ev.family ?? ''}`;
+    if (!byEvent.has(key)) byEvent.set(key, { ev: r.ev, runs: [], lanes: 0, ends: [] });
+    const row = byEvent.get(key);
+    let lane = row.ends.findIndex((end) => end <= r.start);
+    if (lane < 0) lane = row.ends.length;
+    row.ends[lane] = r.end ?? r.start;
+    row.runs.push({ ...r, lane });
   }
-  return [...byName].sort(([x], [y]) => x.localeCompare(y)).map(([, row]) => row);
+  return [...byEvent].sort(([x], [y]) => x.localeCompare(y))
+    .map(([, { ev, runs: list, ends }]) => ({ ev, runs: list, lanes: ends.length }));
+}
+
+/** Where a bar goes on the timeline, in percent of the track: { left, width }, inside it and not too thin to see. */
+export function barBox(w, start, end) {
+  const width = Math.max(w.pct(end) - w.pct(start), 0.8);
+  return { left: Math.min(w.pct(start), 100 - width), width };
 }
 
 /** The months the timeline's days fall in: [{ m, y, start, span }], `start` the first day's place from 1. */

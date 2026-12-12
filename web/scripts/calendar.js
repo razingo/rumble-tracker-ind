@@ -3,16 +3,17 @@ import { $, imageUrl, cachedTable, RULES, BY_SLUG, TAG_ICONS, state, ui } from '
 import { save } from './data.js';
 import { alertDialog } from './dialogs.js';
 import { STORE, loadStore } from './shop-table.js';
-import { SECOND, DAY } from './lib/constants.js';
+import { DAY } from './lib/constants.js';
 import { MONTH_NAMES, runsBetween as allRuns, eventsNow, ticketSlots as slotsShown, dailiesLeft, coinBonusPercent,
   rewardLook as lookFor, treeTotals as totalsOf, rewardPlan, nextPicks, timelineWindow, eventRows, monthSpans, barEdges,
-  ruleText, repeatGroups, ordinal, runView } from './lib/calendar.js';
+  ruleText, repeatGroups, ordinal, runView, holdsSwitch, barBox } from './lib/calendar.js';
 import { ticketsFor, eventName, isFreeGift } from './lib/game-rules.js';
-import { offerTome, tomePicture, offerTitle, timedOffers, offerGroups, offerTimerWords } from './lib/shop.js';
-import { esc, fmt, plural, when, dayOnly, dayWithYear, longDay, dailyResetLine, span, ago } from './lib/format.js';
+import { offerTome, tomePicture, offerTitle, timedOffers, offerGroups, offerTimerWords, priceIcon } from './lib/shop.js';
+import { esc, fmt, plural, when, dayOnly, dayWithYear, longDay, dailyResetLine, span } from './lib/format.js';
+import { countdown, agoSpan } from './tick.js';
 import { rewardKey, rewardPlanner } from './lib/reward-tree.js';
 import { rewardLine, underPicture } from './lib/reward-text.js';
-import { goalFor, openingPicks } from './lib/reward-goal.js';
+import { goalFor, openingPicks, goalState } from './lib/reward-goal.js';
 import { rotationAt, rotationName } from './lib/schedule.js';
 import { redraw } from './redraw.js';
 
@@ -24,6 +25,7 @@ const view = { offset: 0, tree: null, picks: [] };
 const eventIcon = (ev) => `/static/events/${ev.icon || 'generic'}.webp`;
 const TIMELINE_DAYS = 35; // centered on today
 const TIMELINE_RANGE = 120; // slider range in days, each way
+const LANE = 30; // the height of a lane of bars on the timeline, in pixels (the track's own is in style.css)
 
 // What the tab shows is worked out in lib/calendar.js and lib/shop.js, from the tables, the state and the time: the
 // code here draws it.
@@ -61,7 +63,7 @@ function renderRotations(now) {
       <div class="card-label">${esc(rot.label)} <span class="muted">· every
         ${rot.periodDays === 7 ? 'week' : rot.periodDays % 7 ? `${rot.periodDays} days` : `${rot.periodDays / 7} weeks`}</span></div>
       <div class="rotation-now">${rotationIcon(rot, cur.item)}<b>${esc(rotationName(cur.item))}</b></div>
-      <div class="time-highlight">Changes in ${span(cur.end - now)}</div>
+      <div class="time-highlight">Changes in ${countdown(cur.end, now)}</div>
       ${rot.id === 'dungeon' ? ankhLine() : ''}
       <div class="rotation-next">${next.map((x) => `<span title="${esc(when(x.start))}">${rotationIcon(rot, x.item)}${
         esc(rotationName(x.item))} <small>${esc(dayOnly(x.start))}</small></span>`).join('')}</div>
@@ -90,8 +92,10 @@ function renderShopOffers(now) {
   const card = (o) => {
     const info = STORE.offers[o.offer] || {};
     const isFree = isFreeGift(info.name);
+    const icon = info.cost && priceIcon(info.cost, EVENTS?.currencyNames, RULES.currencyIcons);
     const price = isFree ? 'Free' : info.cost ? `${fmt(info.cost.amount)}
-      ${info.cost.coins ? '<span class="gold">●</span>' : esc(info.cost.currency || '')}` : info.realMoney ? 'Real money' : '';
+      ${info.cost.coins ? '<span class="gold">●</span>' : `${icon ? `<img class="currency-icon" src="/static/${esc(icon)}" alt="">` : ''}${
+        esc(info.cost.currency || '')}`}` : info.realMoney ? 'Real money' : '';
     const minis = (o.slugs || []).map((s) => s && BY_SLUG.get(s)).filter(Boolean);
     // The offered minis' art, else the tome, else the offer's own picture.
     const tIcon = o.tome ? tomeIcon(offerTome(o, STORE)) : null;
@@ -103,7 +107,7 @@ function renderShopOffers(now) {
       <div class="shop-art">${art}</div>
       <div class="shop-body">
         <div class="cal-name">${esc(offerTitle(o, STORE, nameOfMini))}</div>
-        <div class="time-highlight">${offerTimerWords(info.name)} ${esc(span(Date.parse(o.expires) - now))}</div>
+        <div class="time-highlight">${offerTimerWords(info.name)} ${countdown(Date.parse(o.expires), now)}</div>
         <div class="cal-dates">${esc(when(Date.parse(o.expires)))}${price ? ` · ${price}` : ''}</div>
       </div>
     </article>`;
@@ -185,14 +189,21 @@ function treeTotals(ev, rewards) {
 function goalLine(ev) {
   const goal = state?.plans?.[ev.id];
   if (!goal) return '';
-  return `<p class="tree-goal-line"><span aria-hidden="true">🔔</span> Goal: <b>${esc(goal.label)}</b>, ${fmt(goal.cost)} tickets
+  // (the price from the game data now, which a game update may have changed since the goal was set)
+  const now = goalState(goal, ev);
+  const words = now.gone ? ', no longer in the game' : `, ${fmt(now.cost)} tickets${now.changed
+    ? ` (the price changed from ${fmt(goal.cost)})` : ''}`;
+  return `<p class="tree-goal-line"><span aria-hidden="true">🔔</span> Goal: <b>${esc(goal.label)}</b>${words}
     <button class="chip small-chip" data-tree-goal="clear" title="Stop the notification for this goal">Remove</button></p>`;
 }
 
 /** The goal button: a notification once the ticket balance reaches the path's cost. */
 function goalButton(ev, plan) {
   const goal = state?.plans?.[ev.id];
-  if (goalFor(goal, plan)) { // (the rewards picked now: reward-goal.js; the goal line above has Remove)
+  // (rewards that cost nothing have no tickets to wait for)
+  if (!plan.cost) return '<span class="muted small">Free to claim now, so there is no goal to set.</span>';
+  const gone = goal && goalState(goal, ev).gone;
+  if (goalFor(goal, plan) && !gone) { // (the rewards picked now: reward-goal.js; the goal line above has Remove)
     return `<span class="chip small-chip"
       title="You'll get a notification when you have ${fmt(goal.cost)} tickets"><span aria-hidden="true">🔔</span> Goal set</span>`;
   }
@@ -200,7 +211,7 @@ function goalButton(ev, plan) {
   // (an event has one goal: a goal for other rewards takes its place, which the button says)
   return `<button class="chip small-chip" data-tree-goal="set" data-tree-cost="${plan.cost}"
     data-tree-label="${esc(label)}" title="Get a notification when you have ${fmt(plan.cost)} tickets"><span aria-hidden="true">🔔</span>
-      ${goal ? `Replace goal (was ${esc(goal.label)})` : 'Notify me when I have enough tickets'}</button>`;
+      ${goal && !gone ? `Replace goal (was ${esc(goal.label)})` : 'Notify me when I have enough tickets'}</button>`;
 }
 
 /** The cheapest path to the picked rewards, with what it costs against the tickets the player has and can collect. */
@@ -292,12 +303,12 @@ function renderRewardTree(ev) {
 function eventCard(r, now) {
   const { ev } = r;
   // (running, live in the save, and the words: lib/calendar.js, as the list it is in decides)
-  const { running, live, status, dates } = runView(r, now, state?.activeEvents, { span, when });
+  const { running, live, status, dates, lead, until } = runView(r, now, state?.activeEvents, { span, when });
   const tickets = running ? ticketBalance(ev) : null;
   return `<article class="cal-card" style="--event-color:var(--event-${esc(ev.family)}, var(--event-default))">
     <img src="${eventIcon(ev)}" alt="">
     <div class="cal-name">${esc(ev.name || ev.id)}</div>
-    <div class="time-highlight">${status}</div>
+    <div class="time-highlight">${until ? `${lead} ${countdown(until, now)}` : status}</div>
     <div class="cal-dates">${dates.split(' to ').map((x, i) => `<span class="nowrap">${i ? 'to ' : ''}${esc(x)}</span>`).join(' ')}</div>
     ${live || tickets != null || ev.rewards ? `<div class="cal-badges">
       ${live ? '<span class="cal-badge" title="Your game lists this event as running">Running in your game</span>' : ''}
@@ -322,7 +333,7 @@ function renderCalendarTimeline(now) {
     <div class="section-head">
       <h2 id="calendarRange">${esc(timelineRange(now))}</h2>
       <button class="chip" data-calendar-today title="Back to today in the middle" ${off ? '' : 'disabled'}>Today</button>
-      <span class="muted small">Wednesdays are highlighted because most events start and end on one.</span>
+      <span class="muted small">The gold day holds 18:00 UTC on a Wednesday, when most events start and end.</span>
     </div>
     <div class="cal-slide-row">
       <span class="muted small">◀ Earlier · Later ▶</span>
@@ -340,7 +351,7 @@ const barLabel = (full, short) => `<span class="bar-label bar-label-full">${full
 
 function dayHeader(w) {
   return w.dates.map((d, i) => {
-    const cls = [d.getDay() === 3 ? 'wednesday' : '', d.toDateString() === w.today.toDateString() ? 'today' : '',
+    const cls = [holdsSwitch(d) ? 'wednesday' : '', d.toDateString() === w.today.toDateString() ? 'today' : '',
       i > 0 && d.getDate() === 1 ? 'month-start' : ''].filter(Boolean).join(' ');
     return `<span class="${cls}" title="${longDay(d)}">${d.getDate()}</span>`;
   }).join('');
@@ -354,12 +365,14 @@ function monthHeader(w) {
 }
 
 function eventBar(w, r, now) {
-  const left = w.pct(r.start), width = Math.max(w.pct(r.end) - left, 0.8);
+  const { left, width } = barBox(w, r.start, r.end);
   const cls = ['cal-bar', ...barEdges(w, r.start, r.end, now), r.start <= now && now < r.end && isLive(r.ev) ? 'live' : '']
     .filter(Boolean).join(' ');
   const label = barLabel(`${esc(dayOnly(r.start))} to ${esc(dayOnly(r.end))}`,
     `${new Date(r.start).getDate()}-${new Date(r.end).getDate()}`);
-  return `<span class="${cls}" style="left:${left}%;width:${width}%"
+  // (a run in a lane below the first sits lower in the row)
+  const lane = r.lane ? `;top:${r.lane * LANE + 3}px;bottom:auto;height:${LANE - 6}px` : '';
+  return `<span class="${cls}" style="left:${left}%;width:${width}%${lane}"
     title="${esc(r.ev.name || r.ev.id)}: ${esc(when(r.start))} to ${esc(when(r.end))}">${label}</span>`;
 }
 
@@ -387,7 +400,7 @@ function renderTimelineBody(now) {
       <span></span><div class="cal-days">${dayHeader(w)}</div>
       ${rows.map((row) => `
         <div class="cal-row-label"><img src="${eventIcon(row.ev)}" alt=""><span>${esc(row.ev.name || row.ev.id)}</span></div>
-        <div class="cal-track" style="--event-color:var(--event-${esc(row.ev.family)}, var(--event-default))">
+        <div class="cal-track" style="--lanes:${row.lanes};--event-color:var(--event-${esc(row.ev.family)}, var(--event-default))">
           ${row.runs.map((r) => eventBar(w, r, now)).join('')}${nowLine}</div>`).join('')}
       ${(EVENTS?.rotations || []).map((rot) => rotationRow(w, rot, now, nowLine)).join('')}
     </div>`;
@@ -429,7 +442,7 @@ export async function renderCalendar() {
     view.picks = [];
   }
   const now = Date.now();
-  const { running, upcoming } = eventsNow(EVENTS, state?.activeEvents, now);
+  const { running, upcoming, moreUpcoming } = eventsNow(EVENTS, state?.activeEvents, now);
 
   const treeEv = view.tree && EVENTS?.events?.find((e) => e.id === view.tree);
   // (the one goal button keeps the focus, whether it sets the goal or removes it; the challenge list stays open)
@@ -438,8 +451,8 @@ export async function renderCalendar() {
     ${renderTickets(now)}
     <section class="panel">
       <div class="section-head"><h2>Running now</h2>
-        ${state?.activeEventsAt ? `<span class="muted small">Your game last reported its events
-          ${esc(ago(state.activeEventsAt))}</span>` : ''}</div>
+        ${state?.activeEventsAt && state.lastScan ? `<span class="muted small">Game events last read:
+          ${agoSpan(state.lastScan, now)}</span>` : ''}</div>
       ${running.length ? `<div class="cal-cards">${running.map((r) => eventCard(r, now)).join('')}</div>`
         : '<p class="muted">No events running.</p>'}
     </section>
@@ -448,7 +461,8 @@ export async function renderCalendar() {
     ${renderRotations(now)}
     <section class="panel">
       <div class="section-head"><h2>Coming up</h2><span class="muted small">Next 60 days</span></div>
-      ${upcoming.length ? `<div class="cal-cards">${upcoming.map((r) => eventCard(r, now)).join('')}</div>`
+      ${upcoming.length ? `<div class="cal-cards">${upcoming.map((r) => eventCard(r, now)).join('')}</div>${moreUpcoming
+        ? `<p class="muted small more-upcoming">+${moreUpcoming} more in the next 60 days</p>` : ''}`
         : '<p class="muted">Nothing scheduled in the next 60 days.</p>'}
     </section>
     ${renderCalendarTimeline(now)}
@@ -520,11 +534,4 @@ export function bindCalendar() {
     pickReward(el, e.ctrlKey || e.metaKey); // (the redraw gives the focus back to the reward)
   });
   page.addEventListener('input', slideTimeline);
-  // refresh the countdowns, except while the slider is being dragged (a redraw would take it out of the hand)
-  let sliding = false;
-  page.addEventListener('pointerdown', (e) => { sliding = !!e.target.closest?.('[data-calendar-slider]'); });
-  for (const over of ['pointerup', 'pointercancel']) addEventListener(over, () => { sliding = false; });
-  setInterval(() => {
-    if (ui.tab === 'calendar' && !document.hidden && !sliding) renderCalendar();
-  }, 30 * SECOND);
 }

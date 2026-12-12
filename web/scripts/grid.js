@@ -6,7 +6,8 @@ import { $, imageUrl, RULES, MINIS, BY_SLUG, state, ui } from './core.js';
 import { STORE, loadStore } from './shop-table.js';
 import { cooldownLimits as limitsOf, specialSlugs as specialsOf, gridCooldowns as cooldownsOf } from './lib/planning.js';
 import { SECOND, HOUR, DAY } from './lib/constants.js';
-import { esc, fmt, plural, dateTime, dayWithYear, weekdayTime, span, NOT_IN_DATA } from './lib/format.js';
+import { esc, fmt, plural, dateTime, dayWithYear, weekdayTime, NOT_IN_DATA } from './lib/format.js';
+import { countdown } from './tick.js';
 import { redraw } from './redraw.js';
 import { rarityColor, ownedUnit, gridRarityOf, totalLevel } from './units.js';
 import { newMiniName, isLeaderMini } from './lib/game-rules.js';
@@ -42,11 +43,13 @@ function gridSlot(s) {
 }
 
 function gridHeader(shop, currencies) {
+  const running = state.gameRunning !== false;
   const refresh = shop.grid.refresh;
   // (a save without a refresh time says nothing about when)
-  const timer = !refresh ? '' : Date.parse(refresh) <= Date.now()
-    ? 'Refreshing now. <span class="muted small">Open the shop in the game to see the new grid.</span>'
-    : `Refreshes in <b>${esc(span(Date.parse(refresh) - Date.now()))}</b>`;
+  // ("refreshing now" is only true while the game runs: a closed game shows the grid it last saw)
+  const timer = !refresh ? '' : Date.parse(refresh) > Date.now() ? `Refreshes in <b>${countdown(Date.parse(refresh))}</b>`
+    : running ? 'Refreshing now. <span class="muted small">Open the shop in the game to see the new grid.</span>'
+      : 'The game is closed, so this is the grid it last saved. <span class="muted small">Open the game to see the new one.</span>';
   return `<section class="panel grid-head">
     <h2>G.R.I.D.</h2>
     <span class="grid-timer">${timer}</span>
@@ -70,18 +73,20 @@ function cooldownPanel(cooldowns, history) {
   const names = [...specialSlugs()].map((slug) => BY_SLUG.get(slug)?.name).filter(Boolean);
   const specials = names.length && names.length === (STORE.rules?.specialMinis || []).length ? names : [];
   const since = history[0]?.seen;
+  // (the page is sent the latest grids only, so the count and date are those of what it was sent)
+  const basis = history.length === 1 ? 'the 1 grid' : `the last ${plural(history.length, 'grid')}`;
   const cooling = [...cooldowns.entries()].sort((x, y) => x[1].place - y[1].place);
   const eligible = MINIS.filter((m) => !m.alwaysOwned && !cooldowns.has(m.slug)).sort((x, y) => x.name.localeCompare(y.name));
   const coolingChip = ([slug, c]) => miniChip(BY_SLUG.get(slug), slug, {
-    title: `Last offered ${dateTime(c.lastSeen)} · back after ${c.limit - c.place} more ${c.leader ? 'leaders' : 'minis'}`,
+    title: `First seen ${dateTime(c.lastSeen)} · back after ${c.limit - c.place} more ${c.leader ? 'leaders' : 'minis'}`,
     extra: `<b>${c.limit - c.place}</b>`,
   });
   return `<section class="panel">
     <div class="section-head"><h2>On cooldown</h2><span class="muted small">${plural(cooling.length, 'mini')}</span></div>
     <p class="muted small">A mini comes back only after ${limits.mini} other minis have been offered (leaders ${limits.leader},
       ${specials.length ? esc(specials.join(', ')) : 'special leaders'} ${limits.special}). The number is how many are still
-      to go, at most. Based on ${plural(history.length, 'grid')} seen${since ? ` since ${esc(dayWithYear(since))}` : ''},
-      so the list may be incomplete at first.</p>
+      to go, at most.${history.length ? ` Based on ${basis}, since ${esc(dayWithYear(since))},
+      so the list may be incomplete at first.` : ''}</p>
     <div class="cooldown-list">${cooling.length ? cooling.map(coolingChip).join('')
       : '<span class="muted">Nothing logged yet.</span>'}</div>
     <details class="cooldown-eligible"><summary>Can be offered: ${plural(eligible.length, 'mini')}</summary>
@@ -145,6 +150,3 @@ export async function renderGridTab() {
   });
 }
 
-export function bindGridTab() {
-  setInterval(() => { if (ui.tab === 'grid' && !document.hidden) renderGridTab(); }, 30 * SECOND);
-}

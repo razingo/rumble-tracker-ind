@@ -3,7 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runsBetween, eventsNow, runView, ticketSlots, dailiesLeft, coinBonusPercent, rewardLook, treeTotals, rewardPlan, nextPicks,
-  timelineWindow, eventRows, monthSpans, barEdges, ruleText, repeatGroups, ordinal } from '../web/scripts/lib/calendar.js';
+  timelineWindow, eventRows, monthSpans, barEdges, ruleText, repeatGroups, ordinal, holdsSwitch, barBox }
+  from '../web/scripts/lib/calendar.js';
+import { occurrences, scheduleProblem } from '../web/scripts/lib/schedule.js';
 import { rewardPlanner, rewardKey } from '../web/scripts/lib/reward-tree.js';
 import { offerTome, tomePicture, offerTitle, timedOffers, offerGroups, offerTimerWords } from '../web/scripts/lib/shop.js';
 import { DAY, HOUR, MINUTE } from '../web/scripts/lib/constants.js';
@@ -210,17 +212,113 @@ test('a card shows a run as the list decided it: one the game runs outside its d
   const words = { span: (ms) => `${ms / DAY}d`, when: (t) => `@${t}` };
   const { running } = eventsNow(events, ['e5'], now);
   const off = running.find((r) => r.unknown);
-  assert.deepEqual(runView(off, now, ['e5'], words), { running: true, live: true, status: 'Running now',
-    dates: 'Outside its usual dates' });
+  assert.deepEqual(runView(off, now, ['e5'], words), { running: true, lead: null, until: null, live: true,
+    status: 'Running now', dates: 'Outside its usual dates' });
   const on = running.find((r) => !r.unknown);
   const v = runView(on, now, [], words);
   assert.deepEqual([v.running, v.live, v.status.startsWith('Ends in')], [true, false, true]);
+  assert.deepEqual([v.lead, v.until], ['Ends in', on.end], 'the page counts down to the end and keeps it true');
   const later = eventsNow(events, [], now).upcoming[0];
   assert.deepEqual([runView(later, now, [later.ev.saveId], words).running, runView(later, now, [later.ev.saveId], words).live],
     [false, false], 'not running yet: not live, whatever the save lists');
 });
 
 test('without the events table, nothing runs and nothing throws', () => {
-  assert.deepEqual(eventsNow(null, ['abc'], Date.now()), { running: [], upcoming: [] });
+  assert.deepEqual(eventsNow(null, ['abc'], Date.now()), { running: [], upcoming: [], moreUpcoming: 0 });
   assert.deepEqual(ticketSlots(null, [], Date.now()), []);
+});
+
+// Event dates (web/scripts/lib/schedule.js)
+
+const monthly = (day, extra = {}) => ({ schedule: { kind: 'dayOfMonth', every: 'month', month: 1, fromYear: 2026, day, days: 2, hourUtc: 18,
+  ...extra } });
+const startsOf = (e, from, to) => occurrences(e, from, to).map((o) => new Date(o.start).toISOString().slice(0, 10));
+
+test('a monthly event on day 31 skips the months that have no day 31 instead of rolling into the next month', () => {
+  assert.deepEqual(startsOf(monthly(31), Date.UTC(2026, 0, 1), Date.UTC(2026, 6, 1)),
+    ['2026-01-31', '2026-03-31', '2026-05-31']);
+  assert.deepEqual(startsOf(monthly(30), Date.UTC(2026, 0, 1), Date.UTC(2026, 3, 15)), ['2026-01-30', '2026-03-30']);
+  // a year of 29 February only in a leap year
+  const feb29 = { schedule: { kind: 'dayOfMonth', every: 'year', month: 2, fromYear: 2026, day: 29, days: 2, hourUtc: 18 } };
+  assert.deepEqual(startsOf(feb29, Date.UTC(2026, 0, 1), Date.UTC(2029, 0, 1)), ['2028-02-29']);
+});
+
+test('a fifth weekday is only a run in the months that have one', () => {
+  const fifth = { schedule: { kind: 'nthWeekday', every: 'month', month: 1, fromYear: 2026, nth: 5, weekday: 3, days: 1, hourUtc: 18 } };
+  // 2026 has a fifth Wednesday in April, July, September and December (months that start on a Tuesday or Wednesday)
+  assert.deepEqual(startsOf(fifth, Date.UTC(2026, 0, 1), Date.UTC(2027, 0, 1)), ['2026-04-29', '2026-07-29', '2026-09-30', '2026-12-30']);
+});
+
+test('a one-off event that starts when it ends, or ends before it starts, never runs', () => {
+  const at = '2026-12-05T18:00:00';
+  const same = { schedule: { kind: 'once', start: at, end: at } };
+  const reversed = { schedule: { kind: 'once', start: '2026-12-08T18:00:00', end: '2026-12-05T18:00:00' } };
+  const from = Date.UTC(2026, 11, 1), to = Date.UTC(2026, 11, 31);
+  assert.deepEqual(occurrences(same, from, to), []);
+  assert.deepEqual(occurrences(reversed, from, to), []);
+  assert.equal(scheduleProblem(same.schedule), 'it ends when it starts');
+  assert.equal(scheduleProblem(reversed.schedule), 'it ends before it starts');
+  assert.equal(scheduleProblem(monthly(32).schedule), 'day 32 is not a day of the month');
+  assert.equal(scheduleProblem(monthly(0).schedule), 'day 0 is not a day of the month');
+  assert.equal(scheduleProblem(monthly(31).schedule), null);
+  assert.equal(scheduleProblem({ kind: 'once', start: '2026-12-05T18:00:00', end: '2026-12-06T18:00:00' }), null);
+});
+
+test('the coming up list says how many more runs there are than it shows', () => {
+  const many = { events: Array.from({ length: 11 }, (_, i) => ({ id: `e${i}`, saveId: `s${i}`, name: `E${i}`,
+    schedule: once(DAY * (i + 1), DAY * (i + 2)) })) };
+  const got = eventsNow(many, [], now, { upcoming: 8 });
+  assert.equal(got.upcoming.length, 8);
+  assert.equal(got.moreUpcoming, 3);
+  assert.equal(eventsNow(many, [], now, { upcoming: 20 }).moreUpcoming, 0);
+});
+
+test('the ticket chip names the next events after leaving out the running one, so it still shows three', () => {
+  const ev = (id, name, from, to) => ({ id, saveId: id, name, currency: 'A', schedule: once(from * DAY, to * DAY) });
+  const table = { currencies: { A }, events: [ev('r', 'Running one', -1, 1), ev('n1', 'Next 1', 2, 3), ev('n2', 'Next 2', 4, 5),
+    ev('n3', 'Next 3', 6, 7), ev('n4', 'Next 4', 8, 9)] };
+  const [slot] = ticketSlots(table, [{ id: A, name: 'T', event: 'Running one', balance: 1 }], now);
+  assert.deepEqual(slot.next, ['Next 1', 'Next 2', 'Next 3']);
+});
+
+test('the gold column of the week view is the day that holds 18:00 UTC on a Wednesday, whatever the PC time zone is', () => {
+  const old = process.env.TZ;
+  const goldDays = (zone) => {
+    process.env.TZ = zone;
+    // 15 to 21 November 2026, a Sunday to a Saturday
+    return [15, 16, 17, 18, 19, 20, 21].filter((d) => holdsSwitch(new Date(2026, 10, d))).map((d) => d);
+  };
+  try {
+    assert.deepEqual(goldDays('UTC'), [18]);
+    assert.deepEqual(goldDays('America/New_York'), [18], '18:00 UTC is 1 PM on Wednesday there');
+    assert.deepEqual(goldDays('Asia/Dhaka'), [19], '18:00 UTC is midnight on Thursday at UTC+6');
+    assert.deepEqual(goldDays('Pacific/Auckland'), [19]);
+    assert.deepEqual(goldDays('Pacific/Honolulu'), [18]);
+  } finally {
+    if (old === undefined) delete process.env.TZ;
+    else process.env.TZ = old;
+  }
+});
+
+test('overlapping runs of one event get a lane each, and events that only share a name stay in rows of their own', () => {
+  const same = { id: 'Long', name: 'Long one', family: 'a' };
+  const other = { id: 'Other', name: 'Long one', family: 'b' }; // (the same words, another event: its own colour and icon)
+  const run = (e, from, to) => ({ ev: e, start: from * DAY, end: to * DAY });
+  const rows = eventRows([run(same, 0, 40), run(same, 20, 60), run(same, 45, 50), run(other, 5, 6)]);
+  assert.equal(rows.length, 2, 'one row each');
+  const long = rows.find((r) => r.ev.family === 'a');
+  assert.equal(long.lanes, 2);
+  assert.deepEqual(long.runs.map((r) => [r.start / DAY, r.lane]), [[0, 0], [20, 1], [45, 0]],
+    'a run that fits after another shares its lane');
+  assert.equal(rows.find((r) => r.ev.family === 'b').lanes, 1);
+});
+
+test('a bar stays inside its track, whatever its width', () => {
+  const w = timelineWindow(Date.UTC(2026, 4, 10, 12), 0, 35);
+  const near = barBox(w, w.to - 1000, w.to + 5 * DAY);
+  assert.ok(near.left + near.width <= 100 + 1e-9, 'a bar at the right edge does not run past it');
+  assert.ok(near.width >= 0.8, 'but stays wide enough to see');
+  const mid = barBox(w, w.from + 10 * DAY, w.from + 12 * DAY);
+  assert.ok(Math.abs(mid.width - (2 / 35) * 100) < 1e-9);
+  assert.equal(barBox(w, w.from - 3 * DAY, w.from - 1 * DAY).left, 0);
 });

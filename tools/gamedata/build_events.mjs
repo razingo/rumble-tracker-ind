@@ -11,6 +11,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bundleFiles, saveIdOf } from './unityfs.mjs';
 import { dataObjects, englishStrings, COINS, CURRENCY_NAMES } from './game_objects.mjs';
+import { scheduleProblem } from '../../web/scripts/lib/schedule.js';
 import { STAR_POINT_TOME, isStarPointTome, rewardName, rewardKind, oneLine } from './transforms.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -93,6 +94,9 @@ for (const d of Object.values(objs)) {
   const timing = objs[d.m_scheduleTiming];
   const sc = schedule(timing && objs[timing.m_schedule]);
   if (!sc) { console.warn('no schedule:', d.name); continue; }
+  // (an event that could never run is left out, with one line saying why)
+  const problem = scheduleProblem(sc);
+  if (problem) { console.warn(`${d.name}: left out, ${problem}`); continue; }
   events.push({
     id: d.name.replace(/_?SeasonalEventDefinition_?/, '') || d.name,
     saveId: saveIdOf(d.guid),   // how the registry refers to this event (StoreState active-event list)

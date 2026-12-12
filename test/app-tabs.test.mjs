@@ -9,7 +9,8 @@ const window = await fakePage(readFileSync(new URL('../web/index.html', import.m
 window.HTMLElement.prototype.scrollIntoView = () => {};
 window.CSS.escape ??= (s) => String(s);
 const state = { rev: 1, account: ACC, accounts: [{ id: ACC, label: 'Main', name: '', units: 1 }], units: [], currencies: [],
-  plans: {}, armies: [], armyTags: [], changes: [], activeEvents: [], problems: 0, update: {}, appVersion: '1.0.0', gameRunning: false,
+  plans: {}, armies: [], armyTags: [], changes: [], events: [], activeEvents: [], problems: 0, update: {}, appVersion: '1.0.0',
+  gameRunning: false,
   lastScan: null, lastError: null, dataStatus: { dataVersion: 'd1' }, standalone: false };
 const tables = { '/static/rules.json': RULES, '/static/minis.json': { minis: [] }, '/static/events.json': { currencies: {}, events: [],
   rotations: [] }, '/static/store.json': { offers: {}, gridRarity: {}, xpBoosts: {} } };
@@ -47,4 +48,21 @@ test('a click on a notification that names a tab opens it in the window that is 
   doc.dispatchEvent(new window.Event('visibilitychange'));
   await new Promise((r) => setTimeout(r, 100));
   assert.equal(selected(), 'army', 'a click made long ago (before this window opened) is not followed');
+});
+
+test('the open tab that shows times is drawn again every half minute and when the window is shown, not while hidden', async () => {
+  const doc = window.document;
+  const { tick } = await import('../web/scripts/app.js');
+  click(doc.querySelector('[data-tab="collection"]'));
+  const summary = doc.querySelector('#summary');
+  summary.innerHTML = 'stale';
+  Object.defineProperty(doc, 'hidden', { value: true, configurable: true });
+  tick();
+  assert.equal(summary.innerHTML, 'stale', 'a hidden window is left alone');
+  Object.defineProperty(doc, 'hidden', { value: false, configurable: true });
+  tick();
+  assert.notEqual(summary.innerHTML, 'stale', 'the Collection is drawn again, so its "ago" times are true');
+  summary.innerHTML = 'stale';
+  doc.dispatchEvent(new window.Event('visibilitychange'));
+  assert.notEqual(summary.innerHTML, 'stale', 'and again when the window is shown');
 });
