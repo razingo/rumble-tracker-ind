@@ -2,6 +2,7 @@
 // a mini ready to upgrade, the upgrade curve, the free gift and the daily reset. And that the notifications say what
 // these say, as the page does.
 import { test } from 'node:test';
+import { existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { slotEvent, ticketsFor, currencyInfo, upgradeStep, balanceByRole, newMiniName, isFreeGift, lastDailyReset,
   DAILY_RESET_HOUR, xpBefore, xpToMax, starsBefore, rarityNumbers,
@@ -245,7 +246,9 @@ test('the slots a rarity unlocks are counted for the mini\'s own talents, also f
   assert.equal(talentSlotsAt(2, null, r), 2);
 });
 
-test('the upgrade and talent rules in the real game data agree with each other and with the minis', async () => {
+// (the shipped tables are built from the game, so they are not in a fresh checkout or on CI)
+const haveGameData = existsSync(new URL('../gamedata/rules.json', import.meta.url));
+test('the upgrade and talent rules in the real game data agree with each other and with the minis', { skip: !haveGameData }, async () => {
   const { readFileSync } = await import('node:fs');
   const read = (name) => JSON.parse(readFileSync(new URL(`../gamedata/${name}`, import.meta.url), 'utf8'));
   const real = read('rules.json'), { minis } = read('minis.json');

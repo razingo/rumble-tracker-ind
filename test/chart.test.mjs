@@ -120,11 +120,11 @@ const entry = (i, honor, losses = 1) => ({ id: `m${i}`, t: iso(start + (i + 1) *
 const { renderPvp } = await import('../web/scripts/pvp.js');
 /** The height of a square dot's middle. */
 const centre = (rect) => Number(rect.getAttribute('y')) + Number(rect.getAttribute('height')) / 2;
-const charts = async (log) => {
+async function charts(log) {
   core.setState({ account: 'acc', pvp: { season: 's', honor: log.at(-1).honor, vp: 0 }, pvpLog: log, pvpSeasons: [] });
   await renderPvp();
   return [...window.document.querySelectorAll('svg.pvp-chart')];
-};
+}
 
 test('a PvP honor chart of a flat honor has one label, at the height of its line', async () => {
   const [honor] = await charts([entry(0, 5000), entry(1, 5000), entry(2, 5000)]);

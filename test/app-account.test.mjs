@@ -28,6 +28,9 @@ mockFetch((url, options) => {
   }
   return tables[url.split('?')[0]] ?? {};
 }, false);
+// (the page's own timers are unref'd by quietTimers: this one keeps the tests running while they wait on the page's)
+const alive = setInterval(() => {}, 1000);
+after(() => clearInterval(alive));
 after(quietTimers());
 const { boot } = await import('../web/scripts/app.js');
 const { refresh } = await import('../web/scripts/data.js');

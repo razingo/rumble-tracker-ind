@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { bundle, scratchDir, own, RULES, MINIS, PVP } from './helpers.mjs';
 import { guidOfSaveId } from '../tools/gamedata/unityfs.mjs';
 
@@ -253,7 +253,9 @@ function keyPaths(value, at = '', out = new Set()) {
 const missingFrom = (fixture, real) => [...keyPaths(fixture)].filter((p) => !real.has(p) && !p.startsWith('currencyIds.'));
 const shipped = (name) => JSON.parse(readFileSync(own('gamedata', name), 'utf8'));
 
-test('the made-up rules, minis and PvP tables of the tests have only keys the real tables have, so a renamed field fails here', () => {
+// (the shipped tables are built from the game, so they are not in a fresh checkout or on CI)
+const haveGameData = existsSync(new URL('../gamedata/rules.json', import.meta.url));
+test('the made-up tables of the tests have only keys the real tables have, so a renamed field fails here', { skip: !haveGameData }, () => {
   assert.deepEqual(missingFrom(RULES, keyPaths(shipped('rules.json'))), [], 'rules.json');
   assert.deepEqual(missingFrom({ minis: MINIS }, keyPaths(shipped('minis.json'))), [], 'minis.json');
   assert.deepEqual(missingFrom(PVP, keyPaths(shipped('pvp.json'))), [], 'pvp.json');
@@ -269,11 +271,11 @@ test('the made-up rules, minis and PvP tables of the tests have only keys the re
   }
 });
 
-test('the fixture check can fail: a field the real tables do not have is reported', () => {
+test('the fixture check can fail: a field the real tables do not have is reported', { skip: !haveGameData }, () => {
   assert.deepEqual(missingFrom({ xpToNext: { 1: 10 }, renamed: [{ a: 1 }] }, keyPaths(shipped('rules.json'))), ['renamed', 'renamed[].a']);
 });
 
-test('the shop table the tracker reads has the parts its page and notifications use, in the shape they use them', () => {
+test('the shop table has the parts its page and notifications use, in the shape they use them', { skip: !haveGameData }, () => {
   const store = shipped('store.json');
   for (const part of ['offers', 'gridRarity', 'xpBoosts', 'tomes', 'rules']) {
     assert.ok(store[part] && typeof store[part] === 'object', part);

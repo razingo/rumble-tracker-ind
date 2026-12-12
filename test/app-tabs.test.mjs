@@ -15,6 +15,9 @@ const tables = { '/static/rules.json': RULES, '/static/minis.json': { minis: [] 
   rotations: [] }, '/static/store.json': { offers: {}, gridRarity: {}, xpBoosts: {} } };
 mockFetch((url) => (url.startsWith('/api/state') ? state : tables[url.split('?')[0]] ?? {}), false);
 // (the page's timers are left to run out: none of them keeps the test running)
+// (the page's own timers are unref'd by quietTimers: this one keeps the tests running while they wait on the page's)
+const alive = setInterval(() => {}, 1000);
+after(() => clearInterval(alive));
 after(quietTimers());
 const { boot } = await import('../web/scripts/app.js');
 
