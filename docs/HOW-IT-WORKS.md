@@ -18,6 +18,11 @@ names with accents or other alphabets come out as they are.
 Each read is compared with the previous one: changes (XP, upgrades, currencies, shop, PvP honor and Victory Points)
 are added to the history. Nothing is sent anywhere.
 
+The page asks for the tracker's state with `lean=1`, which leaves out the season's PvP log (the biggest part of it, so
+the answer is about half the size). The PvP tab gets the log from its own request, `/api/pvp/season`, once for each change of the save. The
+Collection tab writes to the page only the parts that changed. The page's countdowns and "5 minutes ago" texts run on one half-minute tick, which also
+runs when the window is shown again.
+
 ## The window
 
 The window shows the tracker's page with Microsoft Edge WebView2, version 111 or newer. It comes with Windows 11 and is
@@ -49,7 +54,7 @@ headers, and a request that takes too long is ended.
 What closing the window does is your choice in **⚙ Settings**: keep running in the tray, so notifications still
 arrive, or quit. Until you choose, closing the window asks in the window (*Cancel* keeps it open), and your answer is
 saved there. Left-click the icon to bring the window back (an open one comes to the front, as it does when you start
-the exe again); right-click for *Open tracker*, *Open data folder* and *Quit the tracker*. *Quit the tracker*, **⏻ Quit** on the page
+the exe again); right-click for *Open tracker*, *Open the tracker's folder* and *Quit the tracker*. *Quit the tracker*, **⏻ Quit** on the page
 and Windows signing out or shutting down all stop it the same way: it finishes a read in progress, writes the day's
 backup and saves everything first. While it stops, the page saves nothing more and says so, and starting the exe in
 that time waits for it to end, then opens a fresh window.
@@ -164,7 +169,21 @@ never replaced by a released one.
 
 Notifications are checked every 30 seconds while the tracker runs (in the tray is enough); each is sent once. The
 first time the tracker has read your save, what is already due is only recorded, so you don't get a burst of old
-notifications. Pick them in **⚙ Settings**. Clicking one opens the tracker.
+notifications. Pick them in **⚙ Settings**.
+
+A notification is written down as sent before Windows is asked to show it, so a sign-out in between can't show it
+twice. Each toast carries a tag, its key (or a hash of it when it is longer than the 64 characters Windows takes), so a
+repeat replaces the old toast instead of stacking up, and an expiry: the end of what it tells of, or a day after it was
+sent, after which Windows takes it off the screen. One held back (quiet hours, the game running) that waited past the end
+of what it tells of is not sent, and *Sent notifications* lists it as expired. One Windows refuses three times while it
+shows others is given up and listed as such, with a line in the log.
+
+Clicking a toast starts the exe with a link, `rumble-tracker:open?tab=calendar`, and the tab it names is the one the
+window opens. The link runs `"RumbleTracker.exe" "%1"`. Its text can come from any web page, so when the exe starts with
+a link, the link is the only argument read, and only a tab name from the page's own list is taken from it: no flag can
+be passed in it. The running tracker keeps the tab asked for as `showTab` in its state, with a number, and the window
+opens it once, if the click is less than a minute old and it is not showing that tab already. Toasts wait up to 90
+seconds after a start for the launcher to set up the name and link they are sent with.
 
 ## Windows integration (RumbleTracker.exe)
 
@@ -173,8 +192,12 @@ When the exe is first started, and again after an update or when it is moved, it
 | What | Why |
 |---|---|
 | A Start menu shortcut *Rumble Collection Tracker* | Notifications and the window's taskbar button show the tracker's name and icon, and you can start it from the Start menu |
-| The `rumble-tracker:` link type (`HKEY_CURRENT_USER\Software\Classes\rumble-tracker`) | Clicking a notification starts the exe, which opens the running tracker's window |
+| The `rumble-tracker:` link type (`HKEY_CURRENT_USER\Software\Classes\rumble-tracker`) | Clicking a notification starts the exe, which opens the running tracker's window on the tab the notification is about |
 | *Start with Windows*, only if you tick it in **⚙ Settings** (`…\CurrentVersion\Run`, value `RumbleCollectionTracker`) | Starts the tracker in the tray when you sign in. Windows' own switch for it (`…\Explorer\StartupApproved\Run`) is read too: when it is off there, the tracker counts it as off and clears that mark when you tick the box again |
+
+While the shortcut and the link are as they were left, a start does not run the script again. The link is read from the
+registry at every start, though, since a cleaner, another copy of the tracker or a hand can change it, and the script
+runs again when it is not the command for this exe.
 
 ## Files and folders
 

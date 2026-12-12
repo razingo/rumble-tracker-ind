@@ -48,7 +48,8 @@ they happen, newest first; scroll inside the box for older ones, up to 25. Below
 saved them: coins, Arc Energy, upgrade cores and Valor. Event tickets are on the Calendar tab, and Big Red Buttons,
 Rare-O-Matics and Tinker's Gems on the G.R.I.D. tab.
 
-The summary cards count the minis you own, the upgrades you can afford right now and your open talent slots. They also
+The summary cards count the minis you own, the upgrades that are ready now and your open talent slots. The upgrades card
+also says how many of them you can pay for, since each needs enough stars, Arc Energy and cores. They also
 show how much Arc Energy and how many cores every mini still needs to reach Legendary, and how much Valor the Diamond
 slots need. **Closest to next step** picks the minis nearest to their next level and their next rarity, with what's
 still missing.
@@ -57,12 +58,17 @@ On the cards, small flags say what needs you: **Upgrade ready** when a mini can 
 slot is free to fill in the G.R.I.D., **Check talents**, a Wildcard icon on a leader whose army has a Wildcard slot,
 and a Boost icon on one whose army has a Boost slot. Hover a flag to read it in full.
 
-Further down, filter the grid of minis by type (units, leaders, spells, and *Not in game data yet* while you have one that isn't
-in the tracker's game data yet), faction and traits (*Clear filters* puts them all back), and use *Show* (owned, or
-owned + not owned) and *Sort*. *Neutral* holds the minis of no faction, and those of a faction the tracker doesn't
-know yet. With *Owned + not owned*, the minis you don't own are greyed out after yours. Click a mini for its details: level, XP, stars and rarity, the next upgrade and its cost, traits and
+Further down, filter the grid of minis by name (type a part of it in the *Name* box), type (units, leaders, spells, and
+*Not in game data yet* while you have one that isn't in the tracker's game data yet), faction and traits (*Clear
+filters* puts them all back, also when you reach it with the keyboard), and use *Show* (owned, or owned + not owned) and
+*Sort*. A trait you picked that the game data no longer has is dropped by itself, so it can't hide every mini.
+*Neutral* holds the minis of no faction, and those of a faction the tracker doesn't know yet. With *Owned + not
+owned*, a line says that your minis come first and the ones you don't own after them, greyed out. A grid with nothing to
+show says why and what to clear. Click a mini for its details: level, XP, stars and rarity, the next upgrade and its cost, traits and
 talents, and its stats, which the slider shows at any level. The details open in a side panel: with the keyboard, Tab
-stays inside it, Esc closes it and the focus goes back to the mini you opened it from.
+stays inside it, Esc closes it and the focus goes back to the mini you opened it from, also if the page was drawn again
+meanwhile. When a list inside the panel is open, Esc closes only the list. A slider you are dragging keeps its place
+when the page refreshes.
 
 A leader's details also hold its **Army slots**: the leader's own slot on top, then the top and bottom rows. Copy each
 slot's type and tier (Bronze to Diamond) and the Boost (⚡ on the last slot) from the game's Army screen: the Army tab plays minis at the levels these give, and the Valor count above comes from them.
@@ -97,6 +103,8 @@ board with *Clear army* and remove a saved army with *Delete*. Give it a descrip
 example from a friend or a guide. An imported army may hold minis you don't own: they are listed beside the board
 and have no level. A mini that isn't in the tracker's game data yet (after a patch, before the tracker has read
 the game again) can't go into a code: *Copy code* says which it left out, and *Import code* says how many it couldn't read.
+*Import code* also tells you when the box is empty (*Paste an army code first.*), when the code looks cut off (copy
+the whole code from the game's Army screen) and when it holds two codes (paste one at a time).
 The army you're editing is kept automatically, even if you close the window.
 
 A slot with a question mark holds a mini that isn't in the tracker's game data yet, as can happen with an army from a
@@ -112,19 +120,26 @@ a tag to filter. Names, descriptions and tags can be edited right on the card. *
 **Copy code** copies its army code and **Delete** removes it.
 
 **Export armory** saves all the armies of this account to one file, with their minis, talents, names, descriptions and
-tags. **Import armory…** adds the armies from such a file, also on another PC, for another account or from a friend.
-Armies you already have are skipped, and the Armory holds up to 50.
+tags. The file is named after the account and the day (`rumble-armory-<account>-<day>.json`), so two accounts exported
+on the same day don't get the same name. **Import armory…** adds the armies from such a file, also on another PC, for
+another account or from a friend. Armies you already have are skipped (one whose description or tags differ counts as
+new), and the Armory holds up to 50. An army with no leader is skipped, and the message says how many. A file from a
+newer tracker is refused (*Update the tracker and try again*), and so is one too big to be an Armory file. The search
+and tags you set stay when you come back to the tab, also after the page is loaded again, and are cleared after an
+import so the new armies show.
 
 ## G.R.I.D.
 
 ![The G.R.I.D. tab](screenshots/grid.webp)
 
 The G.R.I.D. shop from your save: when it refreshes, your Big Red Buttons, Rare-O-Matics and Tinker's Gems, and the
-current 3×3 grid with prices, your level of each mini and what you've bought.
+current 3×3 grid with prices, your level of each mini and what you've bought. While the game is closed the tab shows
+the grid it last saved, and says so.
 
 The game won't offer a mini again until a number of other minis have been offered: 12 for minis, more for leaders.
 **On cooldown** shows, on each mini, how many more must show up first. The tracker works this out from the grids it
-has seen, so the list gets more complete the longer it runs. **Can be offered** lists the minis that can show up next,
+has seen, so the list gets more complete the longer it runs: it says *Based on the last N grids, since* a date, *so the
+list may be incomplete at first*, and each mini says when it was first seen. **Can be offered** lists the minis that can show up next,
 and **Grids seen** the last 30 grids, each offer ringed in the rarity it came at. A **?** there is a mini that isn't in
 the tracker's game data yet; it still counts for the cooldowns.
 
@@ -139,12 +154,18 @@ event using it now and lists the events that use it next. Tickets reset when an 
 using shows as a hyphen.
 
 **Running now** lists the events the game says are on, with how long they last and your tickets. Click **Rewards** on an
-event to open its **reward tree** and see what each step costs and the event's challenges. Click a reward to see the cheapest way to it,
+event to open its **rewards** and see what each step costs and the event's challenges. Click a reward to see the cheapest way to it,
 Ctrl+click to add more (Enter and Space work too), and *Clear* to start over. *Notify me when I have enough tickets*
 sets your picks as the event's **reward goal**, and the tracker notifies you once you have the tickets (with *Enough
-tickets for a reward goal* on in Settings → Notifications). An event has one goal: its tree opens on the goal's
-rewards, with a *Goal* line and *Remove* at the top, and with other rewards picked the button reads *Replace goal*. A
-goal lasts while that run of the event does: when the event comes back, set it again.
+tickets for a reward goal* on in Settings → Notifications). The button says how many tickets that is. An event has one
+goal: its rewards open on the goal's, with a *Goal* line and *Remove* at the top, and with other rewards picked the
+button reads *Replace goal*. If a game update changed the price, the line says so (*the price changed from 25*), and if
+the reward is gone it says *no longer in the game*. A reward you can claim for free has no goal to set. A goal lasts
+while that run of the event does: when the event comes back, set it again.
+
+Under the event list, a line says when the tracker last read the game's events (*Game events last read: 5 minutes
+ago*). The countdowns count down by themselves every half minute, and an event that has ended leaves *Running now* at
+once. Under a minute left shows as *under 1 min*.
 
 **Shop offers**, a section of its own under *Running now*, has today's daily offers and the special offers from your
 save, with prices and when they reset.
@@ -152,9 +173,12 @@ save, with prices and when they reset.
 Further down:
 
 1. **Dungeons, raids & sieges**: this week's dungeon faction, dungeon, and raid or siege, and the next ones.
-2. **Coming up**, marked *Next 60 days*: the events that start within the next 60 days.
-3. A **timeline** of 35 days with today in the middle. Drag the slider above it to look up to 4 months back or ahead;
-   *Today* brings it back.
+2. **Coming up**, marked *Next 60 days*: the events that start within the next 60 days, and *+N more in the next 60
+   days* when only some fit.
+3. A **timeline** of 35 days with today in the middle. Events that overlap each get a row of their own. A gold column
+   marks the day when most events start and end (18:00 UTC on a Wednesday, shown in your own time, so it can be a
+   different day for you). Drag the slider above it to look up to 4 months back or ahead; *Today* brings it back. The
+   tab remembers the day you moved it to, the reward picks and the account, also after the page is loaded again.
 4. **How events repeat**.
 
 ## PvP
@@ -173,7 +197,8 @@ can mark it as a *Win* or a *Loss* yourself (*Undo* takes that back). Until you 
 season, your save still holds last season's numbers: the record and the matches are then last season's, with its
 name on them.
 
-**Win rate** shows your record while each modifier was active. Click modifiers to see only the matches played while
+**Win rate** shows your record while each modifier was active; hover a point in its chart for the day and the result
+after that match (such as *100% after 1 match*). Click modifiers to see only the matches played while
 all of them were active, and *Show all* to clear the choice; the record and the chart follow.
 
 Victory Road gets two panels. One shows your Victory Points and the next reward: every finished match adds some, a
@@ -198,7 +223,8 @@ History starts the day you first run the tracker. Daily income comes from the ga
 play without the tracker still count, and so does a week with your PC off. Rates appear after 12 hours, charts after
 two days.
 
-Days the tracker did not run on show as a faint band in the charts, labeled with what came in over them. The best day
+A chart with a long total is not cut off, a stretch of days with no change shows one label instead of many, and
+hovering a dot tells its day and value. Days the tracker did not run on show as a faint band in the charts, labeled with what came in over them. The best day
 and the average leave them out, since what came in is spread over several days.
 
 ## Settings
@@ -260,7 +286,8 @@ file where you choose (*Backup → Import backup* in a new tracker brings them b
 Pick the Windows notifications you want: the free gift, the daily shop reset, a new G.R.I.D., events starting or
 ending soon, a new dungeon faction, dungeon or raid/siege, a mini ready to upgrade, enough tickets for a reward goal,
 the PvP season ending (time to claim your Victory Road rewards), new PvP modifiers and a new tracker version. Clicking
-one opens the tracker.
+one opens the tracker on the tab it is about, also when the window was closed or the tracker was not running. Times in
+them and on the page follow your PC's settings: a PC set to a 24-hour clock shows 24-hour times.
 
 These start **off**: *Daily shop offers reset*, *Dungeon faction, dungeon or raid/siege changes* and *PvP modifiers
 change*. Tick them if you want them. All the others start on.
@@ -268,23 +295,30 @@ change*. Tick them if you want them. All the others start on.
 - *For* sends them for all accounts or just one. An account that isn't on this PC (after restoring a backup from
   another PC) shows as *not on this PC*: nothing is sent for it until it is back.
 - For an event or the PvP season ending, set how many hours before the end the notification comes. It starts at 3
-  hours for an event and 48 hours for the PvP season, and can be set from 1 to 72.
+  hours for an event and 48 hours for the PvP season, and can be set from 1 to 72. A box that is empty or holds
+  something else than a whole number is not saved: it says so and keeps the old number.
 - The tracker tells you only about what is new. Something that started or came due more than 3 hours ago, while the
   tracker was not running (the PC was off, say), is not announced afterwards.
 - Types left unticked under *Also while playing* wait while Warcraft Rumble is running, and are sent once the game
   has closed.
-- During *Quiet hours*, notifications are held until the quiet hours end. At most 20 held notifications wait, for
+- During *Quiet hours*, notifications are held until the quiet hours end. The start and the end can't be the same time:
+  to get all notifications, switch quiet hours off. At most 20 held notifications wait, for
   quiet hours or for the game to close; if more pile up, the oldest give way.
 - A held notification is dropped when it's no longer true by then: an event that has ended, a mini you have upgraded
   meanwhile, a reward goal you can no longer afford. "Ends in …" counts the time left when it's sent.
 - When three or more of one kind are due at once, they come as one notification that says how many there are and names
   the first three.
 
-**Sent notifications** lists the last 20 notifications sent; *(not delivered)* means Windows didn't show one.
+**Sent notifications** lists the last 20 notifications sent. A note after one says what happened to it: *(not
+delivered)* means Windows didn't show it, *(Windows refused it)* that Windows refused it three times and the tracker gave
+up, and *(expired, event ended)* that it waited so long that what it told of was over. A notification that was shown
+but is no longer true, such as one that says an event ends soon, is taken off the screen when the event ends. A repeat of
+one you did not close replaces the old one instead of piling up.
 
 **Send a test notification** checks that Windows shows them. If nothing appears, make sure notifications for *Rumble
 Collection Tracker* (or *Windows PowerShell*, when running from source) are allowed in Windows' *Settings → System →
-Notifications*. Notifications only arrive while the tracker runs, and the tray is enough.
+Notifications*. Notifications only arrive while the tracker runs, and the tray is enough. After a start, they wait up to 90 seconds
+for the tracker to set up its name and icon in Windows, then go as they are.
 
 ## Windows blocked it?
 
@@ -362,7 +396,7 @@ data you have now: green arrows turning forward for a restore, amber arrows turn
 | *Others can change this folder* | Other Windows users of this PC can change the files in the tracker's folder (as in the root of a drive), or it is on a removable drive. As the tracker runs its program from there, it is safer in a folder only you can change, such as the one it suggests. *Pick another folder* moves it there, and the tracker restarts. *Use it anyway* keeps it, and the tracker doesn't ask again for that folder. |
 | *The tracker can't find Warcraft Rumble* (banner) | The game's folder the tracker uses holds no game, often after moving the game. Give the folder that holds `WarcraftRumble.exe` in **⚙ Settings** under *Warcraft Rumble's folder*. |
 | The first start stopped trying | Reading the game data failed three times in a row. Close the game or finish its update, then click *Try again*, or *Quit* to try later. |
-| *The tracker isn't responding* | The tracker was stopped. Start `RumbleTracker.exe` again. |
+| *The tracker has stopped* | The tracker was stopped. Start `RumbleTracker.exe` again. |
 | *This window lost the tracker* (banner) | The tracker this window belonged to was stopped or replaced. Close the window, then open the tracker again from its tray icon or the Start menu. |
 | *The game data has no version* (banner) | The tracker's game data doesn't say which game version it was read from, so it reads it again from your game install; the banner goes when that is done. |
 | A damaged data file, under *Report a problem* | The tracker moved it aside (`<name>.corrupt-<date>` in the data folder) and started without it. Restore the last good backup from **Backup → Restore an automatic backup**. |

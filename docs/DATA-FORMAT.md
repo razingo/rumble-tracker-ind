@@ -92,14 +92,14 @@ in the tracker changes what they hold.
 | `talents.json` | `{ accountId: { unitId: [talent index] } }`. The talents the player ticked as owned, each 0 to 2, sorted |
 | `army.json` | `{ accountId: { unitId: [slot] } }`, a slot being `{ type, tier, boost? }`, up to 20 of them. A leader's army slots |
 | `armies.json` | `{ accountId: [army] }`. The saved armies (the Armory), in the order the player sees them |
-| `plans.json` | `{ accountId: { eventId: { cost, label, picks, set } } }`. Reward goals; `picks` are the rewards picked (their places in the tree, `"row-col"`, at most 50; a goal from before 0.6.35 has none) and `set` is when the goal was set. A goal is for the run of its event it was set in, and the tracker drops it when that run ends or the event is gone from the game data |
+| `plans.json` | `{ accountId: { eventId: { cost, label, picks, set } } }`. Reward goals; `picks` are the rewards picked (their places in the tree, `"row-col"`, at most 50; a goal from before 0.6.35 has none) and `set` is when the goal was set. A goal is for the run of its event it was set in, and the tracker drops it when that run ends or the event is gone from the game data. `cost` is what the goal cost when it was set: the page and the notification count the picks again with the game data they have now, and use `cost` only when a goal has no `picks` or the event has no rewards in the data |
 | `pvp_history.json` | `{ accountId: [reading] }`, oldest first, at most 2000 per account and season (before 0.6.37: 2000 per account) |
 | `grid_history.json` | `{ accountId: [grid] }`, oldest first, at most 400 per account |
 | `progress.json` | `{ accountId: { first: sample, days: [sample] } }`, at most 400 days per account |
 | `drafts.json` | `{ accountId: army }`. The army being edited on the Army tab, with `updated` |
 | `settings.json` | `{ closeWindow: "ask" \| "tray" \| "quit", checkUpdates: boolean }` |
 | `notifications.json` | `{ enabled, account, types: { typeId: { on, whenPlaying, hoursBefore? } }, quiet: { on, from, to } }` |
-| `notified.json` | `{ sent: { key: time }, log: [...], pending: [...] }`. Which notifications were already sent |
+| `notified.json` | `{ sent: { key: time }, log: [...], pending: [...] }`. Which notifications were already sent. A `log` entry is `{ t, type, title, body, delivered }`, and has `expired: true` when it waited past the end of what it told of and was not sent, or `gaveUp: true` when Windows refused it three times |
 
 ### A saved army
 
@@ -117,7 +117,9 @@ in the tracker changes what they hold.
 
 `minis` always has six places, `null` for an empty one; a mini is in an army once, so a second copy of it, or of the
 leader, is an empty place. A blank name becomes `Army`. `talents` names the talent (0 to 2) chosen for a mini of this
-army. An exported Armory file holds the same armies without their `id`.
+army. An exported Armory file holds the same armies without their `id`, in `{ format: "rumble-tracker-armory", version: 1,
+exported, armies }`. An import of a file with a `version` above 1 is refused, as it is from a newer tracker; an army in
+it with no leader is skipped.
 
 ### A PvP reading
 
@@ -145,6 +147,14 @@ offers, each `{ mini: unitId, rarity }` or `{ xpBoost }`.
 player's local day (`2026-11-20`) and `t` a time in milliseconds. `first` is the first sample ever taken; `days` has
 the latest sample of each day.
 
+## The game's event table
+
+Events and rotations come from the game data (`gamedata`), not from these files. An event has a `schedule` of one of three
+kinds: `once` (a `start` and an `end`), `nthWeekday` (the `nth` `weekday` of each month, at `hourUtc`) or `dayOfMonth`
+(a `day` from 1 to 31, at `hourUtc`). An event with no schedule, a kind the tracker does not know, a `once` that ends
+before it starts (or when it starts), or a day outside 1 to 31, and a rotation with an empty list, are skipped: the rest
+of the table is used, and one line in *Report a problem* names what was left out.
+
 ## What is not in these files
 
 - `state\<accountId>.json`: the last read of an account's save (`snapshot`), the changes seen between reads
@@ -159,4 +169,6 @@ the latest sample of each day.
   [How the tracker works](HOW-IT-WORKS.md#files-and-folders).
 
 The page keeps a few choices of its own in the window's local storage (the tab and account last shown, filters and
-sorting). They belong to the window, not to the player's data, and are not in backups.
+sorting, and the views `calendarView`: the day shown, the open reward tree, the picks and the account, and
+`armoryView`: the search and the tags). They belong to the window, not to the player's data, and are not in backups.
+What a key holds that does not fit (an old value, or one from another version) is left out when it is read.
