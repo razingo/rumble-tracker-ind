@@ -59,7 +59,7 @@ test('the state is taken over, and asked for again by its revision', async () =>
   assert.equal(ui.account, ACC);
   assert.equal(state.connError, null);
   assert.deepEqual(heard, ['new changed']);
-  assert.deepEqual(stateAsks(), ['GET /api/state?']);
+  assert.deepEqual(stateAsks(), ['GET /api/state?lean=1']);
   // the next time the page says what it has, and the tracker answers only what changes by itself
   tracker.state = (q) => {
     assert.deepEqual([q.get('account'), q.get('rev'), q.get('for')], [ACC, '1', ACC]);
@@ -108,7 +108,7 @@ test('a change is sent, and the page is then brought up to date once', async () 
   tracker.state = aState({ rev: 2 });
   const answer = await save('/api/talents', { account: ACC, unitId: 'u1', picks: [0] });
   assert.deepEqual(answer.echo, { account: ACC, unitId: 'u1', picks: [0] });
-  assert.deepEqual(tracker.asked, ['POST /api/talents', `GET /api/state?account=${ACC}&rev=1&for=${ACC}&draft=0`]);
+  assert.deepEqual(tracker.asked, ['POST /api/talents', `GET /api/state?account=${ACC}&rev=1&for=${ACC}&draft=0&lean=1`]);
   assert.equal(state.rev, 2);
 });
 

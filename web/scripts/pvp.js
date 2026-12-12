@@ -2,7 +2,7 @@
 // the server works out from honor and Victory Point changes, and past seasons (each one's matches asked for when it
 // is opened: GET /api/pvp/season). The calculations are in lib/pvp-season.js.
 import { chartFrame, yLabel, linePath, timeScale, padFor, rangeAxis, labelRows, chartDot } from './chart.js';
-import { $, store, imageUrl, getJson, cachedTable, state, ui } from './core.js';
+import { $, store, imageUrl, getJson, cachedTable, state, ui, LAZY } from './core.js';
 import { save } from './data.js';
 import { alertDialog } from './dialogs.js';
 import { esc, fmt, plural, when, dayOnly, span, ago } from './lib/format.js';
@@ -63,11 +63,11 @@ const pvpRankOf = (honor) => rankOf(PVP, honor);
 const pvpNextRank = (rank) => nextRank(PVP, rank);
 const pvpSetAt = (t) => setAt(PVP, t);
 const pvpFrame = (rank) => (rank?.frame ? imageUrl('pvp', rank.frame) : '');
-const modifierIcon = (m) => (m.icon ? `<img src="${imageUrl('pvp', m.icon)}" alt="">` : '');
+const modifierIcon = (m) => (m.icon ? `<img ${LAZY} src="${imageUrl('pvp', m.icon)}" alt="">` : '');
 
 /** A reward, named and counted as on every tab (lib/reward-text.js). */
 function pvpReward(r) {
-  const icon = r.icon ? `<img src="${imageUrl('rewards', r.icon)}" alt="">` : '';
+  const icon = r.icon ? `<img ${LAZY} src="${imageUrl('rewards', r.icon)}" alt="">` : '';
   const options = r.options ? ` <small class="muted">(Pick 1 of ${r.options})</small>` : '';
   return `<span class="pvp-reward">${icon}<span>${esc(rewardLine(r))}${options}</span></span>`;
 }
@@ -132,7 +132,7 @@ function rankCard({ mine, stale, mySeason }) {
       <div class="small">${fmt(next.from - mine.honor)} honor to ${esc(next.name)}</div>`
     : view.beyond ? '' : '<div class="small">Top rank</div>';
   return `<div class="pvp-card pvp-rank">
-    <div class="pvp-frame">${rank.frame ? `<img src="${pvpFrame(rank)}" alt="">` : ''}<b>${fmt(mine.honor)}</b></div>
+    <div class="pvp-frame">${rank.frame ? `<img ${LAZY} src="${pvpFrame(rank)}" alt="">` : ''}<b>${fmt(mine.honor)}</b></div>
     <div class="pvp-rank-text">
       <div class="card-label">Rank${stale ? ` · ${esc(mySeason.name)}` : ''}</div>
       <div class="pvp-big">${esc(view.name)}</div>
@@ -355,6 +355,17 @@ function roadPanel({ season, mine, stale }) {
   </section>`;
 }
 
+// This season's matches as the tab last asked for them (a lean state has none): for one account, revision and season.
+let own = null;
+/** The matches of the save's season: the state's, when it has them, else asked for once for each revision. */
+async function ownLog(mine) {
+  if (state?.pvpLog) return state.pvpLog;
+  if (!mine || !state?.account) return [];
+  const key = `${state.account} ${state.rev} ${mine.season}`;
+  if (own?.key !== key) own = { key, log: await loadSeason(mine.season) };
+  return own.log;
+}
+
 export async function renderPvp() {
   const page = $('#tab-pvp');
   if (past && past.account === state?.account && past.rev !== state.rev) reloadPast();
@@ -364,12 +375,18 @@ export async function renderPvp() {
     page.innerHTML = `<div class="panel muted">${esc(err.message)}</div>`;
     return;
   }
+  const mine = state?.pvp || null;
+  let log;
+  try {
+    log = await ownLog(mine);
+  } catch (err) {
+    page.innerHTML = `<div class="panel muted">${esc(err.message)}</div>`;
+    return;
+  }
   if (ui.tab !== 'pvp') return;
   const now = Date.now();
-  const mine = state?.pvp || null;
   // (the save's numbers may be last season's, or of a season the game data lacks: lib/pvp-season.js)
   const { season, mySeason, stale, current, label } = pvpView(PVP, mine, now);
-  const log = state?.pvpLog || [];
   const v = { now, season, mine, mySeason, stale, label, log, span: seasonSpan(current ? season : mySeason, log, now) };
   redraw(page, () => {
     page.innerHTML = `

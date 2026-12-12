@@ -1,5 +1,5 @@
 // Calendar tab: the event schedules from gamedata/events.json and the events the save reports as running.
-import { $, imageUrl, cachedTable, RULES, BY_SLUG, TAG_ICONS, state, ui, store } from './core.js';
+import { $, imageUrl, cachedTable, RULES, BY_SLUG, TAG_ICONS, state, ui, store, LAZY } from './core.js';
 import { save } from './data.js';
 import { alertDialog } from './dialogs.js';
 import { STORE, loadStore } from './shop-table.js';
@@ -62,13 +62,13 @@ const rotationColor = (rot, item) =>
   (rot.id === 'dungeonFamily' ? `var(--family-${String(item).toLowerCase()}, var(--event-default))` : rot.id === 'raid'
   ? (item.type === 'Siege' ? 'var(--event-siege)' : 'var(--event-raid)') : 'var(--event-dungeon)');
 const rotationIcon = (rot, item) => (rot.id === 'dungeonFamily' && TAG_ICONS?.[item]
-  ? `<img class="rotation-icon" src="/static/${TAG_ICONS[item]}" alt="">` : '');
+  ? `<img ${LAZY} class="rotation-icon" src="/static/${TAG_ICONS[item]}" alt="">` : '');
 
 /** The account's Ankh, which continues a failed dungeon, for the Dungeon card. */
 function ankhLine() {
   const c = state?.currencies?.find((x) => x.id === RULES.ankhId);
   const icon = RULES.currencyIcons?.[RULES.ankhId];
-  const img = icon ? `<img class="currency-icon" src="/static/${icon}" alt="">` : '';
+  const img = icon ? `<img ${LAZY} class="currency-icon" src="/static/${icon}" alt="">` : '';
   return `<div class="rotation-ankh" title="Used to continue failed dungeons">${img}${esc(c?.name || 'Ankh')}
     <b>${fmt(c?.balance ?? 0)}</b> <small class="muted">continues a failed dungeon</small></div>`;
 }
@@ -112,14 +112,15 @@ function renderShopOffers(now) {
     const isFree = isFreeGift(info.name);
     const icon = info.cost && priceIcon(info.cost, EVENTS?.currencyNames, RULES.currencyIcons);
     const price = isFree ? 'Free' : info.cost ? `${fmt(info.cost.amount)}
-      ${info.cost.coins ? '<span class="gold">●</span>' : `${icon ? `<img class="currency-icon" src="/static/${esc(icon)}" alt="">` : ''}${
+      ${info.cost.coins ? '<span class="gold">●</span>' : `${icon ? `<img ${LAZY} class="currency-icon" src="/static/${esc(icon)}" alt="">`
+        : ''}${
         esc(info.cost.currency || '')}`}` : info.realMoney ? 'Real money' : '';
     const minis = (o.slugs || []).map((s) => s && BY_SLUG.get(s)).filter(Boolean);
     // The offered minis' art, else the tome, else the offer's own picture.
     const tIcon = o.tome ? tomeIcon(offerTome(o, STORE)) : null;
-    const art = minis.length ? minis.slice(0, 2).map((m) => `<img src="/static/${m.art}" alt="">`).join('')
-      : tIcon ? `<img class="tome" src="${tIcon}" alt="">`
-        : info.icon ? `<img class="tome" src="${imageUrl('store', info.icon)}" alt="">`
+    const art = minis.length ? minis.slice(0, 2).map((m) => `<img ${LAZY} src="/static/${m.art}" alt="">`).join('')
+      : tIcon ? `<img ${LAZY} class="tome" src="${tIcon}" alt="">`
+        : info.icon ? `<img ${LAZY} class="tome" src="${imageUrl('store', info.icon)}" alt="">`
           : `<span>${isFree ? '🎁' : '◆'}</span>`;
     // (an offer newer than the store table: its name, price and what its timer means are not known, so none is shown)
     const known = offerKnown(o, STORE);
@@ -150,7 +151,7 @@ function renderTickets(now) {
     // Between events the slot is idle; its old balance resets when the next event starts.
     // (an idle slot shows a dash where the balance goes, and fades)
     return `<div class="currency${idle ? ' idle' : ''}" title="${esc(name)}${idle ? ' · no event is using these tickets now' : ''}">
-      ${icon ? `<img class="currency-icon" src="${icon}" alt="">` : ''}<span>${esc(name)}</span><b>${idle ? '-' : fmt(balance)}</b>
+      ${icon ? `<img ${LAZY} class="currency-icon" src="${icon}" alt="">` : ''}<span>${esc(name)}</span><b>${idle ? '-' : fmt(balance)}</b>
       ${next.length ? `<small class="muted">next: ${esc(next.join(', '))}</small>` : ''}</div>`;
   }).join('');
   return `<div class="currencies cal-tickets">${chips}</div>`;
@@ -160,7 +161,7 @@ function renderTickets(now) {
 function rewardImg(r, ev) {
   const art = r.mini && BY_SLUG.get(r.mini)?.art;
   const src = art ? `/static/${art}` : r.icon ? imageUrl('rewards', r.icon) : eventIcon(ev);
-  return `<img class="${art ? 'mini-art' : ''}" src="${esc(src)}" alt="" data-image-fallback="${esc(eventIcon(ev))}">`;
+  return `<img ${LAZY} class="${art ? 'mini-art' : ''}" src="${esc(src)}" alt="" data-image-fallback="${esc(eventIcon(ev))}">`;
 }
 /** The event's challenges, which pay its tickets, collapsed at first. */
 function renderChallenges(ev) {
@@ -292,7 +293,7 @@ function treeGrid(ev, rewards, planner, plan, look) {
       style="left:${(r0.col / cols) * 100}%;top:calc(${r0.row} * var(--tree-row))" title="${esc(title)}">
       <div class="tree-icon">${rewardImg(r, ev)}${badge}</div>
       <div class="tree-amt">${look.amountText(r)}</div>
-      ${r0.cost != null ? `<div class="tree-cost">${fmt(r0.cost)}<img src="${eventIcon(ev)}" alt=""></div>` : ''}
+      ${r0.cost != null ? `<div class="tree-cost">${fmt(r0.cost)}<img ${LAZY} src="${eventIcon(ev)}" alt=""></div>` : ''}
     </div>`;
   };
   return `<div class="tree-wrap${plan ? ' picking' : ''}" style="--rows:${rows}">
@@ -308,7 +309,7 @@ function renderRewardTree(ev) {
   const look = rewardLook();
   const plan = rewardPlan(planner, view.picks);
   return `<section class="panel" id="calendarTree" style="--event-color:var(--event-${esc(ev.family)}, var(--event-default))">
-    <div class="section-head"><img class="tree-head-icon" src="${eventIcon(ev)}" alt=""><h2>${esc(ev.name || ev.id)} rewards</h2>
+    <div class="section-head"><img ${LAZY} class="tree-head-icon" src="${eventIcon(ev)}" alt=""><h2>${esc(ev.name || ev.id)} rewards</h2>
       <button class="chip" data-calendar-tree="">Close</button></div>
     ${goalLine(ev)}
     ${treeTotals(ev, rewards)}
@@ -329,7 +330,7 @@ function eventCard(r, now) {
   const { running, live, status, dates, lead, until } = runView(r, now, state?.activeEvents, { span, when });
   const tickets = running ? ticketBalance(ev) : null;
   return `<article class="cal-card" style="--event-color:var(--event-${esc(ev.family)}, var(--event-default))">
-    <img src="${eventIcon(ev)}" alt="">
+    <img ${LAZY} src="${eventIcon(ev)}" alt="">
     <div class="cal-name">${esc(ev.name || ev.id)}</div>
     <div class="time-highlight">${until ? `${lead} ${countdown(until, now)}` : status}</div>
     <div class="cal-dates">${dates.split(' to ').map((x, i) => `<span class="nowrap">${i ? 'to ' : ''}${esc(x)}</span>`).join(' ')}</div>
@@ -430,7 +431,7 @@ function renderTimelineBody(now) {
       <span></span><div class="cal-months">${monthHeader(w)}</div>
       <span></span><div class="cal-days">${dayHeader(w)}</div>
       ${rows.map((row) => `
-        <div class="cal-row-label"><img src="${eventIcon(row.ev)}" alt=""><span>${esc(row.ev.name || row.ev.id)}</span></div>
+        <div class="cal-row-label"><img ${LAZY} src="${eventIcon(row.ev)}" alt=""><span>${esc(row.ev.name || row.ev.id)}</span></div>
         <div class="cal-track" style="--lanes:${row.lanes};--event-color:var(--event-${esc(row.ev.family)}, var(--event-default))">
           ${row.runs.map((r) => eventBar(w, r, now)).join('')}${nowLine}</div>`).join('')}
       ${(EVENTS?.rotations || []).map((rot) => rotationRow(w, rot, now, nowLine)).join('')}
@@ -445,7 +446,7 @@ function renderCalendarRules() {
         class="muted">(${monthly.months.length === 12 ? 'every month'
         : monthly.months.map((m) => MONTH_NAMES[m - 1].slice(0, 3)).join(', ')})</span>`
       : items.map(ruleText).map(esc).join('<br>');
-    return `<li><img src="${eventIcon(ev)}" alt=""><b>${esc(eventName(ev))}</b><span>${text}</span></li>`;
+    return `<li><img ${LAZY} src="${eventIcon(ev)}" alt=""><b>${esc(eventName(ev))}</b><span>${text}</span></li>`;
   };
   return `<section class="panel cal-rules">
     <h2>How events repeat</h2>

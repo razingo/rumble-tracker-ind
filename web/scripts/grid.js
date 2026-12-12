@@ -2,7 +2,7 @@
 // a number of other minis have been (the numbers are store.json's). The cooldowns come from the grids the
 // tracker has seen (grid_history.json).
 import { currencyChip } from './page-parts.js';
-import { $, imageUrl, RULES, MINIS, BY_SLUG, state, ui } from './core.js';
+import { $, imageUrl, RULES, MINIS, BY_SLUG, state, ui, LAZY } from './core.js';
 import { STORE, loadStore } from './shop-table.js';
 import { cooldownLimits as limitsOf, specialSlugs as specialsOf, gridCooldowns as cooldownsOf } from './lib/planning.js';
 import { SECOND, HOUR, DAY } from './lib/constants.js';
@@ -25,7 +25,7 @@ function gridSlot(s) {
   if (s.xpBoost) {
     const x = STORE.xpBoosts[s.xpBoost] || {};
     return `<div class="grid-slot xp"><div class="grid-art xp-art">${x.icon
-      ? `<img src="${imageUrl('store', x.icon)}" alt="">` : 'XP'}</div><div
+      ? `<img ${LAZY} src="${imageUrl('store', x.icon)}" alt="">` : 'XP'}</div><div
       class="grid-name">${esc((x.name || 'XP boost').replace(/!$/, ''))}</div>
       <div class="grid-price">${x.coins != null ? `${fmt(x.coins)} <span class="gold">●</span>` : ''}</div></div>`;
   }
@@ -34,7 +34,7 @@ function gridSlot(s) {
   const price = STORE.gridRarity[s.rarity]?.coins;
   const rarity = gridRarityOf(STORE.gridRarity[s.rarity]?.name);
   return `<div class="grid-slot${m ? '' : ' unknown'}" style="--rarity-color:${rarityColor(Math.max(0, rarity.index))}">
-    <div class="grid-art">${m ? `<img src="/static/${m.art}" alt="">` : '?'}</div>
+    <div class="grid-art">${m ? `<img ${LAZY} src="/static/${m.art}" alt="">` : '?'}</div>
     <div class="grid-name"${m ? '' : ` title="${esc(NOT_IN_DATA_LABEL)}"`}>${esc(m?.name || newMiniName(s.mini || '?'))}</div>
     <div class="grid-meta">${esc(rarity.label)}${own ? ` · <span class="text-good">Level ${totalLevel(own)}</span>` : m
       ? ' · <span class="text-warn">not owned</span>' : ''}</div>
@@ -61,7 +61,7 @@ function gridHeader(shop, currencies) {
 
 /** A mini as a small chip with its picture. `extra` follows the name. */
 function miniChip(m, slug, { cls = '', title = m?.name || slug, extra = '' } = {}) {
-  const art = m ? `<img src="/static/${m.art}" alt="">` : '';
+  const art = m ? `<img ${LAZY} src="/static/${m.art}" alt="">` : '';
   const owned = ownedUnit(slug, { alwaysOwned: false }) ? '' : ' not-owned';
   return `<span class="cooldown-chip${cls}${owned}" title="${esc(title)}${owned ? ' · not owned' : ''}">${art}<span>${
     esc(m?.name || slug)}</span>${extra}</span>`;
@@ -101,14 +101,14 @@ function historyItem(x) {
   // (the ring shows the rarity it was offered at, as on the board)
   const ring = x.rarity == null ? ''
     : ` style="--rarity-color:${rarityColor(Math.max(0, gridRarityOf(STORE.gridRarity[x.rarity]?.name).index))}"`;
-  if (m) return `<img src="/static/${m.art}" alt="" title="${esc(m.name)}"${ring}>`;
+  if (m) return `<img ${LAZY} src="/static/${m.art}" alt="${esc(m.name)}" title="${esc(m.name)}"${ring}>`;
   // (a mini the game data doesn't have yet: as on the board)
   if (x.mini) {
     return `<span class="history-new"${ring} title="${esc(newMiniName(x.mini))} ${NOT_IN_DATA}">?</span>`;
   }
   const boost = STORE.xpBoosts[x.xpBoost];
   return boost?.icon
-    ? `<img class="history-xp-image" src="${imageUrl('store', boost.icon)}" alt="" title="${esc(boost.name)}">`
+    ? `<img ${LAZY} class="history-xp-image" src="${imageUrl('store', boost.icon)}" alt="${esc(boost.name)}" title="${esc(boost.name)}">`
     : `<span class="history-xp" title="${esc(boost?.name || 'XP boost')}">XP</span>`;
 }
 

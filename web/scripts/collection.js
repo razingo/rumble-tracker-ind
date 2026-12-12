@@ -1,6 +1,6 @@
 // Collection tab: currencies, summary, what's needed next, the upgrade planner, filters, the mini grid and recent
 // changes.
-import { $, store, RULES, MINIS, TAG_ICONS, FAMILIES, state } from './core.js';
+import { $, store, RULES, MINIS, TAG_ICONS, FAMILIES, state, LAZY } from './core.js';
 import { currencyChip, unitNameForm, keepUnitChoices, allTraits, toggleIn, iconImage,
   filterChip } from './page-parts.js';
 import { esc, fmt, ago, plural, NOT_IN_DATA, ARENT_IN_DATA, NOT_IN_DATA_LABEL } from './lib/format.js';
@@ -10,7 +10,7 @@ import { passesFilter, shownChoices, factionsOf } from './lib/mini-filter.js';
 import { closestToLevel, closestToRarity } from './lib/planning.js';
 import { changeText } from './lib/change-text.js';
 import { sortUnits, sortMinis, collectionTotal, SORTS } from './lib/collection-order.js';
-import { redraw } from './redraw.js';
+import { redraw, writeIfChanged } from './redraw.js';
 import { traitPicker, bindTraitPicker } from './trait-picker.js';
 import { rarityName, rarityColor, miniOf, unitName, balance, currencyName, coreName, nextUpgrade, unitTalents,
   talentSlots, isLeader, armyOf, hasBoost, totalLevel, diamondSlots, legendaryOutlook } from './units.js';
@@ -49,7 +49,7 @@ export function renderCurrencies() {
     .map((c) => (c.name ? c : { ...c, name: UNKNOWN.currency }));
   const order = ['coins', 'arcEnergy', 'rareCore', 'epicCore', 'legendaryCore', 'valor'].map((r) => RULES.currencyIds[r]);
   named.sort((a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99));
-  $('#currencies').innerHTML = named.map(currencyChip).join('');
+  writeIfChanged($('#currencies'), named.map(currencyChip).join(''));
 }
 
 export function renderSummary() {
@@ -124,7 +124,7 @@ const PLAN_SIZE = 8;
 
 function planArt(u) {
   const m = miniOf(u);
-  return m ? `<img src="/static/${m.art}" alt="" loading="lazy">` : '<div class="art unknown">?</div>';
+  return m ? `<img ${LAZY} src="/static/${m.art}" alt="">` : '<div class="art unknown">?</div>';
 }
 
 function planRow(u, pct, label, togo, togoUnit, extra = '') {
@@ -280,7 +280,7 @@ const frameCls = (m) => `frame-${String(m?.family || 'neutral').toLowerCase()}`;
 
 /** A card without levels, for a mini that is always owned or one not owned. `open` is its data attribute. */
 const plainCard = (m, open, note, cls = '') => `<button class="card${cls} ${frameCls(m)}" ${open}>
-    <img class="art" src="/static/${m.art}" alt="" loading="lazy">
+    <img ${LAZY} class="art" src="/static/${m.art}" alt="">
     <span class="name">${esc(m.name)}</span>
     <span class="meta">${esc(m.category)} · ${esc(factionsOf(m).join(' + '))}</span>
     <span class="small">${note}</span>
@@ -318,7 +318,7 @@ function cardForUnit(u) {
   const starsPct = up ? Math.min(100, Math.round((u.stars / up.stars) * 100)) : 100;
   return `<button class="card ${frameCls(m)}${isLeader(u) ? ' leader' : ''}"
     style="--rarity-color:${rarityColor(u.rarity)}" data-unit-open="${u.id}">
-    ${m ? `<img class="art" src="/static/${m.art}" alt="" loading="lazy">` : '<span class="art unknown">?</span>'}
+    ${m ? `<img ${LAZY} class="art" src="/static/${m.art}" alt="">` : '<span class="art unknown">?</span>'}
     <span class="level">${totalLevel(u)}<small>level</small></span>
     <span class="name">${esc(unitName(u))}</span>
     <span class="meta">${rarityName(u.rarity)}${m ? ` · ${m.category}` : ''}</span>
@@ -351,7 +351,7 @@ function cardForMissing(m) {
   const note = `Not owned${state.units.some((u) => !u.slug) ? ', or it\'s one of the minis under Not in game data yet' : ''}`;
   return `<button class="card missing ${frameCls(m)}${isLeaderMini(m) ? ' leader' : ''}" data-mini-open="${m.slug}"
     title="${esc(note)}">
-    <img class="art" src="/static/${m.art}" alt="" loading="lazy">
+    <img ${LAZY} class="art" src="/static/${m.art}" alt="">
     <span class="name">${esc(m.name)}</span>
     <span class="meta">${esc(m.category)} · ${esc(factionsOf(m).join(' + '))}</span>
     <span class="bar" aria-hidden="true"><span style="width:0%"></span></span>
@@ -372,7 +372,8 @@ export function renderGrid() {
   const total = collectionTotal(state.units, MINIS, view.show === 'all');
   $('#gridCount').textContent = filtersActive() ? `Showing ${units.length + missing.length} of ${total}` : `${total} minis`;
   const grid = $('#grid');
-  redraw(grid, () => { grid.innerHTML = html || '<p class="muted">No minis match these filters. Clear the filters to see them all.</p>'; });
+  const shown = html || '<p class="muted">No minis match these filters. Clear the filters to see them all.</p>';
+  writeIfChanged(grid, shown);
   const note = $('#showNote');
   if (note) {
     note.hidden = view.show !== 'all';
@@ -391,11 +392,9 @@ export function renderEvents() {
   $('#eventsCount').textContent = list.length ? `latest ${list.length}` : '';
   const events = $('#events');
   // (the list stays where it was scrolled to)
-  redraw(events, () => {
-    events.innerHTML = list.length
-      ? list.map((e) => `<li><time>${ago(e.t)}</time>${esc(eventText(e))}</li>`).join('')
-      : '<li class="muted">No changes yet. Play a battle or upgrade a mini and it shows up here.</li>';
-  });
+  writeIfChanged(events, list.length
+    ? list.map((e) => `<li><time>${ago(e.t)}</time>${esc(eventText(e))}</li>`).join('')
+    : '<li class="muted">No changes yet. Play a battle or upgrade a mini and it shows up here.</li>');
 }
 
 // What a click on the Collection tab can act on: the filters and the planner (the trait picker has its own handlers).

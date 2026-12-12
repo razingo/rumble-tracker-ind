@@ -114,6 +114,20 @@ export function redraw(root, draw, { loose, within, name } = {}) {
   if (window.scrollX !== x || window.scrollY !== y) window.scrollTo(x, y);
 }
 
+const written = new WeakMap(); // the text each element was last given by writeIfChanged, and the node it began with
+/**
+ * Gives `el` the content `html` unless it has it already (as writeIfChanged last wrote it, with nothing else done to it
+ * since): then it is left as it is, with its hover, its scroll and the images it is loading. `draw` writes it otherwise
+ * (default: el.innerHTML = html), as a redraw(el, draw) does. Returns whether it was written.
+ */
+export function writeIfChanged(el, html, draw = () => { el.innerHTML = html; }) {
+  const last = written.get(el);
+  if (last && last.html === html && last.first === el.firstChild) return false;
+  redraw(el, draw);
+  written.set(el, { html, first: el.firstChild });
+  return true;
+}
+
 // Redraws of the whole page wait while the user is editing a field. (Not for the lists in the header and above the
 // grid: a redraw leaves them as they are, and picking an account has to show at once though its list keeps the
 // keyboard. Nor for the fields of the side panel.)

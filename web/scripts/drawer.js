@@ -1,6 +1,6 @@
 // The side panel for one mini: its stats and talents, which mini a new unit is, and a leader's army slots.
 import { unitNameForm, keepUnitChoices, iconImage } from './page-parts.js';
-import { $, RULES, BY_SLUG, TAG_ICONS, state } from './core.js';
+import { $, RULES, BY_SLUG, TAG_ICONS, state, LAZY } from './core.js';
 import { save } from './data.js';
 import { alertDialog } from './dialogs.js';
 import { esc, fmt, plural, NOT_IN_DATA_LABEL } from './lib/format.js';
@@ -97,7 +97,7 @@ function changeArmy(u, change) {
 function drawerHead(u, m) {
   return `<button class="close" data-close aria-label="Close" title="Close">✕</button>
   <div class="drawer-head${u ? '' : ' not-owned'}" style="--rarity-color:${u ? rarityColor(u.rarity) : 'var(--line)'}">
-    ${m ? `<img src="/static/${m.art}" alt="">` : '<div class="art unknown">?</div>'}
+    ${m ? `<img ${LAZY} src="/static/${m.art}" alt="">` : '<div class="art unknown">?</div>'}
     <div><h2 id="drawerTitle">${esc(m ? m.name : unitName(u))}</h2>
     <div class="muted">${m ? `${m.category} · ${m.cost} gold` : esc(NOT_IN_DATA_LABEL)}</div>
     ${m ? `<div class="tags">${u ? '' : '<span class="tag-pill not-owned-tag">Not owned</span>'}${
@@ -164,7 +164,7 @@ function talentsSection(u, m) {
       : `<input type="checkbox" data-drawer-talent="${i}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}>`;
     return `<label class="talent ${checked ? 'picked' : ''}${mine ? '' : ' not-owned'}">
       ${box}
-      <img src="/static/${t.icon}" alt="">
+      <img ${LAZY} src="/static/${t.icon}" alt="">
       <div><b>${esc(t.name)}</b><div class="description small">${esc(t.description)}</div></div></label>`;
   }).join('');
 }

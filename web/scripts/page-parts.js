@@ -1,7 +1,7 @@
 // Small pieces of the page that more than one tab and the side panel draw or use: icons and currency chips, the form
 // that names an unknown mini, the list of traits, and ticking a value in a list. They sit here so no tab has to import
 // another to reach them.
-import { RULES, MINIS, state } from './core.js';
+import { RULES, MINIS, state, LAZY } from './core.js';
 import { esc, fmt } from './lib/format.js';
 
 // A picture the game data names but does not have (the game's files lacked it when it was read): a plain shield in its
@@ -26,13 +26,13 @@ document.addEventListener('error', (e) => {
 
 /** An icon from the game data as a small picture, with a tooltip if it has a title, and a class of its own if given. */
 export const iconImage = (path, title = '', cls = '') => (path
-  ? `<img class="icon${cls ? ` ${cls}` : ''}" src="/static/${path}" alt="" title="${esc(title)}">` : '');
+  ? `<img ${LAZY} class="icon${cls ? ` ${cls}` : ''}" src="/static/${path}" alt="" title="${esc(title)}">` : '');
 
 /** A currency chip with its icon, name and balance; the tooltip has the total earned. */
 export function currencyChip(c) {
   const icon = RULES.currencyIcons?.[c.id];
   return `<div class="currency" title="${esc(c.name)} · earned all time: ${fmt(c.lifetime)}">${icon
-    ? `<img class="currency-icon" src="/static/${icon}" alt="">` : ''}<span>${esc(c.name)}</span><b>${fmt(c.balance)}</b></div>`;
+    ? `<img ${LAZY} class="currency-icon" src="/static/${icon}" alt="">` : ''}<span>${esc(c.name)}</span><b>${fmt(c.balance)}</b></div>`;
 }
 
 /** The select and Save button that say which mini an unknown one is (also in its side panel). */

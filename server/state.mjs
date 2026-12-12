@@ -60,8 +60,11 @@ function tagList(armies) {
   return [...m.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
 }
 
-/** The full state for one account (resolveAccount first). */
-export function buildState(ctx, account) {
+/**
+ * The full state for one account (resolveAccount first). With `lean`, the season's PvP log is left out (the biggest
+ * part of the state; only the PvP tab draws it, and asks for it apart: GET /api/pvp/season).
+ */
+export function buildState(ctx, account, { lean = false } = {}) {
   const { user: u, tables: t, gameData } = ctx;
   const ids = [...ctx.accounts.keys()];
   const acc = account && ctx.accounts.get(account);
@@ -92,7 +95,7 @@ export function buildState(ctx, account) {
       ? { ...e, name: gameCurrencyInfo(e.id, { events: t.events, rules: t.rules, now: Date.parse(e.t) }).name } : e)) : [],
     activeEvents: acc?.activeEvents || [],
     pvp: acc?.pvp || null,
-    pvpLog: acc?.pvp ? (u.pvpHistory[account] || []).filter((e) => e.season === acc.pvp.season) : [],
+    ...(lean ? {} : { pvpLog: acc?.pvp ? (u.pvpHistory[account] || []).filter((e) => e.season === acc.pvp.season) : [] }),
     // each season the tracker saw, for Past seasons; one season's readings are asked for apart (GET /api/pvp/season)
     pvpSeasons: account ? seasonSummaries(u.pvpHistory[account]) : [],
     activeEventsAt: acc?.activeEventsAt || null,

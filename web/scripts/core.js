@@ -33,6 +33,9 @@ export const store = {
 };
 
 /** The URL of a game image, as in imageUrl('rewards', 'Tome_Epic'). */
+// What every picture on the page has: loaded when it is near the screen, decoded off the main thread, and not dragged
+// as a file (a drag that starts on a card or a slot is the page's own)
+export const LAZY = 'loading="lazy" decoding="async" draggable="false"';
 export const imageUrl = (folder, name) => `/static/${folder}/${encodeURIComponent(name)}.webp`;
 
 const NOT_RESPONDING = 'The tracker has stopped. Start RumbleTracker.exe again.';

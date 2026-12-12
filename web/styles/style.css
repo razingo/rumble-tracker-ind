@@ -1089,6 +1089,9 @@ img.art-missing { opacity: .7; }
   text-align: left;
   gap: 6px;
 }
+/* A card off the screen is not painted; 230 px is about what one is high. Paint containment would cut the frame and the
+   fill, which reach 26 px beyond the card's box, so the clip is as wide. */
+.grid > .card { content-visibility: auto; contain-intrinsic-size: auto 176px auto 230px; overflow-clip-margin: 30px; }
 /* (a card is a button, which holds text and not boxes: its lines are spans that fill their row) */
 :where(.card) > span { display: block; } /* (any class of a line, such as the army strip, may say otherwise) */
 .card .art {
@@ -1441,7 +1444,7 @@ select:focus, input:focus, textarea:focus { outline: var(--focus-ring); outline-
 }
 /* Printing: black on white, without the bar of tabs and what opens over the page. */
 @media print {
-  .topbar, .drawer, .data-banner, .site-foot { display: none; }
+  .topbar, .drawer, .data-banner, .site-foot, body::before { display: none; }
   html, body { background: #fff !important; }
   :root * { background: transparent !important; color: #000 !important; box-shadow: none !important;
     text-shadow: none !important; }

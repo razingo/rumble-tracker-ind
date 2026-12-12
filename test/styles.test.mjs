@@ -118,3 +118,36 @@ test('what has a tip for the keyboard shows it while it has the focus, also wher
   assert.match(STYLE, /\.cal-bar:focus-visible, \.flag\.boost:focus-visible \{ overflow: visible; \}/);
   assert.match(STYLE, /\.flag\.boost:focus-visible::after \{ display: none; \}/);
 });
+
+test('the key art is on a layer of its own that stays in place, not a background that repaints at every scroll step', () => {
+  assert.doesNotMatch(block(ART, 'body') ?? '', /\bfixed\b/, 'no fixed background attachment on the body');
+  const layer = block(ART, 'body::before');
+  assert.ok(layer, 'the art is drawn by a rule of its own');
+  assert.match(layer, /position: fixed/);
+  assert.match(layer, /\/static\/ui\/keyart\.webp/);
+  assert.match(layer, /pointer-events: none/);
+  assert.match(block(STYLE, '@media print'), /body::before[^{]*\{[^}]*display: none|body::before[^{]*display: none/);
+});
+
+test('cards off the screen are not painted, and one that is keeps its frame, which is drawn outside its box', () => {
+  const card = block(STYLE, '.grid > .card');
+  assert.ok(card, 'a rule for the Collection\'s cards');
+  assert.match(card, /content-visibility: auto/);
+  assert.match(card, /contain-intrinsic-size: auto \d+px auto \d+px/, 'a size to stand in for a card that is not drawn');
+  // (paint containment clips to the padding box: the frame and the fill reach 26 px beyond it)
+  assert.match(card, /overflow-clip-margin: (2[6-9]|[3-9]\d)px/);
+});
+
+test('a card has one shadow filter, not two layers of it', () => {
+  const filter = /filter: ([^;]*);/.exec(block(ART, '.card'))[1];
+  assert.equal(count(filter, 'drop-shadow('), 1, filter);
+});
+
+test('the frames and the fill mask a card is drawn with are asked for as the page loads', () => {
+  const html = read('web', 'index.html');
+  const used = new Set([...ART.matchAll(/\/static\/ui\/(frame-[a-z]+\.webp|fill-mask\.png)/g)].map((m) => m[1]));
+  assert.ok(used.size >= 8, 'seven frames and the mask');
+  for (const file of used) {
+    assert.match(html, new RegExp(`<link rel="preload" as="image" href="/static/ui/${file.replace('.', '\\.')}">`), file);
+  }
+});

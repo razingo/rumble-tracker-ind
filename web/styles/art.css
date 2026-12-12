@@ -1,12 +1,18 @@
 /* Textures and frames from the game files (static/ui/). */
 
-/* Backdrop, the loading screen's key art dimmed */
-body {
+/* Backdrop, the loading screen's key art dimmed. The art is a layer of its own, fixed to the window: as a fixed
+   background of the body it was painted again at every scroll step. */
+body { background: #0f1226; }
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background:
     linear-gradient(90deg, rgb(13 15 32 / 92%) 0%, rgb(13 15 32 / 80%) 50%, rgb(13 15 32 / 92%) 100%),
     linear-gradient(180deg, rgb(13 15 32 / 55%), rgb(13 15 32 / 88%) 70%),
-    url("/static/ui/keyart.webp") center 20% / cover no-repeat fixed,
-    #0f1226;
+    url("/static/ui/keyart.webp") center 20% / cover no-repeat;
 }
 
 /* Top bar, as the game's wooden taskbar */
@@ -68,7 +74,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  filter: drop-shadow(0 3px 0 rgb(0 0 0 / 45%)) drop-shadow(0 8px 12px rgb(0 0 0 / 35%));
+  filter: drop-shadow(0 4px 6px rgb(0 0 0 / 50%)); /* (one shadow: a card has 300 of them) */
   transition: transform .12s ease, filter .12s ease;
 }
 /* (a leader's card too: named here, its own halo further down does not take the glow's place) */

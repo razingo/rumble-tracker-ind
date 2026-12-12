@@ -7,7 +7,7 @@ import { nameField, descriptionField, tagEditor, armyStats, unknownNote, persist
 import { bindDragAndDrop } from './army-drop.js';
 import { pools, savePools, matchingSlots, renderPool, renderPoolGrid, updatePool, poolClick, poolFiltered } from './army-pools.js';
 import { toggleIn, iconImage } from './page-parts.js';
-import { $, copyText, RULES, BY_SLUG, TAG_ICONS, FAMILY_PAIRS, state, ui } from './core.js';
+import { $, copyText, RULES, BY_SLUG, TAG_ICONS, FAMILY_PAIRS, state, ui, LAZY } from './core.js';
 import { onState } from './data.js';
 import { alertDialog, showDialog } from './dialogs.js';
 import { openDrawer } from './drawer.js';
@@ -29,7 +29,7 @@ function familyFlag(m) {
   }
   // (a pair with a combined icon, in static/icons/fam)
   const combo = FAMILY_PAIRS.find((c) => c === fams[0] + fams[1] || c === fams[1] + fams[0]);
-  const icon = combo ? `<img class="icon" src="/static/icons/fam/${combo}.png" alt="">` : iconImage(TAG_ICONS[fams[0]], fams[0]);
+  const icon = combo ? `<img ${LAZY} class="icon" src="/static/icons/fam/${combo}.png" alt="">` : iconImage(TAG_ICONS[fams[0]], fams[0]);
   return `<span class="family-flag family-split"
     style="--family-a:var(--family-${fams[0].toLowerCase()});--family-b:var(--family-${fams[1].toLowerCase()})"
     title="${esc(fams.join(' + '))}">${icon}</span>`;
@@ -139,7 +139,7 @@ function armySlot(i, s, leader) {
       title="${m ? `Click to remove it${u ? ', right-click (or Shift+F10) for details' : ''}` : unknown
       ? `${NOT_IN_DATA_LABEL} · stays in the army; click to remove it` : esc(emptyTip)}">
       ${m ? familyFlag(m) : ''}
-      ${m ? `<img class="portrait" src="/static/${m.art}" alt="" draggable="false">` : `<span class="add">${unknown ? '?' : '+'}</span>`}
+      ${m ? `<img ${LAZY} class="portrait" src="/static/${m.art}" alt="">` : `<span class="add">${unknown ? '?' : '+'}</span>`}
       ${m ? `<span class="cost" title="Gold cost">${m.cost}</span>` : ''}
       ${lv.match && lv.bonus ? `<span class="slot-bonus" title="Slot bonus +${lv.bonus}">▲${lv.bonus}</span>` : ''}
       ${m ? `<span class="army-slot-name">${esc(m.name)}</span>` : `<span class="army-slot-name muted">${empty}</span>`}
@@ -240,7 +240,7 @@ function talentPopup(i, u) {
     <div class="talent-popup-title">${esc(m.name)}: talent</div>
     ${m.talents.map((t, k) => `<button class="talent-option${k === current ? ' on' : ''}${owned.has(k) ? '' : ' locked'}"
       data-army-talent-pick="${k}">
-      <img src="/static/${t.icon}" alt="">
+      <img ${LAZY} src="/static/${t.icon}" alt="">
       <span><b>${esc(t.name)}</b>${owned.has(k) ? '' : ' <small class="muted">(not ticked as owned)</small>'}<span
         class="small description">${esc(t.description)}</span></span>
     </button>`).join('')}

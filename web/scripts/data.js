@@ -138,6 +138,7 @@ export async function refresh({ fresh = false } = {}) {
       q.set('for', String(state.account));
       q.set('draft', String(state.draft?.draftRev ?? 0));
     }
+    q.set('lean', '1'); // (without the PvP log: the PvP tab asks for that apart, pvp.js)
     s = await getJson(`/api/state?${q}`, 'the tracker\'s state');
   } catch (e) {
     if (mine !== asked) return;

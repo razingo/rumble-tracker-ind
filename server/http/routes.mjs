@@ -92,7 +92,7 @@ export function createRoutes(ctx, deps) {
         && (draft === null || draft === String(draftRevOf(account && ctx.user.drafts[account])))) {
         return [200, { unchanged: true, rev: ctx.rev, ...liveState(ctx) }];
       }
-      return [200, buildState(ctx, account)];
+      return [200, buildState(ctx, account, { lean: url.searchParams.get('lean') === '1' })];
     },
     'GET /api/backup': async () => [200, JSON.stringify(buildBackup(ctx.user.backupFiles()), null, 2),
       { 'content-disposition': `attachment; filename="${backupFileName(localDay())}"` }],

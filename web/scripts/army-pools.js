@@ -1,7 +1,7 @@
 // The Army tab's two pools, Leaders and Units & Spells: their filters, sorting and cards.
 import { builder, draftLeader } from './army-draft.js';
 import { allTraits, toggleIn, iconImage, filterChip } from './page-parts.js';
-import { $, store, TAG_ICONS, FAMILIES, state } from './core.js';
+import { $, store, TAG_ICONS, FAMILIES, state, LAZY } from './core.js';
 import { esc } from './lib/format.js';
 import { passesFilter, shownChoices } from './lib/mini-filter.js';
 import { redraw } from './redraw.js';
@@ -71,7 +71,7 @@ function poolCard(x, kind) {
     data-pool-slug="${u.slug}" data-pool-kind="${kind}" style="--rarity-color:${rarityColor(u.rarity)}"
     aria-label="${esc(m.name)}, cost ${m.cost}, level ${x.level}"
     title="${esc(m.name)} · level ${x.level} · costs ${m.cost} gold${tip ? ` · ${tip}` : ''}${x.used ? ' · in this army' : ''}">
-    <img src="/static/${m.art}" alt="" draggable="false">
+    <img ${LAZY} src="/static/${m.art}" alt="">
     <span class="pool-cost">${m.cost}</span>
     <span class="pool-name">${esc(m.name)}</span>
     <span class="pool-level">${x.level}</span>

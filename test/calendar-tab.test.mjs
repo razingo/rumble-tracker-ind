@@ -199,7 +199,7 @@ test('a price in another currency than coins has that currency\'s icon', async (
   await renderCalendar();
   const cards = [...page.querySelectorAll('.shop-card')];
   const core = cards.find((c) => /A pack/.test(c.textContent));
-  assert.match(core.querySelector('.cal-dates').innerHTML, /<img class="currency-icon" src="\/static\/currency\/epicCore\.png"/);
+  assert.match(core.querySelector('.cal-dates').innerHTML, /<img [^>]*class="currency-icon" src="\/static\/currency\/epicCore\.png"/);
   assert.match(core.querySelector('.cal-dates').textContent, /5\s+Epic Upgrade Core/);
   assert.match(cards.find((c) => /Another/.test(c.textContent)).querySelector('.cal-dates').innerHTML, /gold/);
 });

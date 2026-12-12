@@ -4,7 +4,7 @@ import { encodeArmyCode } from './army-code.js';
 import { nameField, descriptionField, tagEditor, armyStats, changeArmy, editArmy, deleteSavedArmy,
   unknownNote } from './army-parts.js';
 import { armyDraft } from './army-draft.js';
-import { $, showMessage, copyText, BY_SLUG, state, openTab, store } from './core.js';
+import { $, showMessage, copyText, BY_SLUG, state, openTab, store, LAZY } from './core.js';
 import { save } from './data.js';
 import { alertDialog } from './dialogs.js';
 import { esc, plural, NOT_IN_DATA } from './lib/format.js';
@@ -32,9 +32,9 @@ function armoryCard(a) {
       title="${esc(x.m.name)}${x.level != null ? ` · level ${x.level}` : ''}${x.talent
       ? ` · ${esc(x.talent.name)}` : ''}${x.u ? '' : ' · not owned'}"
         style="--rarity-color:${x.u ? rarityColor(x.u.rarity) : 'var(--line)'}">
-        <img src="/static/${x.m.art}" alt="">
+        <img ${LAZY} src="/static/${x.m.art}" alt="">
         ${x.level != null ? `<b>${x.level}</b>` : ''}
-        ${x.talent ? `<img class="armory-talent" src="/static/${x.talent.icon}" alt="">` : ''}
+        ${x.talent ? `<img ${LAZY} class="armory-talent" src="/static/${x.talent.icon}" alt="">` : ''}
       </span>`
     : x.slug ? `<span class="armory-mini empty${i === 0 ? ' armory-leader' : ''}"
       title="${esc(newMiniName(x.slug))} ${NOT_IN_DATA} · it stays in the army">?</span>`
