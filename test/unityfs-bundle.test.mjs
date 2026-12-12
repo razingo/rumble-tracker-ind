@@ -6,18 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { readBundle } from '../tools/gamedata/unityfs.mjs';
 import { safeName } from '../tools/gamedata/build.mjs';
-import { scratchDir } from './helpers.mjs';
-
-/** A small UnityFS bundle: its table uncompressed, one block (`type` 0 plain, 2 LZ4), one file of `size` at 0. */
-function bundle({ data, u = data.length, type = 0, size = u, blocks = 1, nodes = 1 }) {
-  const be32 = (n) => { const b = Buffer.alloc(4); b.writeUInt32BE(n >>> 0); return b; };
-  const be16 = (n) => { const b = Buffer.alloc(2); b.writeUInt16BE(n); return b; };
-  const be64 = (n) => { const b = Buffer.alloc(8); b.writeBigInt64BE(BigInt(n)); return b; };
-  const info = Buffer.concat([Buffer.alloc(16), be32(blocks), be32(u), be32(data.length), be16(type), be32(nodes),
-    be64(0), be64(size), be32(4), Buffer.from('CAB-test\0', 'latin1')]);
-  return Buffer.concat([Buffer.from('UnityFS\0', 'latin1'), be32(6), Buffer.from('5.x.x\0', 'latin1'),
-    Buffer.from('2022.3\0', 'latin1'), be64(0), be32(info.length), be32(info.length), be32(0), info, data]);
-}
+import { scratchDir, bundle } from './helpers.mjs';
 
 test('a bundle reads, and one that says more than it holds is an error', () => {
   const { at, cleanup } = scratchDir('rt-bundle-');

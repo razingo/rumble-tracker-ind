@@ -300,7 +300,8 @@ test('writes the download only when both checksums match', async (t) => {
   await assert.rejects(dl(app, target, { fetchImpl: serve(zipBuf, 404) }),
     (e) => /^The download failed\. Try again/.test(e.message) && e.cause.message === 'GitHub answered 404');
   // A failed download leaves the earlier one alone.
-  assert.deepEqual(await readdir(target), ['notices', 'RumbleTracker-0.4.0.exe']); // (the zip's README is kept for installNotices)
+  // (the zip's README is kept for installNotices)
+  assert.deepEqual(await readdir(target), ['notices', 'RumbleTracker-0.4.0.exe']);
 });
 
 test('a download stops once it passes its limit', async () => {

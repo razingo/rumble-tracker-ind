@@ -8,6 +8,7 @@ import { createContext } from './context.mjs';
 import { createLifecycle, loadTables, BACKUP_CHECK_MS } from './lifecycle.mjs';
 import { host } from './host.mjs';
 import throwaway from '../desktop/launcher/throwaway.cjs';
+import ports from '../desktop/launcher/ports.cjs';
 import { createTables } from './tables.mjs';
 import { loadUserData } from './userdata.mjs';
 import { readJson, flushWrites } from './store.mjs';
@@ -15,7 +16,7 @@ import { platform } from './platform/index.mjs';
 import { createScanner } from './scan/scanner.mjs';
 import { createGameData } from './gamedata.mjs';
 import { createTrackerUpdate } from './update/tracker-update.mjs';
-import { goalOver } from '../web/scripts/lib/reward-goal.js';
+import { endGoals } from './goals.mjs';
 import { cleanUpdates } from './update/appupdate.mjs';
 import { createNotifier } from './notifications/runner.mjs';
 import { writeDailyBackup, removeLeftovers } from './backup.mjs';
@@ -32,12 +33,19 @@ const BACKUP_MS = DAY;
 // In RumbleTracker.exe the launcher has already attached to host.mjs with its options. From source, environment
 // variables and defaults apply.
 const STANDALONE = host.attached;
+// The tests that start the server set RT_NO_SYSTEM: it then reads no registry, asks GitHub nothing and does not look
+// whether the game runs, so a test does not depend on the PC it runs on. The launcher does not pass it on.
+const NO_SYSTEM = process.env.RT_NO_SYSTEM === '1';
+const system = NO_SYSTEM ? { ...platform, readSave: async () => ({}), watchGame: () => ({ running: () => false }),
+  watchGameFromTray: () => ({ running: () => false }), gameRunningOnce: async () => false } : platform;
+if (NO_SYSTEM) console.log("RT_NO_SYSTEM: the game's registry, GitHub and the game check are off");
 
 const PACKAGE = await readJson(path.join(ROOT, 'package.json'), {}).catch(() => ({}));
 const ctx = createContext({
   root: ROOT,
   data: path.resolve(host.options.dataDir || process.env.RUMBLE_DATA_DIR || path.join(ROOT, 'data')),
-  port: Number(host.options.port || process.env.RUMBLE_PORT || process.env.PORT || DEFAULT_PORT),
+  // (a port is a whole number from 1 to 65535, as in the exe, other text is ignored; from source PORT counts too)
+  port: Number(host.options.port) || ports.portOf(process.env.RUMBLE_PORT) || ports.portOf(process.env.PORT) || DEFAULT_PORT,
   standalone: STANDALONE,
   key: host.options.key || null,
   appVersion: PACKAGE.version || null,
@@ -54,6 +62,7 @@ await mkdir(ctx.paths.STATE, { recursive: true });
 // Game data, read from the game install: the first time behind a loading page, later in the background (gamedata.mjs)
 ctx.tables = createTables(ctx.paths);
 const gameData = await createGameData(ctx);
+const checkGameData = () => (NO_SYSTEM ? null : gameData.check());
 // A port that is taken (by another copy of the tracker, say) stops it with a plain message, whatever page was on it.
 const cannotListen = (e) => {
   const msg = e.code === 'EADDRINUSE'
@@ -77,11 +86,11 @@ removeLeftovers(ctx.paths.DATA, ctx.paths.BACKUPS).then((gone) => {
 });
 
 // Reading the save, the automatic backups and stopping (lifecycle.mjs)
-const scanner = createScanner(ctx, { readPrefs: platform.readSave });
+const scanner = createScanner(ctx, { readPrefs: system.readSave });
 const { scan } = scanner;
 let notifier = null; // (made below; a stop waits for its round of notifications)
 // (the history a read changed that waits to be written is written first: scanner.mjs)
-const life = createLifecycle({ ctx, scan, checkGameData: () => gameData.check(),
+const life = createLifecycle({ ctx, scan, checkGameData,
   flush: () => scanner.flush().catch(() => {}).then(flushWrites),
   writeBackup: () => scanner.flush().catch(() => {}).then(() => writeDailyBackup(ctx.paths.BACKUPS, ctx.user.backupFiles())),
   busy: () => [notifier?.busy(), gameData.busy()].filter(Boolean) });
@@ -91,9 +100,9 @@ const onGameWatchFailed = (message) => {
   ctx.errorLog.add('game check', message);
 };
 // In the exe the tray icon's process reports whether the game runs.
-ctx.game = STANDALONE ? platform.watchGameFromTray(life.onGame, onGameWatchFailed)
-  : platform.watchGame(life.onGame, onGameWatchFailed);
-const gameRunning = async () => ctx.game.running() ?? platform.gameRunningOnce();
+ctx.game = STANDALONE ? system.watchGameFromTray(life.onGame, onGameWatchFailed)
+  : system.watchGame(life.onGame, onGameWatchFailed);
+const gameRunning = async () => ctx.game.running() ?? system.gameRunningOnce();
 host.onQuit((reason) => shutdown(reason));
 if (!STANDALONE) for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK']) process.on(sig, () => shutdown(`Stopped (${sig})`));
 // Closing the window keeps the tracker running in the tray, or quits it when that's the setting. With "Ask me" the page
@@ -115,7 +124,7 @@ const notify = () => notifier.tick().catch((e) => {
   ctx.errorLog.add('notifications', e.message);
 });
 ctx.appUpdate = createTrackerUpdate(ctx, { onNews: notify, shutdown });
-const checkForUpdate = () => ctx.appUpdate.check();
+const checkForUpdate = () => (NO_SYSTEM ? null : ctx.appUpdate.check());
 cleanUpdates(ctx.paths.UPDATE); // a download the launcher already copied into place
 
 // Start with Windows, in the exe only. The Run key always names the exe that is running, and never Node.js itself (the
@@ -158,10 +167,7 @@ server.on('error', (e) => {
 // Start: the timers first, then the first read. A part of it that fails is noted (in the log, and in Report a problem
 // as "start"), and the rest of the tracker keeps running. Once the tracker stops, what is left of it is not begun.
 // A reward goal ends with the run of its event it was set in (web/scripts/lib/reward-goal.js).
-const endGoals = () => ctx.user.dropPlans((id, goal) => {
-  const events = ctx.tables.events?.events;
-  return goalOver(goal, events?.find?.((e) => e.id === id), Date.now(), events);
-});
+const endOldGoals = () => endGoals(ctx);
 const startPart = async (part) => {
   if (life.stopping()) return; // (the window was closed with "Quit" during the first read)
   try {
@@ -175,12 +181,12 @@ repeat(autoBackup, BACKUP_MS);
 repeat(life.backupIfMissing, BACKUP_CHECK_MS);
 repeat(life.scanTick, SCAN_MS);
 repeat(notify, NOTIFY_MS);
-repeat(endGoals, HOUR);
+repeat(endOldGoals, HOUR);
 repeat(checkForUpdate, UPDATE_CHECK_MS);
-repeat(() => gameData.check(), GAME_DATA_CHECK_MS);
+repeat(checkGameData, GAME_DATA_CHECK_MS);
 await startPart(async () => {
   await scan();
   // Only the count, as account names are chosen by the player and the log may be attached to bug reports.
   console.log(`Accounts found: ${ctx.accounts.size}${ctx.scan.lastErrorLog ? ` (error: ${ctx.scan.lastErrorLog})` : ''}`);
 });
-for (const part of [autoBackup, notify, endGoals, checkForUpdate, () => gameData.check()]) startPart(part);
+for (const part of [autoBackup, notify, endOldGoals, checkForUpdate, checkGameData]) startPart(part);

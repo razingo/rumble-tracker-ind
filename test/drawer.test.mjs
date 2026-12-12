@@ -124,12 +124,14 @@ test('Save, for a mini that is not named yet, stays off until a mini is picked',
 
 test('closing the panel finds the card it was opened from again when the cards were drawn anew meanwhile', () => {
   doc.querySelector('#messageDialog').open = false;
-  doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); // (one left open)
+  // (one left open)
+  doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   setState({ account: 'acc', units: [unit('u8', 'footmen')], currencies: [] });
   doc.body.insertAdjacentHTML('afterbegin', '<div id="cards"><button data-unit-open="u8">card</button></div>');
   doc.querySelector('[data-unit-open="u8"]').focus();
   openDrawer({ kind: 'unit', id: 'u8' });
-  doc.querySelector('#cards').innerHTML = '<button data-unit-open="u8">card, drawn again</button>'; // (new data came in)
+  // (new data came in)
+  doc.querySelector('#cards').innerHTML = '<button data-unit-open="u8">card, drawn again</button>';
   doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   assert.equal(doc.activeElement.textContent, 'card, drawn again');
 });

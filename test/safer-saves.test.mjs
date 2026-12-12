@@ -10,9 +10,8 @@ import { buildBackup, removeLeftovers } from '../server/backup.mjs';
 import { SCHEMA, giveIds } from '../server/migrations.mjs';
 import { trimHistory, capSeasons, HISTORY_LIMITS } from '../server/rules.mjs';
 import { logGrid } from '../server/scan/history.mjs';
-import { testContext, hexId } from './helpers.mjs';
+import { testContext, hexId, ACC } from './helpers.mjs';
 
-const ACC = hexId(1, 1);
 const sample = (day, t = 1) => ({ day, t, cur: { gold: [10, 20] }, lv: 1, xp: 1, stars: 0, rar: [1, 0, 0], n: 1 });
 
 test('a change that can not be saved is undone in memory too, unless another came after it', async (t) => {

@@ -1,14 +1,20 @@
-# Runs the tests and the style check on every push and pull request, and builds the exe on pushes to main. Windows, as
-# the tracker runs there, so the tray icon and Windows integration scripts are tested too. Read-only: no permissions
-# beyond reading the repository and no stored git credentials.
+# Runs the tests and the style check once per change: on pushes to main and on every pull request (a branch with a
+# pull request is not run twice), and a newer push to the same branch or pull request cancels the older run (a run on
+# main is never cancelled: the release waits for it). The exe is built as for a release on pull requests and on main,
+# to see that it still builds. Windows, as the tracker runs there, so the tray icon and Windows integration scripts
+# are tested too. Read-only: no permissions beyond reading the repository and no stored git credentials.
 name: Test
 
 on:
   push:
-    branches: ['**']
+    branches: [main]
   pull_request:
 
 permissions: {}
+
+concurrency:
+  group: test-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   test:
@@ -30,6 +36,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ matrix.node }}
+          cache: npm
 
       # the window's WebView2 libraries, pinned and checked against Microsoft's signature
       - name: WebView2 libraries
@@ -39,19 +46,20 @@ jobs:
       - name: Test packages
         run: npm ci --ignore-scripts
 
-      - name: Test
-        run: npm test
+      # the tests, then the style check (package.json: npm run check)
+      - name: Check
+        run: npm run check
 
-      - name: Check style
-        run: npm run check-style
-
-      # the Python scripts need the game to run, so here they are only compiled (the runner's own Python)
+      # the Python scripts need the game to run, so here they are only compiled, the whole tools folder (the runner's
+      # own Python; the build job below does it again with the Python the exe carries)
       - name: Python scripts compile
-        run: python -m compileall -q -l tools/gamedata
+        run: python -m compileall -q -x '[\\/](python|work)[\\/]' tools
 
-  # The exe is built as for a release, to see that it still builds. Nothing is kept or published.
+  # The exe is built as for a release, to see that it still builds: a pull request that breaks the build is seen
+  # before it is merged. Nothing is kept or published. Not a required check (it downloads Python and the WebView2
+  # libraries, which can fail for reasons of the network).
   build:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    name: build (exe dry run)
     runs-on: windows-latest
     timeout-minutes: 30
     permissions:
@@ -73,3 +81,8 @@ jobs:
 
       - name: Build
         run: npm run build-release
+
+      # the Python scripts compile with the version the exe carries (pinned in tools/fetch-python.mjs), the whole tools
+      # folder except that Python itself and the game-data build's working files
+      - name: Python scripts compile with the pinned Python
+        run: ./tools/gamedata/python/python.exe -m compileall -q -x '[\\/](python|work)[\\/]' tools

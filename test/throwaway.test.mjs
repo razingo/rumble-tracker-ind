@@ -17,7 +17,8 @@ test('an exe in the temporary folder, or in what Explorer unpacks a zip into, is
   no('D:\\Games\\RumbleTracker\\RumbleTracker.exe');
   no('C:\\Users\\Jo\\Downloads\\RumbleTracker.exe');
   no('C:\\Users\\Jo\\AppData\\Local\\RumbleTracker\\RumbleTracker.exe');
-  no('C:\\Users\\Jo\\AppData\\Local\\Temporary Things\\RumbleTracker.exe'); // (a folder that only starts with the same letters)
+  // (a folder that only starts with the same letters)
+  no('C:\\Users\\Jo\\AppData\\Local\\Temporary Things\\RumbleTracker.exe');
   no('C:\\Users\\Jo\\AppData\\Local\\Temp\\..\\Programs\\RumbleTracker.exe');
 });
 

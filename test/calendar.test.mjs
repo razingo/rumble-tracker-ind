@@ -302,7 +302,8 @@ test('the gold column of the week view is the day that holds 18:00 UTC on a Wedn
 
 test('overlapping runs of one event get a lane each, and events that only share a name stay in rows of their own', () => {
   const same = { id: 'Long', name: 'Long one', family: 'a' };
-  const other = { id: 'Other', name: 'Long one', family: 'b' }; // (the same words, another event: its own colour and icon)
+  // (the same words, another event: its own colour and icon)
+  const other = { id: 'Other', name: 'Long one', family: 'b' };
   const run = (e, from, to) => ({ ev: e, start: from * DAY, end: to * DAY });
   const rows = eventRows([run(same, 0, 40), run(same, 20, 60), run(same, 45, 50), run(other, 5, 6)]);
   assert.equal(rows.length, 2, 'one row each');

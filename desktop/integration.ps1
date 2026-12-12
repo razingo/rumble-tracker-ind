@@ -74,7 +74,8 @@ public static class RtIntegration {
   static extern void SHChangeNotify(int eventId, uint flags, IntPtr item1, IntPtr item2);
   public static void RefreshIcon(string path) {
     var p = Marshal.StringToHGlobalUni(path);
-    try { SHChangeNotify(0x00002000, 0x0005, p, IntPtr.Zero); } finally { Marshal.FreeHGlobal(p); } // SHCNE_UPDATEITEM, SHCNF_PATHW
+    // SHCNE_UPDATEITEM, SHCNF_PATHW
+    try { SHChangeNotify(0x00002000, 0x0005, p, IntPtr.Zero); } finally { Marshal.FreeHGlobal(p); }
     SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero); // SHCNE_ASSOCCHANGED
   }
 }

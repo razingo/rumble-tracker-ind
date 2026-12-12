@@ -9,6 +9,7 @@ import { flushWrites } from '../server/store.mjs';
 import { embedded } from '../web/scripts/lib/protobuf.js';
 import { testContext, unitsValue, currenciesValue, pvpValue, hexId, RULES, string } from './helpers.mjs';
 
+// (an id whose first half is past 32 bits, which the save's reader must keep whole)
 const ACC = hexId(0x0100000000, 0xff00);
 const save = ({ xp = 0, gold = 100, pvp } = {}) => ({
   [ACC]: { units: unitsValue([{ a: 0xa, b: 0xb, level: 3, xp, xpNeeded: 10, xpLevel: 1 }]),

@@ -128,7 +128,8 @@ function waitForMove(from, to) {
         page('The tracker has not come back', MOVE_SILENT(from, to), true);
       }
     }
-    setTimeout(look, MOVE_TIMING.every).unref?.(); // (the page is what keeps it going; a test's program is not held by it)
+    // (the page is what keeps it going; a test's program is not held by it)
+    setTimeout(look, MOVE_TIMING.every).unref?.();
   };
   setTimeout(look, MOVE_TIMING.every).unref?.();
 }

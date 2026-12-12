@@ -8,6 +8,7 @@ import { platform } from '../server/platform/index.mjs';
 import * as windows from '../server/platform/windows/index.mjs';
 import * as none from '../server/platform/none.mjs';
 import { parsePlaces } from '../server/platform/windows/places.mjs';
+import { own } from './helpers.mjs';
 
 test('every system offers the same things', () => {
   const names = Object.keys(windows).sort();
@@ -57,7 +58,7 @@ test('Start with Windows runs the exe in quotes with the flag the launcher start
   const cmd = autostartCommand('C:\\Users\\Some One\\Rumble Tracker\\RumbleTracker.exe');
   assert.equal(cmd, '"C:\\Users\\Some One\\Rumble Tracker\\RumbleTracker.exe" --background');
   const flag = cmd.split(' ').pop();
-  assert.match(readFileSync('desktop/launcher.cjs', 'utf8'), new RegExp(`args\\.has\\('${flag}'\\)`), 'the launcher reads the flag');
+  assert.match(readFileSync(own('desktop/launcher.cjs'), 'utf8'), new RegExp(`args\\.has\\('${flag}'\\)`), 'the launcher reads the flag');
 });
 
 test('Explorer is opened for a folder, and a failure to start it is said in a sentence', async () => {

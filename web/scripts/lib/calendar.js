@@ -154,12 +154,15 @@ export function nextPicks(picks, key, multi) {
 
 // The timeline
 
+/** How many days the timeline shows (the guide says so once: test/doc-numbers.test.mjs holds it to this). */
+export const TIMELINE_DAYS = 35;
+
 /**
  * The days the timeline shows: `days` of them centered on today, shifted by `offset` days. Gives { n, today, dates,
  * from, to, pct }: the first moment of each day, the times the timeline starts and ends at, and a time's position
  * across it in percent.
  */
-export function timelineWindow(now, offset = 0, days = 35) {
+export function timelineWindow(now, offset = 0, days = TIMELINE_DAYS) {
   const n = days;
   const today = new Date(now);
   const base = new Date(today.getFullYear(), today.getMonth(), today.getDate() - Math.floor(n / 2) + (offset || 0));

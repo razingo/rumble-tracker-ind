@@ -9,6 +9,7 @@
     "start": "node server/main.mjs",
     "test": "node --test \"test/*.test.mjs\"",
     "check-style": "node tools/check-style.mjs",
+    "check": "npm test && npm run check-style",
     "build-gamedata": "node tools/gamedata/build.mjs",
     "check-gamedata": "node tools/check-gamedata.mjs",
     "check-pins": "node tools/check-pins.mjs",

@@ -53,9 +53,11 @@ test('a card of an army deleted meanwhile saves nothing, and says nothing was sa
   // (deleted on the Army tab)
   setState({ account: 'acc', rev: 2, units: [], currencies: [], savedArmies: [army('a1', 'Molten Core')] });
   change(field, 'Renamed');
-  for (let i = 0; i < 10; i++) await new Promise((done) => { setImmediate(done); });
-  assert.equal(saved.length, 0);
-  assert.doesNotMatch(doc.querySelector('#tab-armory').textContent, /Saved\./);
+  // (a card saved after it shows the one before it was passed over: the changes are handled in their order)
+  change(nameOf('a1'), 'Later');
+  await until(() => /Saved\./.test(doc.querySelector('[data-armory-id="a1"] .armory-message')?.textContent || ''));
+  assert.deepEqual(saved.map(([url, body]) => [url, body.id]), [['/api/armies/change', 'a1']], 'only the army that is there');
+  assert.doesNotMatch(doc.querySelector('[data-armory-id="a2"]')?.textContent || '', /Saved\./);
 });
 
 // Importing a file, and the tag filter

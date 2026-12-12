@@ -199,7 +199,8 @@ test('the exe carries the licence of every component NOTICE.md lists, and the no
 test('uninstalling knows every file the release zip puts next to the exe', () => {
   const uninstall = fs.readFileSync(path.join(ROOT, 'desktop', 'uninstall.ps1'), 'utf8');
   const inZip = ZIP_FILES.map(([name]) => path.basename(name)).filter((name) => name !== EXE_NAME).sort();
-  const earlier = ['three.js-LICENSE.txt', 'vgmstream-COPYING.txt']; // in the zip of an earlier version, and still removed
+  // in the zip of an earlier version, and still removed
+  const earlier = ['three.js-LICENSE.txt', 'vgmstream-COPYING.txt'];
   const removed = [...uninstall.matchAll(/'([\w.-]+\.(?:md|txt))'/g)].map((m) => m[1]).sort();
   assert.deepEqual(removed, [...inZip, ...earlier].sort());
 });

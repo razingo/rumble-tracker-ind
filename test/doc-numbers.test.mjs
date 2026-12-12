@@ -12,6 +12,7 @@ import { KEEP_DAYS, BEFORE_DATA_KEEP_DAYS } from '../server/backup.mjs';
 import { NOTIFY_TYPES, GRACE, WARN_HOURS } from '../server/notifications/notify.mjs';
 import { HELD_MAX } from '../server/notifications/runner.mjs';
 import { DEFAULT_PORT, HOUR } from '../web/scripts/lib/constants.js';
+import { TIMELINE_DAYS } from '../web/scripts/lib/calendar.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
@@ -84,9 +85,18 @@ test('the Calendar is described as the page shows it: Coming up, Next 60 days, a
   assert.match(GUIDE, /\*\*Shop offers\*\*, a section of its own/);
 });
 
+test('the timeline\'s days are written once in the docs, in the guide, as the code shows them', () => {
+  assert.equal(TIMELINE_DAYS, 35);
+  assert.match(GUIDE, new RegExp(`\\*\\*timeline\\*\\* of ${TIMELINE_DAYS} days with today in the middle`));
+  for (const [name, text] of [['README', README], ['how it works', HOW], ['self-build', SELF], ['data format', FORMAT]]) {
+    assert.deepEqual(text.match(/\b35[- ]days?\b/g), null, `${name} states the timeline's days`);
+  }
+  assert.deepEqual(read('web', 'scripts', 'calendar.js').match(/\b35\b/g), null, 'the page takes it from the library');
+});
+
 test('README, SELF-BUILD and the launcher agree that the exe does not read RUMBLE_GAME_DIR', () => {
-  const launcher = read('desktop', 'launcher.cjs');
-  assert.match(launcher, /'RUMBLE_GAME_DIR'\]\) delete process\.env\[name\]/, 'the exe clears it');
+  const { TEST_SWITCHES } = require('../desktop/launcher/env.cjs');
+  assert.ok(TEST_SWITCHES.includes('RUMBLE_GAME_DIR'), 'the exe clears it');
   assert.match(README, /The exe does not read\s+`RUMBLE_GAME_DIR`/);
   assert.match(SELF, /The exe does not read it/);
   assert.ok(!/set RUMBLE_GAME_DIR[^\n]*before\s+starting the exe/.test(README));

@@ -36,7 +36,8 @@ const SEED = join(HERE, 'seed');
 // RT_PYTHON: desktop/launcher/update.cjs)
 const OWN_PYTHON_DIR = process.env.RT_PYTHON || join(HERE, 'python');
 const OWN_PYTHON = join(OWN_PYTHON_DIR, 'python.exe');
-const PACKAGES = ['UnityPy==1.25.4', 'Pillow==13.0.0']; // (the versions the exe's own Python has: tools/fetch-python.mjs)
+// (the versions the exe's own Python has: tools/fetch-python.mjs)
+const PACKAGES = ['UnityPy==1.25.4', 'Pillow==13.0.0'];
 const { priority } = osConstants;
 const AT_ONCE = Math.max(2, Math.min(4, availableParallelism() - 1)); // steps running side by side
 const PROGRAM_MINUTES = 10; // a program still running by then hangs: it is stopped and its step fails
@@ -121,7 +122,8 @@ export const sourcesOf = (step) => [...(scriptOf(step) ? [scriptOf(step)] : []),
 const named = (pick) => Object.fromEntries(STEPS.filter((step) => pick(step)?.length).map((step) => [step.name, pick(step)]));
 const SOURCES = named(sourcesOf);
 const SETTINGS = named((step) => step.images ?? step.settings);
-const PYTHON_STEPS = STEPS.filter((step) => /\.py$/.test(scriptOf(step) || '')).map((step) => step.name); // the steps Python runs
+// the steps Python runs
+const PYTHON_STEPS = STEPS.filter((step) => /\.py$/.test(scriptOf(step) || '')).map((step) => step.name);
 export const TABLE_FILES = named((step) => step.makes);
 const FOLLOWS = named((step) => step.follows);
 const STARTS_FROM = named((step) => step.startsFrom);
@@ -522,7 +524,8 @@ export async function buildGameData({ game = findGame(), out, work, due = 'all',
   // some steps need what earlier ones left in the working folder: without it, or with it half made, everything is built
   if (due !== 'all' && !(before?.made && before.hashes && existsSync(join(work, 'guid_index.json')) && workWhole(work))) due = 'all';
   openWork(work, due === 'all');
-  const made = due === 'all' ? {} : { ...before.made }; // step -> the image files it wrote, to clear before it runs again
+  // step -> the image files it wrote, to clear before it runs again
+  const made = due === 'all' ? {} : { ...before.made };
   const hashes = due === 'all' ? {} : { ...before.hashes }; // step -> the hash of what it made
   if (due === 'all') { // everything is built anew: the image folders go, so nothing unused stays
     rmSync(stampFile, { force: true });

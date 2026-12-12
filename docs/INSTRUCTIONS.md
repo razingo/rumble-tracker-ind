@@ -37,7 +37,7 @@ The second row holds the buttons and the status, from left to right:
 | **🐞 Report a problem** | Report a bug ([below](#report-a-problem)). A red dot means the tracker noticed an error. |
 | **⚙ Settings** | Start with Windows, what closing the window does, checking for new versions, the game's folder, the tracker's own folder, notifications and uninstalling ([below](#settings)) |
 | **Backup** | Save or restore everything you entered ([below](#backup)) |
-| **⏻ Quit** | Stops the tracker. Closing the window keeps it running in the tray or quits it, as you chose in **⚙ Settings**. |
+| **⏻ Quit** | Only in `RumbleTracker.exe` (from source there is no button: stop it with Ctrl+C in the terminal). Stops the tracker. Closing the window keeps it running in the tray or quits it, as you chose in **⚙ Settings**. |
 
 ## Collection
 
@@ -84,7 +84,7 @@ Build an army of a leader and six minis from your collection, and see each mini 
 slot. Pick the leader first, then click a mini in the lists below the board, or drag it onto a slot. Drag a mini
 from one slot to another to swap them; click it on the board, or drag it back to the lists, to take it out. While you
 drag, the page scrolls when you near its top or bottom edge. Search the lists, filter them by type, faction and
-trait, and sort them. Right-click a mini in the lists, or on the board, for its details.
+trait, and sort them. Right-click a mini in the lists, or on the board (with the keyboard: Shift+F10), for its details.
 
 Each slot shows the mini's level, its talent and the slot's type, from the leader's army slots (see
 [Collection](#collection)); click the talent to pick another. The **Boost** slot gives the mini there full XP level.

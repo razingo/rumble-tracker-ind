@@ -5,7 +5,7 @@ import { alertDialog } from './dialogs.js';
 import { STORE, loadStore } from './shop-table.js';
 import { DAY } from './lib/constants.js';
 import { MONTH_NAMES, runsBetween as allRuns, eventsNow, ticketSlots as slotsShown, dailiesLeft, coinBonusPercent,
-  rewardLook as lookFor, treeTotals as totalsOf, rewardPlan, nextPicks, timelineWindow, eventRows, monthSpans, barEdges,
+  rewardLook as lookFor, treeTotals as totalsOf, rewardPlan, nextPicks, timelineWindow, TIMELINE_DAYS, eventRows, monthSpans, barEdges,
   ruleText, repeatGroups, ordinal, runView, holdsSwitch, barBox } from './lib/calendar.js';
 import { ticketsFor, eventName, isFreeGift } from './lib/game-rules.js';
 import { offerTome, tomePicture, offerTitle, timedOffers, offerGroups, offerTimerWords, priceIcon,
@@ -24,7 +24,6 @@ const loadEvents = cachedTable('/static/events.json', 'the event schedule', { pa
   keep: (t) => { EVENTS = t; } });
 // The event's ticket icon in events/, named by events.json
 const eventIcon = (ev) => `/static/events/${ev.icon || 'generic'}.webp`;
-const TIMELINE_DAYS = 35; // centered on today
 const TIMELINE_RANGE = 120; // slider range in days, each way
 const LANE = 30; // the height of a lane of bars on the timeline, in pixels (the track's own is in style.css)
 // How far the timeline is shifted (in days), the event whose reward tree is open, and the rewards picked in it.

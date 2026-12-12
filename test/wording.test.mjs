@@ -36,7 +36,8 @@ const SOURCES = [...filesUnder('web/scripts', ['.js']), 'web/index.html', ...fil
 test('the check sees the words and not the comments', () => {
   assert.equal(withoutComments("// the data folder\nconst x = 'the data folder';\n/* build it */", false).trim(),
     "const x = 'the data folder';");
-  assert.equal(withoutComments("# the data folder\n$x = 'the data folder' # build it", true).trim(), "$x = 'the data folder'");
+  const script = "# the data folder\n$x = 'the data folder' # build it";
+  assert.equal(withoutComments(script, true).trim(), "$x = 'the data folder'");
 });
 
 test('the player is never told to "build it", and the tracker\'s folder is never called "the data folder"', () => {

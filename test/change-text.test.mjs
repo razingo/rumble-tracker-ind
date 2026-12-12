@@ -5,10 +5,8 @@ import assert from 'node:assert/strict';
 import { changeText } from '../web/scripts/lib/change-text.js';
 import { createScanner } from '../server/scan/scanner.mjs';
 import { buildState } from '../server/state.mjs';
-import { testContext, unitsValue, currenciesValue, hexId } from './helpers.mjs';
+import { testContext, unitsValue, currenciesValue, hexId, ACC } from './helpers.mjs';
 import { DAY } from '../web/scripts/lib/constants.js';
-
-const ACC = hexId(1, 1);
 
 test('each kind of change in words', () => {
   const words = { who: 'Footmen', rarityName: (n) => ['Common', 'Rare', 'Epic'][n] };

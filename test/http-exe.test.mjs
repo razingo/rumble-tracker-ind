@@ -92,6 +92,15 @@ test('in the exe, Download now needs a version found, Later shows in the state, 
   assert.deepEqual(calls.quit, ['Quit from the page']);
 });
 
+test("Take a screenshot in Report a problem asks the launcher for Windows' snipping overlay, once, and answers at once", async () => {
+  const { host } = await import('../server/host.mjs');
+  let taken = 0;
+  host.attach({ options: {}, takeScreenshot: () => taken++ });
+  const answer = await api('POST', '/api/screenshot', {});
+  assert.deepEqual([answer.status, answer.body], [200, { ok: true }]);
+  assert.equal(taken, 1);
+});
+
 test("the exe's window is shown on request, and the tracker uninstalls", async () => {
   const { host } = await import('../server/host.mjs');
   let shown = 0, uninstalled = 0;

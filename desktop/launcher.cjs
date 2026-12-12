@@ -44,15 +44,15 @@ const { createLog } = require('./launcher/log.cjs');
 const { runStart, portTaken, createStop, TRY_AGAIN } = require('./launcher/run.cjs');
 // The ports it may use, from RUMBLE_PORT and RUMBLE_FIRST_PORT:
 const { portsFrom } = require('./launcher/ports.cjs');
+// The variables only tests and source runs set, taken out of the environment before anything reads it:
+const { clearTestSwitches } = require('./launcher/env.cjs');
 
 const TITLE = 'Rumble Collection Tracker';
 // First free port from 8765 to 8784; RUMBLE_PORT forces one, RUMBLE_FIRST_PORT moves the range (launcher/ports.cjs)
 // The common name PORT is not read, as another program's shell may set it. The variables that only the tests of the
 // window scripts set, those that point the server at another data folder, repository, Python or game folder (for
 // source runs), and those the launcher sets itself for what it starts, are not passed on from outside.
-for (const name of ['RT_CHECK', 'RT_AREA', 'RT_ARCH', 'RT_THROW', 'RT_VERSION',
-  'RT_SHOT', 'RT_NEW', 'RT_FILES_ONLY', 'RT_PYTHON', 'RT_HELPERS', 'RT_CACHE', 'RUMBLE_DATA_DIR',
-  'RUMBLE_ISSUES_REPO', 'RUMBLE_PYTHON', 'RUMBLE_GAME_DIR']) delete process.env[name];
+clearTestSwitches(process.env);
 const PORTS = portsFrom(process.env);
 let PORT = PORTS[0];
 // (the window is opened with a key made for this start, which the API wants back: server/guard.mjs)

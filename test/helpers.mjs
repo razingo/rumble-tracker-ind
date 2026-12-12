@@ -14,8 +14,11 @@ import { createTrackerUpdate } from '../server/update/tracker-update.mjs';
 import { loadUserData } from '../server/userdata.mjs';
 import { int, embedded, concat, varint } from '../web/scripts/lib/protobuf.js';
 
+/** The repository's folder, and a path in it (from this file's place, not the folder a test runs from). */
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const own = (...rel) => path.join(ROOT, ...rel);
 /** The app's desktop folder, and whether the tests run on Windows (the PowerShell tests are skipped elsewhere). */
-export const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'desktop');
+export const DESKTOP = own('desktop');
 export const windows = process.platform === 'win32';
 
 /** A port nothing listens on. */
@@ -103,11 +106,13 @@ export function scratchDir(prefix = 'rt-test-') {
   const files = (rel = '') => (existsSync(at(rel)) ? readdirSync(at(rel), { recursive: true, withFileTypes: true })
     .filter((e) => e.isFile()).map((e) => path.relative(dir, path.join(e.parentPath, e.name)).split(path.sep).join('/')).sort() : []);
   return { dir, at, file, files, read: (...rel) => readFileSync(at(...rel), 'utf8'), has: (...rel) => existsSync(at(...rel)),
-    cleanup: () => rmSync(dir, { recursive: true, force: true }) };
+    // (Windows lets go of a program's file a moment after the program ended)
+    cleanup: () => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }) };
 }
 
-/** An account's id as the save names it, and a time as the tracker's files write it. */
-export const ACC = 'a'.repeat(32);
+/** The test account's id as the save names it (every test that needs one takes it from here). */
+export const ACC = hexId(1, 1);
+/** A time as the tracker's files write it. */
 export const iso = (t) => new Date(t).toISOString();
 
 /**
@@ -162,8 +167,20 @@ export function mockFetch(answer, owner = { after }) {
     const got = await answer(String(url), options);
     return got instanceof Response ? got : new Response(JSON.stringify(got ?? {}), { status: 200 });
   };
-  if (owner) owner.after(() => { globalThis.fetch = real; }); // (the real one is put back when the test, or the file, is over)
+  // (the real one is put back when the test, or the file, is over)
+  if (owner) owner.after(() => { globalThis.fetch = real; });
   return asked;
+}
+
+/** A small UnityFS bundle: its table uncompressed, one block (`type` 0 plain, 2 LZ4), one file of `size` at 0. */
+export function bundle({ data, u = data.length, type = 0, size = u, blocks = 1, nodes = 1 }) {
+  const be32 = (n) => { const b = Buffer.alloc(4); b.writeUInt32BE(n >>> 0); return b; };
+  const be16 = (n) => { const b = Buffer.alloc(2); b.writeUInt16BE(n); return b; };
+  const be64 = (n) => { const b = Buffer.alloc(8); b.writeBigInt64BE(BigInt(n)); return b; };
+  const info = Buffer.concat([Buffer.alloc(16), be32(blocks), be32(u), be32(data.length), be16(type), be32(nodes),
+    be64(0), be64(size), be32(4), Buffer.from('CAB-test\0', 'latin1')]);
+  return Buffer.concat([Buffer.from('UnityFS\0', 'latin1'), be32(6), Buffer.from('5.x.x\0', 'latin1'),
+    Buffer.from('2022.3\0', 'latin1'), be64(0), be32(info.length), be32(info.length), be32(0), info, data]);
 }
 
 /** A folder that looks like the game's: it has the folder the game's files are in. */

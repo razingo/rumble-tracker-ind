@@ -322,7 +322,8 @@ $titleBrush = New-Object System.Drawing.SolidBrush $titleColor
 $titlePen = New-Object System.Drawing.Pen $titleLine
 $titleFormat = New-Object System.Drawing.StringFormat
 $titleFormat.LineAlignment = 'Center'; $titleFormat.Trimming = 'EllipsisCharacter'; $titleFormat.FormatFlags = 'NoWrap'
-$captionFont = New-Object System.Drawing.Font('Segoe MDL2 Assets', 7.5) # (Windows' own signs for the title bar's buttons)
+# (Windows' own signs for the title bar's buttons)
+$captionFont = New-Object System.Drawing.Font('Segoe MDL2 Assets', 7.5)
 $EDGE = 5 # px of the window's own edge at the sides and the bottom
 
 function New-Frame($title) {

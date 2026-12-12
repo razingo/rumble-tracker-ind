@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { goalRun, goalOver, goalFor, liveGoals, openingPicks, goalState } from '../web/scripts/lib/reward-goal.js';
 import { cleanPlan } from '../server/rules.mjs';
+import { endGoals } from '../server/goals.mjs';
 import { dueNotifications, defaultSettings } from '../server/notifications/notify.mjs';
 import { testContext, iso } from './helpers.mjs';
 
@@ -103,4 +104,20 @@ test('"Enough tickets" counts the goal at today\'s price, and says nothing for a
   assert.deepEqual(due(26, goal), [], '26 is enough for the old price, not for today\'s');
   assert.match(due(30, goal)[0], /costs 30/);
   assert.deepEqual(due(99, { ...goal, picks: ['5-5'] }), [], 'the reward is gone from the game');
+});
+
+test('the start\'s hourly ending of goals drops the ones whose run is over, and keeps all when no events are read', async (t) => {
+  const { ctx, cleanup } = await testContext();
+  t.after(cleanup);
+  await ctx.user.setPlan('acc', 'Fair', { cost: 30, label: 'the hat', set: iso(at(11, 2)) });
+  await ctx.user.setPlan('acc', 'Gone', { cost: 10, label: 'the cape', set: iso(at(11, 2)) });
+  ctx.tables.events = null; // (the events are not read: nothing says a goal ended)
+  assert.equal(endGoals(ctx, at(12, 3)), null);
+  assert.deepEqual(Object.keys(ctx.user.plans.acc).sort(), ['Fair', 'Gone']);
+  ctx.tables.events = { events: [fair] };
+  await endGoals(ctx, at(11, 5));
+  assert.deepEqual(Object.keys(ctx.user.plans.acc), ['Fair'], 'the November run is on; an event not listed any more is over');
+  assert.equal(endGoals(ctx, at(11, 6)), null, 'nothing more to drop, nothing saved');
+  await endGoals(ctx, at(12, 3));
+  assert.deepEqual(Object.keys(ctx.user.plans.acc), [], 'the November run is over');
 });

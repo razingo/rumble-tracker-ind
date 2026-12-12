@@ -4,9 +4,10 @@
 import { createHttpServer } from '../server/http/server.mjs';
 import { flushWrites } from '../server/store.mjs';
 import { createTrackerUpdate } from '../server/update/tracker-update.mjs';
-import { testContext, hexId, freePort } from './helpers.mjs';
+import { testContext, hexId, freePort, ACC } from './helpers.mjs';
 
-export const ACC = hexId(1, 1), UNIT = hexId(0xa, 0xb), OTHER = hexId(0xc, 0xd);
+export { ACC };
+export const UNIT = hexId(0xa, 0xb), OTHER = hexId(0xc, 0xd);
 
 /**
  * Starts a server: resolves to { ctx, api(method, path, body, headers), base, calls, github, stop() }. `calls` notes

@@ -87,9 +87,9 @@ test('a restore that brings settings does what a change in Settings does', async
   await restore({ names: { accounts: {}, units: {} } });
   assert.equal(calls.checks, before, 'no settings: no check');
   await restore({ settings: { closeWindow: 'ask', checkUpdates: true } });
-  // (the check is not awaited by the request; a stray one from the first restore would make this one too many)
+  // (the check is not awaited by the request, but it is begun before the answer: a stray one from the first restore,
+  // or a second from this one, would be counted by now)
   await until(() => calls.checks >= before + 1);
-  for (let i = 0; i < 5; i++) await new Promise((done) => setImmediate(done)); // (turns for a second one to show itself)
   assert.equal(calls.checks, before + 1, 'a check, which also forgets a version found when they are turned off');
 });
 

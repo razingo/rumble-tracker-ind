@@ -16,7 +16,8 @@ const doc = window.document;
 const dlg = doc.querySelector('#settingsDialog');
 const message = doc.querySelector('#messageDialog');
 const picker = doc.querySelector('#folderDialog');
-const kept = [...doc.body.childNodes]; // (a Move replaces the page; these, with their listeners, are put back for the next test)
+// (a Move replaces the page; these, with their listeners, are put back for the next test)
+const kept = [...doc.body.childNodes];
 
 let general; // what the tracker answers for the settings
 let posted; // what the page asked to change: [url, body]
