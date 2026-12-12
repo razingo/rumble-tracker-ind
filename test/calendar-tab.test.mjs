@@ -8,7 +8,8 @@ import { tickPage } from '../web/scripts/tick.js';
 import { setTimeLocale } from '../web/scripts/lib/format.js';
 
 const window = await fakePage('<!doctype html><body><div id="tab-calendar"></div></body>');
-window.HTMLElement.prototype.scrollIntoView = () => {};
+const scrolled = []; // what the page asked the window to scroll to
+window.HTMLElement.prototype.scrollIntoView = function scrollIntoView(options) { scrolled.push(options); };
 // (a day and time of its own, not the day the tests run on: the same days are on screen every time)
 const now = new Date(2026, 10, 18, 12).getTime();
 mock.timers.enable({ apis: ['Date'], now });
@@ -211,7 +212,7 @@ test('a goal is shown at the price the game data gives now, and a goal for rewar
   click(page.querySelector('[data-calendar-tree="faire"]'));
   await until(() => page.querySelector('#calendarTree'));
   assert.match(text('.tree-goal-line'), /Goal: Tome, 40 tickets \(the price changed from 25\)/);
-  assert.match(text('.tree-path-actions'), /Goal set/);
+  assert.match(text('.tree-path-actions'), /Goal set · 40 tickets/, 'the count is in the words, not only in a tip');
   // a goal for a reward that is not in the game any more
   setState({ account: 'acc', units: [], currencies: [], activeEvents: ['e1'],
     plans: { faire: { cost: 25, label: 'Old hat', picks: ['7-7'] } } });
@@ -220,7 +221,7 @@ test('a goal is shown at the price the game data gives now, and a goal for rewar
   click(page.querySelector('#calendarTree [data-tree-pick="0-1"]'));
   await until(() => page.querySelector('[data-tree-goal="set"]'));
   assert.doesNotMatch(text('[data-tree-goal="set"]'), /Replace goal/);
-  assert.match(text('[data-tree-goal="set"]'), /Notify me when I have enough tickets/);
+  assert.match(text('[data-tree-goal="set"]'), /Notify me when I have 20 tickets/);
 });
 
 test('rewards that cost nothing are not offered a goal: there is nothing to wait for', async () => {
@@ -266,4 +267,52 @@ test('the timeline, the open tree and its picks come back after the page is load
   await damaged.renderCalendar();
   assert.equal(page.querySelector('#calendarTree'), null);
   assert.notEqual(text('#calendarRange'), range);
+});
+
+test('the Rewards button has one name, in its words and its tip', async () => {
+  setState({ account: 'acc', units: [], currencies: [], activeEvents: ['e1'], plans: {} });
+  await renderCalendar();
+  const open = page.querySelector('#calendarTree');
+  const b = page.querySelector('.cal-card [data-calendar-tree="faire"]');
+  assert.equal(b.textContent.trim(), 'Rewards');
+  assert.equal(b.title, open ? "Hide the event's rewards" : "Show the event's rewards");
+});
+
+test('the Running badge can be reached by keyboard and shows what it means, and so can a bar', async () => {
+  setState({ account: 'acc', units: [], currencies: [], activeEvents: ['e1'], plans: {} });
+  await renderCalendar();
+  const badge = [...page.querySelectorAll('.cal-badge')].find((x) => /Running in your game/.test(x.textContent));
+  assert.equal(badge.getAttribute('tabindex'), '0');
+  assert.equal(badge.dataset.tip, 'Your game lists this event as running');
+  const bars = [...page.querySelectorAll('.cal-bar')];
+  assert.ok(bars.length >= 3);
+  for (const bar of bars) {
+    assert.equal(bar.getAttribute('tabindex'), '0', 'a bar is a stop for the keyboard');
+    assert.ok(bar.dataset.tip.length > 5, 'with the text a hover tip has');
+    assert.equal(bar.getAttribute('aria-label'), bar.dataset.tip, 'which a screen reader has too, when the bar is too short to say it');
+  }
+});
+
+test('the tree opens with a smooth scroll, or a plain jump when Windows asks for reduced motion', async () => {
+  setState({ account: 'acc', units: [], currencies: [], activeEvents: ['e1'], plans: {} });
+  await renderCalendar();
+  const toggle = async () => {
+    click(page.querySelector('.cal-card [data-calendar-tree="faire"]'));
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+  };
+  // (matchMedia is the browser's: a stand-in with the answer Windows gives)
+  const reduce = (on) => { window.matchMedia = (q) => ({ matches: on && q.includes('prefers-reduced-motion'), media: q }); };
+  if (page.querySelector('#calendarTree')) await toggle(); // (closed first, so the next press opens it)
+  reduce(false);
+  scrolled.length = 0;
+  await toggle();
+  assert.deepEqual(scrolled.at(-1), { behavior: 'smooth', block: 'start' });
+  await toggle(); // closed
+  reduce(true);
+  scrolled.length = 0;
+  await toggle();
+  assert.deepEqual(scrolled.at(-1), { behavior: 'auto', block: 'start' });
+  await toggle();
+  delete window.matchMedia;
 });

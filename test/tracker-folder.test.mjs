@@ -96,8 +96,9 @@ test('a first start asks where the files go, and uses the folder picked', () => 
   assert.equal((await start(s)).folder, first.folder);
 }));
 
-test('Cancel at the first start: the tracker does not start, and nothing is noted or made', () => inScratch(async (s) => {
-  assert.deepEqual(await start(s, ['cancel']).then((r) => [r.folder, r.stop]), [null, undefined]);
+test('Cancel at the first start: the tracker does not start, says so, and nothing is noted or made', () => inScratch(async (s) => {
+  assert.deepEqual(await start(s, ['cancel']).then((r) => [r.folder, r.stop]), [null,
+    'The tracker did not start, because no folder was picked. Nothing was made or changed. Start RumbleTracker.exe again to pick one.']);
   assert.deepEqual(fs.readdirSync(s.dir), []);
 }));
 

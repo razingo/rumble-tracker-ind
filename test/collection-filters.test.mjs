@@ -114,3 +114,15 @@ test('Clear filters says why it is off when nothing is filtered, and is a plain 
   type(doc.querySelector('.name-search'), '');
   assert.equal(doc.querySelector('[data-filter-clear]').title, 'No filters are on');
 });
+
+test('a flag on a card can be reached by keyboard and shows its tip while it has the focus', () => {
+  own(unit('u1', 'grunt', { talents: 1 })); // (one talent bought and none ticked: the card says to check them)
+  const flags = [...doc.querySelectorAll('#grid .card .flag')];
+  assert.ok(flags.length >= 1, 'a flag is on the card');
+  for (const flag of flags) {
+    assert.equal(flag.getAttribute('tabindex'), '0');
+    assert.ok(flag.dataset.tip && flag.dataset.tip === flag.title, 'the tip a hover shows is the one the focus shows');
+  }
+  assert.equal(flags.find((f) => /Check talents/.test(f.textContent)).dataset.tip,
+    'The ticked talents don\'t match the game\'s count');
+});

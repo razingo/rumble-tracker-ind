@@ -51,7 +51,7 @@ async function removeAccount(dlg, id) {
 const section = (title, body, kind = '') => (body ? `<section class="dialog-card ${kind}"><h3>${title}</h3>${body}</section>` : '');
 
 const dialogHead = `${ENTER_STAYS}<div class="dialog-head"><h2>Settings</h2><button class="chip" value="close"
-  aria-label="Close">✕</button></div>`;
+  aria-label="Close" title="Close">✕</button></div>`;
 
 /**
  * A folder field with buttons beside it: one to pick the folder from a list (the page's own folder picker), one that
@@ -75,8 +75,8 @@ function gameFolderSection() {
   return `${folderField('gameFolder', 'Warcraft Rumble\'s folder', `data-setting="gameFolder" value="${esc(general.gameFolder)}"
       placeholder="${esc(general.gameFolderUsed || 'D:\\Games\\Warcraft Rumble')}"`, 'game', general.gameFolderUsed, 'Use')}
     <p class="muted small">${general.gameFolderUsed ? `The game data is read from ${esc(general.gameFolderUsed)}.`
-      : 'The game was not found on this PC.'} Fill this in only if that is wrong: the folder that holds
-      WarcraftRumble.exe. Leave it empty to have the tracker look for the game.</p>`;
+      : 'The game was not found on this PC. Install it and start it once, then the tracker finds it by itself.'} Fill this in
+      only if that is wrong: the folder that holds WarcraftRumble.exe. Leave it empty to have the tracker look for the game.</p>`;
 }
 
 /** The folder the tracker keeps its files in (only the exe has a choice), and moving it. */
@@ -251,7 +251,8 @@ function recentSection() {
   const item = (n) => `<li><span class="muted small">${esc(dateTime(n.t))}</span><span><b>${esc(n.title)}</b> <span
     class="small">${esc(n.body)}</span>${n.delivered ? '' : ` <span class="text-warn small">${notDelivered(n)}</span>`}</span></li>`;
   return `${notify.log.length
-    ? `<ul class="notify-log">${notify.log.map(item).join('')}</ul>` : '<p class="muted small">Nothing sent yet.</p>'}`;
+    ? `<ul class="notify-log">${notify.log.map(item).join('')}</ul>`
+    : '<p class="muted small">No notifications sent yet. Each one is listed here when it is sent.</p>'}`;
 }
 
 /** Uninstall, only in the exe. */
@@ -263,7 +264,8 @@ function uninstallSection() {
 
 const UNINSTALL_MESSAGE = 'This removes RumbleTracker.exe and everything the tracker keeps on this PC: your names, '
   + 'talents, army slots, armies, goals, notification history, G.R.I.D. history, other history and settings, the '
-  + 'automatic backups, the game data, the Start menu shortcut and Start with Windows. It can\'t be undone.\n\nIf you '
+  + 'automatic backups, the game data, the Start menu shortcut and Start with Windows. It can\'t be undone. '
+  + 'Warcraft Rumble itself and your progress in the game are not touched.\n\nIf you '
   + 'might come back, keep a backup: your names, talents, army slots, armies, goals, notification history, G.R.I.D. '
   + 'history, other history and settings are saved to a file you pick, and Backup → Import backup in a new tracker '
   + 'brings them back.';

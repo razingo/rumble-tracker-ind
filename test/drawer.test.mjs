@@ -214,3 +214,13 @@ test('Esc in an open list closes the list only, and the next Esc closes the pane
   esc(select);
   assert.equal(doc.querySelector('#drawer').hidden, true, 'a list that is shut does not hold Esc back');
 });
+
+test('the panel\'s close button has a tip and the same glyph as the pop-ups\' close buttons', () => {
+  setState({ account: 'acc', units: [unit('u7', 'footmen')], currencies: [] });
+  openDrawer({ kind: 'unit', id: 'u7' });
+  const close = doc.querySelector('.drawer-body [data-close]');
+  assert.equal(close.textContent, '✕');
+  assert.equal(close.title, 'Close');
+  assert.equal(close.getAttribute('aria-label'), 'Close');
+  doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+});

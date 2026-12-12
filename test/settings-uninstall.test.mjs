@@ -32,13 +32,16 @@ window.showSaveFilePicker = async () => {
   return { createWritable: async () => ({ write: async (t) => written.push(t), close: async () => {} }) };
 };
 
+let said = ''; // (the question as it was asked)
 /** Opens Settings, presses Uninstall and answers the question with the button labelled `answer`. */
 async function uninstall(answer) {
   posted = [];
+  said = '';
   doc.querySelector('#settingsButton').click();
   const button = await until(() => doc.querySelector('[data-uninstall]'));
   button.click();
   await until(() => message.open && /Uninstall the tracker\?/.test(message.textContent));
+  said = message.textContent;
   const pick = [...message.querySelectorAll('button')].find((b) => b.textContent === answer);
   message.close(pick.value);
 }
@@ -49,6 +52,12 @@ async function settle() {
   if (message.open) message.close('0');
   return said;
 }
+
+test('the question says the game and its progress are left alone', async () => {
+  await uninstall('Cancel');
+  await settle();
+  assert.match(said, /It can't be undone\. Warcraft Rumble itself and your progress in the game are not touched\./);
+});
 
 test('Cancel uninstalls nothing', async () => {
   await uninstall('Cancel');

@@ -6,7 +6,7 @@ import { $, imageUrl, RULES, MINIS, BY_SLUG, state, ui } from './core.js';
 import { STORE, loadStore } from './shop-table.js';
 import { cooldownLimits as limitsOf, specialSlugs as specialsOf, gridCooldowns as cooldownsOf } from './lib/planning.js';
 import { SECOND, HOUR, DAY } from './lib/constants.js';
-import { esc, fmt, plural, dateTime, dayWithYear, weekdayTime, NOT_IN_DATA } from './lib/format.js';
+import { esc, fmt, plural, dateTime, dayWithYear, weekdayTime, NOT_IN_DATA, NOT_IN_DATA_LABEL } from './lib/format.js';
 import { countdown } from './tick.js';
 import { redraw } from './redraw.js';
 import { rarityColor, ownedUnit, gridRarityOf, totalLevel } from './units.js';
@@ -35,7 +35,7 @@ function gridSlot(s) {
   const rarity = gridRarityOf(STORE.gridRarity[s.rarity]?.name);
   return `<div class="grid-slot${m ? '' : ' unknown'}" style="--rarity-color:${rarityColor(Math.max(0, rarity.index))}">
     <div class="grid-art">${m ? `<img src="/static/${m.art}" alt="">` : '?'}</div>
-    <div class="grid-name"${m ? '' : ' title="Not in the tracker\'s game data yet"'}>${esc(m?.name || newMiniName(s.mini || '?'))}</div>
+    <div class="grid-name"${m ? '' : ` title="${esc(NOT_IN_DATA_LABEL)}"`}>${esc(m?.name || newMiniName(s.mini || '?'))}</div>
     <div class="grid-meta">${esc(rarity.label)}${own ? ` · <span class="text-good">Level ${totalLevel(own)}</span>` : m
       ? ' · <span class="text-warn">not owned</span>' : ''}</div>
     <div class="grid-price">${price != null ? `${fmt(price)} <span class="gold">●</span>` : ''}</div>
@@ -88,7 +88,7 @@ function cooldownPanel(cooldowns, history) {
       to go, at most.${history.length ? ` Based on ${basis}, since ${esc(dayWithYear(since))},
       so the list may be incomplete at first.` : ''}</p>
     <div class="cooldown-list">${cooling.length ? cooling.map(coolingChip).join('')
-      : '<span class="muted">Nothing logged yet.</span>'}</div>
+      : '<span class="muted">No minis are cooling down yet. They are listed here once the tracker has seen a grid.</span>'}</div>
     <details class="cooldown-eligible"><summary>Can be offered: ${plural(eligible.length, 'mini')}</summary>
       <div class="cooldown-list">${eligible.map((m) => miniChip(m, m.slug, { cls: ' small' })).join('')}</div>
     </details>
@@ -117,7 +117,7 @@ function historyPanel(history) {
     <span class="history-items">${g.items.map(historyItem).join('')}</span></li>`).join('');
   return `<section class="panel grid-hist">
     <div class="section-head"><h2>Grids seen</h2><span class="muted small">newest first, the last 30</span></div>
-    ${history.length ? `<ol>${list}</ol>` : '<p class="muted">The tracker logs each new grid it sees.</p>'}
+    ${history.length ? `<ol>${list}</ol>` : '<p class="muted">No grids seen yet. Each new grid the tracker sees is listed here.</p>'}
   </section>`;
 }
 

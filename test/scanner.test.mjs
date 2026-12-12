@@ -73,7 +73,8 @@ test('read failures are reported only when they persist', async (t) => {
     assert.equal(ctx.scan.lastError, null);
   }
   await scan();
-  assert.match(ctx.scan.lastError, /Couldn't read the game's save/);
+  assert.match(ctx.scan.lastError,
+    /Couldn't read the game's save\. This is usually brief and goes away by itself\. If it keeps happening, use Report a problem/);
   assert.match(ctx.scan.lastErrorLog, /key busy/);
   assert.equal(ctx.errorLog.list().length, 1);
   fail = false;
@@ -118,7 +119,7 @@ test('a history file that can\'t be written does not stop the scan, and is writt
   const real = ctx.user.save, saved = [];
   ctx.user.save = async () => { throw new Error('ENOSPC: no space left'); };
   for (let i = 0; i < FAILS_BEFORE_ERROR; i++) await scan(); // (does not throw: the tracker starts with a full disk)
-  assert.match(ctx.scan.lastError, /Couldn't save the history. If it keeps happening/);
+  assert.match(ctx.scan.lastError, /Couldn't save the history\. This is usually brief and goes away by itself\. If it keeps happening/);
   assert.equal(ctx.errorLog.list().at(-1).source, 'saving the history');
   // nothing changes in the save any more: what was not written is all the same
   ctx.user.save = async (key) => { saved.push(key); return real(key); };

@@ -37,12 +37,12 @@ const now = Date.UTC(2026, 10, 18, 12);
 const text = (selector) => window.document.querySelector(selector)?.textContent.replace(/\s+/g, ' ').trim();
 const withGame = (extra) => ({ units: [], currencies: [], gameRunning: true, shop: { grid: { rows: [], ...extra } }, gridHistory: [] });
 
-test('with no grids logged, the cooldown panel says "Nothing logged yet" and does not claim a count of grids seen', async () => {
+test('with no grids logged, the cooldown panel says what is missing and what makes it appear, with no count of grids', async () => {
   setTimeLocale('en-US');
   ui.tab = 'grid';
   setState(withGame({}));
   await renderGridTab();
-  assert.match(text('.cooldown-list'), /^Nothing logged yet\.$/);
+  assert.match(text('.cooldown-list'), /^No minis are cooling down yet\. They are listed here once the tracker has seen a grid\.$/);
   assert.doesNotMatch(text('.grid-layout'), /Based on 0 grids/);
 });
 

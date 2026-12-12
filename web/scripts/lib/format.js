@@ -12,8 +12,14 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g,
   (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // (a number that is no real number, from data that is damaged or a sum that went wrong, is a dash: never "NaN")
 export const fmt = (n) => (typeof n === 'number' ? (Number.isFinite(n) ? n.toLocaleString(LOCALE) : '-') : n);
-/** What is said of a mini the game data has no entry for yet, after its name ("Some mini isn't in ..."). */
-export const NOT_IN_DATA = 'isn\'t in the tracker\'s game data yet';
+// What is said of a mini the game data has no entry for yet: the one phrase, in the forms it is said in.
+const IN_DATA = 'in the tracker\'s game data yet';
+/** After a mini's name ("Some mini isn't in ..."). */
+export const NOT_IN_DATA = `isn't ${IN_DATA}`;
+/** After several minis ("Some minis aren't in ..."). */
+export const ARENT_IN_DATA = `aren't ${IN_DATA}`;
+/** As a label or a tip, and (lower case) after a count ("2 not in ..."). */
+export const NOT_IN_DATA_LABEL = `Not ${IN_DATA}`;
 /** "1 win", "3 wins". `many` defaults to `one` with an s. */
 export const plural = (n, one, many = `${one}s`) => `${fmt(n)} ${n === 1 ? one : many}`;
 export const megabytes = (bytes) => (bytes / MB).toFixed(1);

@@ -183,3 +183,9 @@ test('after Move, a tracker that is gone and does not come back is said, with wh
   assert.ok(doc.body.querySelector('button'), 'with a Close button');
   down = false;
 });
+
+test('a game that was not found says to install it and start it once', async () => {
+  await open({ gameFolder: '', gameFolderUsed: '' });
+  assert.match(dlg.textContent.replace(/\s+/g, ' '),
+    /The game was not found on this PC\. Install it and start it once, then the tracker finds it by itself\. Fill this in/);
+});

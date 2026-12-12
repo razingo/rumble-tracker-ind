@@ -3,7 +3,7 @@
 import { $, store, RULES, MINIS, TAG_ICONS, FAMILIES, state } from './core.js';
 import { currencyChip, unitNameForm, keepUnitChoices, allTraits, toggleIn, iconImage,
   filterChip } from './page-parts.js';
-import { esc, fmt, ago, plural, NOT_IN_DATA } from './lib/format.js';
+import { esc, fmt, ago, plural, NOT_IN_DATA, ARENT_IN_DATA, NOT_IN_DATA_LABEL } from './lib/format.js';
 import { isLeaderMini, payableUpgrades } from './lib/game-rules.js';
 import { UNKNOWN } from './lib/unknown.js';
 import { passesFilter, shownChoices, factionsOf } from './lib/mini-filter.js';
@@ -71,7 +71,7 @@ export function renderSummary() {
     .map((r) => `${fmt(r.left)} ${coreName(r.key).replace(/ Upgrade Core$/, '')}`).join(', ') || 'none';
   $('#summary').innerHTML = [
     ['Minis owned', `${ownedKnown} / ${MINIS.length}`, ownedKnown === units.length ? 'all in the tracker\'s game data'
-      : `${units.length - ownedKnown} not in the tracker's game data yet`],
+      : `${units.length - ownedKnown} ${NOT_IN_DATA_LABEL.toLowerCase()}`],
     ['Upgrades ready now', ready, ready
       ? `you can pay for ${payable === ready ? 'all of them' : `${payable} of them`} · each has enough stars, ${
         currencyName('arcEnergy')} and cores`
@@ -170,7 +170,8 @@ export function renderPlanner() {
       status ? `<div class="flags">${status}</div>` : '');
   }).join('');
 
-  const none = narrowed ? 'No owned minis match the filters.' : 'No owned minis yet.';
+  const none = narrowed ? 'No owned minis match the filters. Clear the filters to see them all.'
+    : 'No owned minis yet. They are listed once the tracker has read your game.';
   const empty = (txt) => `<div class="small">${pool.length ? txt : none}</div>`;
   const planner = $('#planner');
   redraw(planner, () => {
@@ -235,7 +236,7 @@ export function renderFilters() {
     .filter(([k]) => offered.includes(k))
     .map(([k, label]) => {
       const n = count('types', (m) => (m ? m.category : 'unknown') === k);
-      const title = k === 'unknown' ? 'Minis that aren\'t in the tracker\'s game data yet' : '';
+      const title = k === 'unknown' ? `Minis that ${ARENT_IN_DATA}` : '';
       return filterChip({ label, on: f.types.includes(k), attrs: { 'data-filter-type': k }, title, count: n, dim: !n });
     })
     .join('');
@@ -290,24 +291,28 @@ function cardForUnit(u) {
   if (u.synthetic) return plainCard(m, `data-unit-open="${u.id}"`, 'Always owned · no levels or upgrades');
   const up = nextUpgrade(u);
   const slots = talentSlots(u);
+  // (a flag's tip is for the keyboard too: the flag is a stop, and shows its tip while it has the focus)
+  const flag = (cls, tip, inner) => `<span class="flag ${cls}" tabindex="0" title="${esc(tip)}" data-tip="${esc(tip)}">${inner}</span>`;
   const flags = [];
   if (up?.ready) {
-    flags.push('<span class="flag good upgrade" title="Ready to upgrade now: it has the stars, Arc Energy and core it needs">'
-      + 'Upgrade ready</span>');
+    flags.push(flag('good upgrade', 'Ready to upgrade now: it has the stars, Arc Energy and core it needs', 'Upgrade ready'));
   }
   if (u.talents < slots) {
-    flags.push('<span class="flag good" title="A talent slot is free: buy a talent in the G.R.I.D.">Talent slot open</span>');
+    flags.push(flag('good', 'A talent slot is free: buy a talent in the G.R.I.D.', 'Talent slot open'));
   }
   if (unitTalents(u).toTick) {
-    flags.push('<span class="flag warn" title="The ticked talents don\'t match the game\'s count">Check talents</span>');
+    flags.push(flag('warn', 'The ticked talents don\'t match the game\'s count', 'Check talents'));
   }
   // (on the card these two are their icons alone, so three flags fit: the word stays for screen readers)
-  if (isLeader(u) && armyOf(u).some((s) => s.type === 'Wildcard')) flags.push(`<span
-    class="flag wild" title="This leader's army has a Wildcard slot">${iconImage(TAG_ICONS.Wildcard, 'Wildcard')}<span
-    class="flag-word">Wildcard</span></span>`);
-  if (hasBoost(u)) flags.push('<span class="flag boost" title="Its army has a Boost slot, so that mini plays at XP '
-    + `level ${RULES.maxXpLevel}"><svg class="boost-bolt" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 0 2 9h5l-1.5 7L14 `
-    + '6.5H8.8z"/></svg><span class="flag-word">Boost</span></span>');
+  if (isLeader(u) && armyOf(u).some((s) => s.type === 'Wildcard')) {
+    flags.push(flag('wild', 'This leader\'s army has a Wildcard slot',
+      `${iconImage(TAG_ICONS.Wildcard, 'Wildcard')}<span class="flag-word">Wildcard</span>`));
+  }
+  if (hasBoost(u)) {
+    flags.push(flag('boost', `Its army has a Boost slot, so that mini plays at XP level ${RULES.maxXpLevel}`,
+      '<svg class="boost-bolt" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 0 2 9h5l-1.5 7L14 6.5H8.8z"/></svg>'
+      + '<span class="flag-word">Boost</span>'));
+  }
   const xpPct = u.xpLevel >= RULES.maxXpLevel ? 100 : Math.round((u.xp / Math.max(1, u.xpNeeded)) * 100);
   const starsTxt = up ? `${u.stars}/${up.stars} stars` : 'Max rarity';
   const starsPct = up ? Math.min(100, Math.round((u.stars / up.stars) * 100)) : 100;
@@ -367,7 +372,7 @@ export function renderGrid() {
   const total = collectionTotal(state.units, MINIS, view.show === 'all');
   $('#gridCount').textContent = filtersActive() ? `Showing ${units.length + missing.length} of ${total}` : `${total} minis`;
   const grid = $('#grid');
-  redraw(grid, () => { grid.innerHTML = html || '<p class="muted">No minis match these filters.</p>'; });
+  redraw(grid, () => { grid.innerHTML = html || '<p class="muted">No minis match these filters. Clear the filters to see them all.</p>'; });
   const note = $('#showNote');
   if (note) {
     note.hidden = view.show !== 'all';

@@ -48,7 +48,7 @@ function barChart(data, color, unit) {
   if (data.every((d) => !d.value && !d.gap?.value)) {
     return `<p class="muted small chart-empty">No ${esc(unit)} earned in these ${data.length} days.</p>`;
   }
-  const FONT = 15; // (the size of the labels at the size the tab draws them)
+  const FONT = 18; // (the size of the labels at the size the tab draws them)
   const W = 560, H = 160;
   const values = data.filter((d) => !d.gap).map((d) => Math.round(d.value));
   const wide = [Math.max(0, ...values), Math.min(0, ...values)].map(fmt);
@@ -77,7 +77,7 @@ function barChart(data, color, unit) {
 function lineChart(data, color, unit) {
   if (data.length < 2) return TOO_SHORT;
   if (data.every((d) => !d.value)) return `<p class="muted small chart-empty">No ${esc(unit)} yet.</p>`;
-  const FONT = 15;
+  const FONT = 18;
   const W = 560, H = 160;
   const size = { W, H, pad: padFor([fmt(Math.max(...data.map((d) => d.value)))], FONT) };
   // (the days are spread by their dates: days the tracker did not see stay a gap; a flat line runs across the middle)

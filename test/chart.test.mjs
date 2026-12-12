@@ -87,6 +87,18 @@ test('a line over days keeps the days where they are: a gap of two weeks is a ga
   assert.deepEqual(lay.ticks.map((t) => t.value), [250, 175, 100]);
 });
 
+test('a loss is a square and a win a circle, so that colour is not the only difference', async () => {
+  const square = chartDot({ cx: 10, cy: 20, r: 4, cls: 'loss', square: true, title: 'Nov 19: lost' });
+  assert.match(square, /<rect x="6" y="16" width="8" height="8" [^>]*class="loss"/);
+  assert.doesNotMatch(square.replace(/<circle[^>]*transparent[^>]*>/, ''), /<circle/, 'no round dot for it');
+  assert.match(chartDot({ cx: 10, cy: 20, r: 4, cls: 'win', title: 'x' }), /<circle cx="10" cy="20" r="4" class="win"/);
+  const log = [entry(0, 5000, 0), entry(1, 5000), entry(2, 5000, 0)].map((e, i) => (i % 2 ? e : { ...e, wins: 1, losses: 0 }));
+  const [honor] = await charts(log);
+  assert.equal(honor.querySelectorAll('rect.loss').length, 1);
+  assert.equal(honor.querySelectorAll('circle.win').length, 2);
+  assert.equal(honor.querySelectorAll('circle.loss').length, 0);
+});
+
 test('every dot has a wide invisible area to point at, and a tip', () => {
   const dot = chartDot({ cx: 10, cy: 20, r: 3.5, cls: 'win', title: 'Nov 19: 5 <b>' });
   assert.match(dot, /<circle cx="10" cy="20" r="1[0-9](\.\d)?" fill="transparent"/);
@@ -106,6 +118,8 @@ const core = await import('../web/scripts/core.js');
 core.ui.tab = 'pvp';
 const entry = (i, honor, losses = 1) => ({ id: `m${i}`, t: iso(start + (i + 1) * DAY), season: 's', honor, vp: 0, dh: 0, dv: 0, losses });
 const { renderPvp } = await import('../web/scripts/pvp.js');
+/** The height of a square dot's middle. */
+const centre = (rect) => Number(rect.getAttribute('y')) + Number(rect.getAttribute('height')) / 2;
 const charts = async (log) => {
   core.setState({ account: 'acc', pvp: { season: 's', honor: log.at(-1).honor, vp: 0 }, pvpLog: log, pvpSeasons: [] });
   await renderPvp();
@@ -116,17 +130,17 @@ test('a PvP honor chart of a flat honor has one label, at the height of its line
   const [honor] = await charts([entry(0, 5000), entry(1, 5000), entry(2, 5000)]);
   const labels = [...honor.querySelectorAll('text[dominant-baseline="middle"]')];
   assert.deepEqual(labels.map((l) => l.textContent), ['5,000']);
-  const dots = [...honor.querySelectorAll('circle.loss')];
+  const dots = [...honor.querySelectorAll('rect.loss')].map(centre);
   assert.equal(dots.length, 3);
-  assert.equal(Number(labels[0].getAttribute('y')), Number(dots[0].getAttribute('cy')));
+  assert.equal(Number(labels[0].getAttribute('y')), dots[0]);
 });
 
 test('a PvP honor chart over a range has its top, middle and bottom, each level with its value', async () => {
   const [honor] = await charts([entry(0, 5000), entry(1, 5400), entry(2, 5800)]);
   const labels = [...honor.querySelectorAll('text[dominant-baseline="middle"]')];
   assert.deepEqual(labels.map((l) => l.textContent), ['5,800', '5,400', '5,000']);
-  const dots = [...honor.querySelectorAll('circle.loss')].map((d) => d.getAttribute('cy')).reverse();
-  assert.deepEqual(labels.map((l) => l.getAttribute('y')), dots, 'the labels are at the same heights as the dots');
+  const dots = [...honor.querySelectorAll('rect.loss')].map(centre).reverse();
+  assert.deepEqual(labels.map((l) => Number(l.getAttribute('y'))), dots, 'the labels are at the same heights as the dots');
 });
 
 test('every dot of the PvP charts can be pointed at, and the win rate chart tells every point', async () => {

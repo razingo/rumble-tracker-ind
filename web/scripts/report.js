@@ -50,7 +50,7 @@ function renderReportDialog(msg = '') {
   const dlg = $('#reportDialog');
   const d = REPORT.data;
   dlg.innerHTML = `<form method="dialog" class="report-form">${ENTER_STAYS}
-    <div class="dialog-head"><h2>Report a problem</h2><button class="chip" value="close" aria-label="Close">✕</button></div>
+    <div class="dialog-head"><h2>Report a problem</h2><button class="chip" value="close" aria-label="Close" title="Close">✕</button></div>
     <div class="dialog-card">
     <p class="muted small">Opens a GitHub issue (free account needed). Nothing is sent until you press <b>Submit</b> there.</p>
     <label class="report-field">Short title <input data-report-field="title" maxlength="120" value="${esc(REPORT.title)}"

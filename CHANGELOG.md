@@ -210,8 +210,8 @@ GitHub release notes.
 - Keyboard and screen readers: the Backup menu is a plain list of buttons that opens and closes, not a menu that
   promises arrow keys. A past PvP season opens with a real button, a focused card gets the gold ring, a reward in the
   tree is named, and the messages under the buttons are announced. A talent that is not ticked as owned says so in its
-  tip, the Rewards button says Hide while its tree is open, the army search says it searches by name, and the account
-  list says "1 mini".
+  tip, the Rewards button's tip says Hide while its rewards are open (its name stays Rewards), the army search says it
+  searches by name, and the account list says "1 mini".
 - Looks: one rule gives every tab the same column, one class hides text for screen readers, the six rules that forced
   the talent icon with `!important` are gone, disabled fields look disabled, the pickers in the filter bar open over
   the cards under them, and the three near-identical border colours are one.

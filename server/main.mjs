@@ -144,7 +144,7 @@ const server = createHttpServer(ctx, { shutdown, notifier, gameRunning, autostar
 // (in the exe a port taken at the last moment is handed to the launcher, which gives the next free one: listen.mjs)
 if (!await listen(server, ctx).catch(cannotListen)) await new Promise(() => {}); // (the launcher took over)
 console.log(`Rumble Collection Tracker running at http://localhost:${ctx.port}`);
-console.log(`Data folder: ${ctx.paths.DATA}`);
+console.log(`The tracker's folder: ${ctx.paths.DATA}`);
 // The server failing later, while the tracker runs: it stops the normal way, with its backup and writes.
 server.on('error', (e) => {
   console.log(`The server stopped working: ${e.message}`);

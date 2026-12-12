@@ -209,6 +209,35 @@ test('the first start shows a loading page, which asks for the game folder when 
   }
 });
 
+test('a first read that fails for no reason the player can fix says where the log is and how to open it', async () => {
+  const { ctx, cleanup } = await testContext();
+  try {
+    await rm(ctx.paths.STATIC, { recursive: true });
+    ctx.port = await freePort();
+    const builder = fakeBuilder('a-game');
+    const read = builder.buildGameData;
+    builder.buildGameData = async (o) => {
+      if (builder.crash) throw new Error('EBUSY: a file in use');
+      return read(o);
+    };
+    builder.crash = true;
+    const gameData = await createGameData(ctx, { builder, retryMs: 5, showWindow: () => {} });
+    const reading = gameData.firstRead();
+    const base = `http://localhost:${ctx.port}`;
+    let html = '';
+    await until(async () => (html = await (await fetch(base).catch(() => ({ text: async () => '' }))).text()).includes('stopped trying'),
+      { every: 20 });
+    assert.match(html, /The game data could not be read\./);
+    assert.match(html.replaceAll('&#39;', "'"),
+      /The details are in tracker\.log, in the tracker's folder\. Open it from the tray icon: right-click it, then Open the tracker's /);
+    builder.crash = false;
+    await fetch(`${base}/retry`, { method: 'POST', redirect: 'manual' });
+    await reading;
+  } finally {
+    await cleanup();
+  }
+});
+
 test('a check without the game fails as a read does, and a retry asked for during a check follows it', async () => {
   const { ctx, cleanup } = await testContext();
   try {

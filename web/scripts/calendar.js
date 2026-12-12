@@ -226,13 +226,15 @@ function goalButton(ev, plan) {
   const gone = goal && goalState(goal, ev).gone;
   if (goalFor(goal, plan) && !gone) { // (the rewards picked now: reward-goal.js; the goal line above has Remove)
     return `<span class="chip small-chip"
-      title="You'll get a notification when you have ${fmt(goal.cost)} tickets"><span aria-hidden="true">🔔</span> Goal set</span>`;
+      title="You'll get a notification when you have ${fmt(plan.cost)} tickets"><span aria-hidden="true">🔔</span> Goal set ·
+      ${fmt(plan.cost)} tickets</span>`;
   }
   const label = plan.targets.length === 1 ? plan.targets[0].label : `${plan.targets.length} rewards`;
   // (an event has one goal: a goal for other rewards takes its place, which the button says)
   return `<button class="chip small-chip" data-tree-goal="set" data-tree-cost="${plan.cost}"
     data-tree-label="${esc(label)}" title="Get a notification when you have ${fmt(plan.cost)} tickets"><span aria-hidden="true">🔔</span>
-      ${goal && !gone ? `Replace goal (was ${esc(goal.label)})` : 'Notify me when I have enough tickets'}</button>`;
+      ${goal && !gone ? `Replace goal (was ${esc(goal.label)}) · ${fmt(plan.cost)} tickets`
+    : `Notify me when I have ${fmt(plan.cost)} tickets`}</button>`;
 }
 
 /** The cheapest path to the picked rewards, with what it costs against the tickets the player has and can collect. */
@@ -332,10 +334,11 @@ function eventCard(r, now) {
     <div class="time-highlight">${until ? `${lead} ${countdown(until, now)}` : status}</div>
     <div class="cal-dates">${dates.split(' to ').map((x, i) => `<span class="nowrap">${i ? 'to ' : ''}${esc(x)}</span>`).join(' ')}</div>
     ${live || tickets != null || ev.rewards ? `<div class="cal-badges">
-      ${live ? '<span class="cal-badge" title="Your game lists this event as running">Running in your game</span>' : ''}
+      ${live ? '<span class="cal-badge" tabindex="0" data-tip="Your game lists this event as running" '
+        + 'title="Your game lists this event as running">Running in your game</span>' : ''}
       ${tickets != null ? `<span class="cal-badge tickets" title="As last saved by the game">${fmt(tickets)} tickets</span>` : ''}
       ${ev.rewards ? `<button class="chip small-chip tree-button" data-calendar-tree="${esc(ev.id)}"
-        aria-pressed="${view.tree === ev.id}" title="${view.tree === ev.id ? 'Hide' : 'Show'} the event's reward tree"
+        aria-pressed="${view.tree === ev.id}" title="${view.tree === ev.id ? 'Hide' : 'Show'} the event's rewards"
         >Rewards</button>` : ''}
     </div>` : ''}
   </article>`;
@@ -385,6 +388,13 @@ function monthHeader(w) {
     ? `${MONTH_NAMES[x.m]} ${x.y}` : MONTH_NAMES[x.m].slice(0, 3)}</span>`).join('');
 }
 
+/**
+ * A bar of the timeline. Its words are in the bar when it is wide enough; a short one has them in its tip, which the
+ * keyboard reaches too (the bar is a stop, and shows the tip while it has the focus) and a screen reader reads.
+ */
+const barSpan = ({ cls, style, tip, inner }) => `<span class="${cls}" style="${style}" tabindex="0" role="note"
+  title="${esc(tip)}" data-tip="${esc(tip)}" aria-label="${esc(tip)}">${inner}</span>`;
+
 function eventBar(w, r, now) {
   const { left, width } = barBox(w, r.start, r.end);
   const cls = ['cal-bar', ...barEdges(w, r.start, r.end, now), r.start <= now && now < r.end && isLive(r.ev) ? 'live' : '']
@@ -393,8 +403,8 @@ function eventBar(w, r, now) {
     `${new Date(r.start).getDate()}-${new Date(r.end).getDate()}`);
   // (a run in a lane below the first sits lower in the row)
   const lane = r.lane ? `;top:${r.lane * LANE + 3}px;bottom:auto;height:${LANE - 6}px` : '';
-  return `<span class="${cls}" style="left:${left}%;width:${width}%${lane}"
-    title="${esc(r.ev.name || r.ev.id)}: ${esc(when(r.start))} to ${esc(when(r.end))}">${label}</span>`;
+  return barSpan({ cls, style: `left:${left}%;width:${width}%${lane}`,
+    tip: `${r.ev.name || r.ev.id}: ${when(r.start)} to ${when(r.end)}`, inner: label });
 }
 
 function rotationRow(w, rot, now, nowLine) {
@@ -404,9 +414,9 @@ function rotationRow(w, rot, now, nowLine) {
     const left = w.pct(seg.start), width = w.pct(seg.end) - left;
     const icon = rotationIcon(rot, seg.item);
     const cls = ['cal-bar', 'rotation-bar', icon ? 'has-icon' : '', ...barEdges(w, seg.start, seg.end, now)].filter(Boolean).join(' ');
-    return `<span class="${cls}" style="left:${left}%;width:${width}%;--event-color:${rotationColor(rot, seg.item)}"
-      title="${esc(rotationName(seg.item))}: ${esc(when(seg.start))} to ${esc(when(seg.end))}">${icon}<span
-      class="bar-label bar-label-name">${esc(rotationName(seg.item))}</span></span>`;
+    return barSpan({ cls, style: `left:${left}%;width:${width}%;--event-color:${rotationColor(rot, seg.item)}`,
+      tip: `${rotationName(seg.item)}: ${when(seg.start)} to ${when(seg.end)}`,
+      inner: `${icon}<span class="bar-label bar-label-name">${esc(rotationName(seg.item))}</span>` });
   }).join('');
   return `<div class="cal-row-label rotation-row"><span>${esc(rot.label)}</span></div><div class="cal-track">${bars}${nowLine}</div>`;
 }
@@ -414,7 +424,7 @@ function rotationRow(w, rot, now, nowLine) {
 function renderTimelineBody(now) {
   const w = timelineWindow(now, view.offset, TIMELINE_DAYS);
   const rows = eventRows(runsBetween(w.from, w.to));
-  if (!rows.length) return '<p class="muted">No events in the game files for these days.</p>';
+  if (!rows.length) return '<p class="muted">No events in the game data for these days. Move the timeline to days with events.</p>';
   const nowLine = now >= w.from && now < w.to ? `<span class="cal-now" style="left:${w.pct(now)}%"></span>` : '';
   return `<div class="cal-grid" style="--days:${w.n}">
       <span></span><div class="cal-months">${monthHeader(w)}</div>
@@ -476,7 +486,7 @@ export async function renderCalendar() {
         ${state?.activeEventsAt && state.lastScan ? `<span class="muted small">Game events last read:
           ${agoSpan(state.lastScan, now)}</span>` : ''}</div>
       ${running.length ? `<div class="cal-cards">${running.map((r) => eventCard(r, now)).join('')}</div>`
-        : '<p class="muted">No events running.</p>'}
+        : '<p class="muted">No events are running now. An event is listed here while it runs.</p>'}
     </section>
     ${treeEv ? renderRewardTree(treeEv) : ''}
     ${renderShopOffers(now)}
@@ -485,7 +495,7 @@ export async function renderCalendar() {
       <div class="section-head"><h2>Coming up</h2><span class="muted small">Next 60 days</span></div>
       ${upcoming.length ? `<div class="cal-cards">${upcoming.map((r) => eventCard(r, now)).join('')}</div>${moreUpcoming
         ? `<p class="muted small more-upcoming">+${moreUpcoming} more in the next 60 days</p>` : ''}`
-        : '<p class="muted">Nothing scheduled in the next 60 days.</p>'}
+        : '<p class="muted">No events are scheduled in the next 60 days. An event is listed here once it is within 60 days.</p>'}
     </section>
     ${renderCalendarTimeline(now)}
     ${renderCalendarRules()}`;
@@ -520,7 +530,8 @@ async function toggleTree(id) {
   view.picks = ev ? openingPicks(state?.plans?.[ev.id], (ev.rewards || []).map(rewardKey)) : [];
   keepView();
   await renderCalendar();
-  if (view.tree) $('#calendarTree')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (view.tree) $('#calendarTree')?.scrollIntoView({
+    behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 }
 
 async function calendarClick(e) {

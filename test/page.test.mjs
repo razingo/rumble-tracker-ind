@@ -182,7 +182,7 @@ test('requests turn failures into messages the page can show', async (t) => {
   answer(200, 'not json');
   await assert.rejects(getJson('/x', 'the thing'), /the tracker's answer was damaged/);
   reply = () => { throw new TypeError('Failed to fetch'); };
-  await assert.rejects(post('/x', {}), /The tracker isn't responding/);
+  await assert.rejects(post('/x', {}), /The tracker has stopped\. Start RumbleTracker\.exe again\./);
 });
 
 test('an army code reads back as the army it was made from', async (t) => {

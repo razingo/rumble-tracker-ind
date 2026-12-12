@@ -12,7 +12,7 @@ import { onState } from './data.js';
 import { alertDialog, showDialog } from './dialogs.js';
 import { openDrawer } from './drawer.js';
 import { nameToSave, moveRefused, boardAfter } from './lib/army.js';
-import { esc, plural, NOT_IN_DATA } from './lib/format.js';
+import { esc, plural, NOT_IN_DATA, NOT_IN_DATA_LABEL } from './lib/format.js';
 import { newId } from './lib/ids.js';
 import { withTag, tagKey } from './lib/limits.js';
 import { redraw, requestRedraw } from './redraw.js';
@@ -111,6 +111,13 @@ function armySlot(i, s, leader) {
   const empty = unknown ? `A mini that ${NOT_IN_DATA}` : i === 0 ? 'Drop or pick a leader'
     : leader ? 'Drop or pick a mini'
     : '';
+  // (what a screen reader and voice control have of the slot: where it is, its type and tier, then what it does)
+  const place = i === 0 ? 'Leader' : `Slot ${i + 1}`;
+  const typeWord = typeLabel === 'Type not set' ? 'type not set' : typeLabel;
+  const where = [place, ...(i > 0 && typeLabel ? [typeWord] : []),
+    ...(slot.tier > 0 ? [`tier ${slot.tier}`] : [])].join(', ');
+  const emptyTip = !leader && i > 0 ? `${place}: pick a leader first`
+    : `${place}${i > 0 && typeLabel ? ` (${typeWord})` : ''}: drop ${i === 0 ? 'a leader' : 'a mini'} here, or pick one from the list`;
   const level = u && lv.level != null
     ? `<b>${lv.level}</b>${lv.xpMax ? '<span class="max" title="At the top XP level">MAX</span>' : ''}${lv.boosted
       ? `<span class="max boost" title="Boost slot: plays at XP level ${RULES.maxXpLevel}">BOOST</span>` : ''}`
@@ -128,10 +135,9 @@ function armySlot(i, s, leader) {
         class="army-slot-label">${esc(typeLabel)}</span>${slot.boost ? '<span class="boost-mark">⚡</span>' : ''}
     </div>
     <button class="army-slot-body" data-army-slot="${i}" ${m && i > 0 ? 'draggable="true"' : ''}
-      aria-label="${m ? `Remove ${esc(m.name)}` : unknown ? `Remove the mini that ${NOT_IN_DATA}`
-        : 'Empty slot'}"
+      aria-label="${esc(where)}${m ? `: Remove ${m.name}` : unknown ? `: Remove the mini that ${NOT_IN_DATA}` : ', empty'}"
       title="${m ? `Click to remove it${u ? ', right-click (or Shift+F10) for details' : ''}` : unknown
-      ? 'Isn\'t in the tracker\'s game data yet · stays in the army; click to remove it' : ''}">
+      ? `${NOT_IN_DATA_LABEL} · stays in the army; click to remove it` : esc(emptyTip)}">
       ${m ? familyFlag(m) : ''}
       ${m ? `<img class="portrait" src="/static/${m.art}" alt="" draggable="false">` : `<span class="add">${unknown ? '?' : '+'}</span>`}
       ${m ? `<span class="cost" title="Gold cost">${m.cost}</span>` : ''}

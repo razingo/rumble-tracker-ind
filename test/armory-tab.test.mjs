@@ -134,3 +134,13 @@ test('the search and the pressed tags come back after the page is loaded again',
   damaged.renderArmory();
   assert.equal(doc.querySelector('#armorySearch').value, '');
 });
+
+test('an empty slot on a card says where it is', async () => {
+  setState({ account: 'acc', rev: 1, units: [], currencies: [], savedArmies: [army('a7', 'Fresh')] });
+  // (the page loaded again, with nothing searched for: a copy of the module starts from what is kept)
+  window.localStorage.removeItem('armoryView');
+  const fresh = await import('../web/scripts/armory.js?fresh');
+  fresh.renderArmory();
+  const tips = [...doc.querySelectorAll('[data-armory-id="a7"] .armory-mini.empty')].map((s) => s.title);
+  assert.deepEqual(tips, ['Slot 2: empty', 'Slot 3: empty', 'Slot 4: empty', 'Slot 5: empty', 'Slot 6: empty', 'Slot 7: empty']);
+});

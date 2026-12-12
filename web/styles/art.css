@@ -20,6 +20,8 @@ body {
 }
 .topbar .tag { background: rgb(30 18 8 / 55%); border-color: rgb(0 0 0 / 40%); color: #e9d6b4; }
 .topbar .status, .topbar label { color: #f3e3c4; text-shadow: 0 1px 0 rgb(0 0 0 / 60%); }
+/* (after the rule above, which is as heavy: an error in the status line is orange here too) */
+.topbar .status.error { color: var(--warn); }
 
 /* Panels, a wooden board in a steel frame like the game's info panels (the PvP tab's cards too) */
 .panel, .stat-card, .pvp-card {
@@ -122,6 +124,11 @@ body {
 .frame-blackrock { --frame: url("/static/ui/frame-blackrock.webp"); }
 .frame-cenarion  { --frame: url("/static/ui/frame-cenarion.webp"); }
 .frame-neutral   { --frame: url("/static/ui/frame-neutral.webp"); }
+
+/* With reduced motion on, a card keeps its glow when pointed at but does not lift. */
+@media (prefers-reduced-motion: reduce) {
+  .card:hover, .card.leader:hover, .card:focus-visible, .card.leader:focus-visible { transform: none; }
+}
 
 /* Leaders get a soft gold halo, as in the game's leader list. */
 .card.leader { filter: drop-shadow(0 0 5px rgb(255 205 90 / 45%)) drop-shadow(0 3px 0 rgb(0 0 0 / 45%)); }

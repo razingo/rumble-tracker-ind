@@ -437,7 +437,7 @@ export async function loadUserData(ctx, { schema = SCHEMA, steps } = {}) {
    */
   const upgrade = async () => {
     if (newer) {
-      ctx.errorLog.add('data version', `The data folder was last used by a newer tracker (data version ${from}; this one `
+      ctx.errorLog.add('data version', `The tracker's folder was last used by a newer tracker (data version ${from}; this one `
         + `knows ${schema}). Its data is used as it is.`);
       return [];
     }

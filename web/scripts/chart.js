@@ -94,12 +94,18 @@ export function lineLayout(points, { W, H, pad, gap = 16 }) {
   return { points: points.map((p) => ({ ...p, x: x(p.t), y: y(p.value) })), ticks };
 }
 
+// (where a square of half-width r around c begins, to a hundredth)
+const side = (c, r) => Number((c - r).toFixed(2));
+
 /**
  * A dot on a chart with a tip. Under it is a wider, invisible circle, so the tip can be had without hitting the dot
- * itself. A `fill` gives a plain dot of that colour, otherwise `cls` styles it.
+ * itself. A `fill` gives a plain dot of that colour, otherwise `cls` styles it; `square` draws a square.
  */
-export const chartDot = ({ cx, cy, r, cls = '', fill = '', title }) => {
+export const chartDot = ({ cx, cy, r, cls = '', fill = '', square = false, title }) => {
   const dot = fill ? `fill="${fill}" stroke="var(--panel)" stroke-width="2"` : `class="${cls}"`;
-  return `<g class="chart-dot"><circle cx="${cx}" cy="${cy}" r="12" fill="transparent"><title>${esc(title)}</title></circle>`
-    + `<circle cx="${cx}" cy="${cy}" r="${r}" ${dot} pointer-events="none"/></g>`;
+  // (a square for the other kind of dot, as a loss: its shape says it, not only its color)
+  const shape = square ? `<rect x="${side(cx, r)}" y="${side(cy, r)}" width="${2 * r}" height="${2 * r}" rx="1" ${dot}
+    pointer-events="none"/>`
+    : `<circle cx="${cx}" cy="${cy}" r="${r}" ${dot} pointer-events="none"/>`;
+  return `<g class="chart-dot"><circle cx="${cx}" cy="${cy}" r="12" fill="transparent"><title>${esc(title)}</title></circle>${shape}</g>`;
 };

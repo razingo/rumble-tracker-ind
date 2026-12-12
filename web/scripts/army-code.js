@@ -3,7 +3,7 @@
 import { cachedTable, BY_SLUG } from './core.js';
 import { codeTable as tableOf, encodeArmy, decodeArmy, NoLeader } from './lib/army-code.js';
 import { ownedUnit, talentIndex } from './units.js';
-import { plural, NOT_IN_DATA } from './lib/format.js';
+import { plural, NOT_IN_DATA, ARENT_IN_DATA } from './lib/format.js';
 import { newMiniName } from './lib/game-rules.js';
 
 const codeTable = cachedTable('/static/army_code_minis.json', 'the army code table', { parse: tableOf });
@@ -18,7 +18,7 @@ export async function encodeArmyCode(d) {
     const { code, leftOut } = encodeArmy(table, d, (slug) => talentIndex(d, BY_SLUG.get(slug), ownedUnit(slug)));
     const names = [...new Set(leftOut)].map(nameOf);
     return { code, note: names.length ? `Left out ${listed(names)}: ${names.length === 1
-      ? 'it isn\'t' : 'they aren\'t'} in the tracker's game data yet.` : '' };
+      ? `it ${NOT_IN_DATA}` : `they ${ARENT_IN_DATA}`}.` : '' };
   } catch (e) {
     if (e instanceof NoLeader && e.slug) {
       throw new Error(`${nameOf(e.slug)} can't go in a code: it ${NOT_IN_DATA}.`);

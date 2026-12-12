@@ -3,7 +3,7 @@ import { unitNameForm, keepUnitChoices, iconImage } from './page-parts.js';
 import { $, RULES, BY_SLUG, TAG_ICONS, state } from './core.js';
 import { save } from './data.js';
 import { alertDialog } from './dialogs.js';
-import { esc, fmt, plural } from './lib/format.js';
+import { esc, fmt, plural, NOT_IN_DATA_LABEL } from './lib/format.js';
 import { slotChoices } from './lib/army-slots.js';
 import { talentTickable, talentSlotsAt } from './lib/game-rules.js';
 import { talentNote } from './lib/mini-panel.js';
@@ -95,11 +95,11 @@ function changeArmy(u, change) {
 }
 
 function drawerHead(u, m) {
-  return `<button class="close" data-close aria-label="Close">×</button>
+  return `<button class="close" data-close aria-label="Close" title="Close">✕</button>
   <div class="drawer-head${u ? '' : ' not-owned'}" style="--rarity-color:${u ? rarityColor(u.rarity) : 'var(--line)'}">
     ${m ? `<img src="/static/${m.art}" alt="">` : '<div class="art unknown">?</div>'}
     <div><h2 id="drawerTitle">${esc(m ? m.name : unitName(u))}</h2>
-    <div class="muted">${m ? `${m.category} · ${m.cost} gold` : 'Not in the tracker&#39;s game data yet'}</div>
+    <div class="muted">${m ? `${m.category} · ${m.cost} gold` : esc(NOT_IN_DATA_LABEL)}</div>
     ${m ? `<div class="tags">${u ? '' : '<span class="tag-pill not-owned-tag">Not owned</span>'}${
       [...factionsOf(m), ...String(m.role).split(',')].map(tag).join('')}</div>` : ''}
     ${u && !u.synthetic ? `<div class="muted">${rarityName(u.rarity)} · level ${totalLevel(u)}</div>` : ''}</div></div>`;

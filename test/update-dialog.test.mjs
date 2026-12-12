@@ -17,7 +17,8 @@ const show = (u, more = {}) => {
 
 test('a new version offers Download now; without checksums or from source, GitHub Releases', () => {
   assert.match(show(update()), /Version 9\.9\.9 is available .*Later *Download now/);
-  assert.match(show(update({ auto: false })), /Download it from GitHub Releases, or build it.*Open GitHub Releases/);
+  assert.match(show(update({ auto: false })),
+    /Download it from GitHub Releases and replace RumbleTracker\.exe with it; your data is kept\..*Open GitHub Releases/);
   // why an exe that installs updates can't install this one
   assert.match(show(update({ auto: false, manual: 'This release isn\'t signed with the tracker\'s release key.' })),
     /isn't signed with the tracker's release key\. Download it from GitHub Releases/);
@@ -40,10 +41,13 @@ test('restarting stays shown, also while the tracker is briefly gone', () => {
 
 test('a failed update says why and offers Try again and GitHub Releases; Later hides it', () => {
   assert.match(show(update({ state: 'failed', error: 'The download was damaged.' })),
-    /The update didn't work: The download was damaged\. .*Later *Open GitHub Releases *Try again/);
+    new RegExp("The update didn't work: The download was damaged\\. Your data is untouched\\. Try again, or download the new version "
+      + 'from GitHub Releases and replace RumbleTracker\\.exe with it\\..*Later *Open GitHub Releases *Try again'));
   assert.ok(dlg.querySelector('[data-update-now]'), 'Try again downloads it again');
   // (the text and the button agree: it does not say it can install what the button sends to GitHub)
   assert.doesNotMatch(show(update({ state: 'failed', error: 'x' })), /can download and install it now/);
+  // (no reason given: it says so, not "unknown error")
+  assert.match(show(update({ state: 'failed', error: null })), /The update didn't work: no reason was given\. Your data is untouched/);
   assert.equal(show(update({ state: 'failed', later: true })), null);
   assert.equal(show(null), null, 'no new version: nothing shown');
 });

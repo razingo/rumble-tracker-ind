@@ -10,6 +10,7 @@ import playerFiles from '../../desktop/launcher/player-files.cjs';
 import { tidySlots } from '../../web/scripts/lib/army-slots.js';
 import { LIMITS, tidyText, charsOf } from '../../web/scripts/lib/limits.js';
 import { APP_NAME } from '../../web/scripts/lib/constants.js';
+import { NOT_IN_DATA } from '../../web/scripts/lib/format.js';
 
 // The page only sends these for accounts and units it shows, so they mean the page is out of date.
 const STALE = [400, { error: 'The tracker could not save this. Close and open its window again, then try again.', code: 'stale' }];
@@ -43,7 +44,7 @@ export function createHandlers(ctx) {
       const names = u().names;
       if (!isId(id) || (kind !== 'unit' && kind !== 'account') || (kind === 'account' && !known(id))) return STALE;
       if (kind === 'unit') {
-        if (v && !ctx.tables.slugs.has(v)) return [400, { error: 'That mini isn\'t in the tracker\'s game data yet.' }];
+        if (v && !ctx.tables.slugs.has(v)) return [400, { error: `That mini ${NOT_IN_DATA}.` }];
         const ids = new Set([...Object.keys(ctx.tables.builtinUnits), ...Object.keys(names.units)]);
         const takenBy = [...ids].find((other) => other !== id && unitSlug(ctx, other) === v);
         if (v && takenBy) return [409, { error: 'Another mini in your collection already has that name.', takenBy }];

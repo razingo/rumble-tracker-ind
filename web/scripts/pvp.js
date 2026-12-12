@@ -75,7 +75,7 @@ function pvpReward(r) {
 /** A season chart's frame: full width, dates under the ends. */
 const seasonFrame = (H, label, t0, t1, pad = 44) => ({ W: 1100, H, pad, label, from: t0, to: t1, cls: 'chart pvp-chart' });
 // (the labels are 10 px type, about 12 px of height; a label closer than that to another is left out)
-const LABEL_GAP = 12;
+const LABEL_GAP = 16;
 
 /** Honor over a season; `span` is the time it covers (seasonSpan in lib/pvp-season.js). */
 function pvpHonorChart(log, span) {
@@ -86,7 +86,7 @@ function pvpHonorChart(log, span) {
   const axis = rangeAxis({ lo, hi, H: 170, minRange: 200, gap: LABEL_GAP });
   const size = seasonFrame(170, `Honor over the season: ${fmt(pts[0].honor)} at the first change seen, `
     + `${fmt(pts.at(-1).honor)} at the last, ${plural(pts.length, 'change')} in all`, t0, t1,
-    padFor(axis.labels.map((l) => fmt(l.value)), 10));
+    padFor(axis.labels.map((l) => fmt(l.value)), 13));
   const { W, pad } = size;
   const x = timeScale(size, t0, t1);
   const { y, base, top } = axis;
@@ -96,7 +96,7 @@ function pvpHonorChart(log, span) {
       class="floor"/><text x="${W - 4}" y="${(y(r.from) - 3).toFixed(1)}" class="tick" text-anchor="end">${esc(r.name)}</text>`).join('');
   const dots = pts.filter((p) => p.e.wins || p.e.losses).map((p) => {
     const cls = p.e.wins && !p.e.losses ? 'win' : p.e.losses && !p.e.wins ? 'loss' : 'mixed';
-    return chartDot({ cx: x(p.t).toFixed(1), cy: y(p.honor).toFixed(1), r: 3.5, cls,
+    return chartDot({ cx: x(p.t).toFixed(1), cy: y(p.honor).toFixed(1), r: 3.5, cls, square: cls === 'loss',
       title: `${when(p.t)}: ${fmt(p.honor)} honor (${pvpResult(p.e)})` });
   }).join('');
   return chartFrame(size, `${floors}${axis.labels.map((l) => yLabel(pad, l.y.toFixed(1), fmt(l.value))).join('')}

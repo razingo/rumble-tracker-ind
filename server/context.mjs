@@ -54,7 +54,8 @@ export function createContext({ root, data, port = DEFAULT_PORT, standalone = fa
       shape,
       onCorrupt: (file, moved) => {
         const msg = `${path.basename(file)} was damaged and could not be read. It was moved to ${path.basename(moved)} `
-          + 'and the tracker started without it. Restore a backup to get the data back.';
+          + 'in the tracker\'s folder. The tracker started without it. To get your data back, open Backup, then Restore an '
+          + 'automatic backup.';
         console.log(msg);
         errorLog.add('data file', msg);
         if (!scanFile) ctx.dataDamaged = true;

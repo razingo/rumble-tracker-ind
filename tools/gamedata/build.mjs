@@ -508,9 +508,11 @@ export function checkTables(dir) {
  */
 export async function buildGameData({ game = findGame(), out, work, due = 'all', onStep = () => {}, log = () => {}, run = {} }) {
   const { script: startScript = runScript, program: startProgram = runProgram, python: findPython = python } = run;
-  if (!game) throw noGame('Warcraft Rumble was not found on this PC.');
+  if (!game) throw noGame('Warcraft Rumble was not found on this PC. Install the game and start it once, then try again.');
   const bundles = bundlesOf(game);
-  if (!existsSync(bundles)) throw noGame(`The game's files were not found in ${game}.`);
+  if (!existsSync(bundles)) {
+    throw noGame(`The game's files were not found in ${game}. Start the game once so it can download its files, then try again.`);
+  }
   const build = gameVersion(game);
   log(`Warcraft Rumble ${build} in ${game}`);
   mkdirSync(out, { recursive: true });

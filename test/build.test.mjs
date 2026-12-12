@@ -257,9 +257,10 @@ test('without what earlier steps left in the working folder, or without the game
     // no game: a problem the player can fix, and the page asks for the game's folder
     const noGame = await read(s, 'all', standIns(), { game: s.at('nowhere') }).catch((e) => e);
     assert.ok(noGame instanceof BuildError && noGame.needsFolder);
-    assert.match(noGame.message, /The game's files were not found in /);
+    assert.match(noGame.message,
+      /^The game's files were not found in .*\. Start the game once so it can download its files, then try again\.$/);
     const none = await buildGameData({ game: null, out: s.at('out'), work: s.at('work'), run: standIns() }).catch((e) => e);
-    assert.match(none.message, /was not found on this PC/);
+    assert.equal(none.message, 'Warcraft Rumble was not found on this PC. Install the game and start it once, then try again.');
   } finally {
     s.cleanup();
   }

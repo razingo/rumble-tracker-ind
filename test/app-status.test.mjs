@@ -20,8 +20,9 @@ const { boot } = await import('../web/scripts/app.js');
 test('a first load the tracker does not answer is told in the status line', async () => {
   await boot();
   const status = window.document.querySelector('#status');
-  await until(() => /error/.test(status.className) && /isn't responding/.test(status.textContent));
-  assert.match(window.document.querySelector('#statusAlert').textContent, /isn't responding/, 'a screen reader is told too');
+  await until(() => /error/.test(status.className) && /The tracker has stopped\. Start RumbleTracker\.exe again/.test(status.textContent));
+  assert.match(window.document.querySelector('#statusAlert').textContent, /The tracker has stopped\. Start RumbleTracker\.exe again/,
+    'a screen reader is told too');
 });
 
 test('the status line has its full text as a tooltip, for a message the line cuts short', async () => {

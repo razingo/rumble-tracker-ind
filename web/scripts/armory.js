@@ -38,7 +38,7 @@ function armoryCard(a) {
       </span>`
     : x.slug ? `<span class="armory-mini empty${i === 0 ? ' armory-leader' : ''}"
       title="${esc(newMiniName(x.slug))} ${NOT_IN_DATA} · it stays in the army">?</span>`
-      : `<span class="armory-mini empty${i === 0 ? ' armory-leader' : ''}" title="Empty slot">+</span>`;
+      : `<span class="armory-mini empty${i === 0 ? ' armory-leader' : ''}" title="${i === 0 ? 'Leader' : `Slot ${i + 1}`}: empty">+</span>`;
   return `<article class="panel armory-card" data-armory-id="${esc(a.id)}">
     <div class="armory-head">
       ${nameField({ cls: 'armory-name', 'data-armory-field': 'name' }, a.name)}
@@ -101,7 +101,7 @@ export function renderArmory() {
       ${all.length === 0
         ? '<div class="panel muted">No saved armies yet. Build one on the Army tab and click Save as new.</div>'
         : list.length === 0
-          ? '<div class="panel muted">No armies match the search or tags.</div>'
+          ? '<div class="panel muted">No armies match the search or tags. Clear them to see every army.</div>'
           : `<div class="armory-grid">${list.map(armoryCard).join('')}</div>`}`;
   }, { within: '[data-armory-id]' });
 }
