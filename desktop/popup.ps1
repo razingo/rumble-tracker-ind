@@ -10,9 +10,9 @@
 # since 1970: a wait that ends sooner closes it unseen). RT_OWNER is the window program's process ID: the pop-up shows
 # on the screen of the tracker's window while it is open, else where the mouse is. RT_CHECK builds the pop-up without
 # showing it and prints "built" (for the tests); with RT_SHOT, the start of a file's path, it also saves what it
-# looks like there as -<kind>.png, and for ask the folder picker's. For ask, RT_CHECK as "folders" also prints the
-# folders listed, one to a line, and as "make" it makes a folder named RT_NEW in the one open and prints what the
-# picker says to that.
+# looks like there as -<kind>.png, and for ask the folder picker's. For ask, RT_CHECK as "note" also prints what is said
+# of the open folder, and as "folders" also prints the folders listed, one to a line, and as "make" it makes a folder
+# named RT_NEW in the one open and prints what the picker says to that.
 # Prints what was pressed: "ok <folder>" for ask, "ok <the button's number, from 0>" for a message with RT_BUTTONS,
 # "ok" for a plain message, and "cancel" when it was closed another way. The launcher takes anything else as the
 # pop-up not having been shown.
@@ -366,7 +366,19 @@ if ($kind -eq 'ask') {
     $pWhere.Text = $shown
     $pEmpty.Visible = ($names.Count -eq 0)
     foreach ($c in @($pUp, $pUse, $pNew, $pMake)) { $c.Enabled = [bool]$full }
+    # (what is said of the open folder before it is used: too long for the tracker's files, or in OneDrive. Use refuses
+    # a path that is too long all the same, in desktop/launcher/folder.cjs)
     $pNote.Text = ''
+    if ($full) {
+      $trimmed = $full.TrimEnd('\', '/')
+      if ($trimmed.Length -gt $picker.homeMax) {
+        $pNote.Text = Say $say.tooLong @{ n = $trimmed.Length; max = $picker.homeMax }
+      } elseif (@($picker.cloudRoots | Where-Object {
+            $_ -and ($trimmed -eq $_.TrimEnd('\', '/') -or
+              $trimmed.StartsWith($_.TrimEnd('\', '/') + '\', [StringComparison]::OrdinalIgnoreCase)) }).Count) {
+        $pNote.Text = $say.cloud
+      }
+    }
     return $true
   }
   # The path of the folder at a place in the list
@@ -506,6 +518,7 @@ if ($env:RT_CHECK) {
     Shot $pick 'pick'
     [Console]::Out.Write("built $($pList.Items.Count) folders in $($script:at)")
     if ($env:RT_CHECK -eq 'folders') { foreach ($n in $pList.Items) { [Console]::Out.Write("`n$n") } }
+    if ($env:RT_CHECK -eq 'note') { [Console]::Out.Write("`n$($pNote.Text)") }
     if ($env:RT_CHECK -eq 'make') {
       $pNew.Text = $env:RT_NEW
       MakeFolder

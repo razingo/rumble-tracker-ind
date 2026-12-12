@@ -188,7 +188,7 @@ const hasPrevious = (target) => fs.existsSync(oldExe(target));
  * can't be replaced or the new one can't be started; the exe that was there is back in its place then. `say` gets
  * the lines for the log.
  */
-function updateTo({ target, exe, version, sha256, args, start, runs = null, say = console.log }) {
+function updateTo({ target, exe, version, sha256, args, start, runs = null, say = console.log, files = fs }) {
   try {
     // (the bytes that are checked are the bytes that are written: the file is read once)
     const bytes = fs.readFileSync(exe);
@@ -198,27 +198,31 @@ function updateTo({ target, exe, version, sha256, args, start, runs = null, say 
         + `Download version ${version} from GitHub Releases instead.`));
     }
     // The new exe is written whole beside the old one first (a full disk or a power cut then leaves the old one where
-    // it is), and only then are the names swapped: two renames.
+    // it is), and only then are the names swapped: two renames. A copy an earlier update left, cut off, goes first, and
+    // one that this update wrote does not stay when the swap is refused (it is as big as the exe).
     const beside = newExe(target);
+    files.rmSync(beside, { force: true });
     try {
-      const file = fs.openSync(beside, 'w');
+      const file = files.openSync(beside, 'w');
       try {
-        fs.writeFileSync(file, bytes);
-        fs.fsyncSync(file);
+        files.writeFileSync(file, bytes);
+        files.fsyncSync(file);
       } finally {
-        fs.closeSync(file);
+        files.closeSync(file);
       }
+      files.rmSync(oldExe(target), { force: true });
+      files.renameSync(target, oldExe(target));
     } catch (e) {
-      fs.rmSync(beside, { force: true });
+      files.rmSync(beside, { force: true });
       throw e;
     }
-    fs.rmSync(oldExe(target), { force: true });
-    fs.renameSync(target, oldExe(target));
     try {
-      fs.renameSync(beside, target);
+      files.renameSync(beside, target);
+      // (a scanner may have quarantined or cut the new file the moment it took its name: it is not started then)
+      if (files.statSync(target).size !== bytes.length) throw new Error('the new exe is not whole in its place');
     } catch (e) {
-      fs.renameSync(oldExe(target), target);
-      fs.rmSync(beside, { force: true });
+      files.renameSync(oldExe(target), target);
+      files.rmSync(beside, { force: true });
       throw e;
     }
   } catch (e) {

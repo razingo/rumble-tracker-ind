@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, execFile } from 'node:child_process';
-import { readFileSync, readdirSync, existsSync, mkdirSync, writeFileSync, symlinkSync, cpSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, mkdirSync, writeFileSync, symlinkSync, cpSync, utimesSync } from 'node:fs';
 import path from 'node:path';
 import { POWERSHELL } from '../server/platform/windows/system.mjs';
 import look from '../desktop/look.cjs';
@@ -126,25 +126,40 @@ test('a WebView2 older than 111 gets the help window with its own words, and 111
   assert.equal((await lines('110.0.1587.69'))[0], 'webview: version 110.0.1587.69 is older than 111');
 });
 
-test('the tray icon reports ready, then the game state', { skip: !windows && 'Windows only', timeout: 60000 }, async () => {
+/** What the tray icon's process reports about a game called `name`: its lines, and what it wrote to standard error. */
+async function trayReports(name) {
   const child = spawn(POWERSHELL, windowArgs, {
     windowsHide: true,
-    // A game name that never runs, so the answer is known; no window is opened (RT_SHOW unset).
+    // (no window is opened: RT_SHOW unset)
     env: { ...process.env, RT_SCRIPT: path.join(DESKTOP, 'window.ps1'), RT_TITLE: 'Tray test', RT_LOOK: lookForScripts(),
       RT_TALK: talk.talkForScripts(),
       RT_DATA: process.cwd(), RT_EXE: process.execPath,
-      RT_PARENT: String(process.pid), RT_GAME: 'NoSuchGameForTrayTest', RT_LIB: LIB, RT_PROFILE: process.cwd() },
+      RT_PARENT: String(process.pid), RT_GAME: name, RT_LIB: LIB, RT_PROFILE: process.cwd() },
   });
   let out = '', err = '';
   child.stdout.on('data', (c) => { out += c; });
   child.stderr.on('data', (c) => { err += c; });
   try {
     await until(() => /game [01]/.test(out), { tries: 2000, every: 20 });
-    assert.deepEqual(out.split(/\r?\n/).filter(Boolean), ['game 0'], `stderr: ${err}`);
-    assert.equal(err.replace(/^#< CLIXML\s*/, '').trim(), '', 'no errors (the shutdown hook compiled)');
+    return { lines: out.split(/\r?\n/).filter(Boolean), err: err.replace(/^#< CLIXML\s*/, '').trim() };
   } finally {
     child.kill();
   }
+}
+
+test('the tray icon reports ready, then the game state', { skip: !windows && 'Windows only', timeout: 60000 }, async () => {
+  // A game name that never runs, so the answer is known
+  const none = await trayReports('NoSuchGameForTrayTest');
+  assert.deepEqual(none.lines, ['game 0'], `stderr: ${none.err}`);
+  assert.equal(none.err, '', 'no errors (the shutdown hook compiled)');
+  // one that runs, in this session (this test's own program)
+  assert.deepEqual((await trayReports('node')).lines, ['game 1']);
+});
+
+test('a game of another Windows session (another user\'s, on a shared PC) is not the player\'s game running', {
+  skip: !windows && 'Windows only', timeout: 60000 }, async () => {
+  // services.exe is only ever in Windows' own session 0, never in the one a player signs in to
+  assert.deepEqual((await trayReports('services')).lines, ['game 0']);
 });
 
 // A temporary folder of the test's own: the uninstall removes the tracker's folders in it, and must not touch those of
@@ -211,6 +226,44 @@ test('uninstalling removes a junction inside the tracker\'s folder as a link, an
   }
 });
 
+test('uninstalling ends with a message: all removed, or what is left, one by one, and where the details are', {
+  skip: !windows && 'Windows only', timeout: 90000 }, async () => {
+  const { dir, file, at, cleanup } = scratchDir('rt-uninstall-msg-');
+  const base = { RT_FILES_ONLY: '1', RT_PARENT: '0', RT_NOTE: '', RT_LOCAL: '', RT_TRIES: '1', ...ownTemp(dir) };
+  let holder = null;
+  mkdirSync(at('temp'));
+  try {
+    // everything goes: said so
+    file('home/RumbleTracker/data/names.json');
+    file('zip/RumbleTracker.exe');
+    const said = at('said.txt');
+    await run({ ...base, RT_HOME: path.join(dir, 'home', 'RumbleTracker'), RT_EXE: path.join(dir, 'zip', 'RumbleTracker.exe'),
+      RT_MESSAGE_FILE: said }, 'uninstall.ps1');
+    assert.equal(readFileSync(said, 'utf8').replace(/^\uFEFF/, '').trim(), 'The tracker was removed from this PC.');
+    // a file another program holds open is left, and named in the message with the log's place
+    file('home2/RumbleTracker/data/held.json');
+    file('zip2/RumbleTracker.exe');
+    const held = path.join(dir, 'home2', 'RumbleTracker', 'data', 'held.json');
+    holder = spawn(POWERSHELL, ['-NoProfile', '-NonInteractive', '-Command',
+      `$f = [IO.File]::Open($env:HELD, 'Open', 'Read', 'None'); 'held'; Start-Sleep -Seconds 60`],
+    { windowsHide: true, env: { ...process.env, HELD: held } });
+    await new Promise((resolve) => { holder.stdout.once('data', resolve); });
+    const said2 = at('said2.txt');
+    await run({ ...base, RT_HOME: path.join(dir, 'home2', 'RumbleTracker'), RT_EXE: path.join(dir, 'zip2', 'RumbleTracker.exe'),
+      RT_MESSAGE_FILE: said2 }, 'uninstall.ps1');
+    const text = readFileSync(said2, 'utf8').replace(/^\uFEFF/, '');
+    assert.match(text, /^The tracker was removed, except for these, which another program had open\. You can delete them yourself:/);
+    assert.ok(text.includes(path.join(dir, 'home2', 'RumbleTracker')), 'the folder that is left is named');
+    assert.match(text, /The details are in .*RumbleTracker-uninstall\.log\./);
+    assert.ok(!existsSync(path.join(dir, 'zip2', 'RumbleTracker.exe')), 'what could be removed is');
+    assert.match(readFileSync(path.join(dir, 'temp', 'RumbleTracker-uninstall.log'), 'utf8'), /RumbleTracker/);
+  } finally {
+    holder?.kill();
+    await new Promise((resolve) => { setTimeout(resolve, 300); });
+    cleanup();
+  }
+});
+
 test('the integration script\'s helpers compile, and are kept where it is told', {
   skip: !windows && 'Windows only', timeout: 60000 }, async () => {
   // Only the helpers, as running the rest would create a shortcut and register a link type.
@@ -240,6 +293,42 @@ test('the integration script\'s helpers compile, and are kept where it is told',
     writeFileSync(path.join(cache, dll), changed);
     assert.match(await run({ RT_CACHE: cache }), /compiled/);
     assert.notDeepEqual(readFileSync(path.join(cache, dll)), changed, 'compiled again over the changed one');
+  } finally {
+    cleanup();
+  }
+});
+
+test('a compile that was cut off leaves nothing behind for long, and helpers that can not be kept are said so', {
+  skip: !windows && 'Windows only', timeout: 60000 }, async () => {
+  const script = readFileSync(path.join(DESKTOP, 'integration.ps1'), 'utf8');
+  const helpersOnly = `${script.slice(0, script.indexOf('\n$exe = $env:RT_EXE'))}\n'compiled'`;
+  const { at, cleanup } = scratchDir('rt-helpers-left-');
+  const run = (env) => new Promise((resolve, reject) => {
+    execFile(POWERSHELL, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded(helpersOnly)],
+      { windowsHide: true, env: { ...process.env, RT_HELPERS: path.join(DESKTOP, 'helpers.ps1'), ...env } },
+      (e, stdout, stderr) => (e ? reject(new Error(stderr || e.message)) : resolve({ stdout, stderr })));
+  });
+  try {
+    const cache = at('cache');
+    mkdirSync(cache);
+    // what a hard kill left: a half-written copy, from a compile that began long ago, and one that began just now
+    const old = path.join(cache, 'integration-0123456789abcdef.dll.4242.tmp');
+    const fresh = path.join(cache, 'window-0123456789abcdef.dll.4343.tmp');
+    for (const f of [old, fresh]) writeFileSync(f, 'half');
+    const long = new Date(Date.now() - 3600 * 1000);
+    utimesSync(old, long, long);
+    assert.match((await run({ RT_CACHE: cache })).stdout, /compiled/);
+    assert.equal(existsSync(old), false, 'the old leftover is gone');
+    assert.equal(existsSync(fresh), true, 'one that may be a compile under way is left');
+    // a place that can't be made (a file stands where the folder would go): compiled in memory, and said once
+    writeFileSync(at('file'), 'x');
+    const kept = await run({ RT_CACHE: path.join(at('file'), 'sub') });
+    assert.match(kept.stdout, /compiled/);
+    assert.match(kept.stderr, new RegExp(/Helpers: the compiled integration helper could not be kept \(.+\), /.source +
+      /so it is compiled again at every start\. The window opens 1 to 2 seconds slower\./.source));
+    assert.equal(kept.stderr.match(/Helpers:/g).length, 1);
+    // no place named at all: nothing was to be kept, nothing is said
+    assert.doesNotMatch((await run({ RT_CACHE: '' })).stderr, /Helpers:/);
   } finally {
     cleanup();
   }

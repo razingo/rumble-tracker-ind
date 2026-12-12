@@ -2,7 +2,8 @@
 # - a Start menu shortcut with the tracker's app ID, so its notifications show under its own name and icon;
 # - the rumble-tracker: link type, which starts the exe: clicking a notification opens the tracker;
 # - after an update (RT_REFRESH=1), asks Explorer to redraw the exe's icon (it caches icons by path).
-# Writes "shortcut", "protocol" and "icon" lines for what succeeded; errors go to standard error.
+# Writes "shortcut" (and "shortcut-at" and the shortcut's path), "protocol" and "icon" lines for what succeeded;
+# errors go to standard error.
 # Environment: RT_EXE (the exe), RT_AUMID (app ID), RT_TITLE (shortcut name), RT_REFRESH, RT_CACHE (the folder to keep
 # the compiled helpers below in) and RT_HELPERS (desktop/helpers.ps1, which compiles them).
 $ErrorActionPreference = 'Stop'
@@ -87,6 +88,7 @@ try {
   $lnk = Join-Path ([Environment]::GetFolderPath('Programs')) "$($env:RT_TITLE).lnk"
   [RtIntegration]::Shortcut($lnk, $exe, $env:RT_AUMID, $env:RT_TITLE)
   'shortcut'
+  "shortcut-at $lnk" # (where it went: the launcher looks there, as Windows' Programs folder may be redirected)
 } catch { [Console]::Error.WriteLine("shortcut: $_") }
 try {
   $key = 'HKCU:\Software\Classes\rumble-tracker'

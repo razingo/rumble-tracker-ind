@@ -2,19 +2,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { createSettings } from '../server/settings.mjs';
 import { givenGameFolder } from '../server/game/folder.mjs';
 import { testContext } from './helpers.mjs';
 
 // Settings in the exe, with Windows answering `windows` (true: the change is taken) and the game data's checks counted.
-async function exe(t, { windows = true } = {}) {
+async function exe(t, { windows = true, off = false, refusal = null } = {}) {
   const { ctx, cleanup } = await testContext({ standalone: true });
   t.after(cleanup); // (also when the test fails)
   const did = { autostart: false, gameChecks: 0, updateChecks: 0 };
   ctx.appUpdate = { check: () => { did.updateChecks++; }, settingsView: () => ({}) };
   const settings = createSettings(ctx, {
-    autostart: { get: async () => did.autostart, set: async (on) => (windows ? ((did.autostart = on), true) : false) },
+    autostart: { get: async () => did.autostart && !off, disabledInWindows: async () => did.autostart && off, refusal: () => refusal,
+      set: async (on) => (windows ? ((did.autostart = on), true) : false) },
     gameData: { check: () => { did.gameChecks++; }, gameFolder: async () => '' },
   });
   return { ctx, did, settings };
@@ -53,6 +54,7 @@ test('a change that is right is kept whole, and sets off what it should', async 
   const { ctx, did, settings } = await exe(t);
   const game = path.join(ctx.paths.DATA, 'Rumble');
   await mkdir(path.join(game, 'Data', 'StreamingAssets', 'Bundles'), { recursive: true });
+  await writeFile(path.join(game, 'WarcraftRumble.exe'), 'x');
   const r = await settings.change({ startWithWindows: true, closeWindow: 'quit', checkUpdates: false, gameFolder: `"${game}\\"` });
   assert.equal(r.error, undefined);
   assert.deepEqual([r.view.startWithWindows, r.view.closeWindow, r.view.checkUpdates, r.view.gameFolder], [true, 'quit', false, game]);
@@ -84,4 +86,22 @@ test('a saved setting that is no choice for it gives the default', async (t) => 
   t.after(cleanup); // (also when the test fails)
   await ctx.user.setAppSetting('closeWindow', 'later');
   assert.equal(ctx.user.appSettings.closeWindow, 'ask');
+});
+
+test('Start with Windows that Windows\' own Startup settings turned off is shown as off, with why', async (t) => {
+  const { did, settings } = await exe(t, { off: true });
+  did.autostart = true; // (the entry is there, and Windows has it turned off)
+  const view = await settings.get();
+  assert.deepEqual([view.startWithWindows, view.startWithWindowsOffInWindows], [false, true]);
+  did.autostart = false;
+  assert.deepEqual([(await settings.get()).startWithWindows, (await settings.get()).startWithWindowsOffInWindows], [false, false]);
+});
+
+test('Start with Windows is refused, with a sentence, from a place Windows clears', async (t) => {
+  const { did, settings } = await exe(t, { refusal: 'Not saved. Move RumbleTracker.exe out of the temporary folder first.' });
+  const r = await settings.change({ startWithWindows: true });
+  assert.deepEqual(r, { status: 400, error: 'Not saved. Move RumbleTracker.exe out of the temporary folder first.' });
+  assert.equal(did.autostart, false);
+  // (turning it off is always allowed)
+  assert.equal((await settings.change({ startWithWindows: false })).error, undefined);
 });

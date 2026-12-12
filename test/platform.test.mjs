@@ -17,7 +17,7 @@ test('every system offers the same things', () => {
     assert.equal(typeof windows[name], 'function', name);
     assert.equal(typeof none[name], 'function', name);
   }
-  assert.deepEqual(Object.keys(windows.autostart).sort(), ['command', 'read', 'refresh', 'set']);
+  assert.deepEqual(Object.keys(windows.autostart).sort(), ['command', 'disabledInWindows', 'read', 'refresh', 'set']);
   assert.equal(platform, process.platform === 'win32' ? windows : none);
 });
 
@@ -58,4 +58,16 @@ test('Start with Windows runs the exe in quotes with the flag the launcher start
   assert.equal(cmd, '"C:\\Users\\Some One\\Rumble Tracker\\RumbleTracker.exe" --background');
   const flag = cmd.split(' ').pop();
   assert.match(readFileSync('desktop/launcher.cjs', 'utf8'), new RegExp(`args\\.has\\('${flag}'\\)`), 'the launcher reads the flag');
+});
+
+test('Explorer is opened for a folder, and a failure to start it is said in a sentence', async () => {
+  const exec = (code) => (file, args, done) => done(code === null ? null : Object.assign(new Error('x'), { code }));
+  assert.equal(await windows.openFolder('D:\\Games', exec(null)), true);
+  // (Explorer answers with an exit code of 1 when it opened the folder: that is no failure)
+  assert.equal(await windows.openFolder('D:\\Games', exec(1)), true);
+  await assert.rejects(windows.openFolder('D:\\Games', exec('ENOENT')),
+    /Explorer could not be opened\. Open the folder yourself: D:\\Games/);
+  await assert.rejects(windows.openStartupSettings(exec('ENOENT')), /Startup settings could not be opened/);
+  assert.equal(await windows.openStartupSettings(exec(null)), true);
+  await assert.rejects(none.openStartupSettings(), /no Startup settings/);
 });

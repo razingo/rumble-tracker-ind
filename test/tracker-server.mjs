@@ -17,7 +17,7 @@ export const ACC = hexId(1, 1), UNIT = hexId(0xa, 0xb), OTHER = hexId(0xc, 0xd);
 export async function startTracker({ key = null } = {}) {
   const { ctx, cleanup } = await testContext({ standalone: true });
   ctx.key = key; // (the exe's window key: with one, the API answers only requests that carry its cookie)
-  const calls = { quit: [], checks: 0, autostart: false, notifies: true };
+  const calls = { quit: [], checks: 0, autostart: false, notifies: true, gameFolder: '' };
   const github = { version: '1.0.0', error: null, now: Date.now() };
   ctx.accounts.set(ACC, { snapshot: { units: [{ id: UNIT, level: 1 }], currencies: [] }, events: [] });
   ctx.user.pvpHistory[ACC] = [{ id: 'P1', t: 'T1', season: 's', honor: 5, vp: 50, dh: 5, dv: 50, unexplained: true }];
@@ -32,6 +32,8 @@ export async function startTracker({ key = null } = {}) {
     shutdown: (reason) => calls.quit.push(reason),
     notifier: { test: async () => calls.notifies },
     gameRunning: async () => false,
+    // (the folder the game is read from: a test sets calls.gameFolder)
+    gameData: { check: () => {}, gameFolder: async () => calls.gameFolder },
     autostart: { get: async () => calls.autostart, set: async (on) => {
       calls.autostart = on;
       return true;

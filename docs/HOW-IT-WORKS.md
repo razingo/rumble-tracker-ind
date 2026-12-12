@@ -5,7 +5,9 @@ What Rumble Collection Tracker does in the background, and what it stores where.
 
 ## Reading the game
 
-Warcraft Rumble keeps its save in the Windows registry. The tracker only **reads** it; it never changes it.
+Warcraft Rumble keeps its save in the Windows registry. The tracker only **reads** it; it never changes it. The tracker's
+own few registry reads (the folders Windows keeps for you, Start with Windows) go through `reg.exe` run in UTF-8, so
+names with accents or other alphabets come out as they are.
 
 - While the game runs, the tracker reads the save every 5 seconds.
 - When the game closes, it reads it a few more times over the next 30 seconds (the game may still be saving), then
@@ -146,7 +148,10 @@ When there's a newer version, a dialog offers:
   minute or arrives damaged says so, with *Try again*, which looks at the release once more first, and *Open GitHub
   Releases*. The exe is checked against its checksum once more just before it is copied into place, and one that
   changed on the disk meanwhile is not installed. If the new version doesn't start, the previous one is put back and
-  keeps running, and says why: at once when the new one ends, after a minute at the most when it hangs.
+  keeps running, and says why: at once when the new one ends, after a minute at the most when it hangs. The exe being
+  replaced is the one Windows says is running now, also after it was moved or renamed meanwhile, and a leftover
+  `.new` file from an earlier try is removed first. After the swap the new exe's size is checked, and if it is not whole
+  the old one is put back.
 - **Later**: hides the dialog for a day, also across restarts, or until a newer version is out.
 
 The dialog waits while the tracker looks at its own folder after a start, and asks about it when it has to (see
@@ -169,7 +174,7 @@ When the exe is first started, and again after an update or when it is moved, it
 |---|---|
 | A Start menu shortcut *Rumble Collection Tracker* | Notifications and the window's taskbar button show the tracker's name and icon, and you can start it from the Start menu |
 | The `rumble-tracker:` link type (`HKEY_CURRENT_USER\Software\Classes\rumble-tracker`) | Clicking a notification starts the exe, which opens the running tracker's window |
-| *Start with Windows*, only if you tick it in **⚙ Settings** (`…\CurrentVersion\Run`, value `RumbleCollectionTracker`) | Starts the tracker in the tray when you sign in |
+| *Start with Windows*, only if you tick it in **⚙ Settings** (`…\CurrentVersion\Run`, value `RumbleCollectionTracker`) | Starts the tracker in the tray when you sign in. Windows' own switch for it (`…\Explorer\StartupApproved\Run`) is read too: when it is off there, the tracker counts it as off and clears that mark when you tick the box again |
 
 ## Files and folders
 
@@ -237,7 +242,9 @@ notification settings Windows keeps for the tracker are removed. Next to the exe
 go (the README, license and notice files only when the release's `THIRD-PARTY-NOTICES` folder is beside the exe, as
 in the zip); the folder goes too if nothing else is left in it. Of the folder you picked, only the `RumbleTracker` folder in it
 is removed, and of what a move of the folder left behind, only what is in a `RumbleTracker` folder or its `data`. If
-another program holds a file open so it can't be removed, a message lists what is left for you to delete.
+another program holds a file open so it can't be removed, the closing message lists what is left (the first 10) for you to
+delete, and the details are in `%TEMP%\RumbleTracker-uninstall.log`. The shortcut, the link, Start with Windows and the
+notification settings are checked after their removal, and listed if they are still there.
 
 By hand:
 

@@ -25,6 +25,9 @@ function Use-Helpers([string]$name, [string]$source, [string[]]$references = @()
     $old = [DateTime]::UtcNow.AddMinutes(-10)
     Get-ChildItem -LiteralPath ([IO.Path]::GetTempPath()) -Filter 'RumbleTracker-*.dll' -ErrorAction SilentlyContinue |
       Where-Object { $_.LastWriteTimeUtc -lt $old } | Remove-Item -Force -ErrorAction SilentlyContinue
+    # (and the half-written copies of a compile that was cut off: they are named by the process that made them)
+    Get-ChildItem -LiteralPath $dir -Filter '*.tmp' -ErrorAction SilentlyContinue |
+      Where-Object { $_.LastWriteTimeUtc -lt $old } | Remove-Item -Force -ErrorAction SilentlyContinue
     try {
       if ((Test-Path -LiteralPath $dll) -and (Test-Path -LiteralPath $note) -and
         (Get-Sha256Hex ([IO.File]::ReadAllBytes($dll))) -eq [IO.File]::ReadAllText($note).Trim()) {
@@ -50,7 +53,10 @@ function Use-Helpers([string]$name, [string]$source, [string[]]$references = @()
       Add-Type -LiteralPath $dll
       return
     } catch {
-      # not kept: compiled in memory below
+      # not kept: compiled in memory below (and said, once: the launcher puts what a script writes here in its log)
+      $why = ([string]$_.Exception.Message -replace '\s+', ' ').Trim()
+      [Console]::Error.WriteLine("Helpers: the compiled $name helper could not be kept ($why), so it is compiled again at " +
+        'every start. The window opens 1 to 2 seconds slower.')
     } finally {
       Remove-Item -Force -ErrorAction SilentlyContinue -LiteralPath $made, "$dll.$PID.tmp"
     }

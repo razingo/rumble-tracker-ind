@@ -24,6 +24,9 @@ const { FOLDER_NAME, locate: findFolder, warnIfShared, readNote } = require('./l
 const { folderRisk } = require('./launcher/folder-risk.cjs');
 // Its own pop-ups, and how PowerShell is given a script:
 const { createPopups, lockedDown, LOCKED, psArgs, PS_RUN_FILE } = require('./launcher/popup.cjs');
+const { freshExePath } = require('./launcher/fresh-exe.cjs');
+const integration = require('./launcher/integrate.cjs');
+const throwaway = require('./launcher/throwaway.cjs');
 // The look, which the pop-ups and the window are handed (RT_LOOK), and the folder pickers' rules (RT_PICKER):
 const { lookForScripts } = require('./look.cjs');
 const { pickerForScripts } = require('./picker.cjs');
@@ -412,10 +415,21 @@ async function waitForExit(pid) {
 // App updates
 // The server downloads and verifies the new exe (server/update/appupdate.mjs), and it is swapped in for this one
 // (launcher/update.cjs) and started: it waits for this instance to stop.
-const applyUpdate = ({ exe, version, sha256 }) => update.updateTo({ target: process.execPath, exe, version, sha256,
+const applyUpdate = async ({ exe, version, sha256 }) => update.updateTo({ target: await runningExe(), exe, version, sha256,
   args: [`--after-update=${process.pid}:${PORT}`], start: startApart,
   // (one that ends without saying it runs is given up on at once: launcher/update.cjs)
   runs: (child) => update.waitForRun(RUN_NOTES, process.pid, { child }) });
+
+/**
+ * Where this exe is now: it may have been moved while it runs, and process.execPath is where it started. Asked right
+ * before an update and an uninstall, which act on the exe's own files (launcher/fresh-exe.cjs).
+ */
+async function runningExe() {
+  const now = await freshExePath({ pid: process.pid, started: process.execPath, script: freshScript('desktop/fresh-exe.ps1'),
+    run: (args, options) => new Promise((resolve) => { execFile(POWERSHELL, args, options, (err, out) => resolve({ err, out })); }) });
+  if (now.toLowerCase() !== process.execPath.toLowerCase()) console.log('The exe was moved while it ran: it is now at its new place');
+  return now;
+}
 
 /** Quit from the tray, or Windows shutting down. As with Quit on the page, the scan and writes finish first. */
 let quitting = false;
@@ -434,12 +448,13 @@ function quitFromTray(reason) {
  * (a plain detached child didn't survive that). cmd itself is not started detached: it would have no console then,
  * and Windows would open one, in view, for PowerShell.
  */
-function uninstall() {
+async function uninstall() {
   console.log('Uninstalling');
+  const exe = await runningExe();
   spawn(path.join(SYSTEM32, 'cmd.exe'), ['/d', '/c', 'start', '""', '/b', POWERSHELL, ...psArgs(PS_RUN_FILE)], {
     stdio: 'ignore', windowsHide: true,
     env: { ...process.env, RT_SCRIPT: freshScript('desktop/uninstall.ps1'), RT_PARENT: String(process.pid),
-      RT_EXE: process.execPath, RT_HOME: HOME, RT_NOTE: NOTE_DIR,
+      RT_EXE: exe, RT_HOME: HOME, RT_NOTE: NOTE_DIR,
       RT_LOCAL: DEFAULT_HOME, RT_TITLE: TITLE },
   }).unref();
   quitFromTray('Uninstall from Settings');
@@ -456,6 +471,15 @@ async function warnShared() {
     if (done === 'move') restart();
   } catch (e) {
     console.log(`Looking at who can change the tracker's folder failed: ${e.message}`);
+  } finally {
+    host?.setLauncherAsking(false);
+  }
+}
+
+/** Says, at each start from a temporary folder (or from inside a zip), to keep the exe where it will stay. */
+async function warnThrowAway() {
+  try {
+    await popups.show('message', throwaway.WARNING.head, throwaway.WARNING.text);
   } finally {
     host?.setLauncherAsking(false);
   }
@@ -559,11 +583,17 @@ const startSteps = {
     setTimeout(() => { if (startLock.showAsked()) showWindow(); }, SHOW_REQUEST_LATE);
     if (args.has('--restored')) showRestored();
     update.removeLeftovers(process.execPath); // (the previous exe, kept since an update, and a rolled-back one)
-    // not needed right away, so it doesn't slow down the window opening
-    setTimeout(integrate, INTEGRATE_DELAY);
     // (the page holds back its pop-up of a new version until this has looked, and asked when it has to)
     host?.setLauncherAsking(true);
-    setTimeout(warnShared, INTEGRATE_DELAY);
+    if (throwaway.isThrowAway(process.execPath)) {
+      // Start with Windows, the shortcut and the link would point into a folder Windows clears: they are left alone
+      console.log(`Running from a place Windows clears (${process.execPath}): Windows integration is left alone`);
+      setTimeout(warnThrowAway, INTEGRATE_DELAY);
+    } else {
+      // not needed right away, so it doesn't slow down the window opening
+      setTimeout(integrate, INTEGRATE_DELAY);
+      setTimeout(warnShared, INTEGRATE_DELAY);
+    }
   },
 };
 const main = () => runStart(startSteps);
@@ -574,41 +604,22 @@ const main = () => runStart(startSteps);
 // asks the running tracker to show its window.
 const AUMID = 'razingo.RumbleCollectionTracker';
 const INTEGRATE_DELAY = 5000; // ms after the start
-// What was done is noted with the exe's place and version: while neither changes and the shortcut is there, the next
-// starts leave the shortcut and the registry as they are (the script that writes them takes a moment to run).
+// (what is noted and when it is done again: launcher/integrate.cjs)
 const INTEGRATION_STAMP = () => path.join(HOME, 'integration.json');
-const START_MENU_SHORTCUT = () => path.join(ROAMING, 'Microsoft', 'Windows', 'Start Menu', 'Programs', `${TITLE}.lnk`);
-function integrate() {
-  const stamp = JSON.stringify({ exe: process.execPath, version: APP_VERSION });
-  let saved = null;
-  try {
-    saved = fs.readFileSync(INTEGRATION_STAMP(), 'utf8');
-  } catch {
-    // none yet
-  }
-  if (saved === stamp && fs.existsSync(START_MENU_SHORTCUT())) {
-    host.setNotificationIdentity({ appId: AUMID });
-    host.setNotificationIdentity({ launch: 'rumble-tracker:open' });
-    return;
-  }
+const runIntegration = () => {
   // (the script runs from its file, checked right before: no script text is passed along)
   const env = { ...process.env, RT_SCRIPT: freshScript('desktop/integration.ps1'), RT_EXE: process.execPath,
     RT_AUMID: AUMID, RT_TITLE: TITLE, RT_REFRESH: afterUpdate ? '1' : '', RT_HELPERS: freshScript('desktop/helpers.ps1'),
     RT_CACHE: HELPERS_CACHE };
-  execFile(POWERSHELL, psArgs(PS_RUN_FILE), { windowsHide: true, timeout: 60000, env }, (err, out, stderr) => {
-    const done = new Set(String(out || '').split(/\r?\n/).map((l) => l.trim()));
-    if (done.has('shortcut')) host.setNotificationIdentity({ appId: AUMID });
-    if (done.has('protocol')) host.setNotificationIdentity({ launch: 'rumble-tracker:open' });
-    if (done.has('shortcut') && done.has('protocol') && (!afterUpdate || done.has('icon'))) {
-      try {
-        fs.writeFileSync(INTEGRATION_STAMP(), stamp);
-      } catch {
-        // it is done again at the next start
-      }
-    }
-    const problems = errorLine(stderr);
-    if (err || problems) console.log(`Windows integration: ${problems || `exit ${err.code}`}`);
+  return new Promise((resolve) => {
+    const options = { windowsHide: true, timeout: 60000, env };
+    execFile(POWERSHELL, psArgs(PS_RUN_FILE), options, (err, out, stderr) => resolve({ err, out, stderr }));
   });
+};
+function integrate() {
+  integration.integrate({ stamp: INTEGRATION_STAMP(), exe: process.execPath, version: APP_VERSION, afterUpdate, run: runIntegration,
+    notify: (what) => host.setNotificationIdentity(what), say: (line) => console.log(line), errorLine, aumid: AUMID })
+    .catch((e) => console.log(`Windows integration: ${e.message}`));
 }
 
 main().catch((e) => {

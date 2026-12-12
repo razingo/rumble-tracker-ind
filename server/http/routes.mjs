@@ -155,16 +155,28 @@ export function createRoutes(ctx, deps) {
       const r = await appSettings.change(await readBody(req));
       return r.error ? [r.status, { error: r.error }] : [200, { ok: true, ...r.view }];
     },
-    // The open-folder buttons in Settings: shows the tracker's own folder or the game's in Explorer.
+    // The open-folder buttons in Settings: shows the tracker's own folder or the game's in Explorer. A folder that is
+    // gone is said, not handed to Explorer (which would open another folder in its place), and so is an Explorer that
+    // did not start.
     'POST /api/open-folder': async (req) => {
       const { which } = await readBody(req);
       const folder = which === 'storage' ? host.options.storage?.folder : which === 'game' ? await deps.gameData?.gameFolder() : null;
       if (!folder) return [400, { error: 'There is no such folder to open.' }];
-      // (Explorer, given a folder that is gone, opens another one in its place)
-      if (which === 'storage' && !(await stat(folder).catch(() => null))?.isDirectory()) {
-        return [404, { error: `The tracker's data folder is not there any more: ${folder}` }];
+      if (!(await stat(folder).catch(() => null))?.isDirectory()) return [404, { error: `That folder is gone: ${folder}` }];
+      try {
+        await platform.openFolder(folder);
+      } catch (e) {
+        return [500, { error: e.message }];
       }
-      platform.openFolder(folder);
+      return [200, { ok: true }];
+    },
+    // The Startup apps page of Windows' own settings, for a Start with Windows that Windows has turned off.
+    'POST /api/open-startup-settings': async () => {
+      try {
+        await platform.openStartupSettings();
+      } catch (e) {
+        return [500, { error: e.message }];
+      }
       return [200, { ok: true }];
     },
     // Picking a folder on the page: the folders in one (the disks when none is named), and making a new one.

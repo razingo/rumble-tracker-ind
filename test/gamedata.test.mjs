@@ -22,6 +22,10 @@ test('keeps a game folder given by hand, and refuses one that is not the game', 
     assert.equal(await givenGameFolder(ctx), game);
     assert.equal(findGame(await givenGameFolder(ctx)), game);
     await assert.rejects(setGameFolder(ctx, dir), /not the game's folder/);
+    // the message says the folder holds the exe and Data, so a folder with Data and no exe is refused too
+    await rm(path.join(game, 'WarcraftRumble.exe'));
+    await assert.rejects(setGameFolder(ctx, game), /it should be the one that holds WarcraftRumble\.exe and the Data folder\.$/);
+    await writeFile(path.join(game, 'WarcraftRumble.exe'), 'x');
     await assert.rejects(setGameFolder(ctx, 'Warcraft Rumble'), /whole path/);
     await assert.rejects(setGameFolder(ctx, String.raw`\\server\share\Warcraft Rumble`), /network folder can't be used/);
     assert.equal(await givenGameFolder(ctx), game, 'a refused folder changes nothing');

@@ -384,6 +384,8 @@ function dropShells(gone, kept) {
 // folder picked at the first start (homeProblem); Settings asks them among its own (server/storage.mjs).
 /** It must be given as a whole path. */
 const notWhole = (home) => picker.wholeProblem(home);
+/** The folder it is made in must leave room for the tracker's own files below it (Windows stops at 260 characters). */
+const tooDeep = (home) => picker.lengthProblem(path.dirname(home));
 // What a folder of the tracker's holds (its data, its program's files, the window's data, the exe's own).
 const OWN_FILES = new Set(['data', 'app', 'webview2', 'window', 'RumbleTracker.exe', 'RumbleTracker.exe.old',
   'RumbleTracker.exe.failed'].map((n) => n.toLowerCase()));
@@ -428,6 +430,7 @@ function checkTarget(picked, current) {
   const given = String(picked || '').trim();
   if (notWhole(given)) return { problem: notWhole(given) };
   const home = homeIn(given);
+  if (tooDeep(home)) return { problem: tooDeep(home) };
   const noteDir = path.dirname(current.note);
   if (samePath(home, current.folder)) return { problem: "The tracker's files are already there." };
   if (inside(home, current.folder) || inside(current.folder, home)) {
@@ -447,7 +450,7 @@ function checkTarget(picked, current) {
   return { home, made, undo: () => dropEmpty(made) };
 }
 /** Why the tracker's folder can't be `home`, or null: it must be a folder the tracker can write to. */
-const homeProblem = (home, noteDir) => notWhole(home) || holdsNote(home, noteDir) || notOurs(home) || cantWrite(home);
+const homeProblem = (home, noteDir) => notWhole(home) || tooDeep(home) || holdsNote(home, noteDir) || notOurs(home) || cantWrite(home);
 
 // Finding the folder at a start (locate): the launcher's talk with the user about where the files are, and the move.
 // What it shows and writes is handed in, as `the`:

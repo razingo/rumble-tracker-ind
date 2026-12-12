@@ -13,15 +13,17 @@ const { gameOn: ON, gameOff: OFF } = talk.WINDOW;
 export const RESTART_AFTER = 5 * SECOND; // a watcher that stopped is started again after this
 export const FAILURES = 3; // this many stops in a row, with no report between them, and it is given up
 
-// (the check itself, a process of the game's name being there, is these few lines here and in desktop/window.ps1:
+// (the check itself, a process of the game's name being there in the player's own Windows session, is these few lines
+// here and in desktop/window.ps1:
 // each runs in a loop of its own kind, and sharing three lines between two scripts would cost more than it saves)
 const SCRIPT = `
 $parent = [int]$env:RT_PARENT
+$session = [System.Diagnostics.Process]::GetCurrentProcess().SessionId
 $last = $null
 while ($true) {
   try { [System.Diagnostics.Process]::GetProcessById($parent).Dispose() } catch { exit 0 }
   $found = [System.Diagnostics.Process]::GetProcessesByName($env:RT_GAME)
-  $now = if ($found.Length) { $env:RT_ON } else { $env:RT_OFF }
+  $now = if (@($found | Where-Object { $_.SessionId -eq $session }).Length) { $env:RT_ON } else { $env:RT_OFF }
   foreach ($p in $found) { $p.Dispose() }
   if ($now -ne $last) {
     [Console]::Out.WriteLine($now)
@@ -41,15 +43,25 @@ function startWatcher() {
   return child;
 }
 
-/** One check with tasklist (used before the watcher has reported, and if it can't run). */
-export function gameRunningOnce() {
-  if (process.platform !== 'win32') return Promise.resolve(false);
-  return new Promise((resolve) => {
-    const args = ['/FI', `IMAGENAME eq ${GAME}.exe`, '/NH', '/FO', 'CSV'];
-    execFile(TASKLIST, args, { windowsHide: true, timeout: 10 * SECOND }, (err, out) => {
-      resolve(!err && new RegExp(`${GAME}\\.exe`, 'i').test(out || ''));
-    });
-  });
+/**
+ * The session numbers in tasklist's CSV output (/FO CSV /NH): one line per process, as "Image","PID","Session
+ * Name","Session#","Mem". Resolves to the numbers, as strings.
+ */
+export const sessionsIn = (csv) => String(csv || '').split(/\r?\n/).map((line) => /^"[^"]*","\d+","[^"]*","(\d+)"/.exec(line)?.[1])
+  .filter((n) => n !== undefined);
+
+const tasklist = (args) => new Promise((resolve) => {
+  execFile(TASKLIST, args, { windowsHide: true, timeout: 10 * SECOND }, (err, out) => resolve(err ? null : out || ''));
+});
+
+/** One check with tasklist (used before the watcher has reported, and if it can't run): the game, in this session. */
+export async function gameRunningOnce() {
+  if (process.platform !== 'win32') return false;
+  const [games, own] = await Promise.all([tasklist(['/FI', `IMAGENAME eq ${GAME}.exe`, '/NH', '/FO', 'CSV']),
+    tasklist(['/FI', `PID eq ${process.pid}`, '/NH', '/FO', 'CSV'])]);
+  const mine = sessionsIn(own)[0];
+  // (the session of this process not known: any game counts, as it did)
+  return sessionsIn(games).some((s) => mine === undefined || s === mine);
 }
 
 /**

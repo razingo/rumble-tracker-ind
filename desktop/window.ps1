@@ -65,7 +65,11 @@ public static class RtWin {
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
   [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
   // DWMWA_USE_IMMERSIVE_DARK_MODE, as the page is dark; older Windows ignores it
-  public static void DarkTitle(IntPtr hwnd) { int on = 1; DwmSetWindowAttribute(hwnd, 20, ref on, 4); }
+  // (the dark title bar is attribute 20 from Windows 10 2004 on and 19 before it, which answers non-zero to 20)
+  public static void DarkTitle(IntPtr hwnd) {
+    int on = 1;
+    if (DwmSetWindowAttribute(hwnd, 20, ref on, 4) != 0) DwmSetWindowAttribute(hwnd, 19, ref on, 4);
+  }
   // Started hidden (the launcher starts PowerShell that way), Windows applies that to the first window shown. Showing
   // one hidden once uses that up, so the window itself appears.
   public static void UseUpHiddenStart(IntPtr hwnd) { ShowWindow(hwnd, 0); }
@@ -180,17 +184,22 @@ public static class RtTaskbar {
   // Windows asks for these to be removed before the window goes
   public static void Forget(IntPtr hwnd) { SetAll(hwnd, null, null, null, null); }
 }
-// When Windows signs out or shuts down, the tracker is told so it can write its backup and stop, and it gets a few
-// seconds for that. A hidden top-level window receives WM_ENDSESSION.
+// When Windows signs out or shuts down, the tracker is told so it can write its backup and stop, and it gets up to 15
+// seconds for that, with a reason Windows shows while it waits. A hidden top-level window receives WM_ENDSESSION.
 public class RtEndSession : NativeWindow {
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool ShutdownBlockReasonCreate(IntPtr hwnd, string reason);
+  [DllImport("user32.dll")] static extern bool ShutdownBlockReasonDestroy(IntPtr hwnd);
+  public const int WaitMs = 15000;
   int parent;
   public static string Word; // what the launcher is told (set once this is loaded)
   public RtEndSession(int parent) { this.parent = parent; CreateHandle(new CreateParams()); }
   protected override void WndProc(ref Message m) {
     if (m.Msg == 0x16 && m.WParam != IntPtr.Zero) {
       Console.Out.WriteLine(Word); Console.Out.Flush();
+      try { ShutdownBlockReasonCreate(Handle, "Rumble Collection Tracker is saving your data."); } catch {}
       var sw = Stopwatch.StartNew();
-      while (sw.ElapsedMilliseconds < 4000) { try { Process.GetProcessById(parent).Dispose(); } catch { break; } Thread.Sleep(100); }
+      while (sw.ElapsedMilliseconds < WaitMs) { try { Process.GetProcessById(parent).Dispose(); } catch { break; } Thread.Sleep(100); }
+      try { ShutdownBlockReasonDestroy(Handle); } catch {}
     }
     base.WndProc(ref m);
   }
@@ -737,6 +746,7 @@ if ($env:RT_CHECK) {
 [RtInput]::Start()
 $script:lastGame = ''
 $script:ticks = 0
+$mySession = [System.Diagnostics.Process]::GetCurrentProcess().SessionId
 $timer = New-Object System.Windows.Forms.Timer
 $timer.Interval = 100
 $timer.add_Tick({
@@ -749,8 +759,10 @@ $timer.add_Tick({
   # (what is found is let go of at once, not left for .NET to collect)
   try { [System.Diagnostics.Process]::GetProcessById($parent).Dispose() }
   catch { $tray.Visible = $false; [System.Windows.Forms.Application]::Exit(); return }
+  # (only the player's own session: another signed-in user's game on a shared PC is not theirs)
   $found = [System.Diagnostics.Process]::GetProcessesByName($env:RT_GAME)
-  $game = if ($found.Length) { $toLauncher.gameOn } else { $toLauncher.gameOff }
+  $mine = @($found | Where-Object { $_.SessionId -eq $mySession })
+  $game = if ($mine.Length) { $toLauncher.gameOn } else { $toLauncher.gameOff }
   foreach ($p in $found) { $p.Dispose() }
   if ($game -ne $script:lastGame) { $script:lastGame = $game; Say $game }
 })
