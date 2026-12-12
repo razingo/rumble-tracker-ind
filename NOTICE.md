@@ -1,5 +1,11 @@
 # Notices
 
+## Where the licence texts are
+
+The licence texts named below are in the zip, and also inside `RumbleTracker.exe` itself: **Settings, About, Licences**
+shows them in the window. An update from inside the tracker writes the new version's copies next to the exe, so they
+stay current for someone who updates in place.
+
 ## Not affiliated with Blizzard Entertainment
 
 Rumble Collection Tracker is an unofficial fan tool. It is not affiliated with, endorsed, sponsored or approved by

@@ -99,7 +99,7 @@ test('saving one setting keeps what was typed in another field', async () => {
 test('the notification history is called Sent notifications', async () => {
   await opened();
   assert.deepEqual([...dlg.querySelectorAll('h3')].map((h) => h.textContent),
-    ['General', 'Notifications', 'Sent notifications', 'Uninstall']);
+    ['General', 'Notifications', 'Sent notifications', 'About', 'Uninstall']);
   close();
 });
 

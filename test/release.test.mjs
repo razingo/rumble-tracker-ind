@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateRawSync, crc32 } from 'node:zlib';
 import { WEBVIEW2_LIBS, APP_FILES, builderFiles, ZIP_FILES, versionInfo, markAsGui, zip, peChecksum, setPeChecksum, peResources,
-  NODE_MANIFEST_SHA256, plainOrder } from '../tools/release-parts.mjs';
+  NODE_MANIFEST_SHA256, plainOrder, LICENCE_FILES, licencePath } from '../tools/release-parts.mjs';
 import { changesOf } from '../tools/release-notes.mjs';
 import { createHash } from 'node:crypto';
 import { TAR } from '../server/platform/windows/system.mjs';
@@ -173,6 +173,27 @@ test('the zip holds the exe, what to read, and a license for everything the exe 
   assert.ok(packages.length > 5, 'found the pinned packages in fetch-python.mjs');
   const named = (name) => notices.some((n) => n.toLowerCase().replace(/[-_.]+/g, '').startsWith(name));
   for (const name of ['nodejs', 'webview2', 'font', 'python', ...packages]) assert.ok(named(name), `a license for ${name}`);
+});
+
+test('the exe carries the licence of every component NOTICE.md lists, and the notice and licence of the tracker', () => {
+  const names = LICENCE_FILES.map(([name]) => name);
+  assert.ok(names.includes('NOTICE.md') && names.includes('LICENSE.txt'), 'the notice and the tracker\'s own licence');
+  assert.ok(!names.includes('README.md') && !names.includes(EXE_NAME), 'neither the exe nor the README');
+  assert.equal(licencePath('NOTICE.md'), 'licences/NOTICE.md');
+  const notice = fs.readFileSync(path.join(ROOT, 'NOTICE.md'), 'utf8');
+  const squash = (x) => x.toLowerCase().replace(/[^a-z0-9]+/g, '');
+  const has = (word) => names.some((n) => squash(n.replace(/^THIRD-PARTY-NOTICES\//, '')).startsWith(squash(word)));
+  // the components NOTICE.md names, by its headings and the packages of its Python paragraph
+  const python = /with these packages[^]*?\. Their licenses/.exec(notice.replace(/\s+/g, ' '))[0];
+  const packages = [...python.matchAll(/(?:^|[,(] |and |: )([A-Za-z][\w.-]*) \(/g)].map((m) => m[1]);
+  assert.ok(packages.length >= 10, `found the packages in NOTICE.md (${packages.join(', ')})`);
+  const headings = [...notice.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
+  assert.ok(headings.includes('Node.js') && headings.includes('Microsoft Edge WebView2') && headings.includes('Fonts'));
+  for (const word of ['Node.js', 'WebView2', 'Python', 'Font-LilitaOne', 'Font-Nunito', ...packages]) {
+    assert.ok(has(word), `the exe has a licence for ${word}`);
+  }
+  // the fonts NOTICE.md names are the two in the page
+  assert.match(notice, /Lilita One[^]*Nunito/);
 });
 
 test('uninstalling knows every file the release zip puts next to the exe', () => {

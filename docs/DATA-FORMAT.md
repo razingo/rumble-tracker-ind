@@ -26,9 +26,13 @@ A restored backup goes through the same steps, from the version it names.
 
 What an entry may hold (a saved army's six minis, the length of a name, a talent from 0 to 2) is said in one place,
 `server/rules.mjs`, and asked whichever way the entry comes in: saved from the page, restored from a backup, imported
-from an Armory file, or read from a file at start. An entry that is not as the rules keep it is put right, not
-dropped. A part of an entry the rules don't know (a newer tracker added it) is left as it is on a restore and at
-start. An army may name any mini by its key, whether this PC's game data lists the mini or not, whichever way the
+from an Armory file, or read from a file at start. An entry that is not as the rules keep it is put right where
+something can be kept of it: text is cut to its length, a list is made the size it has to be, a talent that is not 0 to
+2 or a mini that is no mini's key is left out of the army that names it. An entry nothing can be kept of is left out
+whole, and *Report a problem* says so: an account's talents or army slots that are not a list, a reward goal without a
+cost that is a whole number above 0, an entry of an account's list that is not a record, and a history entry that is
+not as the tracker writes it. A part of an entry the rules don't know (a newer tracker added it) is left as it is on a
+restore and at start. An army may name any mini by its key, whether this PC's game data lists the mini or not, whichever way the
 army comes in: a backup or an Armory file may be from a PC whose game has a newer patch. Only a name that is no
 mini's key at all is left out, and an Armory import says how many it left out.
 
@@ -41,6 +45,34 @@ The versions so far:
 |---|---|---|
 | 1 | up to 0.6.10 | The files as described here, without what later versions added |
 | 2 | 0.6.11 | PvP readings and G.R.I.D.s have an `id` |
+
+## Limits
+
+Every limit the tracker keeps, with its name in the code. A test holds this table equal to the code, so the numbers
+here are the real ones. Text is counted in characters as a reader counts them (an emoji is one), without the hidden
+characters that turn text around, and is trimmed.
+
+| What | Limit | In the code |
+|---|---|---|
+| An account's name | 40 characters | `LIMITS.accountName` |
+| A saved army's name (an empty one becomes `Army`) | 40 characters | `LIMITS.armyName` |
+| An army's description | 1000 characters | `LIMITS.description` |
+| A tag (spaces in it become one) | 30 characters | `LIMITS.tag` |
+| Tags on an army (a tag that differs only in capitals is a duplicate and is ignored) | 20 | `LIMITS.tagsPerArmy` |
+| Saved armies per account | 50 | `LIMITS.savedArmies` |
+| A reward goal's label | 120 characters | `LIMITS.goalLabel` |
+| Rewards picked for one goal | 50 | `LIMITS.goalPicks` |
+| Minis in an army, besides its leader | 6 | `RULE_LIMITS.armyMinis` |
+| A saved army's ID | 40 characters | `RULE_LIMITS.armyId` |
+| An army slot's type | 40 characters | `RULE_LIMITS.slotType` |
+| Army slots of one leader | 20 | `RULE_LIMITS.maxSlots` |
+| An army slot's tier (0 up to this) | 20 | `RULE_LIMITS.maxTier` |
+| Progress samples per account | 400 days | `HISTORY_LIMITS.progressDays` |
+| G.R.I.D.s per account | 400 | `HISTORY_LIMITS.grids` |
+| PvP readings per account and season | 2000 | `HISTORY_LIMITS.pvpPerSeason` |
+
+A mini's key is up to 60 characters of small letters, digits and hyphens, starting with a letter or a digit (`isSlug`).
+A talent is 0, 1 or 2. An account ID or a unit ID is 32 lowercase hex characters.
 
 ## IDs
 
@@ -58,7 +90,7 @@ in the tracker changes what they hold.
 |---|---|
 | `names.json` | `{ accounts: { accountId: name }, units: { unitId: slug } }`. The names the player gave their accounts, and the mini a unit ID stands for where the game data does not say |
 | `talents.json` | `{ accountId: { unitId: [talent index] } }`. The talents the player ticked as owned, each 0 to 2, sorted |
-| `army.json` | `{ accountId: { unitId: [slot x7] } }`, a slot being `{ type, tier, boost? }`. A leader's army slots |
+| `army.json` | `{ accountId: { unitId: [slot] } }`, a slot being `{ type, tier, boost? }`, up to 20 of them. A leader's army slots |
 | `armies.json` | `{ accountId: [army] }`. The saved armies (the Armory), in the order the player sees them |
 | `plans.json` | `{ accountId: { eventId: { cost, label, picks, set } } }`. Reward goals; `picks` are the rewards picked (their places in the tree, `"row-col"`, at most 50; a goal from before 0.6.35 has none) and `set` is when the goal was set. A goal is for the run of its event it was set in, and the tracker drops it when that run ends or the event is gone from the game data |
 | `pvp_history.json` | `{ accountId: [reading] }`, oldest first, at most 2000 per account and season (before 0.6.37: 2000 per account) |
@@ -83,7 +115,8 @@ in the tracker changes what they hold.
 }
 ```
 
-`minis` always has six places, `null` for an empty one. `talents` names the talent (0 to 2) chosen for a mini of this
+`minis` always has six places, `null` for an empty one; a mini is in an army once, so a second copy of it, or of the
+leader, is an empty place. A blank name becomes `Army`. `talents` names the talent (0 to 2) chosen for a mini of this
 army. An exported Armory file holds the same armies without their `id`.
 
 ### A PvP reading

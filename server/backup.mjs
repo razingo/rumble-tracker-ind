@@ -51,7 +51,7 @@ export function restoreBackup(files, backup, shape = () => true, leftOut = []) {
 }
 
 // Automatic backups keep one file per local day, replaced by later backups that day, and are deleted after KEEP_DAYS.
-const KEEP_DAYS = 7;
+export const KEEP_DAYS = 7;
 const DAILY = /^rumble-tracker-backup-(\d{4}-\d{2}-\d{2})\.json$/;
 /** A backup's file name, for automatic backups and exports alike. `day` is a local YYYY-MM-DD. */
 export const backupFileName = (day) => `rumble-tracker-backup-${day}.json`;

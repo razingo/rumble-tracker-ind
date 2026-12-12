@@ -255,6 +255,39 @@ function recentSection() {
     : '<p class="muted small">No notifications sent yet. Each one is listed here when it is sent.</p>'}`;
 }
 
+/** The licences of the tracker and of what it carries, which the Licences button opens. */
+function aboutSection() {
+  return `<p class="muted small">An unofficial fan tool, not affiliated with Blizzard Entertainment. The tracker is MIT licensed;
+    the licences of what it carries (Node.js, WebView2, the fonts and the game-data reader's Python) are kept with it.</p>
+    <div class="dialog-actions"><button type="button" class="chip" data-open-licences>Licences</button></div>`;
+}
+
+/** Shows the licence texts in a dialog of their own over Settings. */
+async function openLicences() {
+  let box = $('#licencesDialog');
+  if (!box) {
+    box = document.createElement('dialog');
+    box.id = 'licencesDialog';
+    box.className = 'dialog';
+    box.setAttribute('aria-label', 'Licences');
+    box.addEventListener('click', (e) => { if (e.target === box) box.close(); });
+    document.body.append(box);
+  }
+  const head = `${ENTER_STAYS}<div class="dialog-head"><h2>Licences</h2><button class="chip" value="close" aria-label="Close"
+    title="Close">✕</button></div>`;
+  box.innerHTML = `<form method="dialog" class="dialog-form">${head}<p>Loading…</p></form>`;
+  box.showModal();
+  try {
+    const { files } = await getJson('/api/licences', 'the licences');
+    box.innerHTML = `<form method="dialog" class="dialog-form">${head}<div class="dialog-card">${files.map((f, i) => `
+      <details class="report-details"${i === 0 ? ' open' : ''}><summary>${esc(f.name)}</summary><pre>${esc(f.text)}</pre></details>`)
+    .join('')}</div></form>`;
+  } catch (err) {
+    box.innerHTML = `<form method="dialog" class="dialog-form">${head}
+      <p class="dialog-message small text-warn">${esc(err.message)}</p></form>`;
+  }
+}
+
 /** Uninstall, only in the exe. */
 function uninstallSection() {
   if (!state?.standalone) return '';
@@ -334,6 +367,7 @@ function renderSettings(saved = null) {
     dlg.innerHTML = `<form method="dialog" class="dialog-form">${dialogHead}${section('General', generalSection())}
       ${section('Notifications', notificationsSection())}${section('Sent notifications', recentSection())}
       ${section('Accounts no longer in the game', goneSection())}
+      ${section('About', aboutSection())}
       ${section('Uninstall', uninstallSection(), 'danger')}</form>`;
     for (const [key, value] of typed) {
       const field = [...dlg.querySelectorAll(TYPED)].find((el) => fieldKey(el) === key);
@@ -507,6 +541,7 @@ export function bindSettings() {
     // a click on the backdrop closes the dialog
     if (e.target === dlg) dlg.close();
     else if (e.target.closest('[data-notify-test]')) sendTest(dlg);
+    else if (e.target.closest('[data-open-licences]')) openLicences();
     else if (e.target.closest('[data-uninstall]')) uninstall(dlg);
     else if (e.target.closest('[data-remove-account]')) removeAccount(dlg, e.target.closest('[data-remove-account]').dataset.removeAccount);
     else if (e.target.closest('[data-commit-folder]')) {

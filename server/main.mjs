@@ -21,6 +21,7 @@ import { createNotifier } from './notifications/runner.mjs';
 import { writeDailyBackup, removeLeftovers } from './backup.mjs';
 import { createHttpServer } from './http/server.mjs';
 import { listen } from './listen.mjs';
+import { startLine } from './report-facts.mjs';
 import { DEFAULT_PORT, SECOND, MINUTE, HOUR, DAY, SCAN_MS } from '../web/scripts/lib/constants.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -145,6 +146,8 @@ const server = createHttpServer(ctx, { shutdown, notifier, gameRunning, autostar
 if (!await listen(server, ctx).catch(cannotListen)) await new Promise(() => {}); // (the launcher took over)
 console.log(`Rumble Collection Tracker running at http://localhost:${ctx.port}`);
 console.log(`The tracker's folder: ${ctx.paths.DATA}`);
+console.log(startLine({ version: ctx.appVersion, exe: process.execPath, standalone: STANDALONE,
+  gameFound: !!(await gameData.gameFolder().catch(() => '')) }));
 // The server failing later, while the tracker runs: it stops the normal way, with its backup and writes.
 server.on('error', (e) => {
   console.log(`The server stopped working: ${e.message}`);

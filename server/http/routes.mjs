@@ -6,6 +6,9 @@ import { writeDailyBackup, buildBackup, listDailyBackups, loadDailyBackup, backu
 import { NOTIFY_TYPES } from '../notifications/notify.mjs';
 import { awayAccount } from '../notifications/runner.mjs';
 import { ISSUES_REPO, diagnostics, identity } from '../report.mjs';
+import { readLicences } from '../licences.mjs';
+import { pcFacts } from '../report-facts.mjs';
+import { givenGameFolder } from '../game/folder.mjs';
 import { buildState, liveState, resolveAccount, dataStale } from '../state.mjs';
 import { createHandlers } from './handlers.mjs';
 import { armoryFile } from './armory.mjs';
@@ -212,7 +215,9 @@ export function createRoutes(ctx, deps) {
       // (the launcher asks this with no key, to see whether a tracker is there and whose: it is told no more than that)
       if (!req.keyed) return [200, identity(ctx.appVersion)];
       const t = ctx.tables;
+      const gameFolder = await deps.gameData?.gameFolder?.() || '';
       const details = diagnostics({
+        pc: await pcFacts(ctx, { gameFolder, givenFolder: await givenGameFolder(ctx) }), scan: ctx.scan,
         appVersion: ctx.appVersion, gameBuild: ctx.scan.gameBuild, accounts: ctx.accounts.size, errors: ctx.errorLog.list(),
         data: {
           dataBuild: t.gameData?.gameBuild, dataVersion: t.gameData?.dataVersion, stale: dataStale(ctx),
@@ -236,6 +241,8 @@ export function createRoutes(ctx, deps) {
       ctx.bump();
       return [200, { ok: true }];
     },
+    // The licences of the tracker and of what the exe carries (Settings, Licences)
+    'GET /api/licences': async () => [200, { files: await readLicences(ctx.paths.ROOT) }],
     'POST /api/report/clear': async () => {
       ctx.errorLog.clear();
       ctx.dataDamaged = false; // (automatic backups go on: lifecycle.mjs)

@@ -15,11 +15,11 @@ const details = (n) => ({ about: 'App version: 0.6.35\n\nRecent errors (' + n + 
 
 test('the tracker sends each error whole, however many lines it has', () => {
   const t = '2026-12-01T12:00:00Z';
-  const d = diagnostics({ appVersion: '0.6.35', gameBuild: null, data: null, accounts: 1, page: null,
+  const d = diagnostics({ now: Date.parse(t), appVersion: '0.6.35', gameBuild: null, data: null, accounts: 1, page: null,
     errors: [{ source: 'page', message: 'Boom\n    at x (a.js:1)', count: 1, first: t, last: t }] });
   assert.equal(d.errors.length, 1);
-  assert.match(d.errors[0], /^- \[page\] Boom\n {4}at x \(a\.js:1\) \(2026/);
-  assert.match(d.about, /^App version: 0\.6\.35\n[\s\S]*Recent errors \(1\):$/);
+  assert.match(d.errors[0], /^- \[page\] Boom\n {4}at x \(a\.js:1\) \(2026-12-01 12:00:00 UTC; still happening\)$/);
+  assert.match(d.about, /^Summary: [^\n]*\nReport made: [^\n]*\nApp version: 0\.6\.35\n[\s\S]*Recent errors \(1\), newest first:$/);
 });
 
 test('a short report keeps everything', () => {
@@ -52,5 +52,25 @@ test('one error too long on its own keeps its first line; then what the player w
   assert.ok(!body.includes('at deep'));
   const long = issueUrl('o/r', report({ what: 'word '.repeat(3000) }), details(2), 2000);
   assert.ok(long.length <= 2000);
-  assert.match(bodyOf(long), /…\(shortened\)$/);
+  assert.ok(bodyOf(long).includes('Use "Copy report"'));
+});
+
+test('a long description is shortened first: the details and their closing fence stay, and the player is told', () => {
+  const what = 'The Army tab went blank when I opened it. '.repeat(400);
+  const d = details(2);
+  const url = issueUrl('o/r', report({ what }), d);
+  assert.ok(url.length <= 7500);
+  const body = bodyOf(url);
+  assert.ok(body.includes(detailsText(d)), 'the details are whole');
+  assert.ok(body.endsWith('```'), 'the closing fence is there');
+  assert.equal(body.split('```').length - 1, 2, 'one opening and one closing fence');
+  assert.ok(body.includes('Use "Copy report"'), 'the shortening is told');
+  assert.ok(body.includes('The Army tab went blank'), 'the start of what was written is kept');
+  // text full of characters that are encoded longer (new lines and backticks) is still shortened, not the details
+  const hard = bodyOf(issueUrl('o/r', report({ what: 'a\n`b`\n'.repeat(1500) }), d));
+  assert.ok(hard.includes(detailsText(d)) && hard.endsWith('```'));
+});
+
+test('a report that fits has no shortening note', () => {
+  assert.ok(!bodyOf(issueUrl('o/r', report(), details(1))).includes('Copy report'));
 });

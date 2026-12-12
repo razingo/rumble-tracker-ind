@@ -7,7 +7,7 @@ import path from 'node:path';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { deflateRawSync, crc32 } from 'node:zlib';
 import { generateKeyPairSync, sign } from 'node:crypto';
-import { latestAppOf, latestRelease, zipUrl, zipEntry, exeInZip, downloadUpdate, checkSpace, versionOfTag, MANUAL,
+import { latestAppOf, latestRelease, zipUrl, zipEntry, exeInZip, downloadUpdate, installNotices, checkSpace, versionOfTag, MANUAL,
   sha256 as sha } from '../server/update/appupdate.mjs';
 import { signatureText } from '../server/update/signature.mjs';
 import { proxyFromEnv, proxyFromWindows, proxyHost, useProxy } from '../server/update/proxy.mjs';
@@ -300,7 +300,7 @@ test('writes the download only when both checksums match', async (t) => {
   await assert.rejects(dl(app, target, { fetchImpl: serve(zipBuf, 404) }),
     (e) => /^The download failed\. Try again/.test(e.message) && e.cause.message === 'GitHub answered 404');
   // A failed download leaves the earlier one alone.
-  assert.deepEqual(await readdir(target), ['RumbleTracker-0.4.0.exe']);
+  assert.deepEqual(await readdir(target), ['notices', 'RumbleTracker-0.4.0.exe']); // (the zip's README is kept for installNotices)
 });
 
 test('a download stops once it passes its limit', async () => {
@@ -322,4 +322,48 @@ test('download progress is reported while the zip streams in', async () => {
   // The bytes aren't a valid zip, so progress comes first and then the checksum check fails.
   await assert.rejects(dl(app, 'unused', { fetchImpl, onProgress: (d, t) => seen.push([d, t]) }), /damaged/);
   assert.deepEqual(seen, [[100, 250], [250, 250]]);
+});
+
+// ---- the notices an update brings along ----
+const FOLDER = 'RumbleTracker-0.4.0-win-x64';
+const withNotices = zip([[`${FOLDER}/README.md`, Buffer.from('new readme')], [`${FOLDER}/LICENSE.txt`, Buffer.from('MIT new')],
+  [`${FOLDER}/NOTICE.md`, Buffer.from('notice new')], [`${FOLDER}/THIRD-PARTY-NOTICES/Node.js-LICENSE.txt`, Buffer.from('node new')],
+  [`${FOLDER}/THIRD-PARTY-NOTICES/WebView2-LICENSE.txt`, Buffer.from('wv2 new')], [`${FOLDER}/notes.txt`, Buffer.from('not a notice')],
+  [`${FOLDER}/RumbleTracker.exe`, exe]]);
+const appWith = { ...app, zipSha256: sha(withNotices) };
+
+test('an update keeps the notices of the zip, and installNotices puts them next to the exe, replacing the old ones', async () => {
+  const s = scratchDir();
+  try {
+    await dl(appWith, s.at('update'), { fetchImpl: serve(withNotices) });
+    assert.deepEqual(s.files('update/notices'),
+      ['update/notices/LICENSE.txt', 'update/notices/NOTICE.md', 'update/notices/README.md',
+      'update/notices/THIRD-PARTY-NOTICES/Node.js-LICENSE.txt', 'update/notices/THIRD-PARTY-NOTICES/WebView2-LICENSE.txt']);
+    // next to an exe from an old zip: its notices, a licence that is no more, and its README
+    s.file('exe/NOTICE.md', 'notice old');
+    s.file('exe/README.md', 'old readme');
+    s.file('exe/THIRD-PARTY-NOTICES/Gone-LICENSE.txt', 'gone');
+    await installNotices(s.at('update', 'notices'), s.at('exe'));
+    assert.equal(s.read('exe', 'NOTICE.md'), 'notice new');
+    assert.equal(s.read('exe', 'LICENSE.txt'), 'MIT new');
+    assert.equal(s.read('exe', 'README.md'), 'new readme');
+    assert.equal(s.read('exe', 'THIRD-PARTY-NOTICES', 'WebView2-LICENSE.txt'), 'wv2 new');
+    assert.ok(!s.has('exe', 'THIRD-PARTY-NOTICES', 'Gone-LICENSE.txt'), 'a licence of something no longer carried is removed');
+    // next to a lone exe, no README is made
+    await installNotices(s.at('update', 'notices'), s.at('alone'));
+    assert.ok(s.has('alone', 'NOTICE.md') && !s.has('alone', 'README.md'));
+  } finally {
+    s.cleanup();
+  }
+});
+
+test('a zip without notices still updates, and installs none', async () => {
+  const s = scratchDir();
+  try {
+    assert.ok(await dl(app, s.at('update'), { fetchImpl: serve(zipBuf) }));
+    await installNotices(s.at('update', 'notices'), s.at('exe'));
+    assert.deepEqual(s.files('exe'), []);
+  } finally {
+    s.cleanup();
+  }
 });

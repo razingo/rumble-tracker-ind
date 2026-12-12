@@ -12,7 +12,8 @@ import { ticketsFor, upgradeStep, balanceByRole, newMiniName, isFreeGift,
 import { fmt, plural, when, spanWords } from '../../web/scripts/lib/format.js';
 import { seasonAt, setAt, rankOf } from '../../web/scripts/lib/pvp-season.js';
 
-const GRACE = 3 * HOUR; // older occurrences (tracker not running) are not announced
+export const GRACE = 3 * HOUR; // older occurrences (tracker not running) are not announced
+export const WARN_HOURS = { min: 1, max: 72 }; // how many hours before an end a warning may be set for
 
 /**
  * Notification types: id, label, default state, `tab` (the page's tab a click on its toast opens, if any), whether
@@ -77,8 +78,9 @@ export function cleanSettings(s) {
     const v = s?.types?.[t.id] || {};
     out.types[t.id] = { on: typeof v.on === 'boolean' ? v.on : d.types[t.id].on,
       whenPlaying: typeof v.whenPlaying === 'boolean' ? v.whenPlaying : d.types[t.id].whenPlaying };
-    if (t.hoursBefore) out.types[t.id].hoursBefore = Math.min(72,
-      Math.max(1, typeof v.hoursBefore === 'number' && Number.isFinite(v.hoursBefore) ? Math.round(v.hoursBefore) : t.hoursBefore));
+    if (t.hoursBefore) out.types[t.id].hoursBefore = Math.min(WARN_HOURS.max,
+      Math.max(WARN_HOURS.min, typeof v.hoursBefore === 'number' && Number.isFinite(v.hoursBefore)
+        ? Math.round(v.hoursBefore) : t.hoursBefore));
   }
   // (what a newer tracker keeps here, a setting or a type this one doesn't know, stays as it is)
   return { ...othersOf(s, Object.keys(out)), ...out,

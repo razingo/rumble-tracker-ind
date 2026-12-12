@@ -65,13 +65,17 @@ function renderReportDialog(msg = '') {
     <details class="report-details"${d?.errors ? ' open' : ''}><summary>Details that would be added${d
       ? ` · ${d.errors ? `${plural(d.errors, 'recent error')}` : 'no errors noted'}` : ''}</summary>
       <pre>${d ? esc(detailsText(d.details)) : 'Loading…'}</pre>
-      <p class="muted small">Versions, game-data status and recent errors, with names, account IDs and other personal details
+      <p class="muted small">Versions, game-data status, what this PC is like (the kind of folder the tracker is in, free
+        disk space, locale) and recent errors, with names, account IDs and other personal details
         removed. Your collection is never included.</p>
     </details>
     <p class="small">${state?.standalone
     ? '<button type="button" class="chip" data-report-screenshot>Take a screenshot</button> Select an area; it is copied, so '
       + 'paste it into the issue on GitHub with <b>Ctrl+V</b>.'
     : 'For a screenshot, press <b>Win+Shift+S</b>, select an area, then paste it into the issue on GitHub with <b>Ctrl+V</b>.'}</p>
+    ${state?.standalone ? `<p class="small"><button type="button" class="chip" data-report-open-log>Open the log folder</button>
+      If the problem keeps happening, attach tracker.log from there to the issue (drag it into the issue on GitHub). It
+      has no account names; it shows what the tracker did before the problem.</p>` : ''}
     </div>
     <div class="report-actions">
       <span class="dialog-message small" role="status">${esc(msg)}</span>
@@ -152,6 +156,12 @@ export function bindReport() {
       };
       window.addEventListener('focus', back);
       wait = setTimeout(() => { if (!left) back(); }, SNIP_WAIT);
+    } else if (e.target.closest('[data-report-open-log]')) {
+      try {
+        await post('/api/open-folder', { which: 'storage' });
+      } catch (err) {
+        msg(err.message, false);
+      }
     } else if (e.target.closest('[data-report-copy]')) {
       const { title, body } = reportText();
       if (await copyText(`${title}\n\n${body}`)) msg('Copied.', true);

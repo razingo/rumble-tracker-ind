@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { host } from '../server/host.mjs';
 import { createTrackerUpdate, updateSources, CHECK_AGAIN_MS, AFTER_FAILURE_MS, LATER_MS } from '../server/update/tracker-update.mjs';
 import { GITHUB } from '../server/update/appupdate.mjs';
@@ -264,4 +265,34 @@ test('no check for a new version when that is turned off, or GitHub does not ans
   assert.equal(offline.calls.latest, 1);
   assert.equal(offline.update.settingsView().updateCheckError, 'offline');
   assert.equal(ctx.errorLog.list().length, 0, 'being offline is not a problem to report');
+});
+
+test('an update writes the new notices next to the exe first, and notices that cannot be written do not stop it', async (t) => {
+  const { ctx, cleanup } = await testContext({ standalone: true });
+  t.after(cleanup);
+  ctx.official = true;
+  const exeDir = path.join(ctx.paths.DATA, 'where-the-exe-is');
+  const download = async (a, dir) => {
+    await mkdir(path.join(dir, 'notices'), { recursive: true });
+    await writeFile(path.join(dir, 'notices', 'NOTICE.md'), 'notice of 9.9.9');
+    return path.join(dir, 'new.exe');
+  };
+  const stops = [];
+  const { update } = tracker(ctx, { shutdown: (r) => stops.push(r), download, exeDir });
+  await update.check();
+  let seenWhenSwapped = null;
+  host.attach({ options: {}, applyUpdate: async () => { seenWhenSwapped = await readFile(path.join(exeDir, 'NOTICE.md'), 'utf8'); } });
+  await update.start();
+  await until(() => stops.length);
+  assert.equal(seenWhenSwapped, 'notice of 9.9.9');
+  // the exe's folder cannot be written to: the update goes on all the same
+  const blocked = path.join(ctx.paths.DATA, 'a-file');
+  await writeFile(blocked, 'x');
+  const again = tracker(ctx, { shutdown: (r) => stops.push(r), download, exeDir: path.join(blocked, 'inside') });
+  await again.update.check();
+  const installed = [];
+  host.attach({ options: {}, applyUpdate: async (u) => { installed.push(u); } });
+  await again.update.start();
+  await until(() => installed.length);
+  assert.equal(installed.length, 1);
 });

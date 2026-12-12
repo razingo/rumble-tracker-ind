@@ -21,7 +21,10 @@ export const isSlug = (s) => typeof s === 'string' && /^[a-z0-9][a-z0-9-]{0,59}$
 
 const ARMY_MINIS = 6; // beside the leader
 const SLOT_TYPE = 40; // characters in an army slot's type
+const ID_LENGTH = 40; // characters in a saved army's ID
 const MAX_SLOTS = 20, MAX_TIER = 20; // more than any game data has; what the game data says is asked at a save
+/** The limits docs/DATA-FORMAT.md lists (a test holds its table equal to these and to the limits in lib/limits.js). */
+export const RULE_LIMITS = { armyMinis: ARMY_MINIS, slotType: SLOT_TYPE, armyId: ID_LENGTH, maxSlots: MAX_SLOTS, maxTier: MAX_TIER };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
@@ -44,7 +47,7 @@ export function cleanArmy(a, { keepEmptyId = false } = {}) {
     return m;
   });
   return {
-    id: String(a?.id || '').slice(0, 40) || (keepEmptyId ? null : newId()),
+    id: String(a?.id || '').slice(0, ID_LENGTH) || (keepEmptyId ? null : newId()),
     name: tidyText(a?.name, LIMITS.armyName) || 'Army',
     leader,
     minis: places,

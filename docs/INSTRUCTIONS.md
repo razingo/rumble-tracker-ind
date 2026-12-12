@@ -17,6 +17,7 @@ in the background (reading the save, backups, updates) is explained in [How the 
 - [PvP](#pvp)
 - [Progress](#progress)
 - [Settings](#settings)
+- [Windows blocked it?](#windows-blocked-it)
 - [Report a problem](#report-a-problem)
 - [Backup](#backup)
 - [Tips](#tips)
@@ -143,13 +144,15 @@ Ctrl+click to add more (Enter and Space work too), and *Clear* to start over. *N
 sets your picks as the event's **reward goal**, and the tracker notifies you once you have the tickets (with *Enough
 tickets for a reward goal* on in Settings → Notifications). An event has one goal: its tree opens on the goal's
 rewards, with a *Goal* line and *Remove* at the top, and with other rewards picked the button reads *Replace goal*. A
-goal lasts while that run of the event does: when the event comes back, set it again. **Shop offers** has today's daily offers and the special
-offers from your save, with prices and when they reset.
+goal lasts while that run of the event does: when the event comes back, set it again.
+
+**Shop offers**, a section of its own under *Running now*, has today's daily offers and the special offers from your
+save, with prices and when they reset.
 
 Further down:
 
 1. **Dungeons, raids & sieges**: this week's dungeon faction, dungeon, and raid or siege, and the next ones.
-2. **Coming up**, the next events.
+2. **Coming up**, marked *Next 60 days*: the events that start within the next 60 days.
 3. A **timeline** of 35 days with today in the middle. Drag the slider above it to look up to 4 months back or ahead;
    *Today* brings it back.
 4. **How events repeat**.
@@ -238,6 +241,10 @@ makes one in the folder that is open. *Use this folder* applies the open one at 
 Enter (typed text in the field is not used). The folder button beside each of the two folders opens it in Explorer, or
 says that the folder is gone.
 
+**Licences**, under *About*, shows the licence texts of the tracker and of what it carries (Node.js, WebView2, the
+two fonts and the Python that reads the game's images). They are inside the exe, so they are there however you got it,
+and an update from inside the tracker puts the new version's copies next to the exe.
+
 **Accounts no longer in the game** shows only when the tracker keeps names, armies, goals or history for an
 account the game on this PC no longer has. *Remove saved data for this account…* removes all of it, after writing a
 backup first, so *Backup → Restore an automatic backup* can bring it back.
@@ -255,12 +262,19 @@ ending soon, a new dungeon faction, dungeon or raid/siege, a mini ready to upgra
 the PvP season ending (time to claim your Victory Road rewards), new PvP modifiers and a new tracker version. Clicking
 one opens the tracker.
 
+These start **off**: *Daily shop offers reset*, *Dungeon faction, dungeon or raid/siege changes* and *PvP modifiers
+change*. Tick them if you want them. All the others start on.
+
 - *For* sends them for all accounts or just one. An account that isn't on this PC (after restoring a backup from
   another PC) shows as *not on this PC*: nothing is sent for it until it is back.
-- For an event or the PvP season ending, set how many hours before the end the notification comes.
+- For an event or the PvP season ending, set how many hours before the end the notification comes. It starts at 3
+  hours for an event and 48 hours for the PvP season, and can be set from 1 to 72.
+- The tracker tells you only about what is new. Something that started or came due more than 3 hours ago, while the
+  tracker was not running (the PC was off, say), is not announced afterwards.
 - Types left unticked under *Also while playing* wait while Warcraft Rumble is running, and are sent once the game
   has closed.
-- During *Quiet hours*, notifications are held until the quiet hours end.
+- During *Quiet hours*, notifications are held until the quiet hours end. At most 20 held notifications wait, for
+  quiet hours or for the game to close; if more pile up, the oldest give way.
 - A held notification is dropped when it's no longer true by then: an event that has ended, a mini you have upgraded
   meanwhile, a reward goal you can no longer afford. "Ends in …" counts the time left when it's sent.
 - When three or more of one kind are due at once, they come as one notification that says how many there are and names
@@ -271,6 +285,31 @@ one opens the tracker.
 **Send a test notification** checks that Windows shows them. If nothing appears, make sure notifications for *Rumble
 Collection Tracker* (or *Windows PowerShell*, when running from source) are allowed in Windows' *Settings → System →
 Notifications*. Notifications only arrive while the tracker runs, and the tray is enough.
+
+## Windows blocked it?
+
+The exe is not code-signed (that costs money every year), and it unpacks its own files and starts PowerShell for its
+window, which is what some virus scanners are wary of. So Windows may stop it in one of three ways. None of them means
+the file is harmful, and each has a fix.
+
+1. **"Windows protected your PC" (SmartScreen).** Click **More info**, then **Run anyway**.
+2. **The exe does not open, or Windows says it was blocked, after you extracted the zip.** Windows marks a downloaded
+   zip as blocked, and everything extracted from it inherits that. Close the tracker, right-click the **zip**, choose
+   **Properties**, tick **Unblock** at the bottom of the General tab, press **OK**, and extract the zip again. (For an
+   exe you already extracted, do the same on **RumbleTracker.exe**.)
+3. **The exe is gone, or Microsoft Defender says it removed a threat.** Defender sometimes quarantines a program like
+   this one by mistake. Open **Windows Security**, then **Virus & threat protection**, then **Protection history**, pick
+   the entry for RumbleTracker.exe and choose **Actions**, then **Restore**. So it is not removed again, add it to the
+   allow-list: **Virus & threat protection settings**, **Manage settings**, **Exclusions**, **Add or remove
+   exclusions**, **Add an exclusion**, then pick the RumbleTracker.exe file or the folder it is in.
+
+On a PC run by a company or a school, the antivirus is set by the administrator: ask them to allow
+`RumbleTracker.exe` by its SHA-256 (the release lists it) or its folder.
+
+If Defender or another scanner flags a release by mistake, you can tell Microsoft it is a false positive at
+https://www.microsoft.com/en-us/wdsi/filesubmission (choose that the file is safe and was detected incorrectly). That
+helps every other player too, and you are welcome to mention it in an issue. The README has the same steps, and how to
+check your download against the published checksums.
 
 ## Report a problem
 
@@ -283,10 +322,18 @@ Your browser opens a new issue, already filled in, which you check and submit th
 A screenshot often helps. In the exe, click **Take a screenshot** (or press **Win+Shift+S**), select an area, and paste
 it into the issue on GitHub with **Ctrl+V**. Without the exe, press **Win+Shift+S** and paste it the same way.
 
-*Add the details below* includes the tracker's version, the game build, the game-data status and recent errors. User
-names, account IDs and other personal details are removed, and your collection and save data are never included.
-Open *Details that would be added* to see exactly what's sent. *Clear errors* empties the list of recent errors and
-removes the red dot.
+*Add the details below* includes a one-line summary, the time of the report, the tracker's version, the game build, the
+game-data status, what this PC is like (the kind of folder the exe is in, such as Downloads or OneDrive, the WebView2
+version, whether the game was found and is running, free disk space, the language setting, the settings you changed
+and when the last check for a new version was) and the recent errors, newest first, each with whether it is still
+happening. Your Windows user name, full folder paths, account IDs and other personal details are left out, and your
+collection and save data are never included. Open *Details that would be added* to see exactly what's sent. If the
+description is too long for the link, your text is shortened first and the report says so; *Copy report* always has
+all of it. *Clear errors* empties the list of recent errors and removes the red dot.
+
+Please attach the tracker's log if you can. **Open the log folder** (in the exe) opens the folder with `tracker.log`;
+drag that file into the issue on GitHub. It has no account names, and it also keeps the errors from before the last
+restart.
 
 ## Backup
 
@@ -296,8 +343,8 @@ saved armies, the army you're editing, reward goals and settings, plus the G.R.I
 isn't in it, because it comes back from your save by itself.
 
 The tracker also backs up by itself when it starts, every 24 hours and when it stops. It keeps one backup per day for
-7 days, listed under **Backup → Restore an automatic backup** with the time each was saved; click one to restore
-it.
+the most recent days ([how many](HOW-IT-WORKS.md#backups)), listed under **Backup → Restore an automatic backup** with
+the time each was saved; click one to restore it.
 
 A restore can be undone. Just before it, the tracker keeps what you had, so the message after a restore offers **Undo
 restore**, and **Backup → Undo the last restore** does the same later, even after the tracker was closed. Only the

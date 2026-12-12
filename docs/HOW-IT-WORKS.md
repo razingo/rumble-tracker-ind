@@ -96,7 +96,7 @@ is kept beside it too, and *Report a problem* says how many entries were put rig
 the same, and the message after it names the parts that were put right.
 
 When a new version of the tracker changes how it keeps your data, it first writes the data as it was to
-`data\backups\rumble-tracker-backup-before-data-v<number>.json`. That file is not deleted after 7 days; *Import
+`data\backups\rumble-tracker-backup-before-data-v<number>.json`. That file is kept for 90 days and then deleted at a start; *Import
 backup…* reads it like any other backup.
 
 ## Game data updates
@@ -229,6 +229,8 @@ What each data file holds is described in [The tracker's data files](DATA-FORMAT
 | `%TEMP%\RumbleTracker-launcher` | The script and the two fonts of the pop-ups the tracker shows before its window can open (the folder question, a message that it can't start), checked against the exe right before each use and written again when they differ. While the tracker starts, also `starting.lock`, so that a second start does not ask or move files too; it brings the first one's question to the front and leaves an empty file, `show`, so the first one opens its window once it runs. After a new version that could not start, `restored.txt` holds the reason until the previous version has shown it. Removed by Uninstall |
 | `%TEMP%\RumbleTracker-helpers` | The small helpers the window and the Windows integration compile, each named by the checksum of its source, with a `.sha256` file beside it: a helper is loaded only when it matches that, and compiled again otherwise. Removed by Uninstall |
 | `app` | The program's files, unpacked from the exe once per version (`app\<version>-<id>`), and the bundled Python, unpacked once and shared by the versions that carry the same one (`app\python-<id>`), removed once no version uses it. At each start every file is checked against its checksum, and a folder with a file gone, changed or added is unpacked again. The scripts the tracker runs (the window, the integration, Uninstall) are checked again right before each run. The first unpack of a new Python takes a while on a slow PC, and then a small pop-up says so. An unpack that fails removes what it wrote, and the pop-up says whether the disk is full or a security program blocked it |
+| `window` | Only in a folder an earlier version used: its window's helpers. This version does not use it, and a move of the tracker's folder removes it |
+| `RumbleTracker.exe.old`, `RumbleTracker.exe.failed` | Next to the exe, after an update. `.old` is the version before, kept until the new one says it runs; `.failed` is a new version that could not start, set aside when the old one was put back. Both are removed at the next start of a version that runs. If the exe itself is missing and `.old` is there, see *Tips* in the [player guide](INSTRUCTIONS.md#tips) |
 | `webview2` | The window's WebView2 data (Microsoft Edge WebView2 shows the page). The files there are WebView2's own (cache, settings); the tracker stores nothing of yours in it, and deleting the folder only resets the window |
 
 ## Uninstalling

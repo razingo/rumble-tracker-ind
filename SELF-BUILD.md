@@ -75,7 +75,8 @@ moved by hand has no such entry, or a wrong one. Then:
    tracker look for the game again. A change is used right away.
 
 The folder is kept as `gameFolder` in `data\config.json` in the tracker's folder. From source, the `RUMBLE_GAME_DIR`
-environment variable does the same.
+environment variable does the same. The exe does not read it (it clears it when it starts, so a leftover variable cannot
+change what it reads): for the exe, give the folder in Settings.
 
 If the game is not installed at all, installing it is enough: the loading window looks again every 15 seconds.
 
