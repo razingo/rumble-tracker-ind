@@ -102,3 +102,15 @@ test('"Owned + not owned" says that the owned minis come first', () => {
   show.dispatchEvent(new window.Event('change', { bubbles: true }));
   assert.equal(doc.querySelector('#showNote').hidden, true);
 });
+
+test('Clear filters says why it is off when nothing is filtered, and is a plain button when something is', () => {
+  own(unit('u1', 'grunt'), unit('u2', 'ogre'));
+  const clear = doc.querySelector('[data-filter-clear]');
+  assert.equal(clear.disabled, true);
+  assert.equal(clear.title, 'No filters are on');
+  type(doc.querySelector('.name-search'), 'og');
+  assert.equal(doc.querySelector('[data-filter-clear]').disabled, false);
+  assert.equal(doc.querySelector('[data-filter-clear]').title, 'Show every mini again');
+  type(doc.querySelector('.name-search'), '');
+  assert.equal(doc.querySelector('[data-filter-clear]').title, 'No filters are on');
+});

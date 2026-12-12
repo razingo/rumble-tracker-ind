@@ -308,7 +308,10 @@ export function bindDrawer() {
   document.addEventListener('change', (e) => {
     const select = e.target.closest?.('[data-unit-name]');
     const save = select && select.parentElement.querySelector(`[data-unit-save="${select.dataset.unitName}"]`);
-    if (save) save.disabled = !select.value;
+    if (save) {
+      save.disabled = !select.value;
+      save.title = select.value ? 'Save which mini this is' : 'Pick which mini this is first';
+    }
   });
   // (on the way down, so the panel takes Esc before anything else that closes with it, whichever was set up first;
   // a window open over the panel closes first)

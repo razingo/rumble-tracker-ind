@@ -24,12 +24,15 @@ import { MINUTE, MB } from '../../web/scripts/lib/constants.js';
 import { localDay } from '../../web/scripts/lib/format.js';
 
 
-async function readBody(req, limit = 64 * 1024) {
+/** A name as part of a file name: plain letters and digits, the rest as single dashes. */
+const fileSafe = (name) => name.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'account';
+
+async function readBody(req, limit = 64 * 1024, tooLarge = 'The request is too large for the tracker to accept.') {
   let size = 0;
   const chunks = [];
   for await (const c of req) {
     size += c.length;
-    if (size > limit) throw Object.assign(new Error('The request is too large for the tracker to accept.'), { status: 413 });
+    if (size > limit) throw Object.assign(new Error(tooLarge), { status: 413 });
     chunks.push(c);
   }
   const invalid = () => Object.assign(new Error('The request is not valid JSON.'), { status: 400 });
@@ -75,7 +78,7 @@ export function createRoutes(ctx, deps) {
     .map((id) => ({ id, label: accountLabel(ctx, id) }));
   // at most 20 page error reports a minute
   const clientErrors = rateLimit(20, MINUTE);
-  const json = (handler, limit) => async (req) => handler(await readBody(req, limit));
+  const json = (handler, limit, tooLarge) => async (req) => handler(await readBody(req, limit, tooLarge));
   const appSettings = createSettings(ctx, deps);
 
   // "METHOD /path" to a handler(req, url) that returns [status, body]
@@ -112,9 +115,10 @@ export function createRoutes(ctx, deps) {
         return [400, { error: 'That account is not in the game\'s save on this PC.', code: 'stale' }];
       }
       return [200, JSON.stringify(armoryFile(ctx.user.armies[account] || []), null, 2),
-        { 'content-disposition': `attachment; filename="rumble-armory-${localDay()}.json"` }];
+        { 'content-disposition': `attachment; filename="rumble-armory-${fileSafe(accountLabel(ctx, account))}-${localDay()}.json"` }];
     },
-    'POST /api/armory/import': json(h.importArmory, MB),
+    'POST /api/armory/import': json(h.importArmory, MB,
+      'The file is too big for the Armory. Armies are small: pick a file saved with Export armory.'),
     // One season's PvP readings of an account (season: the save's id of it), for Past seasons on the PvP tab.
     'GET /api/pvp/season': async (req, url) => {
       const account = resolveAccount(ctx, url.searchParams.get('account'));

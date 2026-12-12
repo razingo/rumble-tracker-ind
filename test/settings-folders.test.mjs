@@ -133,11 +133,13 @@ test('a folder picked with Browse is the one that is asked about, not the one ty
   enter(dlg.querySelector('#storageFolder'));
   picker.returnValue = 'use';
   picker.close('use');
-  const text = await answer('Move');
-  assert.match(text, /named RumbleTracker in C:\\Rumble /, 'the folder the picker was left at (the one above the tracker\'s)');
+  // (the picker was left at the folder above the tracker's, which already holds the files: said at once, no question)
+  const text = await answer('OK');
+  assert.match(text, /The tracker's files are already there\./, 'the folder the picker was left at (the one above the tracker\'s)');
   assert.doesNotMatch(text, /D:\\Typed/, 'not the folder that was typed');
-  await until(() => posted.length);
-  assert.equal(posted.length, 1, 'one move');
+  await settle();
+  assert.equal(message.open, false, 'one message, and no second question');
+  assert.deepEqual(posted, [], 'nothing was moved');
 });
 
 test('Start with Windows that Windows turned off says so, with a button to its settings, and the box is off', async () => {

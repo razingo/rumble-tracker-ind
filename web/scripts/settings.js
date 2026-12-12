@@ -133,13 +133,23 @@ function waitForMove(from, to) {
   setTimeout(look, MOVE_TIMING.every).unref?.();
 }
 
+/** Whether `typed` is the folder the tracker's files are in, or the one it makes its own folder in. */
+function sameFolder(typed, current) {
+  const plain = (p) => p.trim().replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
+  return plain(typed) === plain(current) || `${plain(typed)}\\rumbletracker` === plain(current);
+}
+
 /**
  * Moves the tracker's files to `folder` (a typed folder or a picked one), once confirmed; the tracker restarts for
  * it.
  */
 async function moveStorage(dlg, el, folder) {
   const back = () => { el.value = general.storageFolder; };
-  if (!folder || folder === general.storageFolder) return back();
+  if (!folder) return back();
+  if (sameFolder(folder, general.storageFolder)) {
+    back();
+    return alertDialog('The tracker\'s files are already there.', { title: 'Not moved' });
+  }
   if (!(await confirmDialog(`The tracker makes a folder of its own named RumbleTracker in ${folder} and moves all its `
     + 'files there. It closes, moves them, and starts again; that can take a few minutes.',
   { title: 'Move the tracker\'s files?', ok: 'Move' }))) return back();
@@ -252,9 +262,11 @@ function uninstallSection() {
 }
 
 const UNINSTALL_MESSAGE = 'This removes RumbleTracker.exe and everything the tracker keeps on this PC: your names, '
-  + 'talents, army slots, armies, goals, history and settings, the automatic backups, the game data, the Start menu shortcut and Start '
-  + 'with Windows. It can\'t be undone.\n\nIf you might come back, keep a backup: your names, talents, army slots, armies, '
-  + 'goals, history and settings are saved to a file you pick, and Backup → Import backup in a new tracker brings them back.';
+  + 'talents, army slots, armies, goals, notification history, G.R.I.D. history, other history and settings, the '
+  + 'automatic backups, the game data, the Start menu shortcut and Start with Windows. It can\'t be undone.\n\nIf you '
+  + 'might come back, keep a backup: your names, talents, army slots, armies, goals, notification history, G.R.I.D. '
+  + 'history, other history and settings are saved to a file you pick, and Backup → Import backup in a new tracker '
+  + 'brings them back.';
 
 /**
  * Saves the backup (what Backup → Export backup gives) to a file the user picks. Returns whether it was saved; when
@@ -296,24 +308,47 @@ async function uninstall(dlg) {
     + '<p>This window closes in a moment. A message then tells you when everything is removed, or what is left.</p></main>';
 }
 
-function renderSettings() {
+/** What names a field of the dialog across a redraw: its id, or the notification setting it is. */
+const fieldKey = (el) => el.id || (el.dataset.notifyField ? `${el.dataset.notifyType || ''}/${el.dataset.notifyField}` : '');
+/** Whether a field is one of the two folder fields. */
+const isFolderField = (el) => 'storage' in el.dataset || el.dataset.setting === 'gameFolder';
+const TYPED = 'input[type="text"], input[type="number"], input[type="time"]';
+
+/**
+ * Draws the dialog again. What was typed in the other fields and not saved stays (`saved`, the field that was just
+ * saved, takes what the tracker kept instead).
+ */
+function renderSettings(saved = null) {
   const dlg = $('#settingsDialog');
   if (!notify) {
-    dlg.innerHTML = '<p>Loading…</p>';
+    dlg.innerHTML = `<form method="dialog" class="dialog-form">${dialogHead}<p>Loading…</p></form>`;
     return;
   }
   // (a setting that was changed keeps the focus)
+  const skip = saved ? fieldKey(saved) : '';
+  const typed = [...dlg.querySelectorAll(TYPED)].filter((el) => el.value !== el.defaultValue && fieldKey(el) && fieldKey(el) !== skip)
+    .map((el) => [fieldKey(el), el.value]);
   redraw(dlg, () => {
     dlg.innerHTML = `<form method="dialog" class="dialog-form">${dialogHead}${section('General', generalSection())}
-      ${section('Notifications', notificationsSection())}${section('Recent', recentSection())}
+      ${section('Notifications', notificationsSection())}${section('Sent notifications', recentSection())}
       ${section('Accounts no longer in the game', goneSection())}
       ${section('Uninstall', uninstallSection(), 'danger')}</form>`;
+    for (const [key, value] of typed) {
+      const field = [...dlg.querySelectorAll(TYPED)].find((el) => fieldKey(el) === key);
+      if (!field) continue;
+      field.value = value;
+      if (isFolderField(field)) showPending(dlg, field);
+    }
   });
 }
 
 const notifyMessage = (dlg) => dlg.querySelector('.dialog-message:not([data-setting-message])');
 
 async function openSettings(dlg) {
+  // (what the last opening read is not shown: the values are read anew, and meanwhile the dialog says it is loading)
+  notify = null;
+  general = null;
+  gone = [];
   dlg.showModal();
   renderSettings();
   try {
@@ -383,7 +418,7 @@ async function saveGeneral(dlg, el, value = el.value) {
     // (what closing the window does is answered from the page's state, web/scripts/closing.js: it holds at once)
     if (state && general.closeWindow != null) state.closeWindow = general.closeWindow;
     // redraw first, so the lines under the fields say what holds now (the folder in use, the last check)
-    renderSettings();
+    renderSettings(el);
     showMessage(dlg.querySelector('[data-setting-message]'), 'Saved.', 'good');
   } catch (err) {
     if (el.type === 'checkbox') el.checked = !el.checked;
@@ -432,7 +467,7 @@ async function changeNotification(dlg, el) {
     result = [`Not saved. ${err.message}`, 'warn'];
   }
   // redraw first, so the message isn't replaced
-  renderSettings();
+  renderSettings(el);
   showMessage(notifyMessage(dlg), ...result);
 }
 
@@ -454,7 +489,6 @@ export function bindSettings() {
   $('#settingsButton').addEventListener('click', () => openSettings(dlg));
   // A folder field acts only on Enter, its own button or a pick (not on the change event, which Esc, a click on the
   // backdrop and a click elsewhere also send): leaving it with text in it applies nothing.
-  const isFolderField = (el) => 'storage' in el.dataset || el.dataset.setting === 'gameFolder';
   dlg.addEventListener('change', (e) => {
     if (isFolderField(e.target)) return;
     if (e.target.dataset.setting) saveGeneral(dlg, e.target);

@@ -85,6 +85,21 @@ test('saves account names and unit assignments', async () => {
   assert.equal(JSON.parse(await readFile(path.join(ctx.paths.DATA, 'names.json'), 'utf8')).units[OTHER], 'footmen');
 });
 
+test('an account name another account already has is refused, whatever its case', async () => {
+  ctx.accounts.set(OTHER, { snapshot: null, events: [] });
+  try {
+    assert.equal((await api('POST', '/api/name', { kind: 'account', id: OTHER, value: 'Alt' })).status, 200);
+    const r = await api('POST', '/api/name', { kind: 'account', id: ACC, value: ' alt ' });
+    assert.deepEqual([r.status, r.body.error], [409, 'That name is used by another account.']);
+    assert.notEqual(ctx.user.names.accounts[ACC], 'alt');
+    // its own name again is no clash
+    assert.equal((await api('POST', '/api/name', { kind: 'account', id: OTHER, value: 'ALT' })).status, 200);
+  } finally {
+    delete ctx.user.names.accounts[OTHER];
+    ctx.accounts.delete(OTHER);
+  }
+});
+
 test('talents, army slots, plans, drafts and saved armies are cleaned', async () => {
   assert.deepEqual((await api('POST', '/api/talents', { account: ACC, unitId: UNIT, picks: [2, 2, 7, 0] })).body.picks, [0, 2]);
   const slots = (await api('POST', '/api/army', { account: ACC, unitId: UNIT,

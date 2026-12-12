@@ -22,6 +22,7 @@ export function pools() {
   return builder.pools;
 }
 
+const clearTitle = (active) => (active ? 'Show every card again' : 'No filters are on');
 export const savePools = () => store.set('armyPools', builder.pools);
 
 /** The current leader's slots (1-6) this mini matches, Wildcard slots only when asked for. */
@@ -115,7 +116,7 @@ export function renderPool(kind) {
       ${(() => {
         const active = poolFiltered(kind);
         const clearBtn = `<button class="chip small-chip clear-filters" data-pool-clear="${kind}"
-          ${active ? '' : 'disabled'} title="Show every card again"><span aria-hidden="true">✕</span> Clear filters</button>`;
+          ${active ? '' : 'disabled'} title="${clearTitle(active)}"><span aria-hidden="true">✕</span> Clear filters</button>`;
         if (kind !== 'leaders') return `<div class="pool-filters">${typeChips}${famChips.join('')}${picker}${clearBtn}</div>`;
         // The Leaders pool is narrow: its factions on one row, the traits and Clear filters on the next.
         return `<div class="pool-filters pool-filters-rows">

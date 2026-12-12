@@ -16,7 +16,7 @@ import { panel, renderDrawer, bindDrawer } from './drawer.js';
 import { renderGridTab } from './grid.js';
 import { SECOND } from './lib/constants.js';
 import { esc, ago, plural } from './lib/format.js';
-import { LIMITS } from './lib/limits.js';
+import { LIMITS, tidyText } from './lib/limits.js';
 import { renderProgress } from './progress.js';
 import { quitTracker } from './quit.js';
 import { renderPvp, bindPvp } from './pvp.js';
@@ -166,7 +166,11 @@ function renderCollectionTab() {
 const TAB_PAGES = { collection: renderCollectionTab, army: renderArmy, armory: renderArmory, calendar: renderCalendar,
   pvp: renderPvp, grid: renderGridTab, progress: renderProgress };
 
+// How far each tab was scrolled when the player left it
+const scrolls = {};
+
 function setTab(tab) {
+  if (tab !== ui.tab) scrolls[ui.tab] = window.scrollY;
   ui.tab = tab;
   store.set('tab', tab);
   if (location.hash.slice(1) !== tab) history.replaceState(null, '', `#${tab}`);
@@ -176,6 +180,10 @@ function setTab(tab) {
   }
   for (const page of document.querySelectorAll('main[id^="tab-"]')) page.hidden = page.id !== `tab-${tab}`;
   TAB_PAGES[tab]?.();
+  // (a tab not seen before opens at its top; a tab drawn after its tables load is put back once it has its height)
+  const back = scrolls[tab] || 0;
+  window.scrollTo(0, back);
+  if (back && window.scrollY !== back) requestAnimationFrame(() => window.scrollTo(0, back));
 }
 
 function render() {
@@ -192,7 +200,8 @@ function renderStatus() {
   const err = state ? state.connError || state.drawError || state.tablesError || state.lastError : noAnswer();
   if (!state && !err) return;
   const live = state ? `${state.gameRunning === false ? 'Game closed' : 'Live'} · last read ${ago(state.lastScan)}` : '';
-  const html = `<span class="dot"></span><span class="status-text">${err ? esc(err) : live}</span>`;
+  // (the whole text is the tooltip: the line cuts a long one short)
+  const html = `<span class="dot"></span><span class="status-text" title="${esc(err || live)}">${err ? esc(err) : live}</span>`;
   const cls = `status${err ? ' error' : state?.gameRunning === false ? ' idle' : ''}`;
   // (written only when it changed: writing it each second cancels a text selected in it)
   if (html + cls !== statusShown) {
@@ -216,7 +225,13 @@ function renderAccounts() {
   const current = state.accounts.find((a) => a.id === state.account);
   const input = $('#accountLabel');
   if (document.activeElement !== input) input.value = current?.name || '';
+  // (a name typed with no account to keep it for would be dropped at the next redraw)
+  input.disabled = !current;
+  input.title = current ? NAME_TITLE : 'There is no account to name yet';
 }
+
+const NAME_TITLE = 'A name for this account, kept on this PC';
+export const NAME_USED = 'That name is used by another account.';
 
 function bindHeader() {
   $('#account').addEventListener('change', (e) => {
@@ -226,13 +241,16 @@ function bindHeader() {
   });
   $('#accountLabel').addEventListener('change', async (e) => {
     if (!state?.account) return;
+    const typed = tidyText(e.target.value).toLowerCase();
+    const used = typed && state.accounts.some((a) => a.id !== state.account && (a.name || '').toLowerCase() === typed);
     try {
+      if (used) throw new Error(NAME_USED);
       await save('/api/name', { kind: 'account', id: state.account, value: e.target.value });
     } catch (err) {
-      await alertDialog(err.message, { title: 'Not saved' });
-      // (the field goes back to the name that is kept, and keeps the focus with its text picked, to be typed over)
+      // (the field goes back to the name that is kept at once, then keeps the focus with its text picked)
       const input = $('#accountLabel');
       input.value = state?.accounts.find((a) => a.id === state.account)?.name || '';
+      await alertDialog(err.message, { title: 'Not saved' });
       input.focus();
       input.select();
     }

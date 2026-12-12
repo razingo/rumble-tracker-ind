@@ -23,3 +23,9 @@ test('a first load the tracker does not answer is told in the status line', asyn
   await until(() => /error/.test(status.className) && /isn't responding/.test(status.textContent));
   assert.match(window.document.querySelector('#statusAlert').textContent, /isn't responding/, 'a screen reader is told too');
 });
+
+test('the status line has its full text as a tooltip, for a message the line cuts short', async () => {
+  const text = window.document.querySelector('.status-text');
+  assert.ok(text.textContent.length > 10);
+  assert.equal(text.title, text.textContent);
+});

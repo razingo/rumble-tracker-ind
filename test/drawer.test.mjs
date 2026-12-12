@@ -114,9 +114,11 @@ test('Save, for a mini that is not named yet, stays off until a mini is picked',
   select.value = 'footmen';
   select.dispatchEvent(new window.Event('change', { bubbles: true }));
   assert.equal(save.disabled, false);
+  assert.equal(save.title, 'Save which mini this is');
   select.value = '';
   select.dispatchEvent(new window.Event('change', { bubbles: true }));
   assert.equal(save.disabled, true);
+  assert.equal(save.title, 'Pick which mini this is first');
   form.remove();
 });
 

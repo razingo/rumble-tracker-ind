@@ -426,7 +426,10 @@ function bindTyping(page) {
     // Only the tiles are redrawn while typing, so Clear filters is updated here.
     renderPoolGrid(kind);
     const clear = $(`#pool-${kind} [data-pool-clear]`);
-    if (clear) clear.disabled = !poolFiltered(kind);
+    if (clear) {
+      clear.disabled = !poolFiltered(kind);
+      clear.title = clear.disabled ? 'No filters are on' : 'Show every card again';
+    }
   });
 }
 

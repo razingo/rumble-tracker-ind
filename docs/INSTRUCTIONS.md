@@ -245,8 +245,8 @@ backup first, so *Backup → Restore an automatic backup* can bring it back.
 **Uninstall the tracker…**, at the bottom, removes the tracker from this PC: it stops, then deletes
 `RumbleTracker.exe`, its data and backups, the game data it read, the Start menu shortcut and Start with Windows.
 It ends with a message that says everything was removed, or lists what is left (a file another program had open) and
-where the details are. It asks first: **Uninstall, keep a backup** saves your names, talents, army slots, armies, goals, history and settings to a file where you
-choose (*Backup → Import backup* in a new tracker brings them back), and **Uninstall everything** keeps nothing.
+where the details are. It asks first: **Uninstall, keep a backup** saves your names, talents, army slots, armies, goals, notification and G.R.I.D. history, other history and settings to a
+file where you choose (*Backup → Import backup* in a new tracker brings them back), and **Uninstall everything** keeps nothing.
 
 ### Notifications
 
@@ -266,7 +266,7 @@ one opens the tracker.
 - When three or more of one kind are due at once, they come as one notification that says how many there are and names
   the first three.
 
-**Recent** lists the last 20 notifications sent; *(not delivered)* means Windows didn't show one.
+**Sent notifications** lists the last 20 notifications sent; *(not delivered)* means Windows didn't show one.
 
 **Send a test notification** checks that Windows shows them. If nothing appears, make sure notifications for *Rumble
 Collection Tracker* (or *Windows PowerShell*, when running from source) are allowed in Windows' *Settings → System →

@@ -49,13 +49,29 @@ export function encodeArmy(table, army, talentOf) {
  * unknown.
  */
 export function decodeArmy(table, code) {
+  const notCode = () => new Error('Not a Warcraft Rumble army code. Copy the whole code from the game\'s Army screen.');
+  const cutOff = () => new Error('This code looks cut off. Copy the whole code from the game\'s Army screen.');
+  const prefix = table.prefix.toLowerCase();
+  const text = String(code ?? '').trim();
+  if (text.toLowerCase().split(prefix).length > 2) throw new Error('That looks like two codes. Paste one code at a time.');
+  const body = (text.toLowerCase().startsWith(prefix) ? text.slice(prefix.length) : text).replace(/\s+/g, '');
+  if (!body) throw new Error('Paste an army code first.');
+  // (the URL-safe alphabet and missing padding are the same code)
+  const letters = body.replace(/=+$/, '').replace(/-/g, '+').replace(/_/g, '/');
+  const whole = letters.length % 4 === 1 ? letters.slice(0, -1) : letters; // (one letter alone holds no byte)
   let bytes, top;
   try {
-    const text = String(code).trim(), has = text.toLowerCase().startsWith(table.prefix.toLowerCase());
-    bytes = Uint8Array.from(atob(has ? text.slice(table.prefix.length) : text), (c) => c.charCodeAt(0));
+    bytes = Uint8Array.from(atob(whole + '='.repeat((4 - (whole.length % 4)) % 4)), (c) => c.charCodeAt(0));
+  } catch {
+    throw notCode();
+  }
+  // (an army code starts with its leader, field 1 as a number: anything else is no code)
+  if (bytes[0] !== 0x08) throw notCode();
+  if (letters.length % 4 === 1) throw cutOff();
+  try {
     top = parseMessage(bytes);
   } catch {
-    throw new Error('Not a Warcraft Rumble army code. Copy the whole code from the game\'s Army screen.');
+    throw cutOff();
   }
   const leaderField = findField(top, 1);
   const leader = leaderField ? table.toSlug.get(numberOf(leaderField)) : null;

@@ -1,5 +1,5 @@
 // Calendar tab: the event schedules from gamedata/events.json and the events the save reports as running.
-import { $, imageUrl, cachedTable, RULES, BY_SLUG, TAG_ICONS, state, ui } from './core.js';
+import { $, imageUrl, cachedTable, RULES, BY_SLUG, TAG_ICONS, state, ui, store } from './core.js';
 import { save } from './data.js';
 import { alertDialog } from './dialogs.js';
 import { STORE, loadStore } from './shop-table.js';
@@ -22,13 +22,28 @@ let EVENTS = null; // { currencies: { A|B|C: saveId }, rotations: [...], events:
 // (an event or rotation this version can't run is left out: usableEvents)
 const loadEvents = cachedTable('/static/events.json', 'the event schedule', { parse: (t) => usableEvents(t).table,
   keep: (t) => { EVENTS = t; } });
-// How far the timeline is shifted (in days), the event whose reward tree is open, and the rewards picked in it.
-const view = { offset: 0, tree: null, picks: [] };
 // The event's ticket icon in events/, named by events.json
 const eventIcon = (ev) => `/static/events/${ev.icon || 'generic'}.webp`;
 const TIMELINE_DAYS = 35; // centered on today
 const TIMELINE_RANGE = 120; // slider range in days, each way
 const LANE = 30; // the height of a lane of bars on the timeline, in pixels (the track's own is in style.css)
+// How far the timeline is shifted (in days), the event whose reward tree is open, and the rewards picked in it.
+const view = storedView(store.get('calendarView', null));
+const todayTitle = (offset) => (offset ? 'Back to today in the middle' : 'Already on today');
+
+/**
+ * The view as it was kept: how far the timeline is shifted, the event whose tree is open and its picks, and the account
+ * they belong to. Anything that doesn't fit (a damaged value, one from another version) is left out.
+ */
+function storedView(kept) {
+  const k = kept && typeof kept === 'object' ? kept : {};
+  const text = (v) => (typeof v === 'string' && v ? v : null);
+  const offset = Number.isInteger(k.offset) && Math.abs(k.offset) <= TIMELINE_RANGE ? k.offset : 0;
+  const picks = Array.isArray(k.picks) ? k.picks.filter((p) => typeof p === 'string').slice(0, 200) : [];
+  return { offset, tree: text(k.tree), picks: text(k.tree) ? picks : [], account: text(k.account) };
+}
+/** Keeps the view, for the next time the page loads. */
+const keepView = () => store.set('calendarView', { offset: view.offset, tree: view.tree, picks: view.picks, account: view.account });
 
 // What the tab shows is worked out in lib/calendar.js and lib/shop.js, from the tables, the state and the time: the
 // code here draws it.
@@ -338,7 +353,7 @@ function renderCalendarTimeline(now) {
   return `<section class="panel cal-timeline">
     <div class="section-head">
       <h2 id="calendarRange">${esc(timelineRange(now))}</h2>
-      <button class="chip" data-calendar-today title="Back to today in the middle" ${off ? '' : 'disabled'}>Today</button>
+      <button class="chip" data-calendar-today title="${todayTitle(off)}" ${off ? '' : 'disabled'}>Today</button>
       <span class="muted small">The gold day holds 18:00 UTC on a Wednesday, when most events start and end.</span>
     </div>
     <div class="cal-slide-row">
@@ -446,6 +461,7 @@ export async function renderCalendar() {
     view.account = state.account;
     view.tree = null;
     view.picks = [];
+    keepView();
   }
   const now = Date.now();
   const { running, upcoming, moreUpcoming } = eventsNow(EVENTS, state?.activeEvents, now);
@@ -479,6 +495,7 @@ export async function renderCalendar() {
 /** A click picks one reward and a second click clears it; Ctrl+click adds or removes it from the picks. */
 function pickReward(el, multi) {
   view.picks = nextPicks(view.picks, el.dataset.treePick, multi);
+  keepView();
   renderCalendar();
 }
 
@@ -501,6 +518,7 @@ async function toggleTree(id) {
   // (a tree with a goal opens on the goal's rewards: lib/reward-goal.js)
   const ev = view.tree && EVENTS?.events?.find((e) => e.id === view.tree);
   view.picks = ev ? openingPicks(state?.plans?.[ev.id], (ev.rewards || []).map(rewardKey)) : [];
+  keepView();
   await renderCalendar();
   if (view.tree) $('#calendarTree')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -515,6 +533,7 @@ async function calendarClick(e) {
   // Today brings the timeline back
   if (e.target.closest('[data-calendar-today]')) {
     view.offset = 0;
+    keepView();
     renderCalendar();
   }
 }
@@ -527,6 +546,8 @@ function slideTimeline(e) {
   $('.cal-timeline .cal-body').innerHTML = renderTimelineBody(now);
   $('#calendarRange').textContent = timelineRange(now);
   $('.cal-timeline [data-calendar-today]').disabled = !view.offset;
+  $('.cal-timeline [data-calendar-today]').title = todayTitle(view.offset);
+  keepView();
 }
 
 export function bindCalendar() {

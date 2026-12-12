@@ -184,6 +184,11 @@ test('the slider moves the timeline and Today brings it back, with bars drawn fo
   click(page.querySelector('[data-calendar-today]'));
   await until(() => range() === today);
   assert.equal(page.querySelector('[data-calendar-today]').disabled, true);
+  assert.equal(page.querySelector('[data-calendar-today]').title, 'Already on today');
+  const next = page.querySelector('[data-calendar-slider]');
+  next.value = '30';
+  next.dispatchEvent(new window.Event('input', { bubbles: true }));
+  assert.equal(page.querySelector('[data-calendar-today]').title, 'Back to today in the middle');
 });
 
 test('a price in another currency than coins has that currency\'s icon', async () => {
@@ -235,4 +240,30 @@ test('an offer the store table does not have is called unknown, and has no price
   assert.equal(card.querySelector('.cal-name').textContent, 'Unknown offer');
   assert.equal(card.querySelector('.time-highlight'), null, 'no "Resets in" for a timer nobody knows the meaning of');
   assert.doesNotMatch(card.textContent, /Free|Real money|●/);
+});
+
+test('the timeline, the open tree and its picks come back after the page is loaded again', async () => {
+  setState({ account: 'acc', units: [], currencies: [], activeEvents: ['e1'], plans: {} });
+  await renderCalendar();
+  const slider = page.querySelector('[data-calendar-slider]');
+  slider.value = '14';
+  slider.dispatchEvent(new window.Event('input', { bubbles: true }));
+  const range = text('#calendarRange');
+  if (!page.querySelector('#calendarTree')) click(page.querySelector('[data-calendar-tree="faire"]'));
+  await until(() => page.querySelector('#calendarTree'));
+  click(page.querySelector('#calendarTree [data-tree-pick="0-1"]'));
+  await until(() => page.querySelectorAll('#calendarTree .target').length);
+  const picked = page.querySelectorAll('#calendarTree .target').length;
+  // (the page loaded again: a copy of the module has what the first one kept, and nothing else)
+  const again = await import('../web/scripts/calendar.js?reloaded');
+  await again.renderCalendar();
+  assert.equal(text('#calendarRange'), range);
+  assert.ok(page.querySelector('#calendarTree'), 'the tree is open');
+  assert.equal(page.querySelectorAll('#calendarTree .target').length, picked);
+  // a value that is no view at all (damaged, or from another version) is not used
+  window.localStorage.setItem('calendarView', JSON.stringify({ offset: 'x', tree: 7, picks: 'no' }));
+  const damaged = await import('../web/scripts/calendar.js?damaged');
+  await damaged.renderCalendar();
+  assert.equal(page.querySelector('#calendarTree'), null);
+  assert.notEqual(text('#calendarRange'), range);
 });

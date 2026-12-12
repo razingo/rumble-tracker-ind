@@ -37,7 +37,7 @@ export function currencyChip(c) {
 
 /** The select and Save button that say which mini an unknown one is (also in its side panel). */
 export const unitNameForm = (u) => `<select data-unit-name="${u.id}" aria-label="Which mini this is">${miniOptions()}</select>
-  <button class="button" data-unit-save="${u.id}" title="Save which mini this is" disabled>Save</button>`;
+  <button class="button" data-unit-save="${u.id}" title="Pick which mini this is first" disabled>Save</button>`;
 
 /** Draws `root` anew with `draw`, and puts back what was chosen in each of its unitNameForm lists, not saved yet. */
 export function keepUnitChoices(root, draw) {

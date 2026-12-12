@@ -78,9 +78,9 @@ function renderReportDialog(msg = '') {
       ${d?.errors ? '<button type="button" class="chip" data-report-clear title="Forget the errors noted so '
         + 'far">Clear errors</button>' : ''}
       <button type="button" class="chip" data-report-copy ${d ? '' : 'disabled'}
-        title="Copy the report to send it another way">Copy report</button>
+        title="${d ? 'Copy the report to send it another way' : 'The report is not ready yet'}">Copy report</button>
       <button type="button" class="button" data-report-open ${d ? '' : 'disabled'}
-        title="Open a filled-in issue in your browser">Open on GitHub</button>
+        title="${d ? 'Open a filled-in issue in your browser' : 'The report is not ready yet'}">Open on GitHub</button>
     </div>
   </form>`;
 }

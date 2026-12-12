@@ -66,3 +66,16 @@ test('the open tab that shows times is drawn again every half minute and when th
   doc.dispatchEvent(new window.Event('visibilitychange'));
   assert.notEqual(summary.innerHTML, 'stale', 'and again when the window is shown');
 });
+
+test('each tab remembers how far it was scrolled, and a tab not seen before starts at the top', async () => {
+  const doc = window.document;
+  click(doc.querySelector('[data-tab="collection"]'));
+  window.scrollTo(0, 340);
+  click(doc.querySelector('[data-tab="army"]'));
+  assert.equal(window.scrollY, 0, 'the Army tab, not seen before, starts at the top');
+  window.scrollTo(0, 120);
+  click(doc.querySelector('[data-tab="collection"]'));
+  assert.equal(window.scrollY, 340);
+  click(doc.querySelector('[data-tab="army"]'));
+  assert.equal(window.scrollY, 120);
+});

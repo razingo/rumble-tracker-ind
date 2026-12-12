@@ -27,6 +27,8 @@ function storedFilters(kept) {
     traitMode: kept?.traitMode === 'any' ? 'any' : 'all', name: typeof kept?.name === 'string' ? kept.name : '' };
 }
 
+const CLEAR_TITLE = { true: 'Show every mini again', false: 'No filters are on' };
+
 // What the Collection shows, kept between visits.
 const view = {
   show: store.get('collectionShow', 'owned'),
@@ -267,7 +269,7 @@ export function renderFilters() {
           ${picker}
         </div>
         <button class="chip clear-filters" data-filter-clear ${filtersActive() ? '' : 'disabled'}
-          title="Show every mini again"><span aria-hidden="true">✕</span> Clear filters</button>
+          title="${CLEAR_TITLE[filtersActive()]}"><span aria-hidden="true">✕</span> Clear filters</button>
       </div>`;
   });
 }
@@ -482,6 +484,7 @@ export function bindCollection() {
     view.filters.name = e.target.value;
     saveFilters();
     $('#filters [data-filter-clear]').disabled = !filtersActive();
+    $('#filters [data-filter-clear]').title = CLEAR_TITLE[filtersActive()];
     renderGrid();
   });
   bindGridSelects();

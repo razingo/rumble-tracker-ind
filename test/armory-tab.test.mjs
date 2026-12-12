@@ -4,11 +4,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakePage, RULES, until, mockFetch } from './helpers.mjs';
 
-const window = await fakePage('<!doctype html><body><div id="tab-armory"></div></body>');
+const window = await fakePage('<!doctype html><body><div id="tab-armory"></div><dialog id="messageDialog"></dialog></body>');
 window.CSS.escape ??= (s) => String(s);
 const saved = [];
+let imported = { ok: true, added: 0 }; // (what the tracker answers an import with)
 mockFetch((url, options) => {
   if (options?.method === 'POST') saved.push([url, JSON.parse(options.body)]);
+  if (url === '/api/armory/import') return imported;
   return options?.method === 'POST' ? { ok: true, army: { rev: 2 } } : { unchanged: true, rev: 1 };
 });
 const { setTables, setState, ui } = await import('../web/scripts/core.js');
@@ -54,4 +56,81 @@ test('a card of an army deleted meanwhile saves nothing, and says nothing was sa
   for (let i = 0; i < 10; i++) await new Promise((done) => { setImmediate(done); });
   assert.equal(saved.length, 0);
   assert.doesNotMatch(doc.querySelector('#tab-armory').textContent, /Saved\./);
+});
+
+// Importing a file, and the tag filter
+const typed = (el, value) => {
+  el.value = value;
+  el.dispatchEvent(new window.Event('input', { bubbles: true }));
+};
+const pick = (text) => {
+  const input = doc.querySelector('#armoryFile');
+  Object.defineProperty(input, 'files', { value: [{ text: async () => text }], configurable: true });
+  input.dispatchEvent(new window.Event('change', { bubbles: true }));
+};
+const said = async () => {
+  const dialog = doc.querySelector('#messageDialog');
+  await until(() => dialog.open);
+  const text = dialog.textContent;
+  dialog.close();
+  return text;
+};
+const cards = () => doc.querySelectorAll('[data-armory-id]').length;
+
+test('the search and the tag filter are cleared by an import, so the new armies show', async () => {
+  const tagged = { ...army('t1', 'Tagged'), tags: ['pvp'] };
+  setState({ account: 'acc', rev: 3, units: [], currencies: [], armyTags: [{ tag: 'pvp', count: 1 }],
+    savedArmies: [army('a1', 'Raid'), tagged] });
+  renderArmory();
+  typed(doc.querySelector('#armorySearch'), 'Tagged');
+  doc.querySelector('[data-armory-tag-filter]').click();
+  assert.equal(cards(), 1);
+  imported = { ok: true, added: 1, duplicates: 0, full: 0, noLeader: 0, leftOut: 0 };
+  pick(JSON.stringify({ format: 'rumble-tracker-armory', version: 1, armies: [] }));
+  await said();
+  assert.equal(doc.querySelector('#armorySearch').value, '');
+  assert.equal(doc.querySelector('[data-armory-tag-filter]').getAttribute('aria-pressed'), 'false');
+  assert.equal(cards(), 2);
+});
+
+test('an import says how many armies had no leader and were skipped', async () => {
+  imported = { ok: true, added: 2, duplicates: 1, full: 0, noLeader: 3, leftOut: 0 };
+  pick('{}');
+  assert.match(await said(), /Added 2 armies\. 1 army was already in the Armory\. 3 armies had no leader and were skipped\./);
+  imported = { ok: true, added: 0, duplicates: 0, full: 0, noLeader: 1, leftOut: 0 };
+  pick('{}');
+  assert.match(await said(), /No armies were added\. 1 army had no leader and was skipped\./);
+});
+
+test('a tag pressed in one spelling is unpressed when the tags now spell it another way', () => {
+  setState({ account: 'acc', rev: 4, units: [], currencies: [], armyTags: [{ tag: 'PvP', count: 1 }],
+    savedArmies: [army('a1', 'Raid'), { ...army('t1', 'Tagged'), tags: ['PvP'] }] });
+  renderArmory();
+  const press = () => doc.querySelector('[data-armory-tag-filter]').click();
+  press();
+  assert.equal(cards(), 1);
+  // another army's tag comes first now, in lower case
+  setState({ account: 'acc', rev: 5, units: [], currencies: [], armyTags: [{ tag: 'pvp', count: 2 }],
+    savedArmies: [{ ...army('a1', 'Raid'), tags: ['pvp'] }, { ...army('t1', 'Tagged'), tags: ['PvP'] }] });
+  renderArmory();
+  assert.equal(doc.querySelector('[data-armory-tag-filter]').getAttribute('aria-pressed'), 'true');
+  press();
+  assert.equal(doc.querySelector('[data-armory-tag-filter]').getAttribute('aria-pressed'), 'false');
+  assert.equal(cards(), 2);
+});
+
+test('the search and the pressed tags come back after the page is loaded again', async () => {
+  setState({ account: 'acc', rev: 6, units: [], currencies: [], armyTags: [{ tag: 'pvp', count: 1 }],
+    savedArmies: [army('a1', 'Raid'), { ...army('t1', 'Tagged'), tags: ['pvp'] }] });
+  renderArmory();
+  typed(doc.querySelector('#armorySearch'), 'tag');
+  doc.querySelector('[data-armory-tag-filter]').click();
+  const again = await import('../web/scripts/armory.js?reloaded');
+  again.renderArmory();
+  assert.equal(doc.querySelector('#armorySearch').value, 'tag');
+  assert.equal(doc.querySelector('[data-armory-tag-filter]').getAttribute('aria-pressed'), 'true');
+  window.localStorage.setItem('armoryView', JSON.stringify({ q: 5, tags: 'x' }));
+  const damaged = await import('../web/scripts/armory.js?damaged');
+  damaged.renderArmory();
+  assert.equal(doc.querySelector('#armorySearch').value, '');
 });

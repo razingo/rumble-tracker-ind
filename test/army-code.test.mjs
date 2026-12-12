@@ -49,3 +49,48 @@ test('a code built by hand, byte by byte, is what the tracker makes and reads (n
   assert.deepEqual(decodeArmy(table, golden), { army: { leader: 'lead', minis: ['a', 'b', null, null, null, null],
     talents: { lead: 2, a: 0, b: 0 } }, unknown: 0 });
 });
+
+// The words for a code that can't be read: each cause has its own
+const golden = 'rumblo:CAUQABoFCKwCEAAaBAgHEAA=';
+const leaderOf = (code) => decodeArmy(table, code).army.leader;
+
+test('an empty box, a word and a cut off code each get their own message', () => {
+  assert.throws(() => decodeArmy(table, ''), /Paste an army code first/);
+  assert.throws(() => decodeArmy(table, '  \n '), /Paste an army code first/);
+  assert.throws(() => decodeArmy(table, 'rumblo:'), /Paste an army code first/);
+  // "test" is valid base64, but no army code: it must not blame the leader missing from the game data
+  assert.throws(() => decodeArmy(table, 'test'), /Not a Warcraft Rumble army code/);
+  assert.throws(() => decodeArmy(table, 'rumblo:!!!'), /Not a Warcraft Rumble army code/);
+  // the golden code cut in the middle of a mini: refused, not read as a smaller army
+  assert.throws(() => decodeArmy(table, 'rumblo:CAUQABoFCKwCEA'), /cut off/);
+  assert.throws(() => decodeArmy(table, 'rumblo:CAUQABoFCK'), /cut off/);
+  // a length no whole code can have
+  assert.throws(() => decodeArmy(table, 'rumblo:CAUQA'), /cut off/);
+});
+
+test('a code with spaces, newlines, no padding or URL-safe letters is the same code', () => {
+  assert.equal(leaderOf(golden.replace('=', '')), 'lead', 'no padding');
+  assert.equal(leaderOf(`  ${golden}\r\n`), 'lead', 'around it');
+  assert.equal(leaderOf('rumblo:CAUQABoF\nCKwCEAAa\nBAgHEAA='), 'lead', 'broken over lines');
+});
+
+test('a URL-safe code that needs the dash and underscore is read', () => {
+  // a mini numbered 16383 writes bytes ff 7f, which take the 62nd and 63rd base64 letters
+  const big = codeTable({ prefix: 'rumblo:', shortIds: { 5: 'lead', 16383: 'x' } });
+  const { code } = encodeArmy(big, { leader: 'lead', minis: ['x'], talents: {} }, () => 0);
+  const urlSafe = code.replace(/\+/g, '-').replace(/\//g, '_');
+  assert.match(code, /[+/]/, 'the table makes a code that has them');
+  assert.match(urlSafe, /[-_]/);
+  assert.deepEqual(decodeArmy(big, urlSafe).army.minis, ['x', null, null, null, null, null]);
+});
+
+test('two codes pasted together are refused, and never read as one', () => {
+  assert.throws(() => decodeArmy(table, `${golden} ${golden}`), /two codes/);
+  assert.throws(() => decodeArmy(table, `${golden}\n${golden}`), /two codes/);
+});
+
+test('more than six minis keep the first six', () => {
+  const eight = { leader: 'lead', minis: Array(8).fill('a'), talents: {} };
+  const { code } = encodeArmy(table, eight, () => 0);
+  assert.equal(decodeArmy(table, code).army.minis.length, 6);
+});

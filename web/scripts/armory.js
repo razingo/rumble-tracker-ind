@@ -4,8 +4,7 @@ import { encodeArmyCode } from './army-code.js';
 import { nameField, descriptionField, tagEditor, armyStats, changeArmy, editArmy, deleteSavedArmy,
   unknownNote } from './army-parts.js';
 import { armyDraft } from './army-draft.js';
-import { toggleIn } from './page-parts.js';
-import { $, showMessage, copyText, BY_SLUG, state, openTab } from './core.js';
+import { $, showMessage, copyText, BY_SLUG, state, openTab, store } from './core.js';
 import { save } from './data.js';
 import { alertDialog } from './dialogs.js';
 import { esc, plural, NOT_IN_DATA } from './lib/format.js';
@@ -15,7 +14,15 @@ import { redraw } from './redraw.js';
 import { rarityColor } from './units.js';
 
 // The Armory's search and tag filter.
-const view = { q: '', tags: [] };
+const view = storedView(store.get('armoryView', null));
+
+/** The search and tags as they were kept; anything that doesn't fit is left out. */
+function storedView(kept) {
+  const k = kept && typeof kept === 'object' ? kept : {};
+  return { q: typeof k.q === 'string' ? k.q.slice(0, 200) : '',
+    tags: Array.isArray(k.tags) ? k.tags.filter((t) => typeof t === 'string').slice(0, LIMITS.tagsPerArmy * 5) : [] };
+}
+const keepView = () => store.set('armoryView', view);
 
 /** Level and talent per slot of a saved army. */
 function armoryCard(a) {
@@ -70,7 +77,8 @@ export function renderArmory() {
   const page = $('#tab-armory');
   const all = state.savedArmies || [];
   const tags = state.armyTags || [];
-  view.tags = view.tags.filter((t) => tags.some((x) => x.tag.toLowerCase() === t.toLowerCase()));
+  // (a tag no army has any more is not pressed; once the armies are here, so that a reload does not forget them early)
+  if (state.savedArmies) view.tags = view.tags.filter((t) => tags.some((x) => x.tag.toLowerCase() === t.toLowerCase()));
   const list = armoryFiltered();
   // The focus and the caret stay where they were (every card has the same fields: the card tells them apart).
   redraw(page, () => {
@@ -125,17 +133,19 @@ function armyOfCard(el) {
 function searchInput(e) {
   if (e.target.id !== 'armorySearch') return;
   view.q = e.target.value;
+  keepView();
   renderArmory();
 }
 
 const NOT_ARMORY = 'This file is not an Armory exported from the tracker. Pick a file saved with Export armory.';
 
 /** What an import added, skipped and left out. */
-function importSummary({ added, duplicates, full, leftOut }) {
+function importSummary({ added, duplicates, full, noLeader, leftOut }) {
   return [
     added ? `Added ${plural(added, 'army', 'armies')}.` : 'No armies were added.',
     duplicates ? `${plural(duplicates, 'army was', 'armies were')} already in the Armory.` : '',
     full ? `${plural(full, 'army', 'armies')} didn't fit: the Armory holds at most ${LIMITS.savedArmies}.` : '',
+    noLeader ? `${plural(noLeader, 'army had', 'armies had')} no leader and ${noLeader === 1 ? 'was' : 'were'} skipped.` : '',
     leftOut ? `${plural(leftOut, 'mini was', 'minis were')} left out: the file names ${leftOut === 1 ? 'it' : 'them'} in a `
       + 'way the tracker can\'t read.' : '',
   ].filter(Boolean).join(' ');
@@ -158,6 +168,11 @@ async function importArmory(input) {
   }
   try {
     const r = await save('/api/armory/import', { account: state.account, file });
+    // (what was searched for or filtered by could hide the armies just added: the view starts over)
+    view.q = '';
+    view.tags = [];
+    keepView();
+    renderArmory();
     alertDialog(importSummary(r), { title: 'Armory imported' });
   } catch (err) {
     alertDialog(err.message, { title: 'Not imported' });
@@ -209,7 +224,10 @@ async function cardClick(e) {
   if (e.target.closest('[data-armory-import]')) return $('#armoryFile').click();
   const filter = e.target.closest('[data-armory-tag-filter]');
   if (filter) {
-    toggleIn(view.tags, filter.dataset.armoryTagFilter);
+    const tag = filter.dataset.armoryTagFilter.toLowerCase();
+    view.tags = view.tags.some((t) => t.toLowerCase() === tag) ? view.tags.filter((t) => t.toLowerCase() !== tag)
+      : [...view.tags, filter.dataset.armoryTagFilter];
+    keepView();
     return renderArmory();
   }
   const remove = e.target.closest('[data-armory-tag-remove]');

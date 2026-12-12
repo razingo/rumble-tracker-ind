@@ -94,7 +94,7 @@ test('quiet hours with the same start and end are refused, with a note', async (
   assert.match(message(), /Start and end must be different/);
 });
 
-test('Recent says why a notification was not shown: expired, or given up', async () => {
+test('Sent notifications says why a notification was not shown: expired, or given up', async () => {
   openWith({ log: [
     { t: '2026-05-07T08:00:00.000Z', type: 'eventEnding', title: 'Some Event ends in 2 hours', body: 'x', delivered: false, expired: true },
     { t: '2026-05-07T08:00:00.000Z', type: 'eventStart', title: 'Other has started', body: 'y', delivered: false, gaveUp: true }] });
