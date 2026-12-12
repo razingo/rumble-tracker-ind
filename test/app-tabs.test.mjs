@@ -32,3 +32,19 @@ test('the open tab is drawn, the others wait until they are opened', async () =>
   assert.match(doc.querySelector('#reportButton').title, /red dot/, 'the Report a problem tooltip stays after the state arrives');
   assert.equal(doc.querySelector('#tab-army').getAttribute('aria-labelledby'), 'tabbutton-army');
 });
+
+test('a click on a notification that names a tab opens it in the window that is open, once', async () => {
+  const doc = window.document; // (booted by the test before)
+  state.showTab = { tab: 'calendar', n: 7, at: Date.now() };
+  const selected = () => doc.querySelector('[data-tab][aria-selected="true"]').dataset.tab;
+  doc.dispatchEvent(new window.Event('visibilitychange'));
+  await until(() => selected() === 'calendar');
+  click(doc.querySelector('[data-tab="army"]'));
+  doc.dispatchEvent(new window.Event('visibilitychange'));
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(selected(), 'army', 'the same click is not followed again');
+  state.showTab = { tab: 'calendar', n: 8, at: Date.now() - 10 * 60000 };
+  doc.dispatchEvent(new window.Event('visibilitychange'));
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(selected(), 'army', 'a click made long ago (before this window opened) is not followed');
+});

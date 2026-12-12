@@ -88,6 +88,21 @@ export async function serveFile(req, res, base, rel) {
   }
 }
 
+/** The JSON a request carries, or {} when it carries none that can be read (only a small one is read). */
+async function askedFor(req) {
+  let body = '';
+  for await (const chunk of req) {
+    body += chunk;
+    if (body.length > 1024) return {};
+  }
+  try {
+    const got = JSON.parse(body);
+    return got && typeof got === 'object' ? got : {};
+  } catch {
+    return {};
+  }
+}
+
 /**
  * Returns basics(req, res, p), which answers what every stage of the server answers and resolves to whether it did
  * (`p` is the request's path). `showWindow` is what brings the exe's window to the front.
@@ -133,6 +148,7 @@ export function createBasics(ctx, { showWindow = () => host.showWindow() } = {})
         send(res, 200, { stopping: true });
         return true;
       }
+      host.requestTab((await askedFor(req)).tab);
       showWindow();
       send(res, 200, { ok: true });
       return true;

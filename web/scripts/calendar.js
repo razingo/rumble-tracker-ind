@@ -7,9 +7,9 @@ import { SECOND, DAY } from './lib/constants.js';
 import { MONTH_NAMES, runsBetween as allRuns, eventsNow, ticketSlots as slotsShown, dailiesLeft, coinBonusPercent,
   rewardLook as lookFor, treeTotals as totalsOf, rewardPlan, nextPicks, timelineWindow, eventRows, monthSpans, barEdges,
   ruleText, repeatGroups, ordinal, runView } from './lib/calendar.js';
-import { ticketsFor, eventName, isFreeGift, DAILY_RESET_WORDS, resetToday } from './lib/game-rules.js';
+import { ticketsFor, eventName, isFreeGift } from './lib/game-rules.js';
 import { offerTome, tomePicture, offerTitle, timedOffers, offerGroups, offerTimerWords } from './lib/shop.js';
-import { esc, fmt, plural, when, dayOnly, dayWithYear, longDay, timeOnly, span, ago } from './lib/format.js';
+import { esc, fmt, plural, when, dayOnly, dayWithYear, longDay, dailyResetLine, span, ago } from './lib/format.js';
 import { rewardKey, rewardPlanner } from './lib/reward-tree.js';
 import { rewardLine, underPicture } from './lib/reward-text.js';
 import { goalFor, openingPicks } from './lib/reward-goal.js';
@@ -111,7 +111,7 @@ function renderShopOffers(now) {
   const groups = offerGroups(timed, STORE);
   return `<section class="panel">
     <div class="section-head"><h2>Shop offers</h2><span class="muted small">From your save · daily offers reset at ${
-      esc(timeOnly(resetToday(Date.now())))} your time (${DAILY_RESET_WORDS})</span></div>
+      esc(dailyResetLine(Date.now()))}</span></div>
     ${groups.map(([title, list]) => `${groups.length > 1 ? `<h3 class="shop-group">${title}</h3>` : ''}<div
       class="cal-cards">${list.map(card).join('')}</div>`).join('')}
   </section>`;
@@ -403,10 +403,9 @@ function renderCalendarRules() {
       : items.map(ruleText).map(esc).join('<br>');
     return `<li><img src="${eventIcon(ev)}" alt=""><b>${esc(eventName(ev))}</b><span>${text}</span></li>`;
   };
-  const hour = timeOnly(resetToday(Date.now()));
   return `<section class="panel cal-rules">
     <h2>How events repeat</h2>
-    <p class="muted small">Events switch at ${esc(hour)} your time (${DAILY_RESET_WORDS}). A patch can change this;
+    <p class="muted small">Events switch at ${esc(dailyResetLine(Date.now()))}. A patch can change this;
       "Running in your game" always matches your game.</p>
     <ul>${repeatGroups(EVENTS).map(line).join('')}</ul>
   </section>`;

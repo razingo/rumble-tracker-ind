@@ -233,10 +233,13 @@ function notificationsSection() {
       class="dialog-message small" role="status"></span></div>`;
 }
 
+/** Why a notification in the list was not shown. */
+const notDelivered = (n) => (n.expired ? '(expired, event ended)' : n.gaveUp ? '(Windows refused it)' : '(not delivered)');
+
 /** The latest notifications sent, and whether Windows took them. */
 function recentSection() {
   const item = (n) => `<li><span class="muted small">${esc(dateTime(n.t))}</span><span><b>${esc(n.title)}</b> <span
-    class="small">${esc(n.body)}</span>${n.delivered ? '' : ' <span class="text-warn small">(not delivered)</span>'}</span></li>`;
+    class="small">${esc(n.body)}</span>${n.delivered ? '' : ` <span class="text-warn small">${notDelivered(n)}</span>`}</span></li>`;
   return `${notify.log.length
     ? `<ul class="notify-log">${notify.log.map(item).join('')}</ul>` : '<p class="muted small">Nothing sent yet.</p>'}`;
 }
@@ -389,11 +392,33 @@ async function saveGeneral(dlg, el, value = el.value) {
   }
 }
 
+/** What is wrong with the value typed in a notification setting (a sentence for the player), or '' when it is fine. */
+function refusal(el, s) {
+  const field = el.dataset.notifyField;
+  if (field === 'hoursBefore') {
+    if (el.value.trim() === '') return 'Type a whole number of hours, 1 to 72. The old one is kept.';
+    return Number.isInteger(Number(el.value)) ? '' : 'Use a whole number of hours, 1 to 72. The old one is kept.';
+  }
+  if (field === 'quiet.from' || field === 'quiet.to') {
+    const other = s.quiet[field === 'quiet.from' ? 'to' : 'from'];
+    return el.value === other ? 'Start and end must be different. Switch quiet hours off to get all notifications.' : '';
+  }
+  return '';
+}
+
 /** Saves a notification setting; on failure the dialog goes back to what is saved. */
 async function changeNotification(dlg, el) {
   const field = el.dataset.notifyField;
   const saved = structuredClone(notify.settings);
   const s = notify.settings;
+  // (a box that holds no whole number, or two quiet times that are one, are not saved: the dialog shows what it had)
+  const refused = refusal(el, s);
+  if (refused) {
+    if (field === 'hoursBefore') el.value = s.types[el.dataset.notifyType].hoursBefore;
+    else el.value = s.quiet[field.slice('quiet.'.length)];
+    showMessage(notifyMessage(dlg), refused, 'warn');
+    return;
+  }
   const value = el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value;
   if (el.dataset.notifyType) s.types[el.dataset.notifyType][field] = value;
   else if (field.startsWith('quiet.')) s.quiet[field.slice('quiet.'.length)] = value;

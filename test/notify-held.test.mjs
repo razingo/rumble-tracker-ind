@@ -10,7 +10,7 @@ const at = (day, h, m = 0) => new Date(2026, 4, day, h, m).getTime();
 const end = at(7, 1); // the event ends at 01:00, local time
 
 /** A notifier with quiet hours `from`-`to`, one event ending at `end`, and its clock and the toasts shown. */
-function notifier(from, to, gameRunning = async () => false) {
+function notifier(from, to, gameRunning = async () => false, sender = null) {
   const settings = defaultSettings();
   settings.quiet = { on: true, from, to };
   const events = { events: [{ id: 'ev', name: 'Some Event',
@@ -22,7 +22,7 @@ function notifier(from, to, gameRunning = async () => false) {
   const clock = { now: at(6, 23, 30) };
   const shown = [];
   const n = createNotifier(ctx, { gameRunning, now: () => clock.now,
-    toast: async (title, body) => { shown.push(title); return true; } });
+    toast: sender || (async (title, body) => { shown.push(title); return true; }) });
   return { n, clock, shown, user };
 }
 
@@ -157,4 +157,113 @@ test('after 3 failures in a row Windows is asked only once an hour, until a noti
   await check();
   assert.equal(asked, 6, 'the waiting one went at once');
   assert.deepEqual(user.sentLog.pending, []);
+});
+
+test('a warning held past the end of its event is not sent, and Recent lists it as expired', async () => {
+  const { n, clock, shown, user } = notifier('23:00', '08:00');
+  await n.tick();
+  clock.now = at(7, 8);
+  await n.tick();
+  assert.deepEqual(shown, []);
+  const [entry] = user.sentLog.log;
+  assert.equal(entry.type, 'eventEnding');
+  assert.equal(entry.delivered, false);
+  assert.equal(entry.expired, true, 'marked as expired, so Settings can say the event ended');
+  assert.equal(user.sentLog.log.length, 1);
+  await n.tick();
+  assert.equal(user.sentLog.log.length, 1, 'and noted once');
+});
+
+test('every toast is given a tag of its key, and an expiry at the end of what it tells of (a day for one with no end)', async () => {
+  const settings = defaultSettings();
+  const events = { events: [{ id: 'ev', name: 'Some Event',
+    schedule: { kind: 'once', start: new Date(end - 3 * 24 * HOUR).toISOString(), end: new Date(end).toISOString() } }] };
+  const user = { notifySettings: settings, sentLog: { sent: {}, pending: [], log: [] }, notifyBaseline: false,
+    plans: {}, names: { accounts: {}, units: {} }, save: async () => {} };
+  const ctx = { user, tables: { minis: [], builtinUnits: {}, events, store: null, rules: null, pvp: null },
+    accounts: new Map(), scan: { lastScan: 'x' }, appUpdate: { newVersion: '9.9.9' } };
+  const now = at(6, 23, 30);
+  const seen = [];
+  const n = createNotifier(ctx, { gameRunning: async () => false, now: () => now,
+    toast: async (title, body, options) => { seen.push({ title, options }); return true; } });
+  await n.tick();
+  const ending = seen.find((s) => s.title.includes('ends in'));
+  assert.deepEqual(ending.options, { tag: `evEnd:ev:${end}`, expires: end, tab: 'calendar' });
+  const update = seen.find((s) => s.title === 'Tracker update available');
+  assert.deepEqual(update.options, { tag: 'app-version-9.9.9', expires: now + 24 * HOUR, tab: '' });
+});
+
+test('a notification is written down as sent before its toast is shown, so a sign-out meanwhile cannot repeat it', async () => {
+  const saves = [];
+  let user;
+  const order = [];
+  const made = notifier('01:00', '02:00', async () => false, async () => {
+    order.push(saves.slice());
+    return true;
+  });
+  user = made.user;
+  user.save = async () => { saves.push(Object.keys(user.sentLog.sent).length); };
+  await made.n.tick();
+  assert.deepEqual(order, [[1]], 'one save, with the key in it, was done by the time the toast was asked for');
+});
+
+test('each kind of toast opens the tab it is about', async () => {
+  const seen = [];
+  const { n } = notifier('01:00', '02:00', async () => false, async (title, body, options) => {
+    seen.push([title, options.tab]);
+    return true;
+  });
+  await n.tick();
+  assert.deepEqual(seen, [['Some Event ends in 2 hours', 'calendar']]);
+});
+
+test('a toast Windows keeps refusing while it shows others is given up after 3 tries, and logged', async () => {
+  const settings = defaultSettings();
+  const events = { events: [{ id: 'ev', name: 'Some Event',
+    schedule: { kind: 'once', start: new Date(end - 3 * 24 * HOUR).toISOString(), end: new Date(end).toISOString() } }] };
+  const user = { notifySettings: settings, sentLog: { sent: {}, pending: [], log: [] }, notifyBaseline: false,
+    plans: {}, names: { accounts: {}, units: {} }, save: async () => {} };
+  const told = [];
+  const ctx = { user, tables: { minis: [], builtinUnits: {}, events, store: null, rules: null, pvp: null },
+    accounts: new Map(), scan: { lastScan: 'x' }, appUpdate: { newVersion: null }, errorLog: { add: (...a) => told.push(a) } };
+  let now = at(6, 23, 30);
+  const n = createNotifier(ctx, { gameRunning: async () => false, now: () => now,
+    toast: async (title) => !title.includes('Some Event') });
+  for (let i = 0; i < 3; i++) {
+    await n.tick();
+    now += 30000;
+    await n.test(); // (Windows shows this one: so it is the other that it refuses)
+  }
+  assert.deepEqual(user.sentLog.pending, [], 'no longer kept for another try');
+  assert.equal(user.sentLog.log.filter((l) => l.gaveUp).length, 1);
+  assert.ok(told.some((t) => /gave up/i.test(t[1])), 'and said in the error log');
+});
+
+test('toasts wait while the name and link are being set up, for 90 seconds at most, then go anyway', async () => {
+  const settings = defaultSettings();
+  const user = { notifySettings: settings, sentLog: { sent: {}, pending: [], log: [] }, notifyBaseline: false,
+    plans: {}, names: { accounts: {}, units: {} }, save: async () => {} };
+  const ctx = { user, tables: { minis: [], builtinUnits: {}, events: null, store: null, rules: null, pvp: null },
+    accounts: new Map(), scan: { lastScan: 'x' }, appUpdate: { newVersion: '3.0.0' } };
+  let now = at(6, 12), settingUp = true;
+  const shown = [];
+  const n = createNotifier(ctx, { gameRunning: async () => false, now: () => now, settingUp: () => settingUp,
+    toast: async (title) => { shown.push(title); return true; } });
+  await n.tick();
+  assert.deepEqual(shown, [], 'held while the setup runs');
+  assert.equal(user.sentLog.pending.length, 1);
+  now += 60 * 1000;
+  await n.tick();
+  assert.deepEqual(shown, [], 'still held a minute in');
+  settingUp = false;
+  await n.tick();
+  assert.deepEqual(shown, ['Tracker update available'], 'sent once the setup is done');
+  // and a setup that never ends does not hold them for ever
+  const second = createNotifier({ ...ctx, user: { ...user, sentLog: { sent: {}, pending: [], log: [] } } },
+    { gameRunning: async () => false, now: () => now, settingUp: () => true, toast: async (t) => { shown.push(`2:${t}`); return true; } });
+  await second.tick();
+  assert.equal(shown.length, 1, 'held at first');
+  now += 91 * 1000;
+  await second.tick();
+  assert.deepEqual(shown.slice(1), ['2:Tracker update available'], 'sent after 90 seconds');
 });

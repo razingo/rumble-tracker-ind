@@ -44,6 +44,8 @@ export function liveState(ctx) {
     closeWindow: ctx.standalone ? ctx.user?.appSettings?.closeWindow ?? null : null,
     // how many restores the tracker made: a window that sees it move drops its draft (web/scripts/army-draft.js)
     restores: ctx.restores || 0,
+    // the tab a click on a notification asked for, and when (web/scripts/app.js opens it once)
+    showTab: host.showTab(),
   };
 }
 

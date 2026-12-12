@@ -24,7 +24,8 @@ const start = (s, over) => {
   const told = [];
   return { told, go: (more = {}) => integrate.integrate({ stamp: s.at('integration.json'),
     exe: 'D:\\Games\\RumbleTracker.exe', version: '0.7.18',
-    afterUpdate: false, say: () => {}, notify: (what) => told.push(what), exists: fs.existsSync, ...over, ...more }) };
+    afterUpdate: false, say: () => {}, notify: (what) => told.push(what), exists: fs.existsSync,
+    readLink: async () => integrate.linkCommand('D:\\Games\\RumbleTracker.exe'), ...over, ...more }) };
 };
 
 test('the shortcut is looked for where the script put it, so a redirected Start menu does not run it at every start', async () => {
@@ -100,4 +101,72 @@ test('nothing is noted when the script did not do all of it, so the next start t
   } finally {
     s.cleanup();
   }
+});
+
+test('the link in the registry is read at every start: one that is missing or is another exe\'s is written again', async () => {
+  const s = scratchDir('rt-integrate-link-');
+  try {
+    const lnk = s.at('Programs', 'Rumble Collection Tracker.lnk');
+    fs.mkdirSync(s.at('Programs'));
+    fs.writeFileSync(lnk, 'link');
+    const made = script(lnk);
+    let link = integrate.linkCommand('D:\\Games\\RumbleTracker.exe');
+    const { go } = start(s, { run: made.run, readLink: async () => link });
+    await go();
+    await go();
+    assert.equal(made.runs.length, 1, 'the link is there as it was written: nothing is run');
+    link = null; // a cleaner took it
+    await go();
+    assert.equal(made.runs.length, 2);
+    link = integrate.linkCommand('E:\\Portable\\RumbleTracker.exe'); // another copy wrote it
+    await go();
+    assert.equal(made.runs.length, 3);
+    link = '"D:\\Games\\RumbleTracker.exe"'; // the link of an earlier version, which cannot carry a tab
+    await go();
+    assert.equal(made.runs.length, 4);
+    assert.equal(integrate.linkCommand('D:\\Games\\RumbleTracker.exe'), '"D:\\Games\\RumbleTracker.exe" "%1"');
+  } finally {
+    s.cleanup();
+  }
+});
+
+test('when the link could not be written, notifications are not branded, and the log says so', async () => {
+  const s = scratchDir('rt-integrate-nolink-');
+  try {
+    const lnk = s.at('Programs', 'Rumble Collection Tracker.lnk');
+    const said = [];
+    const { go, told } = start(s, { run: async () => ({ err: null, out: `shortcut\r\nshortcut-at ${lnk}\r\n`,
+      stderr: 'protocol: Access to the registry key is denied.\r\n' }), say: (line) => said.push(line) });
+    await go();
+    assert.deepEqual(told, [], 'no app ID: a toast with a name but a click that does nothing is worse than a plain one');
+    assert.match(said.join(' '), /protocol: Access to the registry key is denied/);
+  } finally {
+    s.cleanup();
+  }
+});
+
+test('a link of the form rumble-tracker:open?tab=calendar gives its tab, and any other gives none', () => {
+  const tab = integrate.tabOfLink;
+  assert.equal(tab('rumble-tracker:open?tab=calendar'), 'calendar');
+  assert.equal(tab('rumble-tracker:open?tab=pvp/'), 'pvp');
+  assert.equal(tab('rumble-tracker:open'), '');
+  assert.equal(tab('rumble-tracker:open?tab=nothing'), '');
+  assert.equal(tab('rumble-tracker:open?tab=calendar&x=1'), '');
+  assert.equal(tab('--background'), '');
+  assert.equal(tab(undefined), '');
+  assert.equal(integrate.linkInArgs(['--background', 'rumble-tracker:open?tab=grid']), 'rumble-tracker:open?tab=grid');
+  assert.equal(integrate.linkInArgs(['--background']), null);
+});
+
+test('the launcher\'s list of tabs is the page\'s', async () => {
+  const { TABS } = await import('../web/scripts/lib/constants.js');
+  assert.deepEqual(integrate.TABS, TABS);
+});
+
+test('the command of the registry\'s link is read out of what reg.exe prints, or is none', () => {
+  const out = '\r\nHKEY_CURRENT_USER\\Software\\Classes\\rumble-tracker\\shell\\open\\command\r\n'
+    + '    (Default)    REG_SZ    "D:\\Games\\Rumble Tracker.exe" "%1"\r\n\r\n';
+  assert.equal(integrate.defaultOf(out), '"D:\\Games\\Rumble Tracker.exe" "%1"');
+  assert.equal(integrate.defaultOf('ERROR: The system was unable to find the specified registry key or value.'), null);
+  assert.equal(integrate.defaultOf(''), null);
 });

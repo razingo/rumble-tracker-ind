@@ -83,8 +83,23 @@ export async function boot() {
   setInterval(renderStatus, SECOND);
 }
 
+/**
+ * A click on a notification names the tab it is about: this window opens it, once. A click made before this window
+ * opened (a minute or more) is not followed, nor is one already followed (the number is kept across a reload).
+ */
+function followClick() {
+  const ask = state?.showTab;
+  if (!ask?.n || ask.n === store.get('showTabN', 0)) return;
+  store.set('showTabN', ask.n);
+  if (Date.now() - ask.at < CLICK_FRESH && ask.tab !== ui.tab && document.querySelector(`[data-tab="${CSS.escape(ask.tab)}"]`)) {
+    setTab(ask.tab);
+  }
+}
+const CLICK_FRESH = 60 * SECOND;
+
 /** What a refresh of the state brought (data.js): the parts of the page that show it are drawn again. */
 function shown(what, { changed } = {}) {
+  followClick();
   // After an update the tracker is a new version, so load its page.
   if (what === 'version') return location.reload();
   if (what === 'new') {

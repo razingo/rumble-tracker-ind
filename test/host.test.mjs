@@ -26,10 +26,10 @@ test('Quit, game reports and notification identity', () => {
   host.gameWatchFailed();
   assert.deepEqual(seen, [true, false, 'failed']);
 
-  assert.deepEqual(host.notificationIdentity(), { appId: null, launch: null });
+  assert.deepEqual(host.notificationIdentity(), { appId: null, launch: null, pending: false });
   host.setNotificationIdentity({ appId: 'app' });
   host.setNotificationIdentity({ launch: 'rumble-tracker:open' });
-  assert.deepEqual(host.notificationIdentity(), { appId: 'app', launch: 'rumble-tracker:open' });
+  assert.deepEqual(host.notificationIdentity(), { appId: 'app', launch: 'rumble-tracker:open', pending: false });
 });
 
 test('the launcher\'s hooks', async () => {

@@ -7,10 +7,13 @@
 // window, installs downloaded updates, opens Windows' snipping overlay, restarts and uninstalls the tracker for the
 // server.
 
+import { TABS } from '../web/scripts/lib/constants.js';
+
 let launcher = null;
 let quitHandler = null;
 const game = { running: null, failed: false, listeners: [] };
-let identity = { appId: null, launch: null };
+let identity = { appId: null, launch: null, pending: false };
+const shownTab = { tab: '', n: 0, at: 0 }; // the tab the last click on a notification asked the page to open
 let windowClosedListener = null;
 
 export const host = {
@@ -63,6 +66,13 @@ export const host = {
   // The app ID notifications are sent under and the link a click opens, once the launcher has registered them.
   setNotificationIdentity(next) { identity = { ...identity, ...next }; },
   notificationIdentity() { return identity; },
+  /** A click on a notification names a tab: the page opens it (the state's showTab). Anything but a tab is left out. */
+  requestTab(tab) {
+    if (!TABS.includes(tab)) return false;
+    Object.assign(shownTab, { tab, n: shownTab.n + 1, at: Date.now() });
+    return true;
+  },
+  showTab() { return { ...shownTab }; },
 
   // What only the launcher can do.
   /** Installs the exe at `exe` and restarts the tracker; rejects with a message for the player. */

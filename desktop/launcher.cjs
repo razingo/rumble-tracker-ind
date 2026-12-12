@@ -63,12 +63,18 @@ const usePort = (p) => {
   PAGE = `http://127.0.0.1:${p}/?k=${KEY}`;
   folderLock?.moveTo(p); // (once this tracker holds its folder: a port taken at the last moment, see startServer)
 };
-const args = new Set(process.argv.slice(2));
+// A click on a notification starts the exe with its link (rumble-tracker:open?tab=calendar). Its text can come from
+// outside (any web page may open such a link), so when there is a link it is the only argument that counts, and only
+// the tab it names is taken from it: no flag can be passed along in it.
+const LINK = integration.linkInArgs(process.argv.slice(2)); // (the one place the arguments are read as they are)
+const LINK_TAB = integration.tabOfLink(LINK);
+const ARGV = LINK ? [] : process.argv.slice(2);
+const args = new Set(ARGV);
 // --background (used by Start with Windows) starts with only the tray icon
 const NO_WINDOW = args.has('--background');
 // --after-update=<pid>:<port>: started by an app update; waits for the old instance (pid) to stop
 const afterUpdate = (() => {
-  const m = /^--after-update=(\d+):(\d+)$/.exec(process.argv.slice(2).find((a) => a.startsWith('--after-update=')) || '');
+  const m = /^--after-update=(\d+):(\d+)$/.exec(ARGV.find((a) => a.startsWith('--after-update=')) || '');
   return m ? { pid: Number(m[1]), port: Number(m[2]) } : null;
 })();
 // The first thing a version started by an update does: it says it runs, and the old one stops only then
@@ -76,7 +82,7 @@ const afterUpdate = (() => {
 const RUN_NOTES = path.join(os.tmpdir(), 'RumbleTracker-launcher');
 if (afterUpdate) update.sayItRuns(RUN_NOTES, afterUpdate.pid);
 // --restart=<pid>: started by the tracker itself, to move its files (Settings); waits for that instance (pid) to stop
-const restartOf = Number(/^--restart=(\d+)$/.exec(process.argv.slice(2).find((a) => a.startsWith('--restart=')) || '')?.[1]) || null;
+const restartOf = Number(/^--restart=(\d+)$/.exec(ARGV.find((a) => a.startsWith('--restart=')) || '')?.[1]) || null;
 const LOCAL = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
 const ROAMING = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
 const DEFAULT_HOME = path.join(LOCAL, FOLDER_NAME);
@@ -370,7 +376,7 @@ async function waitForEnd(port) {
 }
 
 /** Asks the running tracker for its window (POST /api/show-window). */
-const askToShow = () => start.askRunningToShow(PORT);
+const askToShow = () => start.askRunningToShow(PORT, console.log, LINK_TAB);
 
 const appBlob = () => Buffer.from(sea.getAsset('app.bin'));
 /**
@@ -581,6 +587,8 @@ const startSteps = {
     windowProgram.open(!NO_WINDOW || startLock.showAsked());
     // (a second start that saw the lock just before it went may leave its request a moment later)
     setTimeout(() => { if (startLock.showAsked()) showWindow(); }, SHOW_REQUEST_LATE);
+    // (started by a click on a notification that names a tab, with no tracker running: it opens on that tab)
+    if (LINK_TAB) host?.requestTab(LINK_TAB);
     if (args.has('--restored')) showRestored();
     update.removeLeftovers(process.execPath); // (the previous exe, kept since an update, and a rolled-back one)
     // (the page holds back its pop-up of a new version until this has looked, and asked when it has to)
@@ -616,10 +624,20 @@ const runIntegration = () => {
     execFile(POWERSHELL, psArgs(PS_RUN_FILE), options, (err, out, stderr) => resolve({ err, out, stderr }));
   });
 };
+// The command the registry holds for the rumble-tracker: link, or null (read with reg.exe, which is quick)
+const readLink = () => new Promise((resolve) => {
+  const key = 'HKCU\\Software\\Classes\\rumble-tracker\\shell\\open\\command';
+  execFile(path.join(SYSTEM32, 'reg.exe'), ['query', key, '/ve'], { windowsHide: true, timeout: 10000 }, (err, out) => {
+    resolve(err ? null : integration.defaultOf(out));
+  });
+});
 function integrate() {
+  // (notifications wait for this to be done or to have failed, 90 seconds at most: server/notifications/runner.mjs)
+  host.setNotificationIdentity({ pending: true });
   integration.integrate({ stamp: INTEGRATION_STAMP(), exe: process.execPath, version: APP_VERSION, afterUpdate, run: runIntegration,
-    notify: (what) => host.setNotificationIdentity(what), say: (line) => console.log(line), errorLine, aumid: AUMID })
-    .catch((e) => console.log(`Windows integration: ${e.message}`));
+    notify: (what) => host.setNotificationIdentity(what), say: (line) => console.log(line), errorLine, aumid: AUMID, readLink })
+    .catch((e) => console.log(`Windows integration: ${e.message}`))
+    .finally(() => host.setNotificationIdentity({ pending: false }));
 }
 
 main().catch((e) => {

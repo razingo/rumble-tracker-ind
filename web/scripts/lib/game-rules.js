@@ -87,7 +87,7 @@ export const isFreeGift = (offerName) => /^FreeGift_/.test(offerName || '');
 export const DAILY_RESET_HOUR = 18;
 export const DAILY_RESET_WORDS = `${DAILY_RESET_HOUR}:00 UTC`;
 
-/** Today's daily reset (ms), in UTC: written in the player's time, it is right in summer and in winter alike. */
+/** The daily reset (ms) on the UTC day `now` falls on. In the player's time it moves an hour with daylight saving. */
 export const resetToday = (now) => {
   const d = new Date(now);
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), DAILY_RESET_HOUR);

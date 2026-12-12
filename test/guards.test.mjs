@@ -117,9 +117,12 @@ test('the launcher\'s first port is the page\'s default, and the switches for te
   }
 });
 
-test('the launcher knows its own tracker by the repository the page names, and the link type passes no text on', () => {
+test('the launcher knows its own tracker by the repository the page names, and the link type\'s text is read only for a tab', () => {
   const launcher = readFileSync(new URL('../desktop/launcher.cjs', import.meta.url), 'utf8');
   assert.ok(launcher.includes(`OWN_REPO = '${REPO}'`), 'the repository in launcher.cjs is REPO of web/scripts/lib/constants.js');
   const integration = readFileSync(new URL('../desktop/integration.ps1', import.meta.url), 'utf8');
-  assert.doesNotMatch(integration, /--open|%1/, 'the text of a rumble-tracker: link is not an argument of the exe');
+  assert.match(integration, /'" "%1"'/, 'the link\'s text is the exe\'s one argument, in quotes');
+  assert.match(launcher, /const LINK_TAB = integration\.tabOfLink\(LINK\)/, 'and only a tab out of the whitelist is taken from it');
+  assert.match(launcher, /const ARGV = LINK \? \[\] : /, 'no flag can come in with it');
+  assert.doesNotMatch(launcher, /process\.argv\.slice\(2\)\.find/, 'every flag is looked for in ARGV');
 });

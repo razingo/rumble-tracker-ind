@@ -87,7 +87,7 @@ function tell(what, more = {}) {
 
 // State that changes without a new revision (the server's liveState).
 export const LIVE_FIELDS = ['lastScan', 'lastError', 'problems', 'gameRunning', 'update', 'launcherAsking', 'closeWindow',
-  'restores'];
+  'restores', 'showTab'];
 
 // A window can lose its tracker: the tracker restarted with another key (it refuses this window's key, for good), or
 // it moved to another port or quit (nothing answers). The page then says so, and stops asking (lost key) or asks once a

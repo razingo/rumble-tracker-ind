@@ -15,25 +15,33 @@ import { seasonAt, setAt, rankOf } from '../../web/scripts/lib/pvp-season.js';
 const GRACE = 3 * HOUR; // older occurrences (tracker not running) are not announced
 
 /**
- * Notification types: id, label, default state, whether sent while the game is running, and `several`, the title of
- * one notification that stands for several of the type ("12 minis are ready to upgrade").
+ * Notification types: id, label, default state, `tab` (the page's tab a click on its toast opens, if any), whether
+ * sent while the game is running, and `several`, the title of one notification that stands for several of the type
+ * ("12 minis are ready to upgrade").
  */
 export const NOTIFY_TYPES = [
-  { id: 'freeGift', label: 'Free gift ready', on: true, whenPlaying: false, several: 'free gifts are ready' },
-  { id: 'dailyReset', label: 'Daily shop offers reset', on: false, whenPlaying: false, several: 'daily shop offers have reset' },
-  { id: 'gridRefresh', label: 'New G.R.I.D.', on: true, whenPlaying: false, several: 'new G.R.I.D.s are in' },
-  { id: 'eventStart', label: 'An event starts', on: true, whenPlaying: true, several: 'events have started' },
-  { id: 'eventEnding', label: 'An event ends soon', on: true, whenPlaying: true, hoursBefore: 3, several: 'events end soon' },
-  { id: 'rotation', label: 'Dungeon faction, dungeon or raid/siege changes', on: false, whenPlaying: false,
+  { id: 'freeGift', label: 'Free gift ready', on: true, tab: 'grid', whenPlaying: false, several: 'free gifts are ready' },
+  { id: 'dailyReset', label: 'Daily shop offers reset', on: false, tab: 'grid',
+    whenPlaying: false, several: 'daily shop offers have reset' },
+  { id: 'gridRefresh', label: 'New G.R.I.D.', on: true, tab: 'grid', whenPlaying: false, several: 'new G.R.I.D.s are in' },
+  { id: 'eventStart', label: 'An event starts', on: true, tab: 'calendar', whenPlaying: true, several: 'events have started' },
+  { id: 'eventEnding', label: 'An event ends soon', on: true, tab: 'calendar',
+    whenPlaying: true, hoursBefore: 3, several: 'events end soon' },
+  { id: 'rotation', label: 'Dungeon faction, dungeon or raid/siege changes', on: false, tab: 'calendar', whenPlaying: false,
     several: 'dungeon, raid or siege rotations have changed' },
-  { id: 'upgradeReady', label: 'A mini is ready to upgrade', on: true, whenPlaying: false, several: 'minis are ready to upgrade' },
-  { id: 'planAffordable', label: 'Enough tickets for a reward goal', on: true, whenPlaying: true,
+  { id: 'upgradeReady', label: 'A mini is ready to upgrade', on: true, tab: 'collection',
+    whenPlaying: false, several: 'minis are ready to upgrade' },
+  { id: 'planAffordable', label: 'Enough tickets for a reward goal', on: true, tab: 'calendar', whenPlaying: true,
     several: 'reward goals have enough tickets' },
-  { id: 'pvpSeasonEnd', label: 'The PvP season ends soon', on: true, whenPlaying: true, hoursBefore: 48,
+  { id: 'pvpSeasonEnd', label: 'The PvP season ends soon', on: true, tab: 'pvp', whenPlaying: true, hoursBefore: 48,
     several: 'PvP seasons end soon' },
-  { id: 'pvpModifiers', label: 'PvP modifiers change', on: false, whenPlaying: false, several: 'PvP modifier sets have changed' },
+  { id: 'pvpModifiers', label: 'PvP modifiers change', on: false, tab: 'pvp',
+    whenPlaying: false, several: 'PvP modifier sets have changed' },
   { id: 'appUpdate', label: 'A new tracker version is available', on: true, whenPlaying: true, several: 'tracker updates are available' },
 ];
+
+/** The tab a toast of this type opens when it is clicked: one of the page's (TABS), or '' for none. */
+export const tabOf = (type) => NOTIFY_TYPES.find((t) => t.id === type)?.tab || '';
 
 const NAMED = 3; // a combined notification names this many, then says how many more
 
@@ -70,7 +78,7 @@ export function cleanSettings(s) {
     out.types[t.id] = { on: typeof v.on === 'boolean' ? v.on : d.types[t.id].on,
       whenPlaying: typeof v.whenPlaying === 'boolean' ? v.whenPlaying : d.types[t.id].whenPlaying };
     if (t.hoursBefore) out.types[t.id].hoursBefore = Math.min(72,
-      Math.max(1, Number.isFinite(+v.hoursBefore) ? Math.round(+v.hoursBefore) : t.hoursBefore));
+      Math.max(1, typeof v.hoursBefore === 'number' && Number.isFinite(v.hoursBefore) ? Math.round(v.hoursBefore) : t.hoursBefore));
   }
   // (what a newer tracker keeps here, a setting or a type this one doesn't know, stays as it is)
   return { ...othersOf(s, Object.keys(out)), ...out,
@@ -148,7 +156,8 @@ function events(c, add) {
       add('eventStart', `evStart:${r.ev.id}:${r.start}`, `${name} has started`, `It runs until ${when(r.end)}.`,
         name, { until: r.end });
     }
-    if (c.on('eventEnding') && now < r.end && r.end - now <= lead && !told.has(`end:${name}`)) {
+    // (a warning as long as the event is the same moment as its start, which has its own notification)
+    if (c.on('eventEnding') && now < r.end && r.end - now <= lead && lead < r.end - r.start && !told.has(`end:${name}`)) {
       told.add(`end:${name}`);
       const left = Math.max(0, ...c.accounts.map((a) => tickets(c, a, r.ev)));
       add('eventEnding', `evEnd:${r.ev.id}:${r.end}`, `${name} ends in {left}`,
@@ -210,7 +219,7 @@ function planAffordable(c, add) {
       if (!ev?.currency || !plan.cost || !occurrences(ev, c.now, c.now + 1).length || goalOver(plan, ev, c.now)) continue;
       const have = tickets(c, a, ev);
       if (have >= plan.cost) add('planAffordable', `plan:${a.id}:${evId}:${plan.cost}`, `Enough tickets${c.who(a)}`,
-        `You have ${fmt(have)} tickets, enough for ${plan.label} in ${ev.name || evId} (costs ${fmt(plan.cost)}).`,
+        `You have ${plural(have, 'ticket')}, enough for ${plan.label} in ${ev.name || evId} (costs ${fmt(plan.cost)}).`,
         `${plan.label}${c.who(a)}`, { until: occurrences(ev, c.now, c.now + 1)[0].end });
     }
   }

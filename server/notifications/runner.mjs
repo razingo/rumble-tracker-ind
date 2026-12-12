@@ -1,11 +1,12 @@
 // Sends due notifications every 30 seconds. notify.mjs decides what is due and the platform shows it. Each notification
 // is sent once. Quiet hours hold them until the quiet hours end, and the kinds the player doesn't want while playing
 // are held until the game has closed: both wait in the log's `pending` (the newest HELD_MAX of them).
-import { combined, dueNotifications, fresh, inQuietHours } from './notify.mjs';
+import { combined, dueNotifications, fresh, inQuietHours, tabOf } from './notify.mjs';
 import { platform } from '../platform/index.mjs';
+import { host } from '../host.mjs';
 import { accountView } from '../account-view.mjs';
 import { accountLabel } from '../userdata.mjs';
-import { DAY, HOUR } from '../../web/scripts/lib/constants.js';
+import { DAY, HOUR, SECOND } from '../../web/scripts/lib/constants.js';
 
 export const HELD_MAX = 20; // the notifications that wait at most: older ones give way
 /**
@@ -18,13 +19,22 @@ export const awayAccount = (ctx, settings) => (settings.account && !ctx.accounts
 // How long a notification is remembered as sent after it was last due. One that stays due (a mini that stays ready to
 // upgrade) stays remembered, so it is not told of again for being old.
 export const REMEMBERED_DAYS = 30;
+// Toasts wait for the launcher to set up their name and link, for this long at most (then they go as they are).
+export const SETUP_WAIT = 90 * SECOND;
 // Where Windows shows none (blocked, or no way to), every check asks only so many times in a row: then once an hour.
 const FAILURES_IN_A_ROW = 3;
+// A notification Windows refuses this many times while it shows others is given up (its text is what it refuses).
+const TRIES = 3;
 const LOG_MAX = 50; // the notifications kept in the log; Settings shows the last 20
 
-/** gameRunning(): Promise<boolean>; now(): the time in ms. Returns { tick, test }. */
-export function createNotifier(ctx, { gameRunning, toast = platform.showNotification, now: clock = Date.now }) {
+/**
+ * gameRunning(): Promise<boolean>; now(): the time in ms; settingUp(): whether the launcher still sets up the name and
+ * link toasts are sent with. Returns { tick, test, busy }.
+ */
+export function createNotifier(ctx, { gameRunning, toast = platform.showNotification, now: clock = Date.now,
+  settingUp = () => host.notificationIdentity().pending }) {
   const u = () => ctx.user;
+  const startedAt = clock();
 
   // Whether the last notification could not be shown: that is told of once, in the log and in Report a problem.
   let failing = false;
@@ -34,13 +44,31 @@ export function createNotifier(ctx, { gameRunning, toast = platform.showNotifica
   const heard = (ok) => {
     failures = ok ? 0 : failures + 1;
     notBefore = failures >= FAILURES_IN_A_ROW ? clock() + HOUR : 0;
-    if (ok) failing = false;
+    if (ok) {
+      failing = false;
+      lastShown = clock();
+    }
   };
   function noteFailing(stamp, n) {
     failing = true;
     u().sentLog.log.push({ t: stamp, type: n.type, title: n.title, body: n.body, delivered: false });
     ctx.errorLog?.add('notification', 'Windows did not show a notification. It is tried again at the next check, and after '
       + `${FAILURES_IN_A_ROW} failures once an hour.`);
+  }
+
+  const tries = new Map(); // key: how many times Windows refused it, and when it was first
+  let lastShown = 0; // when Windows last showed a notification
+  /** Counts a refusal of each of `items`, and gives back those still to be tried again; the rest are given up, said. */
+  function afterRefusal(items, stamp) {
+    return items.filter((n) => {
+      const t = tries.get(n.key) || { count: 0, first: clock() };
+      tries.set(n.key, { ...t, count: t.count + 1 });
+      if (t.count + 1 < TRIES || lastShown <= t.first) return true;
+      tries.delete(n.key);
+      u().sentLog.log.push({ t: stamp, type: n.type, title: n.title, body: n.body, delivered: false, gaveUp: true });
+      ctx.errorLog?.add('notification', `Windows refused the notification "${n.title}" ${TRIES} times, so the tracker gave up on it.`);
+      return false;
+    });
   }
 
   let dueKeys = new Set(); // the keys due at the last check
@@ -62,7 +90,8 @@ export function createNotifier(ctx, { gameRunning, toast = platform.showNotifica
     // (while a restore replaces the files, the next check is soon enough)
     if (!settings.enabled || ctx.restoring) return;
     const now = clock();
-    const quiet = inQuietHours(settings.quiet, new Date(now));
+    // (quiet hours, and the first seconds while the toasts' name and link are set up, hold everything the same way)
+    const quiet = inQuietHours(settings.quiet, new Date(now)) || (settingUp() && now - startedAt < SETUP_WAIT);
     const list = [...ctx.accounts.entries()]
       .filter(([id, acc]) => acc.snapshot && (!settings.account || id === settings.account))
       .map(([id]) => accountView(ctx, id)); // (as the page shows it)
@@ -98,6 +127,11 @@ export function createNotifier(ctx, { gameRunning, toast = platform.showNotifica
     const held = log.pending.filter((n) => n && typeof n === 'object' && typeof n.type === 'string'
       && (n.ends == null || typeof n.template === 'string') && stillTrue(n) && settings.types[n.type]?.on !== false);
     const queue = [...held, ...due].map((n) => fresh(n, now)).filter(Boolean);
+    // One that waited past the end of what it tells of is not sent, but Recent lists it, so it is not lost silently.
+    for (const n of held) {
+      if (n.until != null && now >= n.until) log.log.push({ t: stamp, type: n.type, title: n.title, body: n.body,
+        delivered: false, expired: true });
+    }
     if (quiet) {
       log.pending = queue.slice(-HELD_MAX);
       await save();
@@ -118,21 +152,29 @@ export function createNotifier(ctx, { gameRunning, toast = platform.showNotifica
     // More than two of one kind are combined into one notification.
     const byType = new Map();
     for (const n of batch) (byType.get(n.type) || byType.set(n.type, []).get(n.type)).push(n);
+    let saidSent = false;
     const failed = []; // (Windows didn't show it: it waits for the next check instead of being counted as sent)
     for (const [type, items] of byType) {
       const combine = items.length > 2;
-      for (const n of combine ? [combined(type, items)] : items) {
+      for (const n of combine ? [{ ...combined(type, items), key: `${type}:several`,
+        until: items.some((i) => i.until == null) ? undefined : Math.max(...items.map((i) => i.until)) }] : items) {
         // (waiting: it stays in the list, and is not noted as another failure)
         if (clock() < notBefore) {
           failed.push(...(combine ? items : [n]));
           continue;
         }
-        const ok = await toast(n.title, n.body);
+        // (written down as sent before the toast is shown: a sign-out meanwhile must not show it again)
+        if (!saidSent) {
+          saidSent = true;
+          await save();
+        }
+        const ok = await toast(n.title, n.body, { tag: n.key, expires: n.until ?? n.ends ?? now + DAY,
+          tab: tabOf(n.type) });
         heard(ok);
         if (ok) {
           log.log.push({ t: stamp, type: n.type, title: n.title, body: n.body, delivered: true });
         } else {
-          failed.push(...(combine ? items : [n]));
+          failed.push(...afterRefusal(combine ? items : [n], stamp));
           if (!failing) noteFailing(stamp, n);
         }
       }

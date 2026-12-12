@@ -1,7 +1,12 @@
-// Display formatting shared by the page and the server. Numbers and dates are always shown in en-US.
+// Display formatting shared by the page and the server. Numbers are always shown in en-US. Times and dates follow the
+// PC's own locale (the browser's on the page, the system's in a toast), so a 24 hour PC shows 24 hours everywhere.
 import { SECOND, MINUTE, HOUR, DAY, MB } from './constants.js';
+import { DAILY_RESET_WORDS, resetToday } from './game-rules.js';
 
 const LOCALE = 'en-US';
+let timeLocale; // undefined: the PC's own
+/** Sets the locale times are written in, for tests; undefined is the PC's own again. */
+export const setTimeLocale = (locale) => { timeLocale = locale; };
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g,
   (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -13,7 +18,7 @@ export const NOT_IN_DATA = 'isn\'t in the tracker\'s game data yet';
 export const plural = (n, one, many = `${one}s`) => `${fmt(n)} ${n === 1 ? one : many}`;
 export const megabytes = (bytes) => (bytes / MB).toFixed(1);
 
-const dateFormat = (options) => (t) => new Date(t).toLocaleString(LOCALE, options);
+const dateFormat = (options) => (t) => new Date(t).toLocaleString(timeLocale, options);
 /** "Thu, Nov 19, 7:00 PM" */
 export const when = dateFormat({ weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 /** "Nov 19, 7:00 PM" */
@@ -30,6 +35,9 @@ export const shortDay = dateFormat({ weekday: 'short', month: 'short', day: 'num
 export const weekdayTime = dateFormat({ weekday: 'short', hour: 'numeric', minute: '2-digit' });
 /** "7:00 PM" */
 export const timeOnly = dateFormat({ hour: 'numeric', minute: '2-digit' });
+
+/** When the daily reset is, worked out for the day `now` falls on: "8:00 PM your time today (18:00 UTC)". */
+export const dailyResetLine = (now) => `${timeOnly(resetToday(now))} your time today (${DAILY_RESET_WORDS})`;
 
 /** The local calendar day of a time as YYYY-MM-DD. A key for daily records, not for display. */
 export function localDay(t = Date.now()) {

@@ -250,3 +250,23 @@ test('the tracker says whose it is without the key, as hashes and never as names
     await tracker.stop();
   }
 });
+
+test('a running tracker is told which tab to show when a notification was clicked', async () => {
+  const bodies = [];
+  const mine = await serve((req, res) => {
+    let body = '';
+    req.on('data', (d) => { body += d; });
+    req.on('end', () => {
+      bodies.push(body);
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end('{}');
+    });
+  });
+  try {
+    await start.askRunningToShow(mine.port, () => {}, 'calendar');
+    await start.askRunningToShow(mine.port, () => {});
+    assert.deepEqual(bodies.map((b) => JSON.parse(b)), [{ tab: 'calendar' }, {}]);
+  } finally {
+    await mine.close();
+  }
+});
