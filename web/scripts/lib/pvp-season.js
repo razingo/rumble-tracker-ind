@@ -20,6 +20,17 @@ export const seasonAt = (pvp, t) => pvp.seasons.find((s) => Date.parse(s.start) 
 
 /** The rank for an honor value. */
 export const rankOf = (pvp, honor) => pvp.ranks.reduce((r, x) => (honor >= x.from ? x : r), pvp.ranks[0]);
+/**
+ * A rank by honor, for showing: { name, beyond }. Honor past the last rank's range is of a rank the game data does not
+ * have (the game added one): it is called by its number, and said to be perhaps newer than the data.
+ */
+export function rankView(pvp, honor) {
+  const top = pvp.ranks.at(-1);
+  if (top && Number.isFinite(top.to) && honor >= top.to) {
+    return { name: `Rank ${pvp.ranks.length + 1} (maybe newer than the data)`, beyond: true };
+  }
+  return { name: rankOf(pvp, honor).name, beyond: false };
+}
 export const nextRank = (pvp, rank) => pvp.ranks[pvp.ranks.indexOf(rank) + 1] || null;
 
 /** The modifier set in play at time t: { mods: [id], start, end }, or null (each season runs its own rotation). */

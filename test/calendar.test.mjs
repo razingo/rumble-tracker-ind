@@ -198,7 +198,7 @@ test('the shop\'s timed offers: which are listed, in what groups, and what each 
   assert.equal(offerTitle({ offer: 2 }, store, miniName), 'Mini Deal');
   assert.equal(offerTitle(shop.limited[0], store, miniName), 'Mega Alliance Tome Offer');
   assert.equal(offerTitle({ offer: 5 }, store, miniName), 'Modest Tome', 'a tome of no faction');
-  assert.equal(offerTitle({ offer: 9 }, store, miniName), 'Offer', 'one the store table does not have');
+  assert.equal(offerTitle({ offer: 9 }, store, miniName), 'Unknown offer', 'one the store table does not have');
   assert.equal(offerTome({ offer: 6, tome: 't1' }, store), 'Major Horde Tome', 'the save names the tome');
   assert.equal(offerTome({ offer: 6 }, store), null);
   assert.equal(tomePicture('Major Horde Tome'), 'Shared_Tex_TomeMajor_Horde');

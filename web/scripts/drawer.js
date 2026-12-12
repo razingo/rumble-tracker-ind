@@ -209,7 +209,18 @@ function drawerSections(u, m, level) {
 }
 
 let closings = 0; // how often the panel was closed
+let holding = false; // the level slider is held: a refresh would replace it and drop the drag
+let drawAfter = false;
 export function renderDrawer() {
+  if (holding) {
+    drawAfter = true;
+    return;
+  }
+  // (a mini shown as not owned that the account has now, by unlocking it or by switching account, is shown as owned)
+  if (panel.open?.kind === 'mini') {
+    const owned = state.units.find((x) => x.slug === panel.open.slug && !x.synthetic);
+    if (owned) panel.open = { kind: 'unit', id: owned.id };
+  }
   const drawer = $('#drawer');
   const body = $('.drawer-body', drawer);
   const u = panel.open.kind === 'unit' ? state.units.find((x) => x.id === panel.open.id) : null;
@@ -226,13 +237,14 @@ export function renderDrawer() {
   drawer.hidden = false;
 }
 
-// What had the focus when the panel opened, so that closing it gives the focus back there: the element, and what names
-// it (its data attributes), as the cards are drawn anew when the data changes
+// What the panel was opened from, so that closing it gives the focus back there: the element that was clicked (or had
+// the focus), and, as the cards are drawn anew when the data changes, what names it (its data attributes) and the part
+// of the page it is in, as a planner row and a card of the same mini have the same attributes
 let opener = null;
 const dataOf = (el) => (el?.attributes ? [...el.attributes].filter((a) => a.name.startsWith('data-'))
   .map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('') : '');
-export function openDrawer(open) {
-  if (!panel.open) opener = { el: document.activeElement, selector: dataOf(document.activeElement) };
+export function openDrawer(open, from = document.activeElement) {
+  if (!panel.open) opener = { el: from, selector: dataOf(from), part: from?.closest?.('[id]')?.id || '' };
   panel.open = open;
   panel.previewLevel = null;
   renderDrawer();
@@ -244,7 +256,8 @@ function closeDrawer() {
   panel.open = null;
   closings++;
   $('#drawer').hidden = true;
-  const back = opener?.el?.isConnected ? opener.el : opener?.selector && document.querySelector(opener.selector);
+  const back = opener?.el?.isConnected ? opener.el
+    : opener?.selector && document.querySelector(`${opener.part ? `#${CSS.escape(opener.part)} ` : ''}${opener.selector}`);
   if (back) back.focus();
   opener = null;
 }
@@ -277,14 +290,17 @@ async function saveUnitName(id, select) {
   } catch (e) { alertDialog(e.message, { title: 'Not saved' }); }
 }
 
+// The list in the panel that is open, if the player opened one: Esc is for it
+let openList = null;
+
 export function bindDrawer() {
   const body = $('.drawer-body');
   const unit = () => state.units.find((x) => x.id === panel.open.id);
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[data-unit-open],[data-mini-open],[data-unit-save],[data-close]');
     if (!t) return;
-    if (t.dataset.unitOpen) openDrawer({ kind: 'unit', id: t.dataset.unitOpen });
-    else if (t.dataset.miniOpen) openDrawer({ kind: 'mini', slug: t.dataset.miniOpen });
+    if (t.dataset.unitOpen) openDrawer({ kind: 'unit', id: t.dataset.unitOpen }, t);
+    else if (t.dataset.miniOpen) openDrawer({ kind: 'mini', slug: t.dataset.miniOpen }, t);
     else if (t.dataset.unitSave) saveUnitName(t.dataset.unitSave, $(`[data-unit-name="${t.dataset.unitSave}"]`, t.parentElement));
     else closeDrawer();
   });
@@ -299,10 +315,33 @@ export function bindDrawer() {
   document.addEventListener('keydown', keepFocusInside);
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !panel.open || document.querySelector('dialog[open]')) return;
+    // (Esc in an open list closes the list: the panel stays until the next one)
+    if (e.target === openList) {
+      openList = null;
+      return;
+    }
     e.preventDefault();
     closeDrawer();
   }, true);
-  // The level slider previews the stats at another level.
+  // (a list is open from a click on it until a pick, a click elsewhere or Esc; the keys that open it do too)
+  body.addEventListener('mousedown', (e) => { if (e.target.matches('select')) openList = openList === e.target ? null : e.target; });
+  body.addEventListener('keydown', (e) => {
+    if (e.target.matches('select') && (e.key === 'Enter' || e.key === ' ' || e.key === 'F4' || (e.altKey && e.key === 'ArrowDown'))) {
+      openList = e.target;
+    }
+  });
+  body.addEventListener('change', () => { openList = null; });
+  body.addEventListener('focusout', () => { openList = null; });
+  // The level slider previews the stats at another level; while it is held a refresh waits.
+  body.addEventListener('pointerdown', (e) => { if (e.target.matches('[data-preview-level]')) holding = true; });
+  const letGo = () => {
+    if (!holding) return;
+    holding = false;
+    if (drawAfter && panel.open) renderDrawer();
+    drawAfter = false;
+  };
+  document.addEventListener('pointerup', letGo);
+  document.addEventListener('pointercancel', letGo);
   body.addEventListener('input', (e) => {
     if (!e.target.matches('[data-preview-level]')) return;
     panel.previewLevel = Number(e.target.value);

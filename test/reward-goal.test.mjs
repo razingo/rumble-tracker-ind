@@ -8,7 +8,7 @@ import { dueNotifications, defaultSettings } from '../server/notifications/notif
 import { testContext, iso } from './helpers.mjs';
 
 // a fair every month from the 1st, for a week, at 16:00 UTC
-const fair = { id: 'Fair', name: 'The Fair', currency: 'ticket', schedule: { kind: 'date', every: 'month', fromYear: 2026, month: 1,
+const fair = { id: 'Fair', name: 'The Fair', currency: 'ticket', schedule: { kind: 'dayOfMonth', every: 'month', fromYear: 2026, month: 1,
   day: 1, hourUtc: 16, days: 7 } };
 const at = (m, d, h = 12) => Date.UTC(2026, m - 1, d, h);
 

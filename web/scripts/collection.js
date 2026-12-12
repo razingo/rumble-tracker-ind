@@ -5,6 +5,7 @@ import { currencyChip, unitNameForm, keepUnitChoices, allTraits, toggleIn, iconI
   filterChip } from './page-parts.js';
 import { esc, fmt, ago, plural, NOT_IN_DATA } from './lib/format.js';
 import { isLeaderMini, payableUpgrades } from './lib/game-rules.js';
+import { UNKNOWN } from './lib/unknown.js';
 import { passesFilter, shownChoices, factionsOf } from './lib/mini-filter.js';
 import { closestToLevel, closestToRarity } from './lib/planning.js';
 import { changeText } from './lib/change-text.js';
@@ -23,7 +24,7 @@ for (const key of ['filters', 'show', 'sort', 'planExpanded']) {
 function storedFilters(kept) {
   const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
   return { types: list(kept?.types), families: list(kept?.families), traits: list(kept?.traits),
-    traitMode: kept?.traitMode === 'any' ? 'any' : 'all' };
+    traitMode: kept?.traitMode === 'any' ? 'any' : 'all', name: typeof kept?.name === 'string' ? kept.name : '' };
 }
 
 // What the Collection shows, kept between visits.
@@ -41,7 +42,9 @@ export function renderCurrencies() {
   // Event tickets, the Ankh (the Calendar's Dungeon card) and the G.R.I.D. currencies are on other tabs.
   // (game data read by an earlier version of the tracker doesn't say which those are)
   const elsewhere = [...(RULES.gridCurrencyIds || []), RULES.ankhId];
-  const named = state.currencies.filter((c) => c.name && !c.slot && !elsewhere.includes(c.id));
+  // (one the game data has no name for is shown as a new currency, when there is some in it)
+  const named = state.currencies.filter((c) => (c.name || c.balance > 0) && !c.slot && !elsewhere.includes(c.id))
+    .map((c) => (c.name ? c : { ...c, name: UNKNOWN.currency }));
   const order = ['coins', 'arcEnergy', 'rareCore', 'epicCore', 'legendaryCore', 'valor'].map((r) => RULES.currencyIds[r]);
   named.sort((a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99));
   $('#currencies').innerHTML = named.map(currencyChip).join('');
@@ -135,6 +138,8 @@ export function renderPlanner() {
   // The type and faction filters apply here; the trait filters only affect the grid.
   const pool = state.units.filter((u) => !u.synthetic && passes(miniOf(u), 'traits'));
   const narrowed = shownTypes().length + shownFamilies().length > 0;
+  // (the always owned minis are not listed, so they are not counted)
+  const total = state.units.filter((u) => !u.synthetic).length;
 
   // (lib/planning.js)
   const byXp = closestToLevel(pool, RULES.maxXpLevel, PLAN_SIZE);
@@ -163,12 +168,13 @@ export function renderPlanner() {
       status ? `<div class="flags">${status}</div>` : '');
   }).join('');
 
-  const empty = (txt) => `<div class="small">${pool.length ? txt : 'No owned minis match the filters.'}</div>`;
+  const none = narrowed ? 'No owned minis match the filters.' : 'No owned minis yet.';
+  const empty = (txt) => `<div class="small">${pool.length ? txt : none}</div>`;
   const planner = $('#planner');
   redraw(planner, () => {
     planner.innerHTML = `<div class="planner-head"><h2>Closest to next step</h2>
-        <span class="small">${narrowed ? `Filtered: ${pool.length} of ${state.units.length} minis`
-          : `All ${state.units.length} minis`}</span></div>
+        <span class="small">${narrowed ? `Filtered: ${pool.length} of ${total} minis`
+          : `All ${total} minis`}</span></div>
       ${xpHtml && starsHtml ? '' : empty([xpHtml ? '' : `Every mini here is at XP level ${RULES.maxXpLevel}.`,
         starsHtml ? '' : 'Every mini here is Legendary.'].filter(Boolean).join(' '))}
       <div class="planner-cols">
@@ -186,17 +192,20 @@ const TYPES = [['Unit', 'Units'], ['Leader', 'Leaders'], ['Spell', 'Spells'], ['
 const shownFamilies = () => shownChoices(view.filters.families, FAMILIES);
 /** The types that have a button: "Not in game data yet" only while the account has such a mini. */
 const offeredTypes = () => TYPES.map(([k]) => k).filter((k) => k !== 'unknown' || state.units.some((u) => !u.slug));
+/** The traits the Collection is filtered by: the chosen ones that have a button. */
+const shownTraits = () => shownChoices(view.filters.traits, allTraits().map((t) => t.name));
 /** The types the Collection is filtered by: the chosen ones that have a button (one that went filters nothing). */
 const shownTypes = () => shownChoices(view.filters.types, offeredTypes());
 /**
  * Whether a mini (null when unidentified) passes the filters (lib/mini-filter.js, which the Army tab's pools use
- * too). `skip` leaves out one group, for the filter counts. (A faction without a filter button, as on game data read
- * by an earlier version of the tracker, filters nothing.)
+ * too). `skip` leaves out one group, for the filter counts, and the name too: the name only narrows the grid. (A
+ * faction without a filter button, as on game data read by an earlier version of the tracker, filters nothing.)
  */
 function passes(m, skip) {
   const f = view.filters;
-  return passesFilter(m, { types: f.types, factions: f.families, traits: f.traits, traitMode: f.traitMode },
-    { offered: FAMILIES, offeredTypes: offeredTypes(), skip: skip === 'families' ? 'factions' : skip });
+  return passesFilter(m, { types: f.types, factions: f.families, traits: f.traits, traitMode: f.traitMode, name: skip ? '' : f.name },
+    { offered: FAMILIES, offeredTypes: offeredTypes(), offeredTraits: allTraits().map((t) => t.name),
+      skip: skip === 'families' ? 'factions' : skip });
 }
 
 /** The grid: owned units, plus the minis not owned when "Owned + not owned" is chosen. */
@@ -209,7 +218,7 @@ function gridPool() {
   return pool;
 }
 
-const filtersActive = () => shownTypes().length + shownFamilies().length + view.filters.traits.length > 0;
+const filtersActive = () => shownTypes().length + shownFamilies().length + shownTraits().length + (view.filters.name.trim() ? 1 : 0) > 0;
 
 function saveFilters() { store.set('collectionFilters', view.filters); }
 
@@ -240,14 +249,18 @@ export function renderFilters() {
   const traits = allTraits();
   const traitCount = (name) => count('traits', (m) => !!m && m.traits.some((t) => t.name === name));
   const picker = traitPicker({
-    scope: 'collection', traits, filter: f, open: view.traitPickerOpen, query: view.traitSearch, count: traitCount,
-    label: f.traits.length ? `${f.traits.length} selected` : 'Pick traits',
+    scope: 'collection', traits, filter: { ...f, traits: shownTraits() }, open: view.traitPickerOpen, query: view.traitSearch,
+    count: traitCount,
+    label: shownTraits().length ? `${shownTraits().length} selected` : 'Pick traits',
   });
 
   const filters = $('#filters');
   redraw(filters, () => {
     filters.innerHTML = `
-    <div class="filter-row"><span class="filter-label">Type</span><div class="chips">${typeChips}</div></div>
+    <div class="filter-row"><label class="filter-label" for="nameSearch">Name</label>
+        <input id="nameSearch" class="name-search" type="search" placeholder="Search minis…" title="Show only minis with this in their name"
+          value="${esc(f.name)}"></div>
+      <div class="filter-row"><span class="filter-label">Type</span><div class="chips">${typeChips}</div></div>
       <div class="filter-row"><span class="filter-label">Faction</span><div class="chips">${famChips}</div></div>
       <div class="filter-row"><span class="filter-label">Traits</span>
         <div class="chips">
@@ -353,6 +366,11 @@ export function renderGrid() {
   $('#gridCount').textContent = filtersActive() ? `Showing ${units.length + missing.length} of ${total}` : `${total} minis`;
   const grid = $('#grid');
   redraw(grid, () => { grid.innerHTML = html || '<p class="muted">No minis match these filters.</p>'; });
+  const note = $('#showNote');
+  if (note) {
+    note.hidden = view.show !== 'all';
+    note.textContent = 'Owned minis first, then the ones you do not own.'; // (two lists, each in the order chosen)
+  }
 }
 
 /** A change in words (lib/change-text.js); a currency's is named as it was when it happened. */
@@ -386,6 +404,8 @@ function refilter() {
   renderGrid();
 }
 
+let cleared = false;
+
 /** Clicks on the filter chips, Clear filters and the planner's Show more. */
 function filterClick(e) {
   const t = e.target.closest(CLICKABLE);
@@ -399,10 +419,17 @@ function filterClick(e) {
     ? ['families', t.dataset.filterFamily] : null;
   if (group) toggleIn(view.filters[group[0]], group[1]);
   else if (t.hasAttribute('data-filter-clear')) {
-    view.filters = { types: [], families: [], traits: [], traitMode: view.filters.traitMode };
+    view.filters = { types: [], families: [], traits: [], traitMode: view.filters.traitMode, name: '' };
     view.traitPickerOpen = false;
+    view.traitSearch = '';
+    cleared = true;
   } else return;
   refilter();
+  if (cleared) {
+    // (the button is off now: the focus would fall to the top of the page)
+    cleared = false;
+    $('#filters').focus({ preventScroll: true });
+  }
 }
 
 /** The Show and Sort selects above the grid. */
@@ -449,6 +476,14 @@ function bindTraitFilter() {
 }
 
 export function bindCollection() {
+  // The name search narrows the grid as it is typed in; the filters are not drawn again, so typing is not interrupted.
+  $('#filters').addEventListener('input', (e) => {
+    if (!e.target.matches('.name-search')) return;
+    view.filters.name = e.target.value;
+    saveFilters();
+    $('#filters [data-filter-clear]').disabled = !filtersActive();
+    renderGrid();
+  });
   bindGridSelects();
   document.addEventListener('click', filterClick);
   bindTraitFilter();

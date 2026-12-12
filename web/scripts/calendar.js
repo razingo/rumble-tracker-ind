@@ -8,17 +8,20 @@ import { MONTH_NAMES, runsBetween as allRuns, eventsNow, ticketSlots as slotsSho
   rewardLook as lookFor, treeTotals as totalsOf, rewardPlan, nextPicks, timelineWindow, eventRows, monthSpans, barEdges,
   ruleText, repeatGroups, ordinal, runView, holdsSwitch, barBox } from './lib/calendar.js';
 import { ticketsFor, eventName, isFreeGift } from './lib/game-rules.js';
-import { offerTome, tomePicture, offerTitle, timedOffers, offerGroups, offerTimerWords, priceIcon } from './lib/shop.js';
+import { offerTome, tomePicture, offerTitle, timedOffers, offerGroups, offerTimerWords, priceIcon,
+  offerKnown } from './lib/shop.js';
 import { esc, fmt, plural, when, dayOnly, dayWithYear, longDay, dailyResetLine, span } from './lib/format.js';
 import { countdown, agoSpan } from './tick.js';
 import { rewardKey, rewardPlanner } from './lib/reward-tree.js';
 import { rewardLine, underPicture } from './lib/reward-text.js';
 import { goalFor, openingPicks, goalState } from './lib/reward-goal.js';
-import { rotationAt, rotationName } from './lib/schedule.js';
+import { rotationAt, rotationName, usableEvents } from './lib/schedule.js';
 import { redraw } from './redraw.js';
 
 let EVENTS = null; // { currencies: { A|B|C: saveId }, rotations: [...], events: [...] }
-const loadEvents = cachedTable('/static/events.json', 'the event schedule', { keep: (t) => { EVENTS = t; } });
+// (an event or rotation this version can't run is left out: usableEvents)
+const loadEvents = cachedTable('/static/events.json', 'the event schedule', { parse: (t) => usableEvents(t).table,
+  keep: (t) => { EVENTS = t; } });
 // How far the timeline is shifted (in days), the event whose reward tree is open, and the rewards picked in it.
 const view = { offset: 0, tree: null, picks: [] };
 // The event's ticket icon in events/, named by events.json
@@ -103,12 +106,15 @@ function renderShopOffers(now) {
       : tIcon ? `<img class="tome" src="${tIcon}" alt="">`
         : info.icon ? `<img class="tome" src="${imageUrl('store', info.icon)}" alt="">`
           : `<span>${isFree ? '🎁' : '◆'}</span>`;
+    // (an offer newer than the store table: its name, price and what its timer means are not known, so none is shown)
+    const known = offerKnown(o, STORE);
     return `<article class="shop-card">
       <div class="shop-art">${art}</div>
       <div class="shop-body">
         <div class="cal-name">${esc(offerTitle(o, STORE, nameOfMini))}</div>
-        <div class="time-highlight">${offerTimerWords(info.name)} ${countdown(Date.parse(o.expires), now)}</div>
-        <div class="cal-dates">${esc(when(Date.parse(o.expires)))}${price ? ` · ${price}` : ''}</div>
+        ${known ? `<div class="time-highlight">${offerTimerWords(info.name)} ${countdown(Date.parse(o.expires), now)}</div>
+        <div class="cal-dates">${esc(when(Date.parse(o.expires)))}${price ? ` · ${price}` : ''}</div>`
+    : '<div class="cal-dates muted">Newer than the game data</div>'}
       </div>
     </article>`;
   };

@@ -1,13 +1,13 @@
 // PvP tab: the season, rank, Victory Road, season-end rewards and modifiers (gamedata/pvp.json), the wins and losses
 // the server works out from honor and Victory Point changes, and past seasons (each one's matches asked for when it
 // is opened: GET /api/pvp/season). The calculations are in lib/pvp-season.js.
-import { chartFrame, yLabel, linePath, timeScale } from './chart.js';
+import { chartFrame, yLabel, linePath, timeScale, padFor, rangeAxis, labelRows, chartDot } from './chart.js';
 import { $, store, imageUrl, getJson, cachedTable, state, ui } from './core.js';
 import { save } from './data.js';
 import { alertDialog } from './dialogs.js';
 import { esc, fmt, plural, when, dayOnly, span, ago } from './lib/format.js';
 import { seasonAt, rankOf, nextRank, setAt, record, streak, matchesWithMods, modifierStats, withModifiers, vpValues,
-  winRateSeries, pvpView, seasonName, seasonSpan, roadProgress, endRewards } from './lib/pvp-season.js';
+  winRateSeries, pvpView, seasonName, seasonSpan, roadProgress, endRewards, rankView } from './lib/pvp-season.js';
 import { redraw, refocus } from './redraw.js';
 import { rewardLine } from './lib/reward-text.js';
 
@@ -73,30 +73,33 @@ function pvpReward(r) {
 }
 
 /** A season chart's frame: full width, dates under the ends. */
-const seasonFrame = (H, label, t0, t1) => ({ W: 1100, H, pad: 44, label, from: t0, to: t1, cls: 'chart pvp-chart' });
+const seasonFrame = (H, label, t0, t1, pad = 44) => ({ W: 1100, H, pad, label, from: t0, to: t1, cls: 'chart pvp-chart' });
+// (the labels are 10 px type, about 12 px of height; a label closer than that to another is left out)
+const LABEL_GAP = 12;
 
 /** Honor over a season; `span` is the time it covers (seasonSpan in lib/pvp-season.js). */
 function pvpHonorChart(log, span) {
   const pts = log.map((e) => ({ t: Date.parse(e.t), honor: e.honor, e }));
   if (pts.length < 2) return '<p class="muted small">The chart fills in as the tracker sees your honor change.</p>';
   const t0 = span.start, t1 = span.end;
-  const size = seasonFrame(170, `Honor over the season: ${fmt(pts[0].honor)} at the first change seen, `
-    + `${fmt(pts.at(-1).honor)} at the last, ${plural(pts.length, 'change')} in all`, t0, t1);
-  const { W, H, pad } = size;
   const lo = Math.min(...pts.map((p) => p.honor)), hi = Math.max(...pts.map((p) => p.honor));
-  const range = Math.max(200, hi - lo), base = lo - range * 0.1, top = hi + range * 0.1;
+  const axis = rangeAxis({ lo, hi, H: 170, minRange: 200, gap: LABEL_GAP });
+  const size = seasonFrame(170, `Honor over the season: ${fmt(pts[0].honor)} at the first change seen, `
+    + `${fmt(pts.at(-1).honor)} at the last, ${plural(pts.length, 'change')} in all`, t0, t1,
+    padFor(axis.labels.map((l) => fmt(l.value)), 10));
+  const { W, pad } = size;
   const x = timeScale(size, t0, t1);
-  const y = (v) => 8 + (1 - (v - base) / (top - base)) * (H - 16);
+  const { y, base, top } = axis;
   // Rank floors inside the visible range.
   const floors = PVP.ranks.filter((r) => r.from > base && r.from < top)
     .map((r) => `<line x1="${pad}" x2="${W}" y1="${y(r.from).toFixed(1)}" y2="${y(r.from).toFixed(1)}"
       class="floor"/><text x="${W - 4}" y="${(y(r.from) - 3).toFixed(1)}" class="tick" text-anchor="end">${esc(r.name)}</text>`).join('');
   const dots = pts.filter((p) => p.e.wins || p.e.losses).map((p) => {
     const cls = p.e.wins && !p.e.losses ? 'win' : p.e.losses && !p.e.wins ? 'loss' : 'mixed';
-    return `<circle cx="${x(p.t).toFixed(1)}" cy="${y(p.honor).toFixed(1)}" r="3.5"
-      class="${cls}"><title>${esc(when(p.t))}: ${fmt(p.honor)} honor (${pvpResult(p.e)})</title></circle>`;
+    return chartDot({ cx: x(p.t).toFixed(1), cy: y(p.honor).toFixed(1), r: 3.5, cls,
+      title: `${when(p.t)}: ${fmt(p.honor)} honor (${pvpResult(p.e)})` });
   }).join('');
-  return chartFrame(size, `${floors}${yLabel(pad, (y(hi) + 4).toFixed(1), fmt(hi))}${yLabel(pad, (y(lo) + 4).toFixed(1), fmt(lo))}
+  return chartFrame(size, `${floors}${axis.labels.map((l) => yLabel(pad, l.y.toFixed(1), fmt(l.value))).join('')}
     ${linePath(pts.map((p) => [x(p.t), y(p.honor)]), 'var(--gold-1)')}${dots}`);
 }
 
@@ -121,18 +124,18 @@ function rankCard({ mine, stale, mySeason }) {
     return `<div class="pvp-card"><div class="card-label">Rank</div>
       <p class="muted">This account's save has no PvP rank yet. It shows up here after a PvP match.</p></div>`;
   }
-  const rank = pvpRankOf(mine.honor), next = pvpNextRank(rank);
+  const rank = pvpRankOf(mine.honor), next = pvpNextRank(rank), view = rankView(PVP, mine.honor);
   const pct = next ? Math.min(100, Math.max(0, ((mine.honor - rank.from) / (next.from - rank.from)) * 100)) : 100;
   const progress = next
     ? `<div class="bar" title="${fmt(mine.honor - rank.from)} of ${fmt(next.from - rank.from)} honor to ${esc(next.name)}"><span
       style="width:${pct.toFixed(1)}%"></span></div>
       <div class="small">${fmt(next.from - mine.honor)} honor to ${esc(next.name)}</div>`
-    : '<div class="small">Top rank</div>';
+    : view.beyond ? '' : '<div class="small">Top rank</div>';
   return `<div class="pvp-card pvp-rank">
     <div class="pvp-frame">${rank.frame ? `<img src="${pvpFrame(rank)}" alt="">` : ''}<b>${fmt(mine.honor)}</b></div>
     <div class="pvp-rank-text">
       <div class="card-label">Rank${stale ? ` · ${esc(mySeason.name)}` : ''}</div>
-      <div class="pvp-big">${esc(rank.name)}</div>
+      <div class="pvp-big">${esc(view.name)}</div>
       <div>${fmt(mine.honor)} honor</div>
       ${progress}
     </div>
@@ -390,12 +393,13 @@ function pvpWinRateChart(series, span) {
   const { W, H, pad } = size;
   const x = timeScale(size, t0, t1);
   const y = (r) => 8 + (1 - r) * (H - 16);
-  const last = series[series.length - 1];
-  const mark = (r) => yLabel(pad, (y(r) + 4).toFixed(1), `${r * 100}%`);
+  const marks = labelRows([1, 0, 0.5].map((r) => ({ value: r, y: y(r) })), LABEL_GAP);
+  const dots = series.map((p) => chartDot({ cx: x(p.t).toFixed(1), cy: y(p.rate).toFixed(1), r: 3.5, cls: 'win',
+    title: `${when(p.t)}: ${Math.round(p.rate * 100)}% after ${plural(p.wins + p.losses, 'match', 'matches')}` })).join('');
   return chartFrame(size, `<line x1="${pad}" x2="${W}" y1="${y(0.5).toFixed(1)}" y2="${y(0.5).toFixed(1)}" class="floor"/>
-    ${mark(1)}${mark(0.5)}${mark(0)}${linePath(series.map((p) => [x(p.t), y(p.rate)]), 'var(--gold-1)')}
-    <circle cx="${x(last.t).toFixed(1)}" cy="${y(last.rate).toFixed(1)}" r="3.5"
-      class="win"><title>${Math.round(last.rate * 100)}% after ${last.wins + last.losses} matches</title></circle>`);
+    ${marks.map((m) => yLabel(pad, m.y.toFixed(1), `${m.value * 100}%`)).join('')}
+    ${linePath(series.map((p) => [x(p.t), y(p.rate)]), 'var(--gold-1)')}
+    ${dots}`);
 }
 
 export function bindPvp() {

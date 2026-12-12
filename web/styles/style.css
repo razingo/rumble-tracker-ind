@@ -1070,6 +1070,7 @@ img.art-missing { opacity: .7; }
 .filters { position: relative; z-index: 1; } /* (its pickers open over the cards under it) */
 .filter-row { display: flex; gap: 10px; align-items: center; padding: 4px 0; }
 .filter-label { width: 64px; flex: none; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+.filter-row .name-search { width: 260px; max-width: 100%; }
 .segmented { display: inline-flex; gap: 2px; }
 .trait-option { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 10px; cursor: pointer; }
 .trait-option:hover { background: var(--chip); }

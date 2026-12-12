@@ -4,9 +4,13 @@
 import { MINUTE } from './constants.js';
 import { titleCase } from './format.js';
 import { isFreeGift } from './game-rules.js';
+import { UNKNOWN } from './unknown.js';
 
 /** An offer's name in the game data ('' when the store table doesn't have it). */
 const offerName = (o, store) => store?.offers?.[o.offer]?.name || '';
+
+/** Whether the store table has the offer (one added after this version of the tracker was made is not). */
+export const offerKnown = (o, store) => !!store?.offers?.[o.offer];
 
 /** The tome an offer sells, from the save or from a generic offer's name ("Major Horde Tome"), or null. */
 export function offerTome(o, store) {
@@ -32,7 +36,8 @@ export function offerTitle(o, store, miniName) {
   const info = store?.offers?.[o.offer];
   const minis = (o.slugs || []).map(miniName).filter(Boolean);
   const filled = { '{mini}': minis.join(' + ') || 'Mini', '{tome}': offerTome(o, store) || 'Tome' };
-  return (info?.title || 'Offer').split(/(\{mini\}|\{tome\})/).map((part) => filled[part] ?? titleCase(part)).join('');
+  const title = info ? info.title || 'Offer' : UNKNOWN.offer;
+  return title.split(/(\{mini\}|\{tome\})/).map((part) => filled[part] ?? titleCase(part)).join('');
 }
 
 /**

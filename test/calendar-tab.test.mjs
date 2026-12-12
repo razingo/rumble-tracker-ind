@@ -226,3 +226,13 @@ test('rewards that cost nothing are not offered a goal: there is nothing to wait
   assert.equal(page.querySelector('[data-tree-goal="set"]'), null);
   assert.match(text('.tree-path-actions'), /Free to claim now, so there is no goal to set/);
 });
+
+test('an offer the store table does not have is called unknown, and has no price and no reset time', async () => {
+  setState({ account: 'acc', units: [], currencies: [], activeEvents: [], plans: {},
+    shop: { offers: [{ offer: 'newer', expires: new Date(now + 3600000).toISOString() }], limited: [], grid: { rows: [] } } });
+  await renderCalendar();
+  const card = page.querySelector('.shop-card');
+  assert.equal(card.querySelector('.cal-name').textContent, 'Unknown offer');
+  assert.equal(card.querySelector('.time-highlight'), null, 'no "Resets in" for a timer nobody knows the meaning of');
+  assert.doesNotMatch(card.textContent, /Free|Real money|●/);
+});

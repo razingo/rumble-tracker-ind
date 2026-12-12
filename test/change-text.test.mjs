@@ -18,7 +18,7 @@ test('each kind of change in words', () => {
   assert.equal(changeText({ type: 'unit_rarity', to: 2 }, words), 'Footmen upgraded to Epic');
   assert.equal(changeText({ type: 'currency', id: 'abcdef0123', name: 'Arthas Reforged tickets', delta: 40, to: 1040 }, words),
     'Arthas Reforged tickets +40 (now 1,040)');
-  assert.equal(changeText({ type: 'currency', id: 'abcdef0123', delta: -5, to: 0 }, words), 'Currency abcdef01 -5 (now 0)');
+  assert.equal(changeText({ type: 'currency', id: 'abcdef0123', delta: -5, to: 0 }, words), 'New currency -5 (now 0)');
 });
 
 test('a ticket change keeps the name of the event it was earned in, after the next event takes the slot', async (t) => {

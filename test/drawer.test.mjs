@@ -7,7 +7,7 @@ import { fakePage, RULES, until, mockFetch } from './helpers.mjs';
 const window = await fakePage(`<!doctype html><body><aside id="drawer" hidden><div class="drawer-body"></div></aside>
   <dialog id="messageDialog"></dialog></body>`);
 const { setTables, setState } = await import('../web/scripts/core.js');
-const { openDrawer, bindDrawer } = await import('../web/scripts/drawer.js');
+const { openDrawer, renderDrawer, bindDrawer } = await import('../web/scripts/drawer.js');
 
 const talent = (name) => ({ name, icon: `talents/${name}.png`, description: `${name} does a thing` });
 const mini = (slug, more = {}) => ({ slug, name: slug, category: 'Unit', cost: 3, role: 'Melee', families: [],
@@ -144,4 +144,71 @@ test('two quick changes to a leader\'s slots are both saved: the second is built
   assert.equal(sent[0][3].tier, 2);
   assert.equal(sent[1][3].tier, 2, 'the first change is still in the second save');
   assert.equal(sent[1][4].tier, 3);
+});
+
+const esc = (target = doc) => target.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+const closeAll = () => {
+  doc.querySelector('#messageDialog').open = false;
+  if (!doc.querySelector('#drawer').hidden) esc();
+};
+
+test('closing goes back to the card that was clicked, not the first card of the same mini lower on the page', () => {
+  closeAll();
+  setState({ account: 'acc', units: [unit('u10', 'footmen')], currencies: [] });
+  doc.body.insertAdjacentHTML('afterbegin', `<div id="planner"><button data-unit-open="u10">planner row</button></div>
+    <div id="grid"><button data-unit-open="u10">grid card</button></div>`);
+  const card = doc.querySelector('#grid button');
+  card.focus();
+  card.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  assert.equal(doc.querySelector('#drawer').hidden, false);
+  doc.querySelector('#grid').innerHTML = '<button data-unit-open="u10">grid card, drawn again</button>';
+  esc();
+  assert.equal(doc.activeElement.textContent, 'grid card, drawn again');
+  doc.querySelector('#planner').remove();
+  doc.querySelector('#grid').remove();
+});
+
+test('a panel for a mini you did not own shows it as owned once you have it, by unlocking it or by another account', () => {
+  closeAll();
+  setState({ account: 'a', units: [], currencies: [] });
+  openDrawer({ kind: 'mini', slug: 'footmen' });
+  assert.match(doc.querySelector('.drawer-body').textContent, /You don't own this mini/);
+  setState({ account: 'a', units: [unit('u11', 'footmen')], currencies: [] });
+  renderDrawer();
+  const body = doc.querySelector('.drawer-body');
+  assert.doesNotMatch(body.textContent, /You don't own this mini/);
+  assert.ok(body.querySelector('[data-drawer-talent]:not([disabled])'), 'its talents can be ticked');
+  // the same for a panel left open on one account when the page shows another that has the mini
+  closeAll();
+  setState({ account: 'a', units: [], currencies: [] });
+  openDrawer({ kind: 'mini', slug: 'footmen' });
+  setState({ account: 'b', units: [unit('u14', 'footmen')], currencies: [] });
+  renderDrawer();
+  assert.doesNotMatch(doc.querySelector('.drawer-body').textContent, /You don't own this mini/);
+});
+
+test('a refresh while the level slider is held leaves the slider alone, and draws once it is let go', () => {
+  closeAll();
+  setState({ account: 'a', units: [unit('u12', 'footmen', { stars: 1 })], currencies: [] });
+  openDrawer({ kind: 'unit', id: 'u12' });
+  const slider = doc.querySelector('[data-preview-level]');
+  slider.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+  setState({ account: 'a', units: [unit('u12', 'footmen', { stars: 4 })], currencies: [] });
+  renderDrawer();
+  assert.equal(doc.querySelector('[data-preview-level]'), slider, 'the slider is the same one');
+  doc.dispatchEvent(new window.Event('pointerup', { bubbles: true }));
+  assert.match(doc.querySelector('.drawer-body').textContent, /Stars\s*4 /, 'the refresh came after the drag');
+});
+
+test('Esc in an open list closes the list only, and the next Esc closes the panel', () => {
+  closeAll();
+  setState({ account: 'a', units: [unit('u13', 'thrall')], currencies: [] });
+  openDrawer({ kind: 'unit', id: 'u13' });
+  const select = doc.querySelector('[data-army-type="4"]');
+  select.focus();
+  select.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true })); // (the list opens)
+  esc(select);
+  assert.equal(doc.querySelector('#drawer').hidden, false, 'the list closed, the panel stays');
+  esc(select);
+  assert.equal(doc.querySelector('#drawer').hidden, true, 'a list that is shut does not hold Esc back');
 });

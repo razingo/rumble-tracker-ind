@@ -240,7 +240,8 @@ test('the slots a rarity unlocks are counted for the mini\'s own talents, also f
   const r = { talentSlotsByRarity: [0, 1, 2, 3] };
   assert.equal(talentSlotsAt(3, { talents: [1, 2] }, r), 2);
   assert.equal(talentSlotsAt(3, { talents: [1, 2, 3] }, r), 3);
-  assert.equal(talentSlotsAt(9, { talents: [1, 2, 3] }, r), 0, 'a rarity the rules do not know');
+  assert.equal(talentSlotsAt(9, { talents: [1, 2, 3] }, r), 3, 'a rarity the rules do not know has the most they give');
+  assert.equal(talentSlotsAt(9, { talents: [1, 2, 3] }, {}), 0, 'with no table at all there are none');
   assert.equal(talentSlotsAt(2, null, r), 2);
 });
 

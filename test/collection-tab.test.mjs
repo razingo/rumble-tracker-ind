@@ -68,3 +68,13 @@ test('Upgrades ready now says how many the account can pay for together', () => 
   assert.match([...doc.querySelectorAll('#summary .stat-card')].find((c) => /Upgrades ready now/.test(c.textContent)).textContent,
     /you can pay for all of them/);
 });
+
+test('a currency the game data has no name for is shown as a new currency, with what is in it', () => {
+  setState({ account: 'acc', events: [], units: [], currencies: [{ id: 'ffff0000aaaa1111', name: null, balance: 500, lifetime: 900 },
+    { id: 'ffff0000aaaa2222', name: null, balance: 0, lifetime: 0 }] });
+  renderCurrencies();
+  const chips = [...doc.querySelectorAll('#currencies .currency')];
+  assert.equal(chips.length, 1, 'an empty one is not worth a chip');
+  assert.equal(chips[0].querySelector('span').textContent, 'New currency');
+  assert.equal(chips[0].querySelector('b').textContent, '500');
+});

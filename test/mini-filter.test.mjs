@@ -59,3 +59,11 @@ test('one group can be left out, to count what its buttons would let through', (
   assert.deepEqual(pass({ types: ['Spell'], factions: ['Alliance'] }, { skip: 'factions' }), ['Fireball']);
   assert.deepEqual(pass({ types: ['Leader'], traits: ['AoE'] }, { skip: 'traits' }), ['Rend Blackhand']);
 });
+
+test('traits: one that no button offers any more (a game update renamed it) filters nothing', () => {
+  const offeredTraits = ['Melee', 'Squad', 'AoE', 'Flying'];
+  assert.deepEqual(pass({ traits: ['Old name'] }, { offeredTraits }), ['Footmen', 'Fireball', 'Rend Blackhand', '(unknown)']);
+  assert.deepEqual(pass({ traits: ['Old name', 'AoE'] }, { offeredTraits }), ['Fireball']);
+  assert.deepEqual(pass({ traits: ['Old name'] }), [], 'without a list of buttons the choice counts');
+  assert.deepEqual(shownChoices(['Old name', 'AoE'], offeredTraits), ['AoE']);
+});

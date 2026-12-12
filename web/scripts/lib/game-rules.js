@@ -134,7 +134,9 @@ export const TALENTS_IF_UNKNOWN = 3;
  * null when the game data doesn't list it (a mini a patch added): it then has as many as most minis.
  */
 export function talentSlotsAt(rarity, mini, rules) {
-  return Math.min(rules.talentSlotsByRarity?.[rarity] ?? 0, mini ? mini.talents.length : TALENTS_IF_UNKNOWN);
+  // (a rarity above the table, added by the game later, has what the highest in the table has)
+  const table = rules.talentSlotsByRarity;
+  return Math.min(table?.[rarity] ?? (rarity > 0 ? table?.at(-1) : null) ?? 0, mini ? mini.talents.length : TALENTS_IF_UNKNOWN);
 }
 
 /**
