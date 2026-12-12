@@ -3,10 +3,9 @@
 // page could not read the state again.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { fakePage, RULES, until, mockFetch, ACC, quietTimers } from './helpers.mjs';
+import { realPage, RULES, until, mockFetch, ACC, quietTimers } from './helpers.mjs';
 
-const window = await fakePage(readFileSync(new URL('../web/index.html', import.meta.url), 'utf8'), 'http://localhost:8765/#collection');
+const window = await realPage();
 window.HTMLElement.prototype.scrollIntoView = () => {};
 window.CSS.escape ??= (s) => String(s);
 const OTHER = 'b'.repeat(32);

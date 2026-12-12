@@ -104,7 +104,7 @@ export const cleanAppSettings = (s) => ({
 /** A short form of an account's ID, where it isn't named (reports keep no names). */
 const shortAccount = (id) => `…${String(id).slice(16, 24)}`;
 /** The name the user gave an account, else a short form of its ID. */
-export const accountLabel = (ctx, id) => ctx.user.names.accounts[id] || `Account ${shortAccount(id)}`;
+export const accountLabel = (names, id) => names.accounts[id] || `Account ${shortAccount(id)}`;
 
 /** What the rulebook is told of the game for correcting the files: the army slot layout, when the tables are there. */
 const layoutOf = (ctx) => ({ armySlots: ctx.tables?.rules?.armySlots || null });

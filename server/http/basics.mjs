@@ -8,7 +8,6 @@
 import { readFile, lstat } from 'node:fs/promises';
 import path from 'node:path';
 import { createGuard, keyCookieName, same, NOT_THIS_WINDOW } from '../guard.mjs';
-import { host } from '../host.mjs';
 import look from '../../desktop/look.cjs';
 
 const TYPES = {
@@ -107,7 +106,7 @@ async function askedFor(req) {
  * Returns basics(req, res, p), which answers what every stage of the server answers and resolves to whether it did
  * (`p` is the request's path). `showWindow` is what brings the exe's window to the front.
  */
-export function createBasics(ctx, { showWindow = () => host.showWindow() } = {}) {
+export function createBasics(ctx, { showWindow = () => ctx.host.showWindow() } = {}) {
   // (made again when the port changes: the exe moves to another port when its first one was taken, server/listen.mjs)
   let guard = null;
   const refusal = (req, p) => {
@@ -148,7 +147,7 @@ export function createBasics(ctx, { showWindow = () => host.showWindow() } = {})
         send(res, 200, { stopping: true });
         return true;
       }
-      host.requestTab((await askedFor(req)).tab);
+      ctx.host.requestTab((await askedFor(req)).tab);
       showWindow();
       send(res, 200, { ok: true });
       return true;

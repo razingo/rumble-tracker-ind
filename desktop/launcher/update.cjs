@@ -10,6 +10,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const zlib = require('node:zlib');
+const { setTimeout: sleep } = require('node:timers/promises');
+
+/** The SHA-256 of some bytes (or text), in hex. */
+const sha256Of = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 
 /**
  * Renames a folder that was just written. A virus scanner looks at new program files for a moment and Windows refuses
@@ -37,7 +41,7 @@ const isPython = ([rel]) => rel.startsWith(PYTHON);
 function pythonFolder(index) {
   const files = index.files.filter(isPython);
   if (!files.length) return null;
-  const key = crypto.createHash('sha256').update(files.map(([rel, , , sha]) => `${rel} ${sha}`).join('\n')).digest('hex');
+  const key = sha256Of(files.map(([rel, , , sha]) => `${rel} ${sha}`).join('\n'));
   return `python-${key.slice(0, 12)}`;
 }
 
@@ -66,7 +70,7 @@ function isWhole(dir, files, strip = '') {
     return files.every(([rel, , size, sha]) => {
       const file = path.join(dir, ...rel.slice(strip.length).split('/'));
       if (fs.statSync(file).size !== size) return false;
-      return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') === sha;
+      return sha256Of(fs.readFileSync(file)) === sha;
     });
   } catch {
     return false;
@@ -90,12 +94,12 @@ function freshFile(dir, index, blob, rel, say = console.log) {
   const [, offset, size, sha] = entry;
   const file = path.join(dir, ...rel.split('/'));
   try {
-    if (crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') === sha) return file;
+    if (sha256Of(fs.readFileSync(file)) === sha) return file;
   } catch {
     // gone: written again below
   }
   const buf = dataOf(blob, index).subarray(offset, offset + size);
-  if (crypto.createHash('sha256').update(buf).digest('hex') !== sha) throw new Error(`The program file is damaged (${rel}).`);
+  if (sha256Of(buf) !== sha) throw new Error(`The program file is damaged (${rel}).`);
   const tmp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, buf);
   fs.renameSync(tmp, file);
@@ -112,7 +116,7 @@ function writeFolder(dir, files, data, strip, mark) {
   try {
     for (const [rel, offset, size, sha] of files) {
       const buf = data.subarray(offset, offset + size);
-      if (crypto.createHash('sha256').update(buf).digest('hex') !== sha) {
+      if (sha256Of(buf) !== sha) {
         throw new Error(`The program file is damaged (${rel}). Please download it again.`);
       }
       const target = path.join(tmp, ...rel.slice(strip.length).split('/'));
@@ -192,7 +196,7 @@ function updateTo({ target, exe, version, sha256, args, start, runs = null, say 
   try {
     // (the bytes that are checked are the bytes that are written: the file is read once)
     const bytes = fs.readFileSync(exe);
-    if (crypto.createHash('sha256').update(bytes).digest('hex') !== sha256) {
+    if (sha256Of(bytes) !== sha256) {
       say(`App update: ${exe} is not the file that was checked`);
       return Promise.reject(new Error(`The downloaded update changed before it was installed, so it was not installed. `
         + `Download version ${version} from GitHub Releases instead.`));
@@ -296,7 +300,7 @@ async function waitForRun(dir, oldPid, { ms = 60_000, every = 250, child = null 
       return true;
     }
     if (over) return false;
-    await new Promise((r) => setTimeout(r, every));
+    await sleep(every);
   }
   return false;
 }

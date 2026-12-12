@@ -56,7 +56,7 @@ const exe = Buffer.from('MZ fake program '.repeat(500));
 const zipBuf = zip([['RumbleTracker-0.4.0-win-x64/README.md', Buffer.from('readme')],
   ['RumbleTracker-0.4.0-win-x64/RumbleTracker.exe', exe]]);
 const app = { version: '0.4.0', zip: 'RumbleTracker-0.4.0-win-x64.zip', zipSha256: sha(zipBuf), exeSha256: sha(exe) };
-const serve = (buf, status = 200) => async () => new Response(buf, { status });
+const answerWith = (buf, status = 200) => async () => new Response(buf, { status });
 // (no disk is short of space in these tests, unless one says so)
 const dl = (a, dir, opts = {}) => downloadUpdate(a, dir, { free: async () => null, ...opts });
 
@@ -141,11 +141,11 @@ test('each way a check fails says what went wrong', async () => {
     (e) => e.kind === 'busy' && /about 2 hours/.test(e.message));
   await assert.rejects(latestRelease({ fetchImpl: busy(503) }), (e) => e.kind === 'busy' && /about 30 minutes/.test(e.message));
   // a sign-in page in place of GitHub's answer, also one that goes on for ever
-  await assert.rejects(latestRelease({ fetchImpl: serve('<html>Sign in to the network</html>') }),
+  await assert.rejects(latestRelease({ fetchImpl: answerWith('<html>Sign in to the network</html>') }),
     (e) => e.kind === 'portal' && /showed its own page/.test(e.message));
   const endless = async () => new Response(new ReadableStream({ pull(c) { c.enqueue(Buffer.alloc(64 * 1024, 60)); } }));
   await assert.rejects(latestRelease({ fetchImpl: endless }), (e) => e.kind === 'portal');
-  await assert.rejects(latestRelease({ fetchImpl: serve('null') }), (e) => /^The latest release could not be read/.test(e.message)
+  await assert.rejects(latestRelease({ fetchImpl: answerWith('null') }), (e) => /^The latest release could not be read/.test(e.message)
     && !/Cannot read/.test(e.message));
 });
 
@@ -201,7 +201,7 @@ test('a download cut on the way says so, and a full disk says so', async (t) => 
   // (the folder to write to is a file: it can't be made, as on a full or read-only disk)
   const blocked = path.join(dir, 'update');
   await writeFile(blocked, 'x');
-  await assert.rejects(dl(app, path.join(blocked, 'inner'), { fetchImpl: serve(zipBuf) }), /couldn't be saved on this PC/);
+  await assert.rejects(dl(app, path.join(blocked, 'inner'), { fetchImpl: answerWith(zipBuf) }), /couldn't be saved on this PC/);
 });
 
 test('a disk short of space is said before anything is downloaded', async () => {
@@ -290,14 +290,14 @@ test('writes the download only when both checksums match', async (t) => {
   const { dir, cleanup } = scratchDir('rumble-update-');
   t.after(cleanup);
   const target = path.join(dir, 'update');
-  const file = await dl(app, target, { fetchImpl: serve(zipBuf) });
+  const file = await dl(app, target, { fetchImpl: answerWith(zipBuf) });
   assert.equal(path.basename(file), 'RumbleTracker-0.4.0.exe');
   assert.deepEqual(await readFile(file), exe);
   await assert.rejects(dl({ ...app, zipSha256: sha(Buffer.from('x')) }, target,
-    { fetchImpl: serve(zipBuf) }), /was damaged, so it was not installed/);
+    { fetchImpl: answerWith(zipBuf) }), /was damaged, so it was not installed/);
   await assert.rejects(dl({ ...app, exeSha256: sha(Buffer.from('x')) }, target,
-    { fetchImpl: serve(zipBuf) }), /was damaged/);
-  await assert.rejects(dl(app, target, { fetchImpl: serve(zipBuf, 404) }),
+    { fetchImpl: answerWith(zipBuf) }), /was damaged/);
+  await assert.rejects(dl(app, target, { fetchImpl: answerWith(zipBuf, 404) }),
     (e) => /^The download failed\. Try again/.test(e.message) && e.cause.message === 'GitHub answered 404');
   // A failed download leaves the earlier one alone.
   // (the zip's README is kept for installNotices)
@@ -336,7 +336,7 @@ const appWith = { ...app, zipSha256: sha(withNotices) };
 test('an update keeps the notices of the zip, and installNotices puts them next to the exe, replacing the old ones', async () => {
   const s = scratchDir();
   try {
-    await dl(appWith, s.at('update'), { fetchImpl: serve(withNotices) });
+    await dl(appWith, s.at('update'), { fetchImpl: answerWith(withNotices) });
     assert.deepEqual(s.files('update/notices'),
       ['update/notices/LICENSE.txt', 'update/notices/NOTICE.md', 'update/notices/README.md',
       'update/notices/THIRD-PARTY-NOTICES/Node.js-LICENSE.txt', 'update/notices/THIRD-PARTY-NOTICES/WebView2-LICENSE.txt']);
@@ -361,7 +361,7 @@ test('an update keeps the notices of the zip, and installNotices puts them next 
 test('a zip without notices still updates, and installs none', async () => {
   const s = scratchDir();
   try {
-    assert.ok(await dl(app, s.at('update'), { fetchImpl: serve(zipBuf) }));
+    assert.ok(await dl(app, s.at('update'), { fetchImpl: answerWith(zipBuf) }));
     await installNotices(s.at('update', 'notices'), s.at('exe'));
     assert.deepEqual(s.files('exe'), []);
   } finally {

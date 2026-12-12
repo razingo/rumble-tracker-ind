@@ -2,10 +2,9 @@
 // tab opened later is drawn then, from the state the page already has.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { fakePage, RULES, until, mockFetch, click, ACC, quietTimers } from './helpers.mjs';
+import { realPage, RULES, until, mockFetch, click, ACC, quietTimers } from './helpers.mjs';
 
-const window = await fakePage(readFileSync(new URL('../web/index.html', import.meta.url), 'utf8'), 'http://localhost:8765/#collection');
+const window = await realPage();
 window.HTMLElement.prototype.scrollIntoView = () => {};
 window.CSS.escape ??= (s) => String(s);
 const state = { rev: 1, account: ACC, accounts: [{ id: ACC, label: 'Main', name: '', units: 1 }], units: [], currencies: [],

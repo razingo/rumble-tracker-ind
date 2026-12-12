@@ -4,6 +4,7 @@ import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import net from 'node:net';
 import { REG } from './system.mjs';
+import { sleep } from '../../store.mjs';
 import { SECOND } from '../../../web/scripts/lib/constants.js';
 
 const KEY = 'HKCU\\Software\\Blizzard Entertainment, Inc.\\Warcraft Rumble';
@@ -25,8 +26,6 @@ const DENIED = /denied/i; // (reg.exe's "Access is denied"; another language's w
  * connects. Code 1 is also what it gives when it may not read the key, which is no empty tracker.
  */
 export const keyMissing = (err, stderr, connections) => err.code === 1 && !connections && !DENIED.test(String(stderr));
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * Reads the key, retrying: reg.exe fails transiently when the game rewrites its save during the read. The tests give

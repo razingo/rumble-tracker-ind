@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { bundleFiles, saveIdOf } from './unityfs.mjs';
 import { dataObjects, englishStrings, COINS, CURRENCY_NAMES } from './game_objects.mjs';
 import { scheduleProblem } from '../../web/scripts/lib/schedule.js';
-import { STAR_POINT_TOME, isStarPointTome, rewardName, rewardKind, oneLine } from './transforms.mjs';
+import { STAR_POINT_TOME, isStarPointTome, rewardName, rewardKind, oneLine, spriteOf } from './transforms.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.RUMBLE_GAMEDATA || join(HERE, '..', '..', 'gamedata'); // the game data being built
@@ -114,7 +114,6 @@ events.sort((a, b) => a.id.localeCompare(b.id));
 // like the in-game prize tree. Cost = SharedInt (event tickets), reward = Reward object. Only for recurring events.
 const sprites = new Set();
 const UNIT_SLUGS = JSON.parse(readFileSync(join(DATA, 'unit_ids.json'), 'utf8')).units || {};
-const spriteOf = (ref) => (ref ? String(ref).split(',')[1] || null : null);
 const tomeOf = (g) => /^EventReward_(Modest|Major|Mega|Mythic)(\w*?)Tome/.exec(g?.name || '');
 function rewardOf(r) {
   const g = objs[r?.m_grantedReward];

@@ -259,3 +259,7 @@ By hand:
    location*) and, if you like, the registry keys `HKEY_CURRENT_USER\Software\Classes\rumble-tracker` and
    `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\razingo.RumbleCollectionTracker`
    (Windows adds that one once the tracker has sent a notification).
+
+## A note for people reading the code
+
+A check for dead code was done for version 0.8.0 and found nothing that is provably unused. The few small copies it did find (the checksum helper in the launcher, the sprite name reader of the game data builders and the short wait the server uses) were merged. The thin wrappers in the page's `units.js` and `grid.js`, and the checksum helpers that exist once as CommonJS and once as a module, are left as they are on purpose, so the next review does not need to repeat the check.

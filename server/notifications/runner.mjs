@@ -14,7 +14,7 @@ export const HELD_MAX = 20; // the notifications that wait at most: older ones g
  * { id, label }, or null. Nothing is sent for it until it is back; the choice is kept so that it works again then.
  */
 export const awayAccount = (ctx, settings) => (settings.account && !ctx.accounts.get(settings.account)?.snapshot
-  ? { id: settings.account, label: accountLabel(ctx, settings.account) } : null);
+  ? { id: settings.account, label: accountLabel(ctx.user.names, settings.account) } : null);
 
 // How long a notification is remembered as sent after it was last due. One that stays due (a mini that stays ready to
 // upgrade) stays remembered, so it is not told of again for being old.

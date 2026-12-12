@@ -1,6 +1,7 @@
 // Shared test helpers: hand-built save values (written with lib/protobuf.js and the writers below that only tests
 // need), and a tracker context in a temporary folder with small made-up game tables (tests don't need the real game
 // data).
+import http from 'node:http';
 import net from 'node:net';
 import { after } from 'node:test';
 import os from 'node:os';
@@ -84,8 +85,8 @@ export const RULES = {
   armySlots: { count: 7, leaderSlot: 0, boostSlot: 6, diamondValorCost: 50,
     tiers: [{ bonus: 0 }, { bonus: 1 }, { bonus: 2 }, { bonus: 3 }] },
 };
-const MINIS = [{ slug: 'kobold-miner', name: 'Kobold Miner' }, { slug: 'footmen', name: 'Footmen' }];
-const PVP = { victoryPoints: { base: 80, win: 2, loss: 1 } };
+export const MINIS = [{ slug: 'kobold-miner', name: 'Kobold Miner' }, { slug: 'footmen', name: 'Footmen' }];
+export const PVP = { victoryPoints: { base: 80, win: 2, loss: 1 } };
 
 /**
  * A new temporary folder for a test: { dir, at(...rel), file(rel, text), read(...rel), has(...rel), files(rel),
@@ -110,7 +111,7 @@ export function scratchDir(prefix = 'rt-test-') {
     cleanup: () => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }) };
 }
 
-/** The test account's id as the save names it (every test that needs one takes it from here). */
+/** The test account's id as the save names it (every test that needs one takes it from here; a few make their own). */
 export const ACC = hexId(1, 1);
 /** A time as the tracker's files write it. */
 export const iso = (t) => new Date(t).toISOString();
@@ -152,6 +153,18 @@ export async function fakePage(html = '<!doctype html><body></body>', url = 'htt
   // (closed with the file's tests, so no timer or listener of the page outlives them)
   after(() => window.close());
   return window;
+}
+
+/** The page as the tracker serves it: fakePage on the real web/index.html, at the tab `hash` is (none: the start). */
+export const realPage = (hash = '#collection') => fakePage(readFileSync(own('web', 'index.html'), 'utf8'), `http://localhost:8765/${hash}`);
+
+/** A server on a port of its own that answers every request with `answer(req, res)`. Resolves to { port, close }. */
+export function serve(answer) {
+  return new Promise((resolve) => {
+    const server = http.createServer(answer);
+    server.listen(0, '127.0.0.1', () => resolve({ port: server.address().port,
+      close: () => new Promise((done) => { server.close(done); server.closeAllConnections(); }) }));
+  });
 }
 
 /**

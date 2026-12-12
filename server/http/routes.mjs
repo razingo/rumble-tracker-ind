@@ -14,7 +14,6 @@ import { createHandlers } from './handlers.mjs';
 import { armoryFile } from './armory.mjs';
 import { listFolders, makeFolder } from '../folders.mjs';
 import picker from '../../desktop/picker.cjs';
-import { host } from '../host.mjs';
 import { createSettings } from '../settings.mjs';
 import { noteMove } from '../storage.mjs';
 import { accountLabel } from '../userdata.mjs';
@@ -78,7 +77,7 @@ export function createRoutes(ctx, deps) {
   const h = createHandlers(ctx);
   /** The accounts something is kept for that the save no longer lists: [{ id, label }]. */
   const goneAccounts = () => ctx.user.accountsKept().filter((id) => !ctx.accounts.has(id))
-    .map((id) => ({ id, label: accountLabel(ctx, id) }));
+    .map((id) => ({ id, label: accountLabel(ctx.user.names, id) }));
   // at most 20 page error reports a minute
   const clientErrors = rateLimit(20, MINUTE);
   const json = (handler, limit, tooLarge) => async (req) => handler(await readBody(req, limit, tooLarge));
@@ -117,8 +116,9 @@ export function createRoutes(ctx, deps) {
       if (!ctx.accounts.has(account)) {
         return [400, { error: 'That account is not in the game\'s save on this PC.', code: 'stale' }];
       }
+      const label = accountLabel(ctx.user.names, account);
       return [200, JSON.stringify(armoryFile(ctx.user.armies[account] || []), null, 2),
-        { 'content-disposition': `attachment; filename="rumble-armory-${fileSafe(accountLabel(ctx, account))}-${localDay()}.json"` }];
+        { 'content-disposition': `attachment; filename="rumble-armory-${fileSafe(label)}-${localDay()}.json"` }];
     },
     'POST /api/armory/import': json(h.importArmory, MB,
       'The file is too big for the Armory. Armies are small: pick a file saved with Export armory.'),
@@ -167,7 +167,7 @@ export function createRoutes(ctx, deps) {
     // did not start.
     'POST /api/open-folder': async (req) => {
       const { which } = await readBody(req);
-      const folder = which === 'storage' ? host.options.storage?.folder : which === 'game' ? await deps.gameData?.gameFolder() : null;
+      const folder = which === 'storage' ? ctx.host.options.storage?.folder : which === 'game' ? await deps.gameData?.gameFolder() : null;
       if (!folder) return [400, { error: 'There is no such folder to open.' }];
       if (!(await stat(folder).catch(() => null))?.isDirectory()) return [404, { error: `That folder is gone: ${folder}` }];
       try {
@@ -218,7 +218,8 @@ export function createRoutes(ctx, deps) {
       const gameFolder = await deps.gameData?.gameFolder?.() || '';
       const details = diagnostics({
         pc: await pcFacts(ctx, { gameFolder, givenFolder: await givenGameFolder(ctx) }), scan: ctx.scan,
-        appVersion: ctx.appVersion, gameBuild: ctx.scan.gameBuild, accounts: ctx.accounts.size, errors: ctx.errorLog.list(),
+        appVersion: ctx.appVersion, standalone: ctx.standalone, gameBuild: ctx.scan.gameBuild, accounts: ctx.accounts.size,
+        errors: ctx.errorLog.list(),
         data: {
           dataBuild: t.gameData?.gameBuild, dataVersion: t.gameData?.dataVersion, stale: dataStale(ctx),
           readError: ctx.gameData.error,
@@ -264,7 +265,7 @@ export function createRoutes(ctx, deps) {
   if (ctx.standalone) {
     // Take a screenshot in Report a problem opens Windows' snipping overlay, which copies the capture.
     routes.set('POST /api/screenshot', async () => {
-      host.takeScreenshot();
+      ctx.host.takeScreenshot();
       return [200, { ok: true }];
     });
     routes.set('POST /api/quit', async () => {
@@ -276,21 +277,21 @@ export function createRoutes(ctx, deps) {
     // The tracker's folder in Settings: the move is noted, then the tracker restarts and moves its files
     routes.set('POST /api/storage', async (req) => {
       const { folder } = await readBody(req);
-      if (!host.options.storage) return [400, { error: 'Only RumbleTracker.exe can move its folder.' }];
+      if (!ctx.host.options.storage) return [400, { error: 'Only RumbleTracker.exe can move its folder.' }];
       if (ctx.gameData.reading) return [400, { error: 'The game data is being read. Move the files once that is done.' }];
       let home;
       try {
-        home = await noteMove(host.options.storage, folder);
+        home = await noteMove(ctx.host.options.storage, folder);
       } catch (e) {
         if (e.cause) console.log(`Noting the move failed: ${e.cause.message}`);
         return [400, { error: e.message }];
       }
-      afterAnswer(() => host.restart());
+      afterAnswer(() => ctx.host.restart());
       return [200, { ok: true, folder: home }];
     });
     // Uninstall in Settings: after the answer reaches the page, the tracker stops and removes itself
     routes.set('POST /api/uninstall', async () => {
-      afterAnswer(() => host.uninstall());
+      afterAnswer(() => ctx.host.uninstall());
       return [200, { ok: true }];
     });
   }

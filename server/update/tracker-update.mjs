@@ -10,8 +10,7 @@ import { latestRelease, downloadUpdate, installNotices, MANUAL, GITHUB } from '.
 import { RELEASE_KEY } from './signature.mjs';
 import { useProxy } from './proxy.mjs';
 import { compareVersions } from '../game/model.mjs';
-import { host } from '../host.mjs';
-import { readJson, writeJson, isRecord } from '../store.mjs';
+import { readJson, writeJson, isRecord, sleep } from '../store.mjs';
 import { MINUTE, DAY } from '../../web/scripts/lib/constants.js';
 
 export const CHECK_AGAIN_MS = 5 * MINUTE; // a check asked for by the page (checkIfDue), at the soonest
@@ -169,11 +168,11 @@ export function createTrackerUpdate(ctx, { onNews = () => {}, shutdown = () => {
           ctx.bump();
           // A moment for the page to show it, then the launcher swaps the exe and starts it, and this instance stops
           // cleanly once the new one says it runs (the launcher puts this one back when it doesn't).
-          await new Promise((r) => setTimeout(r, applyDelay));
+          await sleep(applyDelay);
           // (the new version's licence texts next to the exe; the exe has its own copy, so a failure is only noted)
           await installNotices(path.join(ctx.paths.UPDATE, 'notices'), exeDir)
             .catch((e) => console.log(`App update: the notices could not be written next to the exe: ${e.message}`));
-          await host.applyUpdate({ exe, version: app.version, sha256: app.exeSha256 });
+          await ctx.host.applyUpdate({ exe, version: app.version, sha256: app.exeSha256 });
           shutdown(`App update: restarting as ${app.version}`);
         } catch (e) {
           cancel = null;

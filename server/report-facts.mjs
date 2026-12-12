@@ -4,7 +4,6 @@
 import os from 'node:os';
 import path from 'node:path';
 import { statfs } from 'node:fs/promises';
-import { host } from './host.mjs';
 import { regQuery } from './platform/windows/registry.mjs';
 
 const MINUTE = 60 * 1000;
@@ -108,7 +107,7 @@ export function changedSettings(app, notify, given) {
  */
 export async function pcFacts(ctx, { now = Date.now(), home = os.homedir(), env = process.env, exe = process.execPath,
   gameFolder = '', givenFolder = '', webview2 } = {}) {
-  const standalone = host.attached;
+  const { standalone } = ctx;
   const wv = standalone ? (webview2 === undefined ? await webView2Version() : webview2) : undefined;
   const free = await statfs(ctx.paths.DATA).then((s) => gigabytes(s.bavail * s.bsize), () => null);
   const running = ctx.game?.running?.();

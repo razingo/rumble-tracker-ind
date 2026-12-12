@@ -2,7 +2,6 @@
 // sent automatically. All report text goes through clean(), which removes user names in paths, account and save IDs,
 // login tokens, e-mail addresses and long encoded values.
 import os from 'node:os';
-import { host } from './host.mjs';
 import { REPO } from '../web/scripts/lib/constants.js';
 import launcherLog from '../desktop/launcher/log.cjs';
 import talk from '../desktop/talk.cjs';
@@ -92,7 +91,8 @@ export function summaryLine({ errors, scan, now = Date.now() }) {
  * newest first, each one whole (it can run over several lines). The page shortens them to fit a link, the oldest
  * first (web/scripts/lib/issue-report.js).
  */
-export function diagnostics({ appVersion, gameBuild, data, accounts, errors, page, pc = [], scan = null, now = Date.now(), offsetMin }) {
+export function diagnostics({ appVersion, gameBuild, data, accounts, errors, page, pc = [], scan = null, now = Date.now(), offsetMin,
+  standalone = false }) {
   const newestFirst = [...errors].sort((a, b) => Date.parse(b.last) - Date.parse(a.last));
   const lines = [
     `Summary: ${summaryLine({ errors, scan, now })}`,
@@ -102,7 +102,7 @@ export function diagnostics({ appVersion, gameBuild, data, accounts, errors, pag
     `Game data: build ${data?.dataBuild || 'unknown'}, read ${data?.dataVersion || 'unknown'}${data?.stale
       ? ', older than the game' : ''}${data?.readError ? ` (last read failed: ${clean(data.readError)})` : ''}`,
     `Accounts found: ${accounts ?? 'unknown'}`,
-    `System: ${os.type()} ${os.release()} ${os.arch()}, Node ${process.versions.node}${host.attached ? ' (standalone exe)' : ''}`,
+    `System: ${os.type()} ${os.release()} ${os.arch()}, Node ${process.versions.node}${standalone ? ' (standalone exe)' : ''}`,
     ...pc,
     ...(page ? [`Page: ${clean(page).slice(0, 200)}`] : []),
     '',

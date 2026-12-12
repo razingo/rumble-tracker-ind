@@ -3,10 +3,9 @@
 // told as such and drawn again. Into jsdom's page with fetch stood in and the waits made short.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { fakePage, RULES, until, mockFetch, quietTimers } from './helpers.mjs';
+import { realPage, RULES, until, mockFetch, quietTimers } from './helpers.mjs';
 
-const window = await fakePage(readFileSync(new URL('../web/index.html', import.meta.url), 'utf8'), 'http://localhost:8765/#collection');
+const window = await realPage();
 window.HTMLElement.prototype.scrollIntoView = () => {};
 window.CSS.escape ??= (s) => String(s);
 // (the page's own timers are unref'd by quietTimers: this one keeps the tests running while they wait on the page's)

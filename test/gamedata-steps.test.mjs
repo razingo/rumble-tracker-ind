@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { bundle, scratchDir, own } from './helpers.mjs';
+import { bundle, scratchDir, own, RULES, MINIS, PVP } from './helpers.mjs';
 import { guidOfSaveId } from '../tools/gamedata/unityfs.mjs';
 
 /** A guid of 32 hex digits from a number. */
@@ -236,4 +236,59 @@ test('army_boards: a board two leaders would take goes to neither', () => {
   } finally {
     g.cleanup();
   }
+});
+
+/** Every path of keys in a value, as 'a.b', with an array's items as 'a[]' and a table of numbers as 'a.*'. */
+function keyPaths(value, at = '', out = new Set()) {
+  if (Array.isArray(value)) {
+    for (const item of value) keyPaths(item, `${at}[]`, out);
+  } else if (value && typeof value === 'object') {
+    const keys = Object.keys(value);
+    if (keys.length && keys.every((k) => /^\d+$/.test(k))) keyPaths(Object.values(value)[0], `${at}.*`, out);
+    else for (const k of keys) keyPaths(value[k], at ? `${at}.${k}` : k, out.add(at ? `${at}.${k}` : k) && out);
+  }
+  return out;
+}
+// (currencyIds is a table by currency name: a test may name one the game's list does not have)
+const missingFrom = (fixture, real) => [...keyPaths(fixture)].filter((p) => !real.has(p) && !p.startsWith('currencyIds.'));
+const shipped = (name) => JSON.parse(readFileSync(own('gamedata', name), 'utf8'));
+
+test('the made-up rules, minis and PvP tables of the tests have only keys the real tables have, so a renamed field fails here', () => {
+  assert.deepEqual(missingFrom(RULES, keyPaths(shipped('rules.json'))), [], 'rules.json');
+  assert.deepEqual(missingFrom({ minis: MINIS }, keyPaths(shipped('minis.json'))), [], 'minis.json');
+  assert.deepEqual(missingFrom(PVP, keyPaths(shipped('pvp.json'))), [], 'pvp.json');
+  // what the rules builder writes itself, as it writes it from a bundle (not only as it was last shipped)
+  const g = game({ 'support_progression.bundle': progression() }, { 'rules.json': SEED_RULES });
+  try {
+    assert.equal(g.step('build_rules.mjs').status, 0);
+    const built = keyPaths(g.json('gamedata/rules.json'));
+    const theirs = ['rarityUpgrade', 'xpToNext', 'maxXpLevel', 'talentSlotsByRarity'];
+    assert.deepEqual(missingFrom(Object.fromEntries(theirs.map((k) => [k, RULES[k]])), built), []);
+  } finally {
+    g.cleanup();
+  }
+});
+
+test('the fixture check can fail: a field the real tables do not have is reported', () => {
+  assert.deepEqual(missingFrom({ xpToNext: { 1: 10 }, renamed: [{ a: 1 }] }, keyPaths(shipped('rules.json'))), ['renamed', 'renamed[].a']);
+});
+
+test('the shop table the tracker reads has the parts its page and notifications use, in the shape they use them', () => {
+  const store = shipped('store.json');
+  for (const part of ['offers', 'gridRarity', 'xpBoosts', 'tomes', 'rules']) {
+    assert.ok(store[part] && typeof store[part] === 'object', part);
+  }
+  for (const [id, offer] of Object.entries(store.offers)) {
+    assert.match(id, /^[0-9a-f]{32}$/, 'an offer is named by its guid');
+    assert.equal(typeof offer.name, 'string', `the name of ${id}`); // (notify.mjs tells a free gift by it)
+  }
+  for (const [id, rarity] of Object.entries(store.gridRarity)) {
+    assert.equal(typeof rarity.name, 'string', id); // (web/scripts/grid.js: the grid price and colour)
+    assert.ok(rarity.coins === null || Number.isFinite(rarity.coins), `the price of ${id}`);
+  }
+  for (const [id, boost] of Object.entries(store.xpBoosts)) {
+    assert.equal(typeof boost.name, 'string', id);
+    assert.ok(boost.coins === null || Number.isFinite(boost.coins), `the price of ${id}`);
+  }
+  assert.ok(Number.isFinite(store.rules.refreshSeconds));
 });

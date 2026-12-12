@@ -30,7 +30,7 @@ export function accountView(ctx, id) {
     .map((m) => ({ id: `always-${m.slug}`, slug: m.slug, name: m.name, synthetic: true, level: 0, xp: 0, xpNeeded: 0,
       xpLevel: rules?.maxXpLevel ?? 0, bonus: 0, talents: 0, rarity: 0, stars: 0 })) : [];
   return {
-    id, name: accountName(ctx, id), label: accountLabel(ctx, id),
+    id, name: accountName(ctx, id), label: accountLabel(ctx.user.names, id),
     units: [...saved, ...always],
     currencies: acc?.snapshot?.currencies || [],
     shop: acc?.shop || null, pvp: acc?.pvp || null, activeEvents: acc?.activeEvents || [],
