@@ -5,13 +5,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { occurrences, rotationAt, rotationName } from '../web/scripts/lib/schedule.js';
 import { DAY, HOUR, MINUTE } from '../web/scripts/lib/constants.js';
-import { fmt, esc, span, spanWords, ago, localDay, when, dayOnly, titleCase, plural, megabytes } from '../web/scripts/lib/format.js';
+import { fmt, esc, span, spanWords, ago, localDay, when, dayOnly, titleCase, plural, megabytes,
+  setTimeLocale } from '../web/scripts/lib/format.js';
 import { seasonAt, rankOf, nextRank, setAt, record, streak, matchesWithMods, modifierStats, withModifiers,
   winRateSeries } from '../web/scripts/lib/pvp-season.js';
 import { setTables, setState, getJson, post, FAMILIES } from '../web/scripts/core.js';
 import { RULES, mockFetch } from './helpers.mjs';
 import { nextUpgrade, xpToMax, armyOf, totalLevel, diamondSlots, remainingToLegendary, effectivePicks,
   unitName, gridRarityOf } from '../web/scripts/units.js';
+
+setTimeLocale('en-US');
 
 test('schedules handle the n-th weekday of a month, fixed days and one-off events', () => {
   // 2nd Wednesday of every month, 18:00 UTC, 7 days

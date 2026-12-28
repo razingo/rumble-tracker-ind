@@ -3,6 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { realPage, RULES, ACC, until, mockFetch, click } from './helpers.mjs';
+import { setTimeLocale } from '../web/scripts/lib/format.js';
+
+setTimeLocale('en-US');
 
 const window = await realPage('');
 const doc = window.document;
