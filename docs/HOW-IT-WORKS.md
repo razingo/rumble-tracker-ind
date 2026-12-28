@@ -170,7 +170,8 @@ never replaced by a released one.
 Notifications are checked every 30 seconds while the tracker runs (in the tray is enough); each is sent once. The
 first time the tracker has read your save, what is already due is only recorded, so you don't get a burst of old
 notifications. Pick them in **⚙ Settings**. Every half hour the tracker asks Windows for the PC's time zone, so quiet
-hours, the times in new notifications and the day of a backup or a Progress entry stay right when it changes. If
+hours, the times in new notifications and the day of a backup or a Progress entry follow when it changes. If a day
+begins again after a flight west, backups and Progress entries count for the later day until that day has passed. If
 Windows doesn't answer, the tracker keeps the zone it has.
 
 A notification is written down as sent before Windows is asked to show it, so a sign-out in between can't show it

@@ -53,13 +53,13 @@ export function localDay(t = Date.now()) {
 
 const FURTHEST_ZONES = 26 * HOUR; // the time between the two time zones that are furthest apart
 /**
- * The day a daily record made now belongs to, after one of the day `last`: today, or still `last` when the PC was set
- * to a time zone further west and that day has yet to begin again there. A `last` further ahead than any time zone is
- * from a clock that was wrong once, and doesn't count.
+ * The day a daily record made now belongs to, when there are records of `days`: today, or the last of them when the PC
+ * was set to a time zone further west and that day has yet to begin again there. A day further ahead than any time zone
+ * is from a clock that was wrong once, and doesn't count.
  */
-export function recordDay(last, now = Date.now()) {
-  const today = localDay(now);
-  return last > today && last <= localDay(Number(now) + FURTHEST_ZONES) ? last : today;
+export function recordDay(days, now = Date.now()) {
+  const today = localDay(now), furthest = localDay(Number(now) + FURTHEST_ZONES);
+  return days.reduce((last, day) => (day > last && day <= furthest ? day : last), today);
 }
 
 /** A countdown in short form: "2d 3h", "4h 12m", "35m". Rounded up; under a minute is "under 1 min", never "0m". */

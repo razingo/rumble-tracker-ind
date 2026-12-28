@@ -3,6 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { realPage, RULES, ACC, until, mockFetch, click } from './helpers.mjs';
+import { localDay, shortDay } from '../web/scripts/lib/format.js';
+import { DAY } from '../web/scripts/lib/constants.js';
 
 const window = await realPage('');
 const doc = window.document;
@@ -10,10 +12,11 @@ const state = { rev: 1, account: ACC, accounts: [{ id: ACC, label: 'Main', name:
   plans: {}, armies: [], armyTags: [], changes: [], activeEvents: [], problems: 0, update: {}, appVersion: '1.0.0', gameRunning: false,
   lastScan: null, lastError: null, dataStatus: { dataVersion: 'd1' }, standalone: false };
 const posted = [];
+let backups = []; // the automatic ones, newest first
 mockFetch((url, options) => {
   if (options?.method === 'POST') posted.push(url);
   if (url.startsWith('/api/restore')) return { restored: ['names'], labels: { names: 'Names' } };
-  if (url.startsWith('/api/backups')) return { backups: [] };
+  if (url.startsWith('/api/backups')) return { backups };
   if (url.startsWith('/api/state')) return state;
   return {};
 }, false);
@@ -59,4 +62,22 @@ test('Esc on the dialog after a restore is OK: it does not undo the restore', as
   await until(() => !dlg.open);
   for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); // (turns for an undo, were there one)
   assert.deepEqual(posted, ['/api/restore'], 'nothing was undone');
+});
+
+test('the newest backup is Today\'s, also when a flight west made its day begin again', async () => {
+  const day = (n) => localDay(new Date().setHours(12, 0, 0, 0) + n * DAY);
+  const shown = async (...days) => {
+    backups = days.map((n) => ({ day: day(n), created: new Date().toISOString(), size: 1 }));
+    const menu = doc.querySelector('#backupMenu');
+    if (!menu.hidden) click(doc.querySelector('#backupButton'));
+    doc.querySelector('#backupList').innerHTML = '';
+    click(doc.querySelector('#backupButton'));
+    await until(() => doc.querySelectorAll('[data-backup-day]').length === days.length);
+    return [...doc.querySelectorAll('[data-backup-day]')].map((b) => [b.querySelector('span').textContent, b.dataset.backupLabel]);
+  };
+  const named = (n) => [shortDay(`${day(n)}T12:00:00`), shortDay(`${day(n)}T12:00:00`)];
+  assert.deepEqual(await shown(0, -1), [['Today', 'today'], named(-1)]);
+  assert.deepEqual(await shown(1, 0, -1), [['Today', 'today'], named(0), named(-1)]);
+  assert.deepEqual(await shown(400, 0), [named(400), ['Today', 'today']], 'a clock that was wrong once');
+  assert.deepEqual(await shown(-1), [named(-1)], 'none written today');
 });

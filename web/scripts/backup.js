@@ -3,7 +3,7 @@ import { armyDraft } from './army-draft.js';
 import { $, getJson, post } from './core.js';
 import { refresh } from './data.js';
 import { confirmDialog, alertDialog, showDialog } from './dialogs.js';
-import { esc, dateTime, shortDay, localDay, timeOnly } from './lib/format.js';
+import { esc, dateTime, shortDay, recordDay, timeOnly } from './lib/format.js';
 
 
 /**
@@ -66,7 +66,8 @@ async function renderBackupList() {
   const el = $('#backupList');
   try {
     const { backups, beforeRestore } = await getJson('/api/backups', 'the automatic backups');
-    const today = localDay();
+    // (the day a backup is written under now, also after a flight west)
+    const today = recordDay(backups.map((b) => b.day));
     const label = (day) => (day === today ? 'today' : shortDay(`${day}T12:00:00`));
     // (when it was saved shows beside it: the day's backup is replaced through the day)
     const name = (b) => (b.day === today ? 'Today' : shortDay(`${b.day}T12:00:00`));

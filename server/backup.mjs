@@ -1,7 +1,7 @@
 import { mkdir, readdir, rm, stat, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import playerFiles from '../desktop/launcher/player-files.cjs';
-import { localDay, recordDay } from '../web/scripts/lib/format.js';
+import { recordDay } from '../web/scripts/lib/format.js';
 import { SCHEMA } from './migrations.mjs';
 import { writeSynced, tmpNameFor, renameRetry } from './store.mjs';
 
@@ -60,9 +60,8 @@ export const backupFileName = (day) => `rumble-tracker-backup-${day}.json`;
 export async function writeDailyBackup(dir, files, { now = new Date(), keepDays = KEEP_DAYS } = {}) {
   // (a day that begins again, after a flight west, leaves the backup of its first time alone: the last day's is
   // written)
-  const days = (await readdir(dir).catch(() => [])).map((n) => DAILY.exec(n)?.[1]).filter(Boolean).sort().reverse();
-  const day = days.find((d) => recordDay(d, now) === d) ?? localDay(now);
-  const file = await writeBackupFile(dir, backupFileName(day), files, now);
+  const days = (await readdir(dir).catch(() => [])).map((n) => DAILY.exec(n)?.[1]).filter(Boolean);
+  const file = await writeBackupFile(dir, backupFileName(recordDay(days, now)), files, now);
   // The newest ones by their names are kept, not those within so many days of the clock: a clock that jumped ahead once
   // would make every earlier backup look old and delete them all. The one just written always stays.
   const daily = (await readdir(dir)).filter((n) => DAILY.test(n)).sort().reverse();
