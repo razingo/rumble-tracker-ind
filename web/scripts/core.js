@@ -37,6 +37,11 @@ export const store = {
 // as a file (a drag that starts on a card or a slot is the page's own)
 export const LAZY = 'loading="lazy" decoding="async" draggable="false"';
 export const imageUrl = (folder, name) => `/static/${folder}/${encodeURIComponent(name)}.webp`;
+/**
+ * The portrait of a mini for lists, cards and slots, up to 72 pixels wide. Data an earlier version read has only the
+ * large one (`art`), which the leader's slot and the side panel always show.
+ */
+export const smallArt = (m) => m.artSmall || m.art;
 
 const NOT_RESPONDING = 'The tracker has stopped. Start RumbleTracker.exe again.';
 // (a request given up on: what it asked for, or what it would have changed)
@@ -143,17 +148,19 @@ export function openExternal(url) {
 // Only this module assigns these (setTables, setState); the other modules see the current values.
 export let RULES, MINIS, BY_SLUG, TAG_ICONS;
 export let FAMILIES = []; // the factions minis are filed under, in the order their filters are shown
-export let FAMILY_PAIRS = []; // faction pairs with a combined icon (icons/fam), such as 'AllianceHorde'
+export let PAIR_ICONS = {}; // the faction pairs with a combined icon: { AllianceHorde: 'icons/fam/AllianceHorde.webp' }
 export let state = null; // the server's state for the selected account (/api/state)
 
 /** rules.json and minis.json. */
 export function setTables(rules, minisFile) {
   RULES = rules;
   MINIS = minisFile.minis;
-  // Wildcard and Leader icons are not in minis.json.
+  // (data without these two is from an early version, whose icons were PNG)
   TAG_ICONS = { Wildcard: 'icons/Wildcard.png', Leader: 'icons/Leader.png', ...(minisFile.tagIcons || {}) };
   FAMILIES = minisFile.families || [];
-  FAMILY_PAIRS = minisFile.familyPairs || [];
+  // (data an earlier version read has only the pairs' names, and their icons as PNG)
+  PAIR_ICONS = minisFile.pairIcons
+    || Object.fromEntries((minisFile.familyPairs || []).map((pair) => [pair, `icons/fam/${pair}.png`]));
   BY_SLUG = new Map(MINIS.map((m) => [m.slug, m]));
 }
 export const setState = (s) => { state = s; };

@@ -1,5 +1,5 @@
 // Calendar tab: the event schedules from gamedata/events.json and the events the save reports as running.
-import { $, imageUrl, cachedTable, RULES, BY_SLUG, TAG_ICONS, state, ui, store, LAZY } from './core.js';
+import { $, imageUrl, cachedTable, RULES, BY_SLUG, TAG_ICONS, state, ui, store, LAZY, smallArt } from './core.js';
 import { save } from './data.js';
 import { alertDialog } from './dialogs.js';
 import { STORE, loadStore } from './shop-table.js';
@@ -117,7 +117,7 @@ function renderShopOffers(now) {
     const minis = (o.slugs || []).map((s) => s && BY_SLUG.get(s)).filter(Boolean);
     // The offered minis' art, else the tome, else the offer's own picture.
     const tIcon = o.tome ? tomeIcon(offerTome(o, STORE)) : null;
-    const art = minis.length ? minis.slice(0, 2).map((m) => `<img ${LAZY} src="/static/${m.art}" alt="">`).join('')
+    const art = minis.length ? minis.slice(0, 2).map((m) => `<img ${LAZY} src="/static/${smallArt(m)}" alt="">`).join('')
       : tIcon ? `<img ${LAZY} class="tome" src="${tIcon}" alt="">`
         : info.icon ? `<img ${LAZY} class="tome" src="${imageUrl('store', info.icon)}" alt="">`
           : `<span>${isFree ? '🎁' : '◆'}</span>`;
@@ -158,7 +158,8 @@ function renderTickets(now) {
 
 // Reward tree
 function rewardImg(r, ev) {
-  const art = r.mini && BY_SLUG.get(r.mini)?.art;
+  const mini = r.mini && BY_SLUG.get(r.mini);
+  const art = mini && smallArt(mini);
   const src = art ? `/static/${art}` : r.icon ? imageUrl('rewards', r.icon) : eventIcon(ev);
   return `<img ${LAZY} class="${art ? 'mini-art' : ''}" src="${esc(src)}" alt="" data-image-fallback="${esc(eventIcon(ev))}">`;
 }

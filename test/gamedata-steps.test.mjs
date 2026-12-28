@@ -158,6 +158,25 @@ test('build_minis: a mini is written with its name, faction, role, damage type, 
   }
 });
 
+test('build_minis: a portrait is named in both sizes, and the icons of Leader, Wildcard and the faction pairs by their files', () => {
+  const objects = miniObjects();
+  const footmen = objects.findIndex((o) => o.includes('Mini_Footmen'));
+  objects[footmen] = object('Mini', guidOfSaveId(SAVE_ID), 'Mini_Footmen', { m_collectionNameRef: 's1', m_gold: 3, m_family: guid(23),
+    m_portraitImage: `${guid(31)},Indicator_Footmen_Pose` });
+  const g = game({ 'unitdata_x.bundle': objects }, MINI_FILES);
+  try {
+    const run = g.step('build_minis.mjs');
+    assert.equal(run.status, 0, run.out);
+    const file = g.json('gamedata/minis.json');
+    assert.deepEqual([file.minis[0].art, file.minis[0].artSmall], ['art/footmen.webp', 'art-small/footmen.webp']);
+    assert.deepEqual([file.tagIcons.Leader, file.tagIcons.Wildcard], ['icons/Leader.webp', 'icons/Wildcard.webp']);
+    assert.equal(Object.keys(file.pairIcons).length, 10);
+    assert.equal(file.pairIcons.AllianceHorde, 'icons/fam/AllianceHorde.webp');
+  } finally {
+    g.cleanup();
+  }
+});
+
 test('build_minis: a mini the game no longer defines is kept out and said so, and one only the army list names is added', () => {
   const objects = miniObjects();
   const newId = 'ffeeddccbbaa99887766554433221100';

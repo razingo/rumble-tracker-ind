@@ -1,6 +1,6 @@
 // Collection tab: currencies, summary, what's needed next, the upgrade planner, filters, the mini grid and recent
 // changes.
-import { $, store, RULES, MINIS, TAG_ICONS, FAMILIES, state, LAZY } from './core.js';
+import { $, store, RULES, MINIS, TAG_ICONS, FAMILIES, state, LAZY, smallArt } from './core.js';
 import { currencyChip, unitNameForm, keepUnitChoices, allTraits, toggleIn, iconImage,
   filterChip } from './page-parts.js';
 import { esc, fmt, ago, plural, NOT_IN_DATA, ARENT_IN_DATA, NOT_IN_DATA_LABEL } from './lib/format.js';
@@ -124,7 +124,7 @@ const PLAN_SIZE = 8;
 
 function planArt(u) {
   const m = miniOf(u);
-  return m ? `<img ${LAZY} src="/static/${m.art}" alt="">` : '<div class="art unknown">?</div>';
+  return m ? `<img ${LAZY} src="/static/${smallArt(m)}" alt="">` : '<div class="art unknown">?</div>';
 }
 
 function planRow(u, pct, label, togo, togoUnit, extra = '') {
@@ -280,7 +280,7 @@ const frameCls = (m) => `frame-${String(m?.family || 'neutral').toLowerCase()}`;
 
 /** A card without levels, for a mini that is always owned or one not owned. `open` is its data attribute. */
 const plainCard = (m, open, note, cls = '') => `<button class="card${cls} ${frameCls(m)}" ${open}>
-    <img ${LAZY} class="art" src="/static/${m.art}" alt="">
+    <img ${LAZY} class="art" src="/static/${smallArt(m)}" alt="">
     <span class="name">${esc(m.name)}</span>
     <span class="meta">${esc(m.category)} · ${esc(factionsOf(m).join(' + '))}</span>
     <span class="small">${note}</span>
@@ -318,7 +318,7 @@ function cardForUnit(u) {
   const starsPct = up ? Math.min(100, Math.round((u.stars / up.stars) * 100)) : 100;
   return `<button class="card ${frameCls(m)}${isLeader(u) ? ' leader' : ''}"
     style="--rarity-color:${rarityColor(u.rarity)}" data-unit-open="${u.id}">
-    ${m ? `<img ${LAZY} class="art" src="/static/${m.art}" alt="">` : '<span class="art unknown">?</span>'}
+    ${m ? `<img ${LAZY} class="art" src="/static/${smallArt(m)}" alt="">` : '<span class="art unknown">?</span>'}
     <span class="level">${totalLevel(u)}<small>level</small></span>
     <span class="name">${esc(unitName(u))}</span>
     <span class="meta">${rarityName(u.rarity)}${m ? ` · ${m.category}` : ''}</span>
@@ -351,7 +351,7 @@ function cardForMissing(m) {
   const note = `Not owned${state.units.some((u) => !u.slug) ? ', or it\'s one of the minis under Not in game data yet' : ''}`;
   return `<button class="card missing ${frameCls(m)}${isLeaderMini(m) ? ' leader' : ''}" data-mini-open="${m.slug}"
     title="${esc(note)}">
-    <img ${LAZY} class="art" src="/static/${m.art}" alt="">
+    <img ${LAZY} class="art" src="/static/${smallArt(m)}" alt="">
     <span class="name">${esc(m.name)}</span>
     <span class="meta">${esc(m.category)} · ${esc(factionsOf(m).join(' + '))}</span>
     <span class="bar" aria-hidden="true"><span style="width:0%"></span></span>

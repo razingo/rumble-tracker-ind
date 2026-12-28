@@ -78,3 +78,17 @@ test('a currency the game data has no name for is shown as a new currency, with 
   assert.equal(chips[0].querySelector('span').textContent, 'New currency');
   assert.equal(chips[0].querySelector('b').textContent, '500');
 });
+
+test('the cards of the Collection show the small portraits, the side panel the large one', async () => {
+  const { openDrawer } = await import('../web/scripts/drawer.js');
+  const { renderGrid } = await import('../web/scripts/collection.js');
+  doc.body.insertAdjacentHTML('beforeend', '<div id="grid"></div><div id="gridCount"></div><p id="showNote"></p>'
+    + '<aside id="drawer" hidden><div class="drawer-body"></div></aside>');
+  const both = (slug) => ({ ...mini(slug), art: `art/${slug}.webp`, artSmall: `art-small/${slug}.webp` });
+  setTables({ ...RULES, maxLevel: 31 }, { minis: [both('grunt'), both('ogre')] });
+  setState({ account: 'acc', currencies: [], events: [], units: [unit('u1', 'grunt')] });
+  renderGrid();
+  assert.equal(doc.querySelector('[data-unit-open="u1"] img.art').getAttribute('src'), '/static/art-small/grunt.webp');
+  openDrawer({ kind: 'unit', id: 'u1' });
+  assert.equal(doc.querySelector('.drawer-head img').getAttribute('src'), '/static/art/grunt.webp');
+});

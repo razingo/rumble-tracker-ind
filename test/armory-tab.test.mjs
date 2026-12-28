@@ -146,3 +146,20 @@ test('an empty slot on a card says where it is', async () => {
   const tips = [...doc.querySelectorAll('[data-armory-id="a7"] .armory-mini.empty')].map((s) => s.title);
   assert.deepEqual(tips, ['Slot 2: empty', 'Slot 3: empty', 'Slot 4: empty', 'Slot 5: empty', 'Slot 6: empty', 'Slot 7: empty']);
 });
+
+test('a card names its minis and talents for screen readers, and shows the small portraits, or the large ones without them', async () => {
+  const talent = { name: 'Bloodlust', icon: 'talents/bloodlust.webp', description: '' };
+  const mini = (more) => ({ slug: 'thrall', name: 'Thrall & Co', category: 'Leader', cost: 4, family: 'Horde', art: 'art/thrall.webp',
+    traits: [], talents: [talent], ...more });
+  const unit = { id: 'u1', slug: 'thrall', rarity: 1, level: 5, xpLevel: 2, xp: 0, xpNeeded: 20, stars: 1, talents: 1, talentPicks: [0] };
+  setState({ account: 'acc', rev: 1, units: [unit], currencies: [], savedArmies: [{ ...army('a8', 'Named'), talents: { thrall: 0 } }] });
+  const { renderArmory: draw } = await import('../web/scripts/armory.js?named');
+  const pictures = () => [...doc.querySelectorAll('[data-armory-id="a8"] .armory-leader img')].map((i) => [i.alt, i.getAttribute('src')]);
+  setTables(RULES, { minis: [mini({ artSmall: 'art-small/thrall.webp' })] });
+  draw();
+  assert.deepEqual(pictures(), [['Thrall & Co', '/static/art-small/thrall.webp'], ['Bloodlust', '/static/talents/bloodlust.webp']]);
+  // (game data read by an earlier version has only the large ones)
+  setTables(RULES, { minis: [mini()] });
+  draw();
+  assert.deepEqual(pictures()[0], ['Thrall & Co', '/static/art/thrall.webp']);
+});

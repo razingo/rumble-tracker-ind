@@ -1,12 +1,12 @@
 {
- "AllianceHorde.png": "AllianceHorde",
- "AllianceUndead.png": "AllianceUndead",
- "BeastAlliance.png": "BeastAlliance",
- "BeastBlackrock.png": "BeastBlackrock",
- "BlackrockAlliance.png": "BlackrockAlliance",
- "BlackrockUndead.png": "BlackrockUndead",
- "HordeBeast.png": "HordeBeast",
- "HordeBlackrock.png": "HordeBlackrock",
- "UndeadBeast.png": "UndeadBeast",
- "UndeadHorde.png": "UndeadHorde"
+ "AllianceHorde": "AllianceHorde",
+ "AllianceUndead": "AllianceUndead",
+ "BeastAlliance": "BeastAlliance",
+ "BeastBlackrock": "BeastBlackrock",
+ "BlackrockAlliance": "BlackrockAlliance",
+ "BlackrockUndead": "BlackrockUndead",
+ "HordeBeast": "HordeBeast",
+ "HordeBlackrock": "HordeBlackrock",
+ "UndeadBeast": "UndeadBeast",
+ "UndeadHorde": "UndeadHorde"
 }

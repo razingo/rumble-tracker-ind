@@ -112,3 +112,29 @@ test('a tile of the pool says its cost and level, as well as its name', () => {
   renderArmy();
   assert.equal(doc.querySelector('.pool-card[data-pool-slug="grunt"]').getAttribute('aria-label'), 'grunt, cost 3, level 5');
 });
+
+const RULES_7 = { ...RULES, armySlots: { ...RULES.armySlots, tiers: RULES.armySlots.tiers.map((t, i) => ({ ...t, name: `T${i}` })) } };
+const drawn = (minis, file = {}) => {
+  setTables(RULES_7, { minis, ...file });
+  setState({ account: `acc-${Math.random()}`, rev: 1, units: [unit('u1', 'thrall'), unit('u2', 'grunt')], currencies: [], savedArmies: [],
+    draft: { ...army, id: null }, armyTags: [] });
+  renderArmy();
+};
+
+test('the leader\'s slot shows the large portrait, the other slots and the pools the small ones', () => {
+  const both = (m) => ({ ...m, art: `art/${m.slug}.webp`, artSmall: `art-small/${m.slug}.webp` });
+  drawn([both(mini('thrall', 'Leader')), both(mini('grunt', 'Unit'))]);
+  const src = (selector) => doc.querySelector(selector).getAttribute('src');
+  assert.equal(src('[data-army-slot="0"] .portrait'), '/static/art/thrall.webp');
+  assert.equal(src('[data-army-slot="1"] .portrait'), '/static/art-small/grunt.webp');
+  assert.equal(src('.pool-card[data-pool-slug="grunt"] img'), '/static/art-small/grunt.webp');
+});
+
+test('a mini of two factions has their icon by the file the game data names, or the PNG of data read by an earlier version', () => {
+  const minis = [{ ...mini('thrall', 'Leader'), families: ['Undead', 'Alliance'] }, mini('grunt', 'Unit')];
+  const icon = () => doc.querySelector('[data-army-slot="0"] .family-split img').getAttribute('src');
+  drawn(minis, { pairIcons: { AllianceUndead: 'icons/fam/AllianceUndead.webp' } });
+  assert.equal(icon(), '/static/icons/fam/AllianceUndead.webp');
+  drawn(minis, { familyPairs: ['AllianceUndead'] });
+  assert.equal(icon(), '/static/icons/fam/AllianceUndead.png');
+});

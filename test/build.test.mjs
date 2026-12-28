@@ -214,9 +214,60 @@ test('a later read runs what is due, and what waits for it only when it came out
     assert.deepEqual(boards.steps, ['Minis', 'Army boards']);
     // different minis: every step that waits for them runs
     const more = await read(s, ['Minis'], standIns({ change: { Minis: 5 } }));
-    assert.deepEqual([...more.steps].sort(), ['Army boards', 'Events', 'Minis', 'Portraits', 'Talent icons', 'Trait icons']);
+    assert.deepEqual([...more.steps].sort(), ['Army boards', 'Events', 'Minis', 'Portraits', 'Small portraits', 'Talent icons',
+      'Trait icons']);
   } finally {
     s.cleanup();
+  }
+});
+
+test('the small portraits are the same minis as the large ones, at 128 pixels in a folder of their own', async () => {
+  const step = (name) => STEPS.find((s) => s.name === name);
+  const [dir, list, size, prefer] = step('Small portraits').images;
+  assert.deepEqual([dir, size], ['art-small', '128']);
+  assert.deepEqual([list, prefer], [step('Portraits').images[1], step('Portraits').images[3]]);
+  assert.equal(step('Portraits').images[2], '256');
+  const s = scratch();
+  try {
+    await read(s, 'all', standIns());
+    assert.deepEqual(s.files('out/art-small'), s.files('out/art'));
+  } finally {
+    s.cleanup();
+  }
+});
+
+test('the PNG icons an earlier version made are gone once the icons are made again', async () => {
+  const s = scratch();
+  try {
+    await read(s, 'all', standIns());
+    // (as version 0.8.0 left them: the same icons, noted and written as PNG)
+    const steps = ['Leader and Wildcard icons', 'Family pair icons', 'Currency icons'];
+    const stamp = s.stamp();
+    const old = [];
+    for (const name of steps) {
+      stamp.made[name] = stamp.made[name].map((f) => f.replace(/\.webp$/, '.png'));
+      old.push(...stamp.made[name].filter((f) => f.endsWith('.png')));
+    }
+    for (const f of old) s.file(`out/${f}`);
+    fs.writeFileSync(s.at('out', 'gamedata.json'), JSON.stringify(stamp));
+    await read(s, steps, standIns());
+    assert.equal(old.length, 25);
+    assert.deepEqual(old.filter((f) => s.has('out', f)), []);
+    for (const dir of ['currency', 'icons', 'icons/fam']) assert.deepEqual(s.files(`out/${dir}`).filter((f) => f.endsWith('.png')), []);
+  } finally {
+    s.cleanup();
+  }
+});
+
+test('every icon the tables name by hand is one an image step makes', () => {
+  const made = STEPS.filter((s) => s.images && fs.existsSync(path.join(HERE, s.images[1]))).flatMap((s) =>
+    Object.keys(JSON.parse(fs.readFileSync(path.join(HERE, s.images[1]), 'utf8')))
+      .map((n) => `${s.images[0]}/${n.endsWith('.png') ? n : `${n}.webp`}`));
+  const icons = JSON.parse(fs.readFileSync(path.join(HERE, 'seed', 'rules.json'), 'utf8')).currencyIcons;
+  assert.equal(Object.keys(icons).length, 13);
+  for (const file of Object.values(icons)) {
+    assert.ok(made.includes(file), file);
+    assert.match(file, /\.webp$/);
   }
 });
 

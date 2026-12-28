@@ -16,7 +16,8 @@ mock.timers.enable({ apis: ['Date'], now });
 const reward = (row, col, cost, label, requires = []) => ({ row, col, cost, label, kind: 'currency', amount: 1, requires });
 const ev = { id: 'faire', saveId: 'e1', name: 'Test Faire', currency: 'A', family: 'darkmoon',
   schedule: { kind: 'once', start: new Date(now - DAY).toISOString(), end: new Date(now + 3 * DAY).toISOString() },
-  rewards: [reward(0, 0, 10, 'Coins'), reward(0, 1, 20, 'Gems'), reward(1, 0, 30, 'Tome', ['0-0']), reward(2, 0, 0, 'Free hat')] };
+  rewards: [reward(0, 0, 10, 'Coins'), reward(0, 1, 20, 'Gems'), reward(1, 0, 30, 'Tome', ['0-0']),
+    { ...reward(2, 0, 0, 'Free hat'), mini: 'footmen' }] };
 // ten more that start in the next weeks (so "Coming up" has more than it shows), and a long monthly event whose runs
 // overlap
 const later = Array.from({ length: 10 }, (_, i) => ({ id: `later${i}`, saveId: `l${i}`, name: `Later ${i}`, family: 'x',
@@ -315,4 +316,17 @@ test('the tree opens with a smooth scroll, or a plain jump when Windows asks for
   assert.deepEqual(scrolled.at(-1), { behavior: 'auto', block: 'start' });
   await toggle();
   delete window.matchMedia;
+});
+
+test('a mini as a reward and in a timed offer has its small portrait', async () => {
+  const both = { slug: 'footmen', name: 'Footmen', category: 'Unit', art: 'art/footmen.webp', artSmall: 'art-small/footmen.webp' };
+  setTables({ ...RULES, currencyIcons: {} }, { minis: [both] });
+  setState({ account: 'acc', units: [], currencies: [], activeEvents: ['e1'],
+    shop: { offers: [{ offer: 'o2', slugs: ['footmen'], expires: new Date(now + DAY).toISOString() }] } });
+  await renderCalendar();
+  if (!page.querySelector('#calendarTree')) click(page.querySelector('[data-calendar-tree="faire"]'));
+  await until(() => page.querySelector('#calendarTree'));
+  const src = (selector) => page.querySelector(selector)?.getAttribute('src');
+  assert.equal(src('.shop-art img'), '/static/art-small/footmen.webp');
+  assert.equal(src('#calendarTree img.mini-art'), '/static/art-small/footmen.webp');
 });

@@ -12,8 +12,8 @@
 //  2. Start from the tracker's own tables (seed/: the minis' keys, colors and slot names, the talent order), which
 //     the steps that build on them put in place.
 //  3. Build the tables (rules, minis, army boards, events, store, PvP), then extract the images they name and no others
-//     (portraits, talent and trait icons, reward and store art, currency icons, the page's frames and boards: about
-//     700 small files, 5 MB).
+//     (portraits in two sizes, talent and trait icons, reward and store art, currency icons, the page's frames and
+//     boards: about 800 small files, 5 MB).
 //  4. Write gamedata.json: the game's version, and each step's version and what it made.
 // A build runs only what is due. Each step has a version, made of its own script and inputs (SOURCES): after a new
 // version of the tracker, the steps that changed run again. A step that uses what one of them makes runs only when
@@ -97,6 +97,8 @@ export const STEPS = [
   { name: 'Event rewards', needs: ['Python', 'Events'], images: ['rewards', 'event_reward_sprites.json', '96'] },
   { name: 'Store art', needs: ['Python', 'Store'], images: ['store', 'store_sprites.json', '160'] },
   { name: 'Portraits', needs: ['Python', 'Minis'], images: ['art', 'mini_art_sprites.json', '256', '^unitui_'] },
+  // (what lists and cards show: large ones there take four times the memory)
+  { name: 'Small portraits', needs: ['Python', 'Minis'], images: ['art-small', 'mini_art_sprites.json', '128', '^unitui_'] },
   { name: 'Talent icons', needs: ['Python', 'Minis'], images: ['talents', 'mini_talents_sprites.json', '96', '^talentui_'] },
   { name: 'Trait icons', needs: ['Python', 'Minis'], images: ['icons', 'mini_icons_sprites.json', '64', '^iconsglobal'] },
   { name: 'Leader and Wildcard icons', needs: ['Python'], images: ['icons', 'tag_sprites.json', '64', '^iconsglobal'],
@@ -435,8 +437,11 @@ async function outputHash(paths) {
  */
 export const safeName = (name) => typeof name === 'string' && /^[A-Za-z0-9_-][A-Za-z0-9 ._-]*$/.test(name)
   && !/[ .]$/.test(name) && !name.includes('..') && name.length <= 240;
-/** Whether `file` is "<folder>/<safe name>", as what an image step made is noted: one that may be removed. */
-const safeMade = (file) => typeof file === 'string' && file.split('/').length === 2 && file.split('/').every(safeName);
+/**
+ * Whether `file` is "<folder>/<safe name>", or that in a folder of one (icons/fam), as what an image step made is
+ * noted: one that may be removed.
+ */
+const safeMade = (file) => typeof file === 'string' && [2, 3].includes(file.split('/').length) && file.split('/').every(safeName);
 
 export function leftBy(made, step, now) {
   const others = new Set(Object.entries(made).filter(([name]) => name !== step).flatMap(([, files]) => files));
