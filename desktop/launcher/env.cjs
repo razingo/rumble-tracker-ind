@@ -18,4 +18,12 @@ function clearTestSwitches(env) {
   return env;
 }
 
-module.exports = { TEST_SWITCHES, clearTestSwitches };
+/** Says that TZ is a time zone the tracker took over from the PC while it ran, and which (server/zone.mjs). */
+const OWN_ZONE = 'RT_ZONE';
+/** `env` without such a zone, for the window: it follows the PC's by itself, and would keep to one it is given. */
+function withoutOwnZone(env) {
+  const { TZ, [OWN_ZONE]: own, ...rest } = env;
+  return TZ !== undefined && TZ !== own ? { TZ, ...rest } : rest;
+}
+
+module.exports = { TEST_SWITCHES, clearTestSwitches, OWN_ZONE, withoutOwnZone };

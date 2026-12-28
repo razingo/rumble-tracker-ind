@@ -15,3 +15,4 @@ export const openStartupSettings = async () => { throw new Error('This system ha
 export const roots = async () => ['/'];
 export const places = async () => [];
 export const internetProxy = async () => null;
+export const timeZone = async () => null;

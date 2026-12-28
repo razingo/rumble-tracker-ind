@@ -18,6 +18,8 @@
 //   places()                           the user's own folders the system keeps at hand, as [{ name, path }]: Desktop,
 //                                      Documents, Downloads and the like, those that are there
 //   internetProxy()                    the system's proxy setting, { enabled, server, bypass }, or null
+//   timeZone()                         resolves with the system's time zone by its IANA name ('Europe/Warsaw'), or null
+//                                      when it can't say
 //
 // Not behind this yet, and Windows only as well: the window, tray icon and installer (desktop/, reached through
 // host.mjs), reading the game data from the game install (gamedata.mjs, tools/gamedata) and the app update (update/).
