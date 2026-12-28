@@ -124,6 +124,13 @@ export const loadBeforeRestore = (dir) => loadBackupFile(dir, BEFORE_RESTORE, 'T
 /** Reads the copy from before the last restore, or null. */
 export const readBeforeRestore = (dir) => loadBeforeRestore(dir).catch(() => null);
 
+/** When a backup was made, as it says itself (copying a file can give it a new time), or null. */
+async function madeAt(dir, name) {
+  const backup = await loadBackupFile(dir, name).catch(() => null);
+  const made = new Date(backup?.created ?? NaN);
+  return Number.isNaN(made.getTime()) ? null : made;
+}
+
 /** The automatic backups, newest first: [{ day, created, size }]. */
 export async function listDailyBackups(dir) {
   let names;
@@ -137,7 +144,7 @@ export async function listDailyBackups(dir) {
     const m = DAILY.exec(n);
     if (!m) continue;
     const st = await stat(path.join(dir, n)).catch(() => null);
-    if (st) out.push({ day: m[1], created: st.mtime.toISOString(), size: st.size });
+    if (st) out.push({ day: m[1], created: (await madeAt(dir, n) ?? st.mtime).toISOString(), size: st.size });
   }
   return out.sort((a, b) => b.day.localeCompare(a.day));
 }
