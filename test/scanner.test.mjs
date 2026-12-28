@@ -192,6 +192,24 @@ test('keeps one progress sample a day and skips unchanged ones', () => {
   assert.equal(progress.a.days.length, 2);
 });
 
+test('a day that begins again, as after a flight west, counts for the last day in Progress until it is past', () => {
+  const progress = {};
+  const snap = (balance) => ({ units: [], currencies: [{ id: 'g', balance, lifetime: balance }] });
+  const at = (text) => Date.parse(text);
+  recordProgress(progress, 'a', snap(1), at('2026-03-03T01:00:00'), RULES);
+  // (the PC is set to a zone where it is still the day before)
+  assert.equal(recordProgress(progress, 'a', snap(2), at('2026-03-02T19:00:00'), RULES), true);
+  assert.deepEqual(progress.a.days.map((d) => [d.day, d.cur.g[0]]), [['2026-03-03', 2]]);
+  assert.equal(recordProgress(progress, 'a', snap(2), at('2026-03-02T19:01:00'), RULES), false, 'nothing new, nothing written');
+  recordProgress(progress, 'a', snap(3), at('2026-03-03T09:00:00'), RULES);
+  recordProgress(progress, 'a', snap(4), at('2026-03-04T09:00:00'), RULES);
+  assert.deepEqual(progress.a.days.map((d) => [d.day, d.cur.g[0]]), [['2026-03-03', 3], ['2026-03-04', 4]]);
+  // (a clock that was a year ahead once does not hold up the days that follow)
+  recordProgress(progress, 'b', snap(1), at('2027-03-03T09:00:00'), RULES);
+  recordProgress(progress, 'b', snap(2), at('2026-03-05T09:00:00'), RULES);
+  assert.deepEqual(progress.b.days.map((d) => d.day), ['2027-03-03', '2026-03-05']);
+});
+
 test('logs the G.R.I.D. when its refresh time or items change', () => {
   const h = {};
   const grid = (refresh, minis) => ({ refresh, rows: [minis.map((m) => ({ mini: m, rarity: 1 }))] });
