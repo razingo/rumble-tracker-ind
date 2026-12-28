@@ -5,12 +5,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { fakePage, until, mockFetch, own } from './helpers.mjs';
+import { WAIT } from '../web/scripts/core.js';
 
 const window = await fakePage('<!doctype html><body><div id="status"></div><div id="oldBanner" hidden></div></body>',
   'http://localhost:8765/#collection');
 const asked = mockFetch(() => new Response(JSON.stringify({ error: 'The tracker is not answering.' }), { status: 500 }));
 // what a current Chromium answers
 globalThis.CSS = { supports: () => true, escape: (text) => text };
+WAIT.startRetry = 1; // (the page tries for some seconds before it says it could not start)
 const errors = [];
 window.addEventListener('error', (e) => errors.push(e.message));
 
