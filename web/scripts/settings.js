@@ -2,7 +2,7 @@
 // and the tracker's own, the notifications and uninstalling. The server keeps the settings and sends the notifications,
 // also while the page is closed.
 import { $, getJson, post, showMessage, state } from './core.js';
-import { showDialog, confirmDialog, alertDialog, ENTER_STAYS } from './dialogs.js';
+import { showDialog, confirmDialog, alertDialog, leavePage, ENTER_STAYS } from './dialogs.js';
 import { pickFolder } from './folder-picker.js';
 import { CLOSE_CHOICES } from './lib/constants.js';
 import { esc, dateTime, ago } from './lib/format.js';
@@ -105,10 +105,10 @@ const MOVE_SILENT = (from, to) => `The tracker has not come back. The move may h
 function waitForMove(from, to) {
   const page = (head, text, close) => {
     const closeButton = close ? '<p><button type="button" class="chip">Close</button></p>' : '';
-    document.body.innerHTML = `<main class="quit-page"><h1></h1><p></p>${closeButton}</main>`;
-    document.body.querySelector('h1').textContent = head;
-    document.body.querySelector('p').textContent = text;
-    document.body.querySelector('button')?.addEventListener('click', () => window.close());
+    const el = leavePage(`<h1></h1><p></p>${closeButton}`);
+    el.querySelector('h1').textContent = head;
+    el.querySelector('p').textContent = text;
+    el.querySelector('button')?.addEventListener('click', () => window.close());
   };
   page('The tracker\'s files are being moved', 'This window closes in a moment, and the tracker starts again once they are moved.');
   const began = Date.now();
@@ -340,8 +340,8 @@ async function uninstall(dlg) {
     return alertDialog(err.message, { title: 'Not uninstalled' });
   }
   dlg.close();
-  document.body.innerHTML = '<main class="quit-page"><h1>The tracker is being removed</h1>'
-    + '<p>This window closes in a moment. A message then tells you when everything is removed, or what is left.</p></main>';
+  leavePage('<h1>The tracker is being removed</h1>'
+    + '<p>This window closes in a moment. A message then tells you when everything is removed, or what is left.</p>');
 }
 
 /** What names a field of the dialog across a redraw: its id, or the notification setting it is. */

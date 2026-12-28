@@ -99,4 +99,5 @@ test('Uninstall everything goes ahead without a backup', async () => {
   await until(() => posted.includes('/api/uninstall'));
   assert.equal(written.length, 0, 'no backup was asked for');
   assert.match(doc.body.textContent, /The tracker is being removed/, 'the page says goodbye');
+  assert.ok(doc.querySelector('#settingsButton').closest('[hidden]'), 'the page that was left is there, hidden: its timers write to it');
 });

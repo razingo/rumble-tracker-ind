@@ -68,6 +68,8 @@ const type = (field, value) => {
 /** What the browser sends when a field that was typed in is left (Esc, the backdrop, a click elsewhere). */
 const leave = (field) => field.dispatchEvent(new window.Event('change', { bubbles: true }));
 const enter = (field) => field.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+/** Whether an element is on the page and nothing around it is hidden. */
+const shown = (el) => !!el?.isConnected && !el.closest('[hidden]');
 async function settle() { for (let i = 0; i < 20; i++) await new Promise((r) => { setImmediate(r); }); }
 /** Answers the question on the page with the button labelled `label`. */
 async function answer(label) {
@@ -167,8 +169,11 @@ test('after Move, a tracker that keeps answering did not restart: the page says 
   assert.match(doc.body.textContent, /Your files are still where they were\. You can try Move again from Settings\./);
   let closed = 0;
   window.close = () => { closed++; };
-  doc.body.querySelector('button').click();
+  doc.querySelector('.quit-page button').click();
   assert.equal(closed, 1, 'Close closes the window');
+  assert.equal(doc.querySelectorAll('.quit-page').length, 1, 'one page, not one for each thing said');
+  assert.equal(shown(doc.querySelector('#settingsButton')), false, 'the page that was left is there, hidden: its timers write to it');
+  assert.equal(shown(message), true, 'a question, such as the one on closing the window, can still be shown');
 });
 
 test('after Move, a tracker that is gone and does not come back is said, with where the files are', async () => {
@@ -181,7 +186,7 @@ test('after Move, a tracker that is gone and does not come back is said, with wh
   await until(() => /has not come back/.test(doc.body.textContent));
   assert.match(doc.body.textContent, /Your files are in C:\\Rumble\\RumbleTracker or in D:\\Games\\RumbleTracker\./);
   assert.match(doc.body.textContent, /Start RumbleTracker\.exe again; it tells you where it found them\./);
-  assert.ok(doc.body.querySelector('button'), 'with a Close button');
+  assert.ok(doc.querySelector('.quit-page button'), 'with a Close button');
   down = false;
 });
 
