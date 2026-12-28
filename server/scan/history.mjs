@@ -1,7 +1,6 @@
 // History the tracker keeps from scans: daily progress samples, G.R.I.D.s seen and PvP readings. Pure functions over
 // the user-data objects; each returns whether it changed.
-import { localDay } from '../../web/scripts/lib/format.js';
-import { HOUR } from '../../web/scripts/lib/constants.js';
+import { localDay, recordDay } from '../../web/scripts/lib/format.js';
 import { pvpReading } from '../game/pvp.mjs';
 import { newId } from '../../web/scripts/lib/ids.js';
 import { starsBefore, rarityNumbers } from '../../web/scripts/lib/game-rules.js';
@@ -9,7 +8,6 @@ import { starsBefore, rarityNumbers } from '../../web/scripts/lib/game-rules.js'
 import { HISTORY_LIMITS } from '../rules.mjs';
 
 const PROGRESS_DAYS = HISTORY_LIMITS.progressDays;
-const FURTHEST_ZONES = 26 * HOUR; // the time between the two time zones that are furthest apart
 const GRID_HISTORY_MAX = HISTORY_LIMITS.grids;
 // PvP readings per account and season (more than a season of play has)
 export const MAX_PVP_LOG = HISTORY_LIMITS.pvpPerSeason;
@@ -33,9 +31,7 @@ export function recordProgress(progress, account, snap, now, rules) {
   };
   const p = (progress[account] ??= { first: point, days: [] });
   const last = p.days[p.days.length - 1];
-  // (a PC set to a zone further west may begin a day again: what is new counts for the last day until it is past, so
-  // the days stay in order. One further ahead than any zone is a clock that was wrong once, and holds nothing up.)
-  if (last && last.day > point.day && last.day <= localDay(now + FURTHEST_ZONES)) point.day = last.day;
+  if (last) point.day = recordDay(last.day, now); // (so the days stay in order)
   if (last && last.day === point.day) {
     if (JSON.stringify({ ...last, t: 0 }) === JSON.stringify({ ...point, t: 0 })) return false;
     p.days[p.days.length - 1] = point;

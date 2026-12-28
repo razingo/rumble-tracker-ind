@@ -128,3 +128,22 @@ test('a clock that jumps forward, or back, does not delete the backups that are 
   const back = await writeDailyBackup(dir, files, { now: new Date(2025, 5, 1, 12), keepDays: 2 });
   assert.ok((await readdir(dir)).includes(path.basename(back)));
 });
+
+test('a day that begins again, as after a flight west, keeps the backup of its first time', async (t) => {
+  const s = scratchDir();
+  t.after(s.cleanup);
+  const at = (text) => new Date(text);
+  const write = (accounts, now) => writeDailyBackup(s.dir, { names: { accounts } }, { now });
+  await write({ a: 'the 2nd' }, at('2026-03-02T23:00:00'));
+  await write({ a: 'the 3rd' }, at('2026-03-03T01:00:00'));
+  // (the PC is set to a zone where it is still the day before)
+  await write({ a: 'the 2nd again' }, at('2026-03-02T12:00:00'));
+  const names = () => s.files('').map((f) => [f.slice(-15, -5), JSON.parse(s.read(f)).data.names.accounts.a]);
+  assert.deepEqual(names(), [['2026-03-02', 'the 2nd'], ['2026-03-03', 'the 2nd again']]);
+  await write({ a: 'the 4th' }, at('2026-03-04T09:00:00'));
+  assert.deepEqual(names().at(-1), ['2026-03-04', 'the 4th']);
+  // (a clock that was a year ahead once does not take the backups of the days that follow)
+  await write({ a: 'ahead' }, at('2027-03-04T09:00:00'));
+  await write({ a: 'the 5th' }, at('2026-03-05T09:00:00'));
+  assert.deepEqual(names().slice(-2), [['2026-03-05', 'the 5th'], ['2027-03-04', 'ahead']]);
+});

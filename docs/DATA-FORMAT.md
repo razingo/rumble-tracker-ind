@@ -144,8 +144,9 @@ offers, each `{ mini: unitId, rarity }` or `{ xpBoost }`.
 ### A progress sample
 
 `{ day, t, cur: { currencyId: [balance, lifetime] }, lv, xp, stars, rar: [count per rarity], n }`. `day` is the
-player's local day (`2026-11-20`) and `t` a time in milliseconds. `first` is the first sample ever taken; `days` has
-the latest sample of each day.
+player's local day (`2026-11-20`) and `t` a time in milliseconds. After a move to a time zone further west, `day` stays
+the last sample's until the local day has caught up with it. `first` is the first sample ever taken; `days` has the
+latest sample of each day.
 
 ## The game's event table
 

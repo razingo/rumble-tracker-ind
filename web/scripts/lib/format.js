@@ -51,6 +51,17 @@ export function localDay(t = Date.now()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+const FURTHEST_ZONES = 26 * HOUR; // the time between the two time zones that are furthest apart
+/**
+ * The day a daily record made now belongs to, after one of the day `last`: today, or still `last` when the PC was set
+ * to a time zone further west and that day has yet to begin again there. A `last` further ahead than any time zone is
+ * from a clock that was wrong once, and doesn't count.
+ */
+export function recordDay(last, now = Date.now()) {
+  const today = localDay(now);
+  return last > today && last <= localDay(Number(now) + FURTHEST_ZONES) ? last : today;
+}
+
 /** A countdown in short form: "2d 3h", "4h 12m", "35m". Rounded up; under a minute is "under 1 min", never "0m". */
 export function span(ms) {
   if (ms < MINUTE) return 'under 1 min';
