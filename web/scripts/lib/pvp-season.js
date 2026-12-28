@@ -130,13 +130,15 @@ export function standing(pvp, mine, now) {
 export function pvpView(pvp, mine, now) {
   const { season, mySeason, stale } = standing(pvp, mine, now);
   const current = !!(season && mySeason && mySeason.id === season.id);
-  // (a season the game data doesn't name, while the save is newer than the game data, is the one played now)
-  const label = !mine || current ? null : mySeason ? mySeason.name : `This season (it ${NOT_IN_DATA})`;
+  // (a season the game data doesn't name is an older one while one it names runs, otherwise the one played now)
+  const unnamed = stale ? EARLIER : `This season (it ${NOT_IN_DATA})`;
+  const label = !mine || current ? null : mySeason ? mySeason.name : unnamed;
   return { season, mySeason, stale, current, label };
 }
 
+const EARLIER = 'An earlier season';
 /** A season's name by the save's id of it: the game data's, or "An earlier season" where it names none. */
-export const seasonName = (pvp, saveId) => pvp.seasons.find((s) => s.saveId === saveId)?.name || 'An earlier season';
+export const seasonName = (pvp, saveId) => pvp.seasons.find((s) => s.saveId === saveId)?.name || EARLIER;
 
 /**
  * The time a season's charts span: { start, end }. `season` is the game data's (null when it names none), `log` the

@@ -38,3 +38,14 @@ test('a state that has its log (as the page was sent before) is drawn from it, w
   assert.equal(seasonAsks().length, before);
   assert.match(window.document.querySelector('.pvp-stat-sum').textContent, /All matches: 1-0/);
 });
+
+test('an account whose last match was in a season older than the game data has: the tab is drawn and says so', async () => {
+  core.setState({ account: 'acc', rev: 4, pvp: { season: 's0', honor: 100, vp: 0 }, pvpSeasons: [], pvpLog: [] });
+  await renderPvp();
+  const page = window.document.querySelector('#tab-pvp');
+  const text = page.textContent.replace(/\s+/g, ' ');
+  assert.match(text, new RegExp('This account\'s save still shows an older season that isn\'t in the game data\\. '
+    + 'The game updates it after the next PvP match\\.'));
+  assert.match(page.querySelector('.pvp-rank .card-label').textContent, /^Rank · An earlier season$/);
+  assert.doesNotMatch(text, /This season \(it/);
+});

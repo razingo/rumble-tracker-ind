@@ -72,7 +72,10 @@ test('the record and matches shown are the save\'s season, named when it isn\'t 
   const old = pvpView(pvp, mine('save-1'), now);
   assert.deepEqual([old.current, old.stale, old.label], [false, true, 'Season 1']);
   // the save names a season the game data doesn't have yet: the one played now
-  assert.equal(pvpView(pvp, mine('unknown'), now).label, 'This season (it isn\'t in the tracker\'s game data yet)');
+  const later = Date.parse(season.end) + DAY;
+  assert.equal(pvpView(pvp, mine('unknown'), later).label, 'This season (it isn\'t in the tracker\'s game data yet)');
+  // while a season the game data has runs, one it doesn't name is an older one
+  assert.equal(pvpView(pvp, mine('unknown'), now).label, 'An earlier season');
   // nothing in the save: nothing to name
   assert.equal(pvpView(pvp, null, now).label, null);
   assert.equal(seasonName(pvp, 'save-1'), 'Season 1');

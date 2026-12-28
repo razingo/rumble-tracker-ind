@@ -15,6 +15,7 @@ GitHub release notes.
 - Icons: the icons of currencies, faction pairs, Leader and Wildcard are smaller files without empty margins, so a few
   of them look slightly larger.
 - Backup menu: every automatic backup is listed with the date and time it was saved, today's too.
+- PvP: the tab no longer stays empty when an account's last match was in a season older than the game data has.
 - Armory: on an army's card, screen readers now read the names of the minis and talents from their pictures.
 - Tests: the tests of the window, tray and Windows integration are split into two files that run side by side.
 

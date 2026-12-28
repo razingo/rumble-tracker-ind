@@ -119,7 +119,7 @@ function modifier(id, big) {
   return `<div class="pvp-mod${big ? ' big' : ''}" title="${title}">${modifierIcon(m)}<div><b>${esc(m.name)}</b>${text}</div></div>`;
 }
 
-function rankCard({ mine, stale, mySeason }) {
+function rankCard({ mine, stale, label }) {
   if (!mine) {
     return `<div class="pvp-card"><div class="card-label">Rank</div>
       <p class="muted">This account's save has no PvP rank yet. It shows up here after a PvP match.</p></div>`;
@@ -134,7 +134,7 @@ function rankCard({ mine, stale, mySeason }) {
   return `<div class="pvp-card pvp-rank">
     <div class="pvp-frame">${rank.frame ? `<img ${LAZY} src="${pvpFrame(rank)}" alt="">` : ''}<b>${fmt(mine.honor)}</b></div>
     <div class="pvp-rank-text">
-      <div class="card-label">Rank${stale ? ` · ${esc(mySeason.name)}` : ''}</div>
+      <div class="card-label">Rank${stale ? ` · ${esc(label)}` : ''}</div>
       <div class="pvp-big">${esc(view.name)}</div>
       <div>${fmt(mine.honor)} honor</div>
       ${progress}
@@ -390,8 +390,8 @@ export async function renderPvp() {
   const v = { now, season, mine, mySeason, stale, label, log, span: seasonSpan(current ? season : mySeason, log, now) };
   redraw(page, () => {
     page.innerHTML = `
-      ${stale ? `<div class="panel small">This account's save still shows ${esc(mySeason.name)}. The game updates it
-        after the next PvP match.</div>` : ''}
+      ${stale ? `<div class="panel small">This account's save still shows ${mySeason ? esc(mySeason.name)
+    : 'an older season that isn\'t in the game data'}. The game updates it after the next PvP match.</div>` : ''}
       <section class="pvp-cards">${rankCard(v)}${recordCard(v)}${roadCard(v)}${seasonCard(v)}</section>
       ${modifiersPanel(v)}${mine ? historyPanel(v) + winRatePanel(v) : ''}${endRewardsPanel(v)}${roadPanel(v)}
       ${pastSeasonsPanel(mine, now)}`;
