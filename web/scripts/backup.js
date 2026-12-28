@@ -3,7 +3,7 @@ import { armyDraft } from './army-draft.js';
 import { $, getJson, post } from './core.js';
 import { refresh } from './data.js';
 import { confirmDialog, alertDialog, showDialog } from './dialogs.js';
-import { esc, dateTime, shortDay, recordDay, timeOnly } from './lib/format.js';
+import { esc, dateTime, shortDay, timeOnly, when } from './lib/format.js';
 
 
 /**
@@ -66,17 +66,12 @@ async function renderBackupList() {
   const el = $('#backupList');
   try {
     const { backups, beforeRestore } = await getJson('/api/backups', 'the automatic backups');
-    // (the day a backup is written under now, also after a flight west)
-    const today = recordDay(backups.map((b) => b.day));
-    const label = (day) => (day === today ? 'today' : shortDay(`${day}T12:00:00`));
-    // (when it was saved shows beside it: the day's backup is replaced through the day)
-    const name = (b) => (b.day === today ? 'Today' : shortDay(`${b.day}T12:00:00`));
     const undo = beforeRestore ? `<button data-backup-undo
       title="Put back what the last restore replaced (on ${esc(dateTime(beforeRestore.created))})">Undo the last restore</button>`
       : '';
     el.innerHTML = undo + (backups.length
-      ? backups.map((b) => `<button data-backup-day="${esc(b.day)}" data-backup-label="${esc(label(b.day))}"
-        title="Restore the backup saved ${esc(dateTime(b.created))}"><span>${esc(name(b))}</span><small>${
+      ? backups.map((b) => `<button data-backup-day="${esc(b.day)}" data-backup-label="${esc(when(b.created))}"
+        title="Restore the backup saved ${esc(dateTime(b.created))}"><span>${esc(shortDay(b.created))}</span><small>${
           esc(timeOnly(b.created))}</small></button>`).join('')
       : '<p class="small muted">None yet. The tracker saves one when it starts, every 24 hours and when it stops.</p>');
   } catch (err) {

@@ -3,8 +3,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { realPage, RULES, ACC, until, mockFetch, click } from './helpers.mjs';
-import { localDay, shortDay } from '../web/scripts/lib/format.js';
-import { DAY } from '../web/scripts/lib/constants.js';
 
 const window = await realPage('');
 const doc = window.document;
@@ -64,20 +62,21 @@ test('Esc on the dialog after a restore is OK: it does not undo the restore', as
   assert.deepEqual(posted, ['/api/restore'], 'nothing was undone');
 });
 
-test('the newest backup is Today\'s, also when a flight west made its day begin again', async () => {
-  const day = (n) => localDay(new Date().setHours(12, 0, 0, 0) + n * DAY);
-  const shown = async (...days) => {
-    backups = days.map((n) => ({ day: day(n), created: new Date().toISOString(), size: 1 }));
-    const menu = doc.querySelector('#backupMenu');
-    if (!menu.hidden) click(doc.querySelector('#backupButton'));
-    doc.querySelector('#backupList').innerHTML = '';
-    click(doc.querySelector('#backupButton'));
-    await until(() => doc.querySelectorAll('[data-backup-day]').length === days.length);
-    return [...doc.querySelectorAll('[data-backup-day]')].map((b) => [b.querySelector('span').textContent, b.dataset.backupLabel]);
-  };
-  const named = (n) => [shortDay(`${day(n)}T12:00:00`), shortDay(`${day(n)}T12:00:00`)];
-  assert.deepEqual(await shown(0, -1), [['Today', 'today'], named(-1)]);
-  assert.deepEqual(await shown(1, 0, -1), [['Today', 'today'], named(0), named(-1)]);
-  assert.deepEqual(await shown(400, 0), [named(400), ['Today', 'today']], 'a clock that was wrong once');
-  assert.deepEqual(await shown(-1), [named(-1)], 'none written today');
+test('each automatic backup is listed by the date and time it was saved, in the list and in the question', async () => {
+  const saved = (day, ...at) => ({ day, created: new Date(2026, ...at).toISOString(), size: 1 });
+  // (the first one is still kept as the day after, as when the PC was set to a zone further west)
+  backups = [saved('2026-03-03', 2, 2, 12, 0), saved('2026-03-02', 2, 1, 21, 5), saved('2026-02-28', 1, 28, 18, 20)];
+  const menu = doc.querySelector('#backupMenu');
+  if (menu.hidden) click(doc.querySelector('#backupButton'));
+  await until(() => doc.querySelectorAll('[data-backup-day]').length === backups.length);
+  const shown = [...doc.querySelectorAll('[data-backup-day]')];
+  const plain = (text) => text.replace(/\s/g, ' '); // (a narrow space stands before PM)
+  assert.deepEqual(shown.map((b) => [...b.children].map((el) => plain(el.textContent))),
+    [['Mon, Mar 2', '12:00 PM'], ['Sun, Mar 1', '9:05 PM'], ['Sat, Feb 28', '6:20 PM']]);
+  click(shown[0]);
+  const dlg = doc.querySelector('#messageDialog');
+  await until(() => dlg.open && /Restore this backup/.test(dlg.textContent));
+  assert.match(plain(dlg.textContent), /with the automatic backup from Mon, Mar 2, 12:00 PM\./);
+  dlg.returnValue = '';
+  dlg.close();
 });
