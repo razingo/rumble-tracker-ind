@@ -91,11 +91,20 @@ const BEFORE_RESTORE = 'rumble-tracker-backup-before-restore.json';
 /** Keeps `files` as they are now, before a restore replaces them. */
 export const writeBeforeRestore = (dir, files, now = new Date()) => writeBackupFile(dir, BEFORE_RESTORE, files, now);
 
-/** When the copy from before the last restore was made: { created, size }, or null when there is none. */
-export async function beforeRestoreInfo(dir) {
-  const st = await stat(path.join(dir, BEFORE_RESTORE)).catch(() => null);
-  return st ? { created: st.mtime.toISOString(), size: st.size } : null;
+/**
+ * When a backup file was made and its size: { created, size }, or null when it is not there. The time is the one the
+ * backup itself holds, as copying a file can give it a new one; the file's own only when that can't be read.
+ */
+async function backupInfo(dir, name) {
+  const st = await stat(path.join(dir, name)).catch(() => null);
+  if (!st) return null;
+  const backup = await loadBackupFile(dir, name).catch(() => null);
+  const made = new Date(backup?.created ?? NaN);
+  return { created: (Number.isNaN(made.getTime()) ? st.mtime : made).toISOString(), size: st.size };
 }
+
+/** When the copy from before the last restore was made: { created, size }, or null when there is none. */
+export const beforeRestoreInfo = (dir) => backupInfo(dir, BEFORE_RESTORE);
 
 /**
  * Reads a backup file in `dir`. What is wrong with it is thrown as an error with the plain reason and `status`: 404
@@ -124,13 +133,6 @@ export const loadBeforeRestore = (dir) => loadBackupFile(dir, BEFORE_RESTORE, 'T
 /** Reads the copy from before the last restore, or null. */
 export const readBeforeRestore = (dir) => loadBeforeRestore(dir).catch(() => null);
 
-/** When a backup was made, as it says itself (copying a file can give it a new time), or null. */
-async function madeAt(dir, name) {
-  const backup = await loadBackupFile(dir, name).catch(() => null);
-  const made = new Date(backup?.created ?? NaN);
-  return Number.isNaN(made.getTime()) ? null : made;
-}
-
 /** The automatic backups, newest first: [{ day, created, size }]. */
 export async function listDailyBackups(dir) {
   let names;
@@ -143,8 +145,8 @@ export async function listDailyBackups(dir) {
   for (const n of names) {
     const m = DAILY.exec(n);
     if (!m) continue;
-    const st = await stat(path.join(dir, n)).catch(() => null);
-    if (st) out.push({ day: m[1], created: (await madeAt(dir, n) ?? st.mtime).toISOString(), size: st.size });
+    const info = await backupInfo(dir, n);
+    if (info) out.push({ day: m[1], ...info });
   }
   return out.sort((a, b) => b.day.localeCompare(a.day));
 }

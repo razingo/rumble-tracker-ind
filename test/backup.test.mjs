@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { readdir, readFile, writeFile, rm, mkdir, utimes } from 'node:fs/promises';
-import { buildBackup, restoreBackup, writeDailyBackup, listDailyBackups, replaceContents } from '../server/backup.mjs';
+import { buildBackup, restoreBackup, writeDailyBackup, listDailyBackups, writeBeforeRestore,
+  beforeRestoreInfo, replaceContents } from '../server/backup.mjs';
 import playerFiles from '../desktop/launcher/player-files.cjs';
 
 const { BACKUP_FORMAT } = playerFiles;
@@ -150,7 +151,8 @@ test('a day that begins again, as after a flight west, keeps the backup of its f
 
 test('an automatic backup is listed by the time it was made, also when copying gave its file a new one', async () => {
   const s = scratchDir();
-  const made = ['2026-11-20T19:40:00.000Z', '2026-11-21T20:05:00.000Z', '2026-11-22T17:20:00.000Z'];
+  // (three days in a row wherever the PC is)
+  const made = [[20, 19, 40], [21, 20, 5], [22, 17, 20]].map((at) => new Date(2026, 10, ...at).toISOString());
   for (const t of made) await writeDailyBackup(s.dir, { names: { accounts: {} } }, { now: new Date(t) });
   const copied = new Date('2026-12-28T09:19:00Z');
   const names = (await readdir(s.dir)).sort();
@@ -162,4 +164,16 @@ test('an automatic backup is listed by the time it was made, also when copying g
   await writeFile(path.join(s.dir, names[2]), 'null');
   for (const n of names) await utimes(path.join(s.dir, n), copied, copied);
   assert.deepEqual((await listDailyBackups(s.dir)).map((b) => b.created), Array(3).fill(copied.toISOString()));
+});
+
+test('the copy from before a restore says when it was made, also when copying gave its file a new time', async () => {
+  const s = scratchDir();
+  assert.equal(await beforeRestoreInfo(s.dir), null);
+  const file = await writeBeforeRestore(s.dir, { names: { accounts: {} } }, new Date('2026-11-20T19:40:00Z'));
+  const copied = new Date('2026-12-28T09:19:00Z');
+  await utimes(file, copied, copied);
+  assert.equal((await beforeRestoreInfo(s.dir)).created, '2026-11-20T19:40:00.000Z');
+  await writeFile(file, 'damaged');
+  await utimes(file, copied, copied);
+  assert.equal((await beforeRestoreInfo(s.dir)).created, copied.toISOString());
 });
