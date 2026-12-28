@@ -149,11 +149,12 @@ test('a day that begins again, as after a flight west, keeps the backup of its f
   assert.deepEqual(names().slice(-2), [['2026-03-05', 'the 5th'], ['2027-03-04', 'ahead']]);
 });
 
-test('an automatic backup is listed by the time it was made, also when copying gave its file a new one', async () => {
+test('an automatic backup is listed by the time it was made, also when copying gave its file a new one', async (t) => {
   const s = scratchDir();
+  t.after(s.cleanup);
   // (three days in a row wherever the PC is)
   const made = [[20, 19, 40], [21, 20, 5], [22, 17, 20]].map((at) => new Date(2026, 10, ...at).toISOString());
-  for (const t of made) await writeDailyBackup(s.dir, { names: { accounts: {} } }, { now: new Date(t) });
+  for (const at of made) await writeDailyBackup(s.dir, { names: { accounts: {} } }, { now: new Date(at) });
   const copied = new Date('2026-12-28T09:19:00Z');
   const names = (await readdir(s.dir)).sort();
   for (const n of names) await utimes(path.join(s.dir, n), copied, copied);
@@ -166,8 +167,9 @@ test('an automatic backup is listed by the time it was made, also when copying g
   assert.deepEqual((await listDailyBackups(s.dir)).map((b) => b.created), Array(3).fill(copied.toISOString()));
 });
 
-test('the copy from before a restore says when it was made, also when copying gave its file a new time', async () => {
+test('the copy from before a restore says when it was made, also when copying gave its file a new time', async (t) => {
   const s = scratchDir();
+  t.after(s.cleanup);
   assert.equal(await beforeRestoreInfo(s.dir), null);
   const file = await writeBeforeRestore(s.dir, { names: { accounts: {} } }, new Date('2026-11-20T19:40:00Z'));
   const copied = new Date('2026-12-28T09:19:00Z');
