@@ -3,6 +3,22 @@
 What changed in each release of Rumble Collection Tracker. The release workflow copies a version's section into its
 GitHub release notes.
 
+## 0.8.1
+
+- **For players:** Lists and cards load smaller portraits, so the pages need less memory. When your PC's time zone
+  changes, for example on a trip, quiet hours and the times in new notifications follow within half an hour, without a
+  restart.
+- Portraits: lists, cards and army slots show portraits of 128 pixels. The leader's slot in the Army tab and the side
+  panel of a mini keep the large ones. The small ones are made from your game's files in the background after the
+  update. Until they are ready, or if the game isn't installed, the large ones are shown as before.
+- Time zone: the tracker asks Windows for the PC's time zone every half hour. Before, it kept the one it started with.
+- Icons: the icons of currencies, faction pairs, Leader and Wildcard are smaller files without empty margins, so a few
+  of them look slightly larger.
+- Backup menu: every automatic backup is listed with the date and time it was saved, today's too.
+- PvP: the tab no longer stays empty when an account's last match was in a season older than the game data has.
+- Armory: on an army's card, screen readers now read the names of the minis and talents from their pictures.
+- Tests: the tests of the window, tray and Windows integration are split into two files that run side by side.
+
 ## 0.8.0
 
 - **For players:** Clicking a notification now opens the tab it is about, and a notification that is no longer true goes

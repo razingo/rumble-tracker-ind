@@ -1,6 +1,6 @@
 // History the tracker keeps from scans: daily progress samples, G.R.I.D.s seen and PvP readings. Pure functions over
 // the user-data objects; each returns whether it changed.
-import { localDay } from '../../web/scripts/lib/format.js';
+import { localDay, recordDay } from '../../web/scripts/lib/format.js';
 import { pvpReading } from '../game/pvp.mjs';
 import { newId } from '../../web/scripts/lib/ids.js';
 import { starsBefore, rarityNumbers } from '../../web/scripts/lib/game-rules.js';
@@ -31,6 +31,7 @@ export function recordProgress(progress, account, snap, now, rules) {
   };
   const p = (progress[account] ??= { first: point, days: [] });
   const last = p.days[p.days.length - 1];
+  if (last) point.day = recordDay([last.day], now); // (so the days stay in order)
   if (last && last.day === point.day) {
     if (JSON.stringify({ ...last, t: 0 }) === JSON.stringify({ ...point, t: 0 })) return false;
     p.days[p.days.length - 1] = point;

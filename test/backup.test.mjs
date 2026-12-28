@@ -3,8 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { readdir, readFile, writeFile, rm, mkdir } from 'node:fs/promises';
-import { buildBackup, restoreBackup, writeDailyBackup, replaceContents } from '../server/backup.mjs';
+import { readdir, readFile, writeFile, rm, mkdir, utimes } from 'node:fs/promises';
+import { buildBackup, restoreBackup, writeDailyBackup, listDailyBackups, writeBeforeRestore,
+  beforeRestoreInfo, replaceContents } from '../server/backup.mjs';
 import playerFiles from '../desktop/launcher/player-files.cjs';
 
 const { BACKUP_FORMAT } = playerFiles;
@@ -127,4 +128,54 @@ test('a clock that jumps forward, or back, does not delete the backups that are 
   // and a clock set back: today's backup is written and kept, though older by its name than the others
   const back = await writeDailyBackup(dir, files, { now: new Date(2025, 5, 1, 12), keepDays: 2 });
   assert.ok((await readdir(dir)).includes(path.basename(back)));
+});
+
+test('a day that begins again, as after a flight west, keeps the backup of its first time', async (t) => {
+  const s = scratchDir();
+  t.after(s.cleanup);
+  const at = (text) => new Date(text);
+  const write = (accounts, now) => writeDailyBackup(s.dir, { names: { accounts } }, { now });
+  await write({ a: 'the 2nd' }, at('2026-03-02T23:00:00'));
+  await write({ a: 'the 3rd' }, at('2026-03-03T01:00:00'));
+  // (the PC is set to a zone where it is still the day before)
+  await write({ a: 'the 2nd again' }, at('2026-03-02T12:00:00'));
+  const names = () => s.files('').map((f) => [f.slice(-15, -5), JSON.parse(s.read(f)).data.names.accounts.a]);
+  assert.deepEqual(names(), [['2026-03-02', 'the 2nd'], ['2026-03-03', 'the 2nd again']]);
+  await write({ a: 'the 4th' }, at('2026-03-04T09:00:00'));
+  assert.deepEqual(names().at(-1), ['2026-03-04', 'the 4th']);
+  // (a clock that was a year ahead once does not take the backups of the days that follow)
+  await write({ a: 'ahead' }, at('2027-03-04T09:00:00'));
+  await write({ a: 'the 5th' }, at('2026-03-05T09:00:00'));
+  assert.deepEqual(names().slice(-2), [['2026-03-05', 'the 5th'], ['2027-03-04', 'ahead']]);
+});
+
+test('an automatic backup is listed by the time it was made, also when copying gave its file a new one', async (t) => {
+  const s = scratchDir();
+  t.after(s.cleanup);
+  // (three days in a row wherever the PC is)
+  const made = [[20, 19, 40], [21, 20, 5], [22, 17, 20]].map((at) => new Date(2026, 10, ...at).toISOString());
+  for (const at of made) await writeDailyBackup(s.dir, { names: { accounts: {} } }, { now: new Date(at) });
+  const copied = new Date('2026-12-28T09:19:00Z');
+  const names = (await readdir(s.dir)).sort();
+  for (const n of names) await utimes(path.join(s.dir, n), copied, copied);
+  assert.deepEqual((await listDailyBackups(s.dir)).map((b) => b.created), [...made].reverse());
+  // (one that is damaged, or holds no time, is listed by its file's)
+  await writeFile(path.join(s.dir, names[0]), '{ "created": "2026-');
+  await writeFile(path.join(s.dir, names[1]), JSON.stringify({ created: 'some day', data: {} }));
+  await writeFile(path.join(s.dir, names[2]), 'null');
+  for (const n of names) await utimes(path.join(s.dir, n), copied, copied);
+  assert.deepEqual((await listDailyBackups(s.dir)).map((b) => b.created), Array(3).fill(copied.toISOString()));
+});
+
+test('the copy from before a restore says when it was made, also when copying gave its file a new time', async (t) => {
+  const s = scratchDir();
+  t.after(s.cleanup);
+  assert.equal(await beforeRestoreInfo(s.dir), null);
+  const file = await writeBeforeRestore(s.dir, { names: { accounts: {} } }, new Date('2026-11-20T19:40:00Z'));
+  const copied = new Date('2026-12-28T09:19:00Z');
+  await utimes(file, copied, copied);
+  assert.equal((await beforeRestoreInfo(s.dir)).created, '2026-11-20T19:40:00.000Z');
+  await writeFile(file, 'damaged');
+  await utimes(file, copied, copied);
+  assert.equal((await beforeRestoreInfo(s.dir)).created, copied.toISOString());
 });

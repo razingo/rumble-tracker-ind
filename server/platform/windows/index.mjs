@@ -8,10 +8,12 @@ import { watchGame, watchGameFromTray, gameRunningOnce } from './watch.mjs';
 import { showToast } from './toast.mjs';
 import { readAutostart, setAutostart, refreshAutostart, autostartCommand, disabledInWindows } from './autostart.mjs';
 import { internetProxy } from './proxy.mjs';
+import { timeZone as askZone } from './zone.mjs';
 
 export const name = 'windows';
 export const readSave = readRumblePrefs;
 export { watchGame, watchGameFromTray, gameRunningOnce, places, internetProxy };
+export const timeZone = () => askZone();
 export const showNotification = showToast;
 export const autostart = {
   command: autostartCommand, read: readAutostart, set: setAutostart, refresh: refreshAutostart, disabledInWindows,

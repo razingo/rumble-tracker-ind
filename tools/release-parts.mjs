@@ -23,6 +23,7 @@ export const APP_FILES = [
   ['desktop/fresh-exe.ps1', []], // where the running exe is now: asked before an update and an uninstall
   ['desktop/launcher/throwaway.cjs', []], // the launcher's part that the server uses too (server/main.mjs)
   ['desktop/launcher/ports.cjs', []], // the launcher's part that the server uses too (server/main.mjs): what a port is
+  ['desktop/launcher/env.cjs', []], // the launcher's part that the server uses too (server/zone.mjs)
   ['desktop/launcher/folder.cjs', []], // the launcher's part that the server uses too (server/storage.mjs)
   ['desktop/launcher/folder-risk.cjs', []], // which folder.cjs uses
   ['desktop/launcher/log.cjs', []], // how a user name is left out of a line, which the problem report does too

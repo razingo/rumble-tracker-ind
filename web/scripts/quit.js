@@ -2,7 +2,7 @@
 // stopped when the tracker said yes, or when the connection was lost on the way (it was already going); a tracker that
 // refused or failed keeps running, and the page says so.
 import { post } from './core.js';
-import { confirmDialog, alertDialog } from './dialogs.js';
+import { confirmDialog, alertDialog, leavePage } from './dialogs.js';
 
 export async function quitTracker() {
   if (!(await confirmDialog('The tracker stops reading your game and sending notifications until you start '
@@ -15,7 +15,6 @@ export async function quitTracker() {
       return;
     }
   }
-  document.body.innerHTML = '<main class="quit-page"><h1>The tracker has stopped</h1>'
-    + '<p>You can close this window. Start RumbleTracker.exe to open it again.</p></main>';
+  leavePage('<h1>The tracker has stopped</h1><p>You can close this window. Start RumbleTracker.exe to open it again.</p>');
   setTimeout(() => window.close(), 300);
 }

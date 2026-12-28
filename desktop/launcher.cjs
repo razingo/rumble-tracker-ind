@@ -44,8 +44,9 @@ const { createLog } = require('./launcher/log.cjs');
 const { runStart, portTaken, createStop, TRY_AGAIN } = require('./launcher/run.cjs');
 // The ports it may use, from RUMBLE_PORT and RUMBLE_FIRST_PORT:
 const { portsFrom } = require('./launcher/ports.cjs');
-// The variables only tests and source runs set, taken out of the environment before anything reads it:
-const { clearTestSwitches } = require('./launcher/env.cjs');
+// The variables only tests and source runs set, taken out of the environment before anything reads it, and the time
+// zone the tracker set itself, taken out for the window:
+const { clearTestSwitches, withoutOwnZone } = require('./launcher/env.cjs');
 
 const TITLE = 'Rumble Collection Tracker';
 // First free port from 8765 to 8784; RUMBLE_PORT forces one, RUMBLE_FIRST_PORT moves the range (launcher/ports.cjs)
@@ -169,7 +170,7 @@ function shellOpen(url) {
 const windowProgram = keepWindow({
   start: (show) => spawn(POWERSHELL, psArgs(PS_RUN_FILE), {
     windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
-    env: { ...process.env, RT_SCRIPT: freshScript('desktop/window.ps1'), RT_HELPERS: freshScript('desktop/helpers.ps1'),
+    env: { ...withoutOwnZone(process.env), RT_SCRIPT: freshScript('desktop/window.ps1'), RT_HELPERS: freshScript('desktop/helpers.ps1'),
       RT_TITLE: TITLE, RT_AUMID: AUMID,
       RT_LOOK: lookForScripts(), RT_TALK: talkForScripts(), RT_PAGE: PAGE, RT_DATA: DATA, RT_EXE: process.execPath,
       RT_PARENT: String(process.pid), RT_GAME: 'WarcraftRumble', RT_LIB: path.join(APP_DIR, 'desktop', 'webview2'),

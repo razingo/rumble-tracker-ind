@@ -86,3 +86,16 @@ test('"Refreshing now" is said only while the game runs, and the countdown is ke
     Date.now = realNow;
   }
 });
+
+test('the board and the grids seen show the small portraits', async () => {
+  setTables(RULES, { minis: [{ slug: 'footmen', name: 'Footmen', art: 'art/footmen.webp', artSmall: 'art-small/footmen.webp',
+    category: 'Unit' }] });
+  ui.tab = 'grid';
+  const item = { mini: 'aaaa', slug: 'footmen', rarity: 0 };
+  setState({ units: [], currencies: [], shop: { grid: { refresh: null, rows: [[item]] } },
+    gridHistory: [{ id: 'g9', seen: '2026-11-30T12:00:00Z', items: [item] }] });
+  await renderGridTab();
+  const pictures = [...window.document.querySelectorAll('.grid-art img, .history-items img, .cooldown-chip img')];
+  assert.ok(pictures.length >= 3);
+  assert.deepEqual([...new Set(pictures.map((i) => i.getAttribute('src')))], ['/static/art-small/footmen.webp']);
+});

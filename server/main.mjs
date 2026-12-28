@@ -19,6 +19,7 @@ import { createTrackerUpdate } from './update/tracker-update.mjs';
 import { endGoals } from './goals.mjs';
 import { cleanUpdates } from './update/appupdate.mjs';
 import { createNotifier } from './notifications/runner.mjs';
+import { createZoneWatch } from './zone.mjs';
 import { writeDailyBackup, removeLeftovers } from './backup.mjs';
 import { createHttpServer } from './http/server.mjs';
 import { listen } from './listen.mjs';
@@ -28,6 +29,7 @@ import { DEFAULT_PORT, SECOND, MINUTE, HOUR, DAY, SCAN_MS } from '../web/scripts
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const NOTIFY_MS = 30 * SECOND;
 const GAME_DATA_CHECK_MS = 30 * MINUTE; // whether the installed game is a newer version than the game data
+const ZONE_CHECK_MS = 30 * MINUTE; // whether the PC is in another time zone now
 const UPDATE_CHECK_MS = DAY;
 const BACKUP_MS = DAY;
 // In RumbleTracker.exe the launcher has already attached to host.mjs with its options. From source, environment
@@ -37,7 +39,7 @@ const STANDALONE = host.attached;
 // whether the game runs, so a test does not depend on the PC it runs on. The launcher does not pass it on.
 const NO_SYSTEM = process.env.RT_NO_SYSTEM === '1';
 const system = NO_SYSTEM ? { ...platform, readSave: async () => ({}), watchGame: () => ({ running: () => false }),
-  watchGameFromTray: () => ({ running: () => false }), gameRunningOnce: async () => false } : platform;
+  watchGameFromTray: () => ({ running: () => false }), gameRunningOnce: async () => false, timeZone: async () => null } : platform;
 if (NO_SYSTEM) console.log("RT_NO_SYSTEM: the game's registry, GitHub and the game check are off");
 
 const PACKAGE = await readJson(path.join(ROOT, 'package.json'), {}).catch(() => ({}));
@@ -125,6 +127,8 @@ const notify = () => notifier.tick().catch((e) => {
 });
 ctx.appUpdate = createTrackerUpdate(ctx, { onNews: notify, shutdown });
 const checkForUpdate = () => (NO_SYSTEM ? null : ctx.appUpdate.check());
+const zone = createZoneWatch({ ask: system.timeZone });
+const checkZone = async () => { if (await zone.check()) notify(); }; // (quiet hours may be over there)
 cleanUpdates(ctx.paths.UPDATE); // a download the launcher already copied into place
 
 // Start with Windows, in the exe only. The Run key always names the exe that is running, and never Node.js itself (the
@@ -184,9 +188,10 @@ repeat(notify, NOTIFY_MS);
 repeat(endOldGoals, HOUR);
 repeat(checkForUpdate, UPDATE_CHECK_MS);
 repeat(checkGameData, GAME_DATA_CHECK_MS);
+repeat(checkZone, ZONE_CHECK_MS);
 await startPart(async () => {
   await scan();
   // Only the count, as account names are chosen by the player and the log may be attached to bug reports.
   console.log(`Accounts found: ${ctx.accounts.size}${ctx.scan.lastErrorLog ? ` (error: ${ctx.scan.lastErrorLog})` : ''}`);
 });
-for (const part of [autoBackup, notify, endOldGoals, checkForUpdate, checkGameData]) startPart(part);
+for (const part of [autoBackup, notify, endOldGoals, checkForUpdate, checkGameData, checkZone]) startPart(part);

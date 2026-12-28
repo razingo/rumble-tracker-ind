@@ -1,6 +1,6 @@
 // The environment variables that only tests and source runs set: the launcher removes them from its own environment, so
-// they never reach the tracker's server or what it starts from outside (a part of the launcher that the tests load by
-// itself).
+// they never reach the tracker's server or what it starts from outside. Also the one that marks a time zone the tracker
+// set itself, which the window is started without (a part of the launcher that the tests load by itself).
 'use strict';
 
 /**
@@ -18,4 +18,12 @@ function clearTestSwitches(env) {
   return env;
 }
 
-module.exports = { TEST_SWITCHES, clearTestSwitches };
+/** Says that TZ is a time zone the tracker took over from the PC while it ran, and which (server/zone.mjs). */
+const OWN_ZONE = 'RT_ZONE';
+/** `env` without such a zone, for the window: it follows the PC's by itself, and would keep to one it is given. */
+function withoutOwnZone(env) {
+  const { TZ, [OWN_ZONE]: own, ...rest } = env;
+  return TZ !== undefined && TZ !== own ? { TZ, ...rest } : rest;
+}
+
+module.exports = { TEST_SWITCHES, clearTestSwitches, OWN_ZONE, withoutOwnZone };

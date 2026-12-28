@@ -45,6 +45,28 @@ export function showDialog({ title, message, buttons, icon = '' }) {
   return next;
 }
 
+/**
+ * Shows `html` in place of the page, for a tracker that stops, moves or is removed, and returns what it shows. The page
+ * that was left stays, hidden: its timers go on until the window closes, and write to it. The dialog for questions
+ * stays usable, as closing the window may ask one. Called again, it replaces only what it showed.
+ */
+export function leavePage(html) {
+  const page = document.createElement('main');
+  page.className = 'quit-page';
+  page.innerHTML = html;
+  const earlier = $('body > .quit-page');
+  if (earlier) {
+    earlier.replaceWith(page);
+    return page;
+  }
+  const left = document.createElement('div');
+  left.hidden = true;
+  const dlg = $('#messageDialog');
+  left.append(...[...document.body.childNodes].filter((node) => node !== dlg));
+  document.body.prepend(page, left);
+  return page;
+}
+
 /** Resolves to true when confirmed. */
 export async function confirmDialog(message, { title, ok = 'OK', cancel = 'Cancel', danger = false } = {}) {
   return (await showDialog({ title, message, buttons: [{ label: cancel, value: false },

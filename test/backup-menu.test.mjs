@@ -3,6 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { realPage, RULES, ACC, until, mockFetch, click } from './helpers.mjs';
+import { setTimeLocale } from '../web/scripts/lib/format.js';
+
+setTimeLocale('en-US');
 
 const window = await realPage('');
 const doc = window.document;
@@ -10,10 +13,11 @@ const state = { rev: 1, account: ACC, accounts: [{ id: ACC, label: 'Main', name:
   plans: {}, armies: [], armyTags: [], changes: [], activeEvents: [], problems: 0, update: {}, appVersion: '1.0.0', gameRunning: false,
   lastScan: null, lastError: null, dataStatus: { dataVersion: 'd1' }, standalone: false };
 const posted = [];
+let backups = []; // the automatic ones, newest first
 mockFetch((url, options) => {
   if (options?.method === 'POST') posted.push(url);
   if (url.startsWith('/api/restore')) return { restored: ['names'], labels: { names: 'Names' } };
-  if (url.startsWith('/api/backups')) return { backups: [] };
+  if (url.startsWith('/api/backups')) return { backups };
   if (url.startsWith('/api/state')) return state;
   return {};
 }, false);
@@ -59,4 +63,23 @@ test('Esc on the dialog after a restore is OK: it does not undo the restore', as
   await until(() => !dlg.open);
   for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); // (turns for an undo, were there one)
   assert.deepEqual(posted, ['/api/restore'], 'nothing was undone');
+});
+
+test('each automatic backup is listed by the date and time it was saved, in the list and in the question', async () => {
+  const saved = (day, ...at) => ({ day, created: new Date(2026, ...at).toISOString(), size: 1 });
+  // (the first one is still kept as the day after, as when the PC was set to a zone further west)
+  backups = [saved('2026-03-03', 2, 2, 12, 0), saved('2026-03-02', 2, 1, 21, 5), saved('2026-02-28', 1, 28, 18, 20)];
+  const menu = doc.querySelector('#backupMenu');
+  if (menu.hidden) click(doc.querySelector('#backupButton'));
+  await until(() => doc.querySelectorAll('[data-backup-day]').length === backups.length);
+  const shown = [...doc.querySelectorAll('[data-backup-day]')];
+  const plain = (text) => text.replace(/\s/g, ' '); // (a narrow space stands before PM)
+  assert.deepEqual(shown.map((b) => [...b.children].map((el) => plain(el.textContent))),
+    [['Mon, Mar 2', '12:00 PM'], ['Sun, Mar 1', '9:05 PM'], ['Sat, Feb 28', '6:20 PM']]);
+  click(shown[0]);
+  const dlg = doc.querySelector('#messageDialog');
+  await until(() => dlg.open && /Restore this backup/.test(dlg.textContent));
+  assert.match(plain(dlg.textContent), /with the automatic backup from Mon, Mar 2, 12:00 PM\./);
+  dlg.returnValue = '';
+  dlg.close();
 });

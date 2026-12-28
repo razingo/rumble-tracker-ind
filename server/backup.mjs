@@ -1,7 +1,7 @@
 import { mkdir, readdir, rm, stat, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import playerFiles from '../desktop/launcher/player-files.cjs';
-import { localDay } from '../web/scripts/lib/format.js';
+import { recordDay } from '../web/scripts/lib/format.js';
 import { SCHEMA } from './migrations.mjs';
 import { writeSynced, tmpNameFor, renameRetry } from './store.mjs';
 
@@ -58,7 +58,10 @@ export const backupFileName = (day) => `rumble-tracker-backup-${day}.json`;
 
 /** Writes today's backup into `dir` and deletes those older than KEEP_DAYS. Returns the file's path. */
 export async function writeDailyBackup(dir, files, { now = new Date(), keepDays = KEEP_DAYS } = {}) {
-  const file = await writeBackupFile(dir, backupFileName(localDay(now)), files, now);
+  // (a day that begins again, after a flight west, leaves the backup of its first time alone: the last day's is
+  // written)
+  const days = (await readdir(dir).catch(() => [])).map((n) => DAILY.exec(n)?.[1]).filter(Boolean);
+  const file = await writeBackupFile(dir, backupFileName(recordDay(days, now)), files, now);
   // The newest ones by their names are kept, not those within so many days of the clock: a clock that jumped ahead once
   // would make every earlier backup look old and delete them all. The one just written always stays.
   const daily = (await readdir(dir)).filter((n) => DAILY.test(n)).sort().reverse();
@@ -88,11 +91,20 @@ const BEFORE_RESTORE = 'rumble-tracker-backup-before-restore.json';
 /** Keeps `files` as they are now, before a restore replaces them. */
 export const writeBeforeRestore = (dir, files, now = new Date()) => writeBackupFile(dir, BEFORE_RESTORE, files, now);
 
-/** When the copy from before the last restore was made: { created, size }, or null when there is none. */
-export async function beforeRestoreInfo(dir) {
-  const st = await stat(path.join(dir, BEFORE_RESTORE)).catch(() => null);
-  return st ? { created: st.mtime.toISOString(), size: st.size } : null;
+/**
+ * When a backup file was made and its size: { created, size }, or null when it is not there. The time is the one the
+ * backup itself holds, as copying a file can give it a new one; the file's own only when that can't be read.
+ */
+async function backupInfo(dir, name) {
+  const st = await stat(path.join(dir, name)).catch(() => null);
+  if (!st) return null;
+  const backup = await loadBackupFile(dir, name).catch(() => null);
+  const made = new Date(backup?.created ?? NaN);
+  return { created: (Number.isNaN(made.getTime()) ? st.mtime : made).toISOString(), size: st.size };
 }
+
+/** When the copy from before the last restore was made: { created, size }, or null when there is none. */
+export const beforeRestoreInfo = (dir) => backupInfo(dir, BEFORE_RESTORE);
 
 /**
  * Reads a backup file in `dir`. What is wrong with it is thrown as an error with the plain reason and `status`: 404
@@ -133,8 +145,8 @@ export async function listDailyBackups(dir) {
   for (const n of names) {
     const m = DAILY.exec(n);
     if (!m) continue;
-    const st = await stat(path.join(dir, n)).catch(() => null);
-    if (st) out.push({ day: m[1], created: st.mtime.toISOString(), size: st.size });
+    const info = await backupInfo(dir, n);
+    if (info) out.push({ day: m[1], ...info });
   }
   return out.sort((a, b) => b.day.localeCompare(a.day));
 }

@@ -194,7 +194,9 @@ for (const [saveId, slug] of Object.entries(unitIds)) {
     traits,
     talents: talents.filter(Boolean),
     ...(leaderAbility ? { leaderAbility } : {}),
+    // (the same portrait twice, from one list: large, and small for lists and cards)
     art: portrait ? `art/${slug}.webp` : prev.art,
+    artSmall: portrait ? `art-small/${slug}.webp` : prev.artSmall,
     stats: statsOf(objs[m.m_stats]),
     ...(prev.fixedArmySlots ? { fixedArmySlots: prev.fixedArmySlots } : {}),
     ...(prev.armySlotUpgrades ? { armySlotUpgrades: prev.armySlotUpgrades } : {}),
@@ -226,9 +228,10 @@ writeFileSync(OUT, JSON.stringify({
   // the factions the game's minis are of, in the order the page shows their filters; Neutral comes last
   families: [...new Set(Object.values(FACTIONS)), 'Neutral']
     .filter((f) => minis.some((m) => (m.families || [m.family]).includes(f))),
-  // the faction pairs that have a combined icon (icons/fam/<pair>.png), from the list those icons are read by
-  familyPairs: Object.keys(JSON.parse(readFileSync(join(HERE, 'family_pair_sprites.json'), 'utf8'))).map((f) => f.replace(/\.png$/, '')),
-  tagIcons: { Wildcard: 'icons/Wildcard.png', Leader: 'icons/Leader.png',
+  // the combined icon of each faction pair that has one, from the list those icons are read by
+  pairIcons: Object.fromEntries(Object.keys(JSON.parse(readFileSync(join(HERE, 'family_pair_sprites.json'), 'utf8')))
+    .map((pair) => [pair, `icons/fam/${pair}.webp`])),
+  tagIcons: { Wildcard: 'icons/Wildcard.webp', Leader: 'icons/Leader.webp',
     ...Object.fromEntries(Object.entries(tagIcons).filter(([, v]) => v)),
     'Siege Damage': tagIcons.Siege || tagIcons['Siege Damage'], 'Siege Specialist': tagIcons.Siege || tagIcons['Siege Specialist'],
     Neutral: tagIcons.Miner }, // (the game has no icon for no faction: the Kobold Miner's pickaxe stands for it)
