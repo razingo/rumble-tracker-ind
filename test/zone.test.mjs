@@ -23,8 +23,8 @@ test('a new time zone counts at once for quiet hours and times, and so does the 
   setTimeLocale('en-US');
   let answer = 'Europe/Warsaw';
   const said = [];
-  const zone = createZoneWatch({ ask: async () => answer, log: (line) => said.push(line) });
-  assert.equal(await zone.check(), false, 'the first answer is the zone it started in');
+  const zone = createZoneWatch({ ask: async () => answer, from: 'Europe/Warsaw', log: (line) => said.push(line) });
+  assert.equal(await zone.check(), false, 'the zone it started in');
   const night = { on: true, from: '02:00', to: '05:00' };
   answer = 'Asia/Tokyo';
   assert.equal(await zone.check(), true);
@@ -39,10 +39,20 @@ test('a new time zone counts at once for quiet hours and times, and so does the 
   assert.deepEqual(said, ['Time zone: Asia/Tokyo', 'Time zone: America/New_York']);
 });
 
+test('a zone that changed before the first answer is taken over with it, also when Windows did not answer at first', async () => {
+  for (const answers of [['Asia/Tokyo'], [null, 'Asia/Tokyo']]) {
+    const env = {};
+    const zone = createZoneWatch({ ask: async () => answers.shift(), from: 'Europe/Warsaw', env, log: () => {} });
+    while (answers.length > 1) assert.equal(await zone.check(), false);
+    assert.equal(await zone.check(), true);
+    assert.equal(env.TZ, 'Asia/Tokyo');
+  }
+});
+
 test('no answer, or one that is no time zone, leaves the zone as it is', async () => {
   const env = {};
   const answers = ['Europe/Warsaw', null, 'No/Such Zone', '', 'Europe/Warsaw'];
-  const zone = createZoneWatch({ ask: async () => answers.shift(), env, log: () => {} });
+  const zone = createZoneWatch({ ask: async () => answers.shift(), from: 'Europe/Warsaw', env, log: () => {} });
   for (let i = 0; i < 5; i++) assert.equal(await zone.check(), false);
   assert.deepEqual(env, {});
 });
@@ -56,7 +66,7 @@ test('a TZ the tracker was started with is the player\'s choice: Windows is not 
 
 test('a zone the tracker set before it was started again does not stick: the PC\'s own is taken at the first check', async () => {
   const env = { TZ: 'Asia/Tokyo', [OWN_ZONE]: 'Asia/Tokyo' };
-  const zone = createZoneWatch({ ask: async () => 'Europe/Warsaw', env, log: () => {} });
+  const zone = createZoneWatch({ ask: async () => 'Europe/Warsaw', from: 'Asia/Tokyo', env, log: () => {} });
   assert.equal(await zone.check(), true);
   assert.deepEqual(env, { TZ: 'Europe/Warsaw', [OWN_ZONE]: 'Europe/Warsaw' });
 });

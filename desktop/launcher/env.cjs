@@ -1,6 +1,6 @@
 // The environment variables that only tests and source runs set: the launcher removes them from its own environment, so
-// they never reach the tracker's server or what it starts from outside (a part of the launcher that the tests load by
-// itself).
+// they never reach the tracker's server or what it starts from outside. Also the one that marks a time zone the tracker
+// set itself, which the window is started without (a part of the launcher that the tests load by itself).
 'use strict';
 
 /**

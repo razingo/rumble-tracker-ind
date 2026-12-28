@@ -44,7 +44,8 @@ const { createLog } = require('./launcher/log.cjs');
 const { runStart, portTaken, createStop, TRY_AGAIN } = require('./launcher/run.cjs');
 // The ports it may use, from RUMBLE_PORT and RUMBLE_FIRST_PORT:
 const { portsFrom } = require('./launcher/ports.cjs');
-// The variables only tests and source runs set, taken out of the environment before anything reads it:
+// The variables only tests and source runs set, taken out of the environment before anything reads it, and the time
+// zone the tracker set itself, taken out for the window:
 const { clearTestSwitches, withoutOwnZone } = require('./launcher/env.cjs');
 
 const TITLE = 'Rumble Collection Tracker';
