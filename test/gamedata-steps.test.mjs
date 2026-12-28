@@ -171,6 +171,10 @@ test('build_minis: a portrait is named in both sizes, and the icons of Leader, W
     assert.deepEqual([file.minis[0].art, file.minis[0].artSmall], ['art/footmen.webp', 'art-small/footmen.webp']);
     assert.deepEqual([file.tagIcons.Leader, file.tagIcons.Wildcard], ['icons/Leader.webp', 'icons/Wildcard.webp']);
     assert.equal(Object.keys(file.pairIcons).length, 10);
+    // (named by hand in the script, and made from the lists of sprites)
+    const listed = (list) => Object.keys(JSON.parse(readFileSync(own(`tools/gamedata/${list}`), 'utf8')));
+    assert.deepEqual(listed('tag_sprites.json').map((n) => `icons/${n}.webp`).sort(), ['icons/Leader.webp', 'icons/Wildcard.webp']);
+    assert.deepEqual(Object.values(file.pairIcons), listed('family_pair_sprites.json').map((n) => `icons/fam/${n}.webp`));
     assert.equal(file.pairIcons.AllianceHorde, 'icons/fam/AllianceHorde.webp');
   } finally {
     g.cleanup();

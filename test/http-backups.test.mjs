@@ -9,7 +9,16 @@ import { flushWrites } from '../server/store.mjs';
 import { startTracker, ACC } from './tracker-server.mjs';
 
 let ctx, api, base, calls, stop;
-before(async () => { ({ ctx, api, base, calls, stop } = await startTracker()); });
+// (a restore begins an update check and does not wait for it: a test that counts them lets the ones before it end)
+const begun = [];
+before(async () => {
+  ({ ctx, api, base, calls, stop } = await startTracker());
+  const { check } = ctx.appUpdate;
+  ctx.appUpdate.check = (...args) => {
+    begun.push(check(...args));
+    return begun.at(-1);
+  };
+});
 after(() => stop());
 // (a test that counts the backups starts with none, whatever the tests before it wrote)
 const noBackups = () => rm(ctx.paths.BACKUPS, { recursive: true, force: true });
@@ -82,6 +91,7 @@ test('a file that is not a backup leaves the copy from before the last restore a
 });
 
 test('a restore that brings settings does what a change in Settings does', async () => {
+  await Promise.all(begun);
   const before = calls.checks;
   const restore = async (data) => api('POST', '/api/restore', { backup: { format: 'rumble-tracker-backup', version: 1, data } });
   await restore({ names: { accounts: {}, units: {} } });

@@ -81,14 +81,24 @@ test('a currency the game data has no name for is shown as a new currency, with 
 
 test('the cards of the Collection show the small portraits, the side panel the large one', async () => {
   const { openDrawer } = await import('../web/scripts/drawer.js');
-  const { renderGrid } = await import('../web/scripts/collection.js');
-  doc.body.insertAdjacentHTML('beforeend', '<div id="grid"></div><div id="gridCount"></div><p id="showNote"></p>'
+  // (a copy of the module that starts with the minis not owned shown too)
+  window.localStorage.setItem('collectionShow', JSON.stringify('all'));
+  const { renderGrid, renderPlanner } = await import('../web/scripts/collection.js?all');
+  window.localStorage.removeItem('collectionShow');
+  doc.body.insertAdjacentHTML('beforeend', '<div id="grid"></div><div id="gridCount"></div><p id="showNote"></p><div id="planner"></div>'
     + '<aside id="drawer" hidden><div class="drawer-body"></div></aside>');
   const both = (slug) => ({ ...mini(slug), art: `art/${slug}.webp`, artSmall: `art-small/${slug}.webp` });
   setTables({ ...RULES, maxLevel: 31 }, { minis: [both('grunt'), both('ogre')] });
   setState({ account: 'acc', currencies: [], events: [], units: [unit('u1', 'grunt')] });
   renderGrid();
   assert.equal(doc.querySelector('[data-unit-open="u1"] img.art').getAttribute('src'), '/static/art-small/grunt.webp');
+  assert.equal(doc.querySelector('.card.missing img.art').getAttribute('src'), '/static/art-small/ogre.webp', 'one not owned');
+  renderPlanner();
+  assert.equal(doc.querySelector('#planner .plan-row img').getAttribute('src'), '/static/art-small/grunt.webp', 'the next steps');
+  setState({ account: 'acc', currencies: [], events: [], units: [unit('u9', 'ogre', { synthetic: true })] });
+  renderGrid();
+  assert.equal(doc.querySelector('[data-unit-open="u9"] img.art').getAttribute('src'), '/static/art-small/ogre.webp', 'one always owned');
+  setState({ account: 'acc', currencies: [], events: [], units: [unit('u1', 'grunt')] });
   openDrawer({ kind: 'unit', id: 'u1' });
   assert.equal(doc.querySelector('.drawer-head img').getAttribute('src'), '/static/art/grunt.webp');
 });
