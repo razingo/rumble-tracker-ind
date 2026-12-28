@@ -287,7 +287,8 @@ Pick the Windows notifications you want: the free gift, the daily shop reset, a 
 ending soon, a new dungeon faction, dungeon or raid/siege, a mini ready to upgrade, enough tickets for a reward goal,
 the PvP season ending (time to claim your Victory Road rewards), new PvP modifiers and a new tracker version. Clicking
 one opens the tracker on the tab it is about, also when the window was closed or the tracker was not running. Times in
-them and on the page follow your PC's settings: a PC set to a 24-hour clock shows 24-hour times.
+them and on the page follow your PC's settings: a PC set to a 24-hour clock shows 24-hour times. When your PC's time
+zone changes, for example on a trip, quiet hours and the times in new notifications follow within half an hour.
 
 These start **off**: *Daily shop offers reset*, *Dungeon faction, dungeon or raid/siege changes* and *PvP modifiers
 change*. Tick them if you want them. All the others start on.

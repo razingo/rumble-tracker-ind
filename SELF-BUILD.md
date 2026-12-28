@@ -49,7 +49,7 @@ key (`RUMBLE_SIGNING_DIR`).
 It needs Warcraft Rumble for PC installed, and nothing else: no Python, and no internet connection for its game data.
 
 - **First start:** the window shows a loading bar while the game data is read from the game install. The bar fills as
-  each of the 21 steps finishes and names the ones running. This takes about a minute.
+  each of the 22 steps finishes and names the ones running. This takes about a minute.
 - **After a game patch:** the tracker sees that the installed game is a newer version than its data and reads the data
   again in the background, while it stays usable. It looks at start, when the game closes and every half hour.
 - **After a tracker update:** if the new version reads something more or differently, only that part is read again,
@@ -82,9 +82,10 @@ If the game is not installed at all, installing it is enough: the loading window
 
 ## What is read from the game
 
-About 700 small files, 5 MB: the minis' portraits, talent and trait icons, reward and store art, PvP and currency
-icons, the page's own card frames, army boards and backgrounds, and the tables behind them. Only what the tracker
-shows is extracted, and a step that runs again first clears what it wrote before, so nothing unused stays behind.
+About 800 small files, 5 MB: the minis' portraits in two sizes, talent and trait icons, reward and store art, PvP
+and currency icons, the page's own card frames, army boards and backgrounds, and the tables behind them. Only what
+the tracker shows is extracted, and a step that runs again first clears what it wrote before, so nothing unused stays
+behind.
 
 `tools\gamedata\seed\` holds the tracker's own few tables: the key it files each mini under (by the mini's save ID),
 which family a two-family mini is filed under, the order it keeps talents in, a leader's fixed army slots, the colors
