@@ -15,7 +15,12 @@ export async function quitTracker() {
       return;
     }
   }
+  // (the page stays under it, hidden: its timers go on until the window has closed, and write to it)
+  const page = document.createElement('div');
+  page.hidden = true;
+  page.append(...document.body.childNodes);
   document.body.innerHTML = '<main class="quit-page"><h1>The tracker has stopped</h1>'
     + '<p>You can close this window. Start RumbleTracker.exe to open it again.</p></main>';
+  document.body.append(page);
   setTimeout(() => window.close(), 300);
 }
