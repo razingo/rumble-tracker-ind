@@ -2,10 +2,13 @@
 // is told apart from one it was started with.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { createZoneWatch, isZone } from '../server/zone.mjs';
 import zoneEnv from '../desktop/launcher/env.cjs';
 import { inQuietHours } from '../server/notifications/notify.mjs';
 import { when, setTimeLocale } from '../web/scripts/lib/format.js';
+import { POWERSHELL, powershellArgs } from '../server/platform/windows/system.mjs';
 import { timeZone } from '../server/platform/windows/zone.mjs';
 import { windows } from './helpers.mjs';
 
@@ -78,12 +81,38 @@ test('the window is started without a zone the tracker set, and with one the pla
 
 test('Windows says the PC\'s zone by a name dates understand, also while the tracker has set another', {
   skip: !windows && 'Windows only', timeout: 60000 }, async () => {
-  const [own, other] = await Promise.all([timeZone(), timeZone({ env: { ...process.env, TZ: 'Pacific/Apia' } })]);
+  let said;
+  const run = (file, args, options, done) => execFile(file, args, options, (err, out) => {
+    said = out;
+    done(err, out);
+  });
+  const [own, other] = await Promise.all([timeZone({ run }), timeZone({ env: { ...process.env, TZ: 'Pacific/Apia' } })]);
   assert.ok(isZone(own), String(own));
   assert.equal(other, own);
+  // (all three parts are there, and the minutes are those Windows counts by: the offset without summer time)
+  assert.match(said, /^\S+ [01] \d+$/);
+  const offset = '[Console]::Out.Write([TimeZoneInfo]::Local.BaseUtcOffset.TotalMinutes)';
+  const { stdout } = await promisify(execFile)(POWERSHELL, powershellArgs(offset));
+  assert.equal(Number(said.split(' ')[2]) | 0, -Number(stdout) | 0);
 });
 
+const answering = (out, err = null) => timeZone({ run: (file, args, options, done) => done(err, out, '') });
+
 test('Windows that does not answer gives no zone', async () => {
-  assert.equal(await timeZone({ run: (file, args, options, done) => done(new Error('blocked'), '', '') }), null);
-  assert.equal(await timeZone({ run: (file, args, options, done) => done(null, 'Asia/Tokyo\r\n', '') }), 'Asia/Tokyo');
+  assert.equal(await answering('', new Error('blocked')), null);
+  assert.equal(await answering(''), null);
+  assert.equal(await answering('Asia/Tokyo 0 4294966756\r\n'), 'Asia/Tokyo');
+});
+
+test('a PC whose clock is kept off summer time has the fixed zone Node.js starts with there', async () => {
+  // (Windows' "Adjust for daylight saving time automatically" is off: the zone, 1, the minutes from the PC's time to
+  // UTC as the registry holds them)
+  assert.equal(await answering('Europe/Warsaw 1 4294967236'), 'Etc/GMT-1');
+  assert.equal(await answering('America/New_York 1 300'), 'Etc/GMT+5');
+  assert.equal(await answering('Europe/London 1 0'), 'Etc/UTC');
+  assert.equal(await answering('Europe/London 1 '), 'Europe/London', 'the minutes could not be read');
+  assert.equal(await answering('Australia/Adelaide 1 4294966726'), 'Australia/Adelaide', 'no fixed zone has half an hour');
+  const july = (timeZone) => new Date('2026-07-01T10:00:00Z').toLocaleTimeString('en-GB', { timeZone });
+  assert.deepEqual([july('Etc/GMT-1'), july('Europe/Warsaw')], ['11:00:00', '12:00:00']);
+  assert.equal(july('Etc/GMT+5'), '05:00:00');
 });
